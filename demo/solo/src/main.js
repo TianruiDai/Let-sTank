@@ -10,6 +10,7 @@ import {panel,actionText,atDesk} from './panel.js';
 import {mouseLook} from './mouselook.js';
 import {createWheel} from './expressions.js';
 import {createLocker} from './locker.js';
+import {isCan,onRack,fuelCans} from './fuel.js';
 import {armed} from './kit.js';
 import {createChart} from './chart.js';
 import {trackHit,trackName,wrenchHint,targets,visibleTarget} from './repair.js';
@@ -43,9 +44,10 @@ function startGame(){
   // Keyboard and mouse may hold the same pedal or trigger simultaneously.
   const physical=new Set();
   const tags=[
-    ['drive','驾驶台',-.625,.99,-2.34],['mg','车首机枪 · J',.625,1.035,-2.12],
+    ['drive','驾驶台 · I',-.625,.99,-2.34],['mg','车首机枪 · J',.625,1.035,-2.12],
     ['breech','炮尾',0,1.44,.09],['rack','待用弹架',-.96,.90,.05],
     ['tools','工具箱 · K',-.78,.86,.56],['scope','主炮瞄具',.56,1.55,-.74],
+    ['canRack','油桶架 · L',.025,.78,1.006],['filler','加油口',.433,.735,.984],
     ['radio','电台 · T',0,1.49,1.10],['armory','枪架 · G',1.115,1.432,.118],['hatch','舱盖',.46,1.94,.43]
   ].map(([id,title,x,y,z])=>{
     const tag=document.createElement('div');tag.textContent=title;tag.className='tag';el('tags').append(tag);
@@ -93,7 +95,9 @@ function startGame(){
         const t=(eye.z-.09)/(eye.z-end.z);
         if(t>0&&t<1&&Math.abs(eye.x+t*(end.x-eye.x))<.32){tag.hidden=true;continue;}
       }
-      if(s.holding&&(s.holding==='wrench'?id!=='tools':id!=='rack'&&id!=='breech')){tag.hidden=true;continue;}
+      const fuel=isCan(s.holding);
+      if((id==='filler'&&!fuel)||(s.holding&&(fuel?id!=='canRack'&&id!=='filler':
+        s.holding==='wrench'?id!=='tools':id!=='rack'&&id!=='breech'))){tag.hidden=true;continue;}
       const d=point.distanceTo(room.camera.position);
       project.copy(point).project(room.camera);
       let x=innerWidth*(.5+.5*project.x),y=innerHeight*(.5-.5*project.y);
@@ -133,6 +137,7 @@ function startGame(){
       if(button===0){sim.repair.cancel();automatic=false;}
       if(button!==0||!drag||drag.source==='key')return;
       if(drag.load)sim.hands.cancel();
+      if(drag.pour)sim.fuel.cancel();
       if(drag.hold&&!physical.has(drag.hold))sim.release(drag.hold);
       if(drag.wheel&&drag.dist<4)use(drag.hit);
       drag=null;
@@ -233,14 +238,25 @@ function startGame(){
     if(!s.seat&&!e.repeat){
       const slot=/^(Digit|Numpad)([1-4])$/.exec(code);
       if(slot){automatic=false;sim.kit.select(+slot[2]-1);return;}
+      if(code==='KeyL'&&!s.external&&!s.work&&!walk.body.airborne&&(!s.motion||!s.motion.reverse)){
+        if(s.holding&&!isCan(s.holding)){ui.toast('请先收好手中物品');return;}
+        const available=fuelCans.filter(id=>onRack(s,id));
+        const target=s.holding?(s.cans[s.holding]?'filler':s.holding):
+          available.find(id=>s.cans[id])||available[0]||'canRack';
+        visitRack=false;walk.go(target);
+        if(!s.holding&&available.length&&!s.cans[target])ui.toast('空手在架前按 F 补给油桶');
+        else if(!s.holding&&!available.length)ui.toast('油桶已取走 · 检查物品栏和车内地板');
+        return;
+      }
       if(!s.external&&!s.holding&&!s.motion&&!s.work&&!walk.body.airborne){
-        const station={KeyT:'radio',KeyG:'armory',KeyK:'tools',KeyJ:'mg'}[code];
+        const station={KeyT:'radio',KeyG:'armory',KeyK:'tools',KeyJ:'mg',KeyI:'drive'}[code];
         if(station){
           visitRack=station==='armory';walk.go(station);
-          if(station==='mg')ui.toast('前舱低矮 · 先蹲下，再点机枪',1.85);
+          if(station==='mg'||station==='drive')ui.toast('前舱低矮 · 先蹲下，再点'+(station==='mg'?'机枪':'驾驶台'),1.85);
           return;
         }
         const desk=atDesk(walk,s);
+        if(desk==='fuel'&&code==='KeyF'){sim.use('resupply');return;}
         if(desk==='tools'&&code==='KeyF'){sim.use('tools');return;}
         if(desk==='armory'&&code==='KeyX'){sim.kit.putAway();return;}
         if(desk==='radio'){
@@ -276,7 +292,7 @@ function startGame(){
     physical.delete(e.code);
     if(drag?.hold!==e.code)sim.release(e.code);
     walk.release(e.code,e.timeStamp);
-    if(e.code==='KeyE'&&drag?.source==='key'){sim.hands.cancel();drag=null;}
+    if(e.code==='KeyE'&&drag?.source==='key'){sim.hands.cancel();sim.fuel.cancel();drag=null;}
   });
   addEventListener('blur',()=>{look.exit();releaseAll();audio.update(s,true);});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)look.exit();releaseAll();prev=0;audio.update(s,true);});
@@ -304,7 +320,7 @@ function startGame(){
         const x=r?origin.x+r*Math.sin(yaw+a):target.x,z=r?origin.z-r*Math.cos(yaw+a):target.z;
         if(fixed?(z> -1.12||z< -1.86||Math.abs(x)>.85||Math.abs(x)<.24):
           (Math.hypot(x,z)>.88||!clearPath({x,z})||Math.hypot(x-.625,z+.197)<.29||Math.hypot(x-.74,z-.552)<.29||Math.hypot(x+.71,z-.505)<.23))continue;
-        if(s.loose.some(i=>!!i.fixed===fixed&&Math.hypot(i.x-x,i.z-z)<.17))continue;
+        if(s.loose.some(i=>!!i.fixed===fixed&&Math.hypot(i.x-x,i.z-z)<((isCan(i.type)||isCan(s.holding)) ? .275 : .17)))continue;
         const seat=fixed&&Math.abs(Math.abs(x)-.625)<.21&&Math.abs(z+1.57)<.16;
         sim.hands.drop({x,z,y:seat?.402:fixed?.008:.052,fixed});
         ui.toast('已放下 · 低头对准物品可再拿起',1.45);return;
@@ -325,6 +341,16 @@ function startGame(){
     }
     if(id==='breech'&&rotate(walk.p,-s.turret).z<.31){
       walk.go(id,point);ui.toast('正在绕到炮尾');return;
+    }
+    if(id==='filler'||id==='canRack'||isCan(id)){
+      if(s.holding&&!isCan(s.holding)){ui.toast('先腾出双手');return;}
+      walk.stopRoute();
+      sim.use(id);
+      if(s.work==='refuel'){
+        if(!drag)drag={};
+        drag.pour=true;drag.source=source;
+      }
+      return;
     }
     if(s.holding&&id!=='breech'&&!id.startsWith('slot')&&id!=='tools'){
       ui.toast('双手正忙 · 右键放下物品',1);return;
@@ -378,6 +404,7 @@ function startGame(){
     if(button===2){
       if(s.seat)leave();
       else if(s.work==='load'){sim.hands.cancel();drag=null;}
+      else if(s.work==='refuel'){sim.fuel.cancel();drag=null;}
       else if(s.holding&&!s.motion&&!s.work&&!s.external)drop();
       else {releaseAll();ui.toast('');}
       return;
@@ -422,7 +449,7 @@ function startGame(){
     if(s.external&&e.button===0&&!armed(s)&&!walk.body.airborne&&(s.holding==='wrench'||trackHit(s)?.aimed)){
       sim.repair.begin();drag.used=true;return;
     }
-    if(e.button===0&&hit?.near&&(held[hit.id]||hit.id==='breech'&&s.holding)){use(hit,'touch');drag.used=true;}
+    if(e.button===0&&hit?.near&&(held[hit.id]||(hit.id==='breech'||hit.id==='filler')&&s.holding)){use(hit,'touch');drag.used=true;}
   });
   canvas.addEventListener('pointermove',e=>{
     if(e.pointerType==='mouse')return;
@@ -445,6 +472,7 @@ function startGame(){
     if(!drag||e.pointerId!==drag.id)return;
     const point=drag;
     if(point.load)sim.hands.cancel();
+    if(point.pour)sim.fuel.cancel();
     sim.repair.cancel();
     if(point.hold&&!physical.has(point.hold))sim.release(point.hold);
     drag=null;
@@ -502,6 +530,7 @@ function startGame(){
     if(dt>.066)slow++;else slow=Math.max(0,slow-1);
     if(slow>9&&quality>.6){quality*=.82;slow=0;resize();}
     if(!mapped&&!wheel.active&&!locker.active)look.step(dt);
+    if(s.work==='refuel'&&['KeyW','KeyS','KeyA','KeyD'].some(k=>walk.keys.has(k)))sim.fuel.cancel();
     for(let left=dt;left>0;left-=1/60){
       const d=Math.min(left,1/60);sim.tick(d);hatch.step(d);
       if(automatic&&armed(s)&&s.kit.slots[s.kit.active]==='smg'){
@@ -522,6 +551,10 @@ function startGame(){
     refreshWorld=false;
     world.render(s,dt,walk.view);
     room.render(world.renderer,s,dt,walk.view,walk.stride);
+    if(s.work==='refuel'&&drag?.source!=='touch'){
+      const port=room.pick(0,0);
+      if(!port?.near||port.id!=='filler')sim.fuel.cancel();
+    }
     el('blink').style.opacity=s.blink;
     labelPositions();hover();ui.paint(look.state);drawCrew(el('crew'),s);wheel.paint();
     if(__WINDOWS_APP__&&!el('boot').hidden){

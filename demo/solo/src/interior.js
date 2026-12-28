@@ -1,5 +1,7 @@
 import * as T from 'three';
 import {buildFront,buildBowSight} from './front.js';
+import {buildFuelStation} from './fuelmesh.js';
+import {fillPoint} from './fuel.js';
 import {buildHull} from './hull.js';
 import {buildArms} from './arms.js';
 import {mouth} from './cargo.js';
@@ -17,7 +19,7 @@ export function interior(){
   front.scale.setScalar(.71);front.position.z=-.33;
   scene.add(root,camera);root.add(tower,front);
   const updates=[buildHull(root,add,tower),buildFront(front,add),buildRack(tower,add),
-    buildEquipment(tower,add),buildGloves(front)];
+    buildEquipment(tower,add),buildFuelStation(tower,add),buildGloves(front)];
   const arms=buildArms(camera,makeItem);
   const sun=new T.DirectionalLight(0xfff0cd,1.25);sun.position.set(1,3,-1);
   const fill=new T.HemisphereLight(0xfff4e1,0xa5bfce,1.47);
@@ -33,7 +35,7 @@ export function interior(){
   }
   for(const light of [sun,fill,key])light.layers.enable(sightLayer);
   // Keep one mesh per loose item, recycling it on the next drop of that type.
-  const free={AP:[],HE:[],wrench:[]},loose=new Map();
+  const free={AP:[],HE:[],wrench:[],canA:[],canB:[]},loose=new Map();
   function deckItems(s){
     for(const [item,mesh] of loose){
       if(s.loose.includes(item))continue;
@@ -50,7 +52,7 @@ export function interior(){
     }
   }
   const Y=new T.Vector3(0,1,0),inverse=new T.Quaternion();
-  const base=new T.Vector3(),dir=new T.Vector3(),ease=t=>T.MathUtils.smoothstep(t,0,1);
+  const base=new T.Vector3(),inlet=new T.Vector3(),dir=new T.Vector3(),ease=t=>T.MathUtils.smoothstep(t,0,1);
   function handPose(s,dt,v,stride){
     const motion=s.motion,item=motion?.type||s.holding;
     const anchor=s.work==='load'?mouth:motion?.anchor;
@@ -73,7 +75,12 @@ export function interior(){
       base.sub(camera.position).applyQuaternion(inverse);
       dir.applyQuaternion(inverse);
     }
-    arms(s,dt,v,{item,base,dir,blend,stride,reach:highlighted?1:0,push});
+    if(s.work==='refuel'){
+      inlet.copy(fillPoint).applyAxisAngle(Y,-s.turret).sub(camera.position)
+        .applyQuaternion(inverse.copy(camera.quaternion).invert());
+    }
+    arms(s,dt,v,{item,base,dir,blend,stride,reach:highlighted?1:0,push,
+      spout:s.work==='refuel'?inlet:null});
   }
   // Retain a target in the opening when both metal leaves have swung away.
   const aperture=new T.Mesh(new T.CircleGeometry(.301,36),new T.MeshBasicMaterial({

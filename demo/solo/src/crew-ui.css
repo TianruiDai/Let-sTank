@@ -94,3 +94,18 @@
  #crew{height:5.6em;width:5.6em}.plate{display:block;min-width:11em}.callsign .serial{display:none}
  #moodKey{left:3.2em}.lockerBox{font-size:clamp(8px,min(2.08vw,2.4vh),11px)}
 }
+
+/* A brass analogue dial lives only in the driver's instrument strip. */
+#fuelMeter{display:flex;align-items:center;gap:.5em;padding:.05em 1em;border-inline:1px solid #ddc28152;line-height:1.1}
+#fuelMeter svg{width:4.5em;filter:drop-shadow(0 .12em .03em #101c19)}
+#fuelMeter>div{display:grid;gap:.1em;min-width:4.65em}
+#fuelLabel{color:#d7e1c5;letter-spacing:.16em;font-size:.83em}
+#litres{font:900 1.1em var(--mono);color:#ffda7d}
+#fuelMeter.reserve :is(span,b),#fuelMeter.dry :is(span,b){color:#ff9064}
+#fuelMeter.dry svg{filter:drop-shadow(0 0 4px #e6622a)}
+@media(max-width:720px){
+ #instruments:has(#fuelMeter:not([hidden])){gap:.54em;font-size:.92em}
+ #fuelMeter{padding:0 .55em;gap:.2em}
+ #fuelMeter svg{width:3.7em}
+}
+@media(max-width:530px){#fuelMeter svg,#game[data-station="1"] #mode{display:none}}

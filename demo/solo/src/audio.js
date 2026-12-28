@@ -54,6 +54,9 @@ export function createAudio(){
       hiss(.11,.26,4000,open?.09:.04);pulse(860,390,.052,.055,2400,.075);
     }else if(name==='mg'){
       hiss(.14,.8,3800);pulse(204,46,.125,.43,400);hiss(.08,.22,6400,.055);
+    }else if(name==='pour'){
+      hiss(.24,.092,640);pulse(235,118,.12,.105,420);
+      pulse(153,267,.09,.067,540,.13);
     }else if(name==='radio'||name==='reply'||name==='tuned'){
       hiss(.55,.16,3600);pulse(name==='radio'?840:650,770,.12,.07,1700,.04);hiss(.2,.1,2900,.3);
     }else if(name==='start'){

@@ -1,4 +1,6 @@
 import * as T from 'three';
+import {makeCan} from './fuelmesh.js';
+import {isCan} from './fuel.js';
 import {mouth,socket,hook} from './cargo.js';
 
 const PI=Math.PI, tau=2*PI, V=T.Vector3;
@@ -60,6 +62,7 @@ function batch(parent,material=surface){
 // versions are identical, including all markings and the two brass bands.
 const prototypes=new Map();
 export function makeItem(type){
+  if(isCan(type))return makeCan();
   if(!prototypes.has(type)){
     const part=new T.Group(),b=batch(part);
     if(type==='wrench'){

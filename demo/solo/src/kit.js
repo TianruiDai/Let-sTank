@@ -1,3 +1,4 @@
+import {isCan} from './fuel.js';
 import {isRound,itemName} from './cargo.js';
 
 // Every gun retains its own magazine and cooldown, even when stowed or
@@ -11,8 +12,8 @@ const guns={
   pistol2:pistol
 };
 export const gunTypes=Object.keys(guns);
-export const kitNames={pistol:'手枪 Ⅰ',pistol2:'手枪 Ⅱ',smg:'冲锋枪',rifle:'栓狙',mag:'手枪弹匣',wrench:'扳手',AP:'穿甲弹',HE:'榴弹'};
-const cargo=t=>t==='wrench'||isRound(t);
+export const kitNames={canA:itemName('canA'),canB:itemName('canB'),pistol:'手枪 Ⅰ',pistol2:'手枪 Ⅱ',smg:'冲锋枪',rifle:'栓狙',mag:'手枪弹匣',wrench:'扳手',AP:'穿甲弹',HE:'榴弹'};
+const cargo=t=>t==='wrench'||isCan(t)||isRound(t);
 export const isGun=type=>gunTypes.includes(type);
 const active=k=>k.slots[k.active];
 const isPistol=type=>type==='pistol'||type==='pistol2';

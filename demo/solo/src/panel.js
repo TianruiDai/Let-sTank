@@ -1,3 +1,4 @@
+import {isCan,tankCapacity,visibleFuel} from './fuel.js';
 import {compass} from './compass.js';
 import {trackName,wrenchHint,trackHit} from './repair.js';
 import {longIcon} from './locker.js';
@@ -17,18 +18,26 @@ const paths={
   reset:'M5 5v9h9M5 14a11 11 0 1 1 2 9',
 };
 function icon(which){return '<svg width="26" height="26" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[which]+'"/></svg>';}
-const names={chart:'战地态势图',armory:'随身枪架',pistol:'M1911 手枪 Ⅰ',pistol2:'M1911 手枪 Ⅱ',smg:'汤普森冲锋枪',rifle:'M1903A4 栓狙',mag:'备用弹匣',ammo:'弹药补给盒',drive:'驾驶台',forward:'油门踏板',brake:'制动踏板',left:'左转向杆',right:'右转向杆',ignition:'点火开关',mg:'车首机枪',trigger:'扳机',belt:'弹带箱',scope:'主炮瞄具',gun:'炮塔控制台',fire:'击发钮',traverse:'回转手轮',elevate:'俯仰手轮',observe:'车长观察镜',radio:'车载电台',channel:'调频旋钮',mic:'话筒',power:'电台电源',rack:'备用弹架',breech:'炮尾',wrench:'扳手',lamp:'舱灯',hatch:'舱盖',tools:'维修工具箱'};
+const names={canA:itemName('canA'),canB:itemName('canB'),canRack:'油桶架',filler:'加油口',chart:'战地态势图',armory:'随身枪架',pistol:'M1911 手枪 Ⅰ',pistol2:'M1911 手枪 Ⅱ',smg:'汤普森冲锋枪',rifle:'M1903A4 栓狙',mag:'备用弹匣',ammo:'弹药补给盒',drive:'驾驶台',forward:'油门踏板',brake:'制动踏板',left:'左转向杆',right:'右转向杆',ignition:'点火开关',mg:'车首机枪',trigger:'扳机',belt:'弹带箱',scope:'主炮瞄具',gun:'炮塔控制台',fire:'击发钮',traverse:'回转手轮',elevate:'俯仰手轮',observe:'车长观察镜',radio:'车载电台',channel:'调频旋钮',mic:'话筒',power:'电台电源',rack:'备用弹架',breech:'炮尾',wrench:'扳手',lamp:'舱灯',hatch:'舱盖',tools:'维修工具箱'};
 const namesByMode=['步行','驾驶台','车首机枪','主炮瞄具','车长观察镜'];
 export function actionText(id,s,near){
   const slot=id.startsWith('slot')?s.slots[+id[4]]:undefined;
   const name=slot!==undefined?(slot?ammoName(slot):'空弹位'):names[id]||itemName(s.loose.find(x=>x.id===id)?.type);
   if(!near)return '走近 · '+name;
   if(s.holding){
+    if(isCan(s.holding)){
+      if(id==='canRack'||isCan(id))return '左键 · 放回'+itemName(s.holding);
+      if(id==='filler')return s.cans[s.holding]>0?'按住左键 · 加油':'空桶 · 放回架上补给';
+      return '';
+    }
     if(isRound(s.holding)&&id.startsWith('slot'))return slot?'这里已有炮弹':'左键 · 放回弹架';
     if(isRound(s.holding)&&id==='breech')return s.loaded?'炮膛已满':'按住左键 · 推入炮膛';
     if(s.holding==='wrench'&&id==='tools')return '左键 · 挂回扳手';
     return '';
   }
+  if(isCan(id))return '左键 · 拿起'+name+'　'+canLabel(s.cans[id]);
+  if(id==='canRack')return '油桶架 · F 补给架上油桶';
+  if(id==='filler')return '加油口 · 先取燃油桶';
   if(isGun(id))return name+(s.kit.slots.includes(id)?' · 已携带':' · 左键拿取');
   if(id.startsWith('loose')||id==='wrench')return '左键 · 拿起'+name;
   if(id.startsWith('slot'))return slot?'左键 · 拿起'+name:'空弹位 · 点底座补给';
@@ -49,12 +58,15 @@ export function atDesk(walk,s){
     return len<maxReach&&(dx*Math.sin(yaw)-dz*Math.cos(yaw))>len*.68;
   }
   if(faces(-.78,.56)&&walk.p.pitch<-.17)return 'tools';
+  if(faces(.03,1.04)&&walk.p.pitch<(walk.body?.crouched?-.025:-.35))return 'fuel';
   if(faces(0,1.11))return 'radio';
   if(faces(1.075,.18))return 'armory';
   return '';
 }
+const canLabel=n=>n>0?Math.max(.1,Math.round(n*10)/10)+' L':'空桶';
+const jerryArt='<path fill="#b8b85f" d="M17 11V5h14v6h4l4 4v19H12V12z"/><path fill="#233932" d="M20 7h8v4h-8z"/><path d="M12 10l4-3 3 4-4 3z" fill="#ec8436"/><path d="M14 16h23M16 19l18 12M34 19 16 31" fill="none" stroke="#506139"/><path d="M25 18q-9 11 0 11t0-11" fill="#ffbd41"/>';
 const shellIcon=color=>'<g transform="rotate(32 25 20)"><path d="M20 13Q20 6 25 2Q30 6 30 13Z" fill="'+color+'"/><path d="M20 13h10l2 20H18Z" fill="#e9ad46"/><path d="M17 31h16v4H17Z" fill="#f7d17a"/><path d="M22 15v14" stroke="#ffe4a4"/></g>';
-const itemArt={
+const itemArt={canA:jerryArt,canB:jerryArt,
   AP:shellIcon('#ef6b47'),HE:shellIcon('#94b66b'),
   wrench:'<path fill="#cfdbd2" d="M39 6l-6 6-4-1-1-4 6-6Q21 0 22 13L11 24Q2 25 6 33Q12 40 18 30L29 19Q41 19 39 6Z"/><circle cx="12" cy="30" r="2" fill="#253634"/><path stroke="#6a827a" d="M16 26l10-10"/>',
   pistol:'<path fill="#627479" d="M6 11h34l4 5-2 4H17v4H8V19H4z"/><path fill="#c58248" d="M29 19h10l6 15H33z"/><path d="M21 20q0 9 10 6" fill="none"/><path d="M8 10h5v-2H8zM33 10h6v-2h-6z" fill="#d2d9d2"/><path d="M7 14h32" stroke="#ced5c6"/>',
@@ -76,11 +88,11 @@ export function panel(s,walk,audio){
     beltKey=key;
     el('belt').hidden=!!s.seat||!!s.climb;
     pockets.forEach((c,j)=>{
-      const item=k.slots[j],qty=isGun(item)?ammoFor(k,item):item==='mag'?k.rounds[j]:null;
+      const item=k.slots[j],qty=isCan(item)?(s.cans[item]===0?'空':Math.ceil(s.cans[item])+'L'):isGun(item)?ammoFor(k,item):item==='mag'?k.rounds[j]:null;
       c.className=(item?'packed':'')+(j===k.active?' selected':'');
       c.children[1].innerHTML=itemArt[item]||'';
       c.children[2].textContent=qty??'';
-      c.setAttribute('aria-label',(j+1)+' '+(kitNames[item]||'空格')+(qty!==null?' '+qty+' 发':''));
+      c.setAttribute('aria-label',(j+1)+' '+(kitNames[item]||'空格')+(qty!==null?' '+qty+(isCan(item)?'':' 发'):''));
     });
   }
   function paintRadio(near){
@@ -100,8 +112,8 @@ export function panel(s,walk,audio){
   }
   let last='',until=0,started=false;
   const shortcuts=[
-    [['WASD','走动'],['T','电台'],['G','枪架'],['K','工具箱'],['J','机枪'],['M','地图']],
-    [['W S','前进 / 倒车'],['A D','转向'],['空格','制动'],['E','启停']],
+    [['WASD','走动'],['T','电台'],['G','枪架'],['L','油桶'],['K','工具箱'],['J','机枪'],['M','地图']],
+    [['W S','前进 / 倒车'],['A D','转向'],['空格','制动'],['E','启停'],['长按 F','缺油演练']],
     [['鼠标','转向'],['空格','连射'],['R','换带'],['Z','变倍'],['C','回正']],
     [['鼠标','瞄准'],['单击','试射'],['Z','变倍'],['C','回正']],
     [['鼠标','环视'],['F','对准炮塔'],['空格','呼叫'],['Q R','调频']],
@@ -152,7 +164,24 @@ export function panel(s,walk,audio){
     root.querySelector('span').style.width=value+'%';
     root.classList.toggle('low',value<=25);
   }
+  function fuelGauge(){
+    const level=visibleFuel(s),meter=el('fuelMeter');
+    // No cached value, low light, or needle angle survives leaving the controls.
+    if(level===null){
+      if(!meter.hidden){
+        meter.hidden=true;meter.className='';
+        set('litres','');set('fuelLabel','');el('pointer').removeAttribute('transform');
+      }
+      return;
+    }
+    meter.hidden=false;
+    meter.className=level<=0?'dry':level<=15?'reserve':'';
+    set('fuelLabel',level<=0?'燃油耗尽':level<=15?'油量低':'燃油');
+    set('litres',(level>0?Math.max(.1,level).toFixed(1):'0.0')+' L');
+    el('pointer').setAttribute('transform','rotate('+(-61+122*level/tankCapacity)+' 48 44)');
+  }
   function paint(look){
+    fuelGauge();
     gauge('life',s.hp);gauge('hull',visibleHull(s));
     el('med').hidden=!!s.hp||!!s.bandage;
     el('hurt').style.opacity=Math.max(s.hurt,s.hp===0?.85:s.hp<=25?.36:0);
@@ -162,7 +191,7 @@ export function panel(s,walk,audio){
     const desk=atDesk(walk,s);
     paintKit();paintRadio(desk==='radio');
     const sidearm=armed(s);
-    const key=[desk,sidearm,s.kit.active,s.hp,!!s.bandage,s.fault,...s.kit.slots,s.seat,s.external,s.holding,s.work,s.hatch,!!s.climb,audio.muted,look].join('|');
+    const key=[desk,sidearm,s.seat===1&&s.fuel===0,isCan(s.holding)&&s.cans[s.holding]===0,s.kit.active,s.hp,!!s.bandage,s.fault,...s.kit.slots,s.seat,s.external,s.holding,s.work,s.hatch,!!s.climb,audio.muted,look].join('|');
     if(last!==key){
       last=key;
       el('outside').innerHTML=icon('inside')+'<span>'+(s.external?'登车':'舱盖')+'</span><kbd>V</kbd>';
@@ -183,6 +212,8 @@ export function panel(s,walk,audio){
       el('capture').hidden=look!=='ready'||!!s.climb;
       if(started)set('capture','点击恢复鼠标环视');
       let hints=shortcuts[s.external?5:s.seat];
+      if(s.seat===1&&s.fuel===0)hints=[['右键','离开驾驶台'],['L','去油桶架']];
+      if(desk==='fuel')hints=[['左键','取油桶'],['F','补给架上油桶'],['I','驾驶台']];
       if(desk==='tools'){
         const kept=s.kit.slots.indexOf('wrench');
         hints=[kept<0?['左键','拿扳手']:[kept+1,'取扳手'],['1–4','收纳'],['V','舱盖']];
@@ -194,10 +225,16 @@ export function panel(s,walk,audio){
       if(sidearm)hints=[['左键',s.kit.slots[s.kit.active]==='smg'?'连射':'试射'],['右键','瞄准'],['R','换弹'],[s.kit.active+1,'收枪'],['E','登车']];
       if(s.holding){
         hints=[[itemName(s.holding),''],['1–4','收纳']];
-        if(!s.external)hints.push(['滚轮','伸缩'],['右键','放下'],isRound(s.holding)?['按住左键','推弹']:['左键','挂回']);
+        if(!s.external&&isCan(s.holding)){
+          if(s.cans[s.holding]>0)hints.push(['L','找加油口'],['按住左键','加油']);
+          else hints.push(['L','找油桶架'],['左键','放回']);
+          hints.push(['右键','放下']);
+        }
+        else if(!s.external)hints.push(['滚轮','伸缩'],['右键','放下'],isRound(s.holding)?['按住左键','推弹']:['左键','挂回']);
         else if(s.holding==='wrench'&&s.fault)hints.push(['按住左键','维修']);
         else hints.push(['收好后 E','登车']);
       }
+      if(s.work==='refuel')hints=[['按住左键','持续加油'],['松开','停止']];
       if(s.work==='repair')hints=[['按住左键','维修'],['松开','中断']];
       if(s.work==='load')hints=[['鼠标前推','加快装填'],['松开左键','收回炮弹']];
       if(s.hp<100&&!s.climb&&!s.work&&!s.seat&&!s.holding)hints=s.hp?[['Y','包扎'],...hints]:[['长按 Y','自救']];
@@ -231,11 +268,12 @@ export function panel(s,walk,audio){
       el('beltmeter').style.setProperty('--remaining',s.belt+'%');
       el('beltmeter').classList.toggle('low',s.belt<20);
     }
-    const busy=s.work||s.mgReload||s.kit.reload||s.bandage;
+    const drill=s.seat===1&&s.drill>0;
+    const busy=drill||s.work||s.mgReload||s.kit.reload||s.bandage;
     el('work').hidden=!busy;
     if(busy){
-      set('worktitle',s.bandage?'包扎中 · 按住 Y':s.work==='repair'?'修复'+trackName(s)+'　'+Math.floor(s.progress*100)+'%':s.work?workNames[s.work]:s.mgReload?'正在换带':kitNames[s.kit.slots[s.kit.active]]+'换弹');
-      el('work').lastElementChild.style.width=100*(s.bandage?s.bandage/2:s.work?s.progress:s.mgReload?1-s.mgReload/1.4:1-s.kit.reload/reloadPeriod(s.kit))+'%';
+      set('worktitle',drill?'缺油演练 · 松开取消':s.work==='refuel'?'正在加油　'+itemName(s.holding)+' 剩 '+canLabel(s.cans[s.holding]):s.bandage?'包扎中 · 按住 Y':s.work==='repair'?'修复'+trackName(s)+'　'+Math.floor(s.progress*100)+'%':s.work?workNames[s.work]:s.mgReload?'正在换带':kitNames[s.kit.slots[s.kit.active]]+'换弹');
+      el('work').lastElementChild.style.width=100*(drill?s.drill:s.bandage?s.bandage/2:s.work?s.progress:s.mgReload?1-s.mgReload/1.4:1-s.kit.reload/reloadPeriod(s.kit))+'%';
     }
   }
   function hint(msg,x,y){

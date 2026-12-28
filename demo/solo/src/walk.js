@@ -1,3 +1,4 @@
+import {canSockets,fillPoint} from './fuel.js';
 import {hullScale} from './scale.js';
 import {movement} from './movement.js';
 import {clamp,wrap} from './sim.js';
@@ -22,7 +23,15 @@ export function rotate({x,z},angle){
   const c=Math.cos(angle),s=Math.sin(angle);
   return {x:x*c-z*s,z:z*c+x*s};
 }
+// Aim through the handle to the face of the can, not the pivot at its foot.
+function fuelPose(point,eye=1.36){
+  const x=.10,z=.37,dx=point.x-x,dz=z-point.z;
+  return [x,z,Math.atan2(dx,dz),Math.atan2(point.y-eye,Math.hypot(dx,dz))];
+}
+const fuelPoints={filler:fillPoint,canRack:{x:.025,y:.68,z:1.03}};
+for(const [id,p] of Object.entries(canSockets))fuelPoints[id]={x:p.x,y:p.y+.16,z:p.z-.073};
 export const poses={
+  ...Object.fromEntries(Object.entries(fuelPoints).map(([id,p])=>[id,fuelPose(p)])),
   drive:[-.625,-1.4,0,-.19],mg:[.625,-1.4,0,.14],
   scope:[.56,.10,0,-.18],observe:[.43,.24,Math.PI,.55],
   radio:[.015,.37,Math.PI,.135],armory:[.42,.38,1.13,.06],rack:[-.39,.38,-1.08,-.8],
@@ -208,7 +217,8 @@ export function traveler(sim,sound=()=>{}){
           if(r===1)goal.path.pop();
         }
         // Keep the same point under the crosshair at either eye height.
-        const crouchPitch={tools:-.304,radio:.77,armory:.742}[goal.station];
+        const crouchPitch=fuelPoints[goal.station]?fuelPose(fuelPoints[goal.station],.79)[3]:
+          {tools:-.304,radio:.77,armory:.742}[goal.station];
         const aimPitch=(body.crouched&&crouchPitch!=null)?crouchPitch:goal.pitch;
         if(goal.yaw!=null){
           const rate=1-Math.exp(-dt*8.5);
@@ -238,5 +248,5 @@ export function traveler(sim,sound=()=>{}){
     if(!s.seat)view.y=Math.min(view.y,eyeLimit(p,a));
     view.yaw=wrap(view.yaw+wrap(pose.yaw+(s.seat===1?s.lookX:0)-view.yaw)*rate);
   }
-  return {p,view,keys,body,press,release,reset,cancel,turn,look,enter,leave,go,step,get walking(){return !!goal;},get stride(){return stride;}};
+  return {p,view,keys,body,press,release,reset,cancel,stopRoute(){goal=null;},turn,look,enter,leave,go,step,get walking(){return !!goal;},get stride(){return stride;}};
 }

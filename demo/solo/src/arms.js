@@ -1,5 +1,7 @@
 // First person gloves. Distances are metres, in the player's eye frame.
 import * as T from 'three';
+import {carryCan} from './carry.js';
+import {fuelCans,isCan} from './fuel.js';
 import {makePistol} from './pistol.js';
 import {makeLongArm} from './longarm.js';
 import {armed as gunReady,reloadPeriod} from './kit.js';
@@ -159,8 +161,8 @@ export function buildArms(camera,makeItem){
     thumb:segment(.049,.035,leather),end:segment(.043,.031,light,true)};
   const cloth=new T.MeshStandardMaterial({vertexColors:true,roughness:.89,flatShading:false});
   const hands=[makeHand(group,-1,geometry,cloth),makeHand(group,1,geometry,cloth)];
-  const items={};
-  for(const type of ['AP','HE','wrench']){
+  const carriedCan=carryCan(group),items={},carryTypes=['AP','HE','wrench',...fuelCans];
+  for(const type of carryTypes){
     const o=makeItem(type);o.visible=false;group.add(o);items[type]=o;
   }
   const pistol=makePistol(),slide=pistol.getObjectByName('sidearm.slide'),mag=pistol.getObjectByName('sidearm.magazine');
@@ -218,8 +220,10 @@ export function buildArms(camera,makeItem){
     // to the body. Keep its on-screen scale and restore real-world units at contact.
     group.scale.setScalar(lerp(.52,1,blend));
     const narrow=clamp(camera.aspect/1.3,.66,1),depth=(1-narrow)*.29;
-    for(const k of ['AP','HE','wrench'])items[k].visible=k===type;
-    if(active){
+    for(const k of carryTypes)items[k].visible=k===type;
+    const can=isCan(type);
+    carriedCan.place(can?active:null,s,dt,pose,blend,bob+swayY,swayX+.007*march*Math.cos(phase),depth);
+    if(active&&!can){
       base.set(tool?.217:.222,tool?-.283:-.187,tool?-.446:-.429);
       base.x+=swayX+.008*march*Math.cos(phase);base.y+=swayY+bob;base.z-=depth+(s.extension||0);
       if(blend&&pose.base)base.lerp(pose.base,blend);
@@ -335,6 +339,8 @@ export function buildArms(camera,makeItem){
         }
         p.applyQuaternion(gunPose).add(gun.position);
         rot.copy(gunPose).multiply(gunLocal);
+      }else if(can){
+        grip=1;carriedCan.grasp(active,i,p,rot);
       }else if(contact&&i===0){
         // Brace just left of the repair point, palm turned against the track.
         target.set(-.135-.005*turn,-.123-.008*turn,-.552-depth);
@@ -366,7 +372,7 @@ export function buildArms(camera,makeItem){
       }
       // The object follows its world anchor exactly. Hands reach to it on
       // pickup and ease back after the object changes owner.
-      const prior=last[i],radius=armed?(i?.019:.031):tool ? .017 : .069;
+      const prior=last[i],radius=can?(i?.067:.014):armed?(i?.019:.031):tool ? .017 : .069;
       const changing=!armed&&(active ? s.motion&&!s.motion.reverse : prior.grip>.002);
       if(changing&&prior.ready){
         const lag=Math.exp(-(active?32:19)*dt);

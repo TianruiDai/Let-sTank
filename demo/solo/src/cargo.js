@@ -1,9 +1,10 @@
+import {canSockets,isCan,onRack} from './fuel.js';
 // One owner per item: a rack slot, a deck position, a pocket, the chamber, or the hands.
 // Grabbing transfers ownership immediately. Insertion commits at the end of the stroke.
 // A sum of frame deltas can land just below the exact end of an action.
 export const finished=(value,limit=1)=>value>=limit-1e-9;
 export const isRound=t=>t==='HE'||t==='AP';
-export const itemName=t=>t==='wrench'?'扳手':t==='AP'?'穿甲弹':t==='HE'?'榴弹':'空手';
+export const itemName=t=>isCan(t)?(t==='canA'?'油桶 A':'油桶 B'):t==='wrench'?'扳手':t==='AP'?'穿甲弹':t==='HE'?'榴弹':'空手';
 export const socket=i=>({x:-1,y:.23,z:.34-i*.20});
 export const mouth={x:0,y:1.24,z:.09};
 export const hook={x:-.78,y:.45,z:.56};
@@ -19,6 +20,7 @@ export function cargo(s,sound,notify){
   function take(type,anchor){
     s.holding=type;s.extension=0;
     motion(type,anchor);sound('clunk');
+    if(isCan(type))return notify(s.cans[type]?'L 对准加油口 · 按住左键加油':'空桶 · 放回架上后按 F 补给',2);
     notify(itemName(type)+(type==='wrench'?' · 按 1–4 收进空格，V 找舱盖':' · 对准中央炮尾，按住左键推入'),2.0);
   }
   function put(anchor){
@@ -80,6 +82,15 @@ export function cargo(s,sound,notify){
   }
   function pick(id){
     if(s.work||s.motion||s.seat||s.climb||s.external)return;
+    if(isCan(id)||id==='canRack'){
+      if(!s.hp||s.bandage)return;
+      if(isCan(s.holding)){
+        const type=s.holding;
+        put(canSockets[type]);notify(s.cans[type]?'已放回油桶':'空桶已归位 · F 补给架上油桶');
+      }else if(!s.holding&&onRack(s,id))take(id,canSockets[id]);
+      else if(!s.holding)notify('点油桶拿取 · F 补给架上油桶');
+      return;
+    }
     if(id==='wrench'&&!s.holding&&!s.kit.slots.includes('wrench')&&!s.loose.some(a=>a.type==='wrench'))return take('wrench',hook);
     if(id==='tools'&&s.holding==='wrench'){put(hook);notify('已挂回扳手');return;}
     if(s.holding)return;

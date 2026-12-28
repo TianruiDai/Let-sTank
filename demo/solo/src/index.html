@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#162823">
-<title>雨燕号 · 3D 车内漫游 v0.6.0 | Let’s Tank</title>
+<title>雨燕号 · 3D 车内漫游 v0.7.0 | Let’s Tank</title>
 <style>/* STYLE */</style>
 </head>
 <body><main id="game">
@@ -47,7 +47,17 @@
 <div id="work" hidden><span id="worktitle"></span><i></i></div>
 <footer>
  <div id="stance" hidden></div>
- <div id="instruments"><strong id="mode"></strong><div class="readout"><span id="gauge"></span><div id="beltmeter" hidden></div></div><span id="traverse" hidden></span><button id="leave">退出操作 <kbd>Esc</kbd></button></div>
+ <div id="instruments"><strong id="mode"></strong><div class="readout"><span id="gauge"></span><div id="beltmeter" hidden></div></div><div id="fuelMeter" hidden>
+   <svg viewBox="0 0 96 55" aria-hidden="true">
+    <path d="M6 49A42 42 0 0 1 90 49Z" fill="#101e1b" stroke="#bca46b" stroke-width="2"/>
+    <path d="M20 29A32 32 0 0 1 76 29" stroke="#d7ddba" stroke-width="5" fill="none"/>
+    <path d="M20 29A32 32 0 0 1 27 20" stroke="#fd6534" stroke-width="6" fill="none"/>
+    <path d="M48 8v10M31 12l4 8m30-8-4 8" stroke="#445644" stroke-width="2"/>
+    <g id="pointer"><path d="M45 44l3-32 3 32" fill="#ffac34"/><circle cx="48" cy="44" r="4" fill="#ffc453"/></g>
+    <g fill="#fce5ad" font-family="monospace" font-size="12" font-weight="bold"><text x="16" y="44">E</text><text x="72" y="44">F</text></g>
+   </svg>
+   <div><span id="fuelLabel"></span><b id="litres"></b></div>
+  </div><span id="traverse" hidden></span><button id="leave">退出操作 <kbd>Esc</kbd></button></div>
  <button id="capture" hidden>单击进入第一人称</button>
  <div id="belt" aria-label="随身物品栏"></div>
  <aside id="keys"></aside>
@@ -67,6 +77,8 @@
   <div><b>自由走动</b>/* CROUCH */按住 Shift 跑步，空格跳跃。</div>
   <div><b>低矮通道</b>去前舱要先蹲下，自动走近时也会停下等你。头顶空间不足时无法起跳或站直，想起身可先解除蹲姿，走出通道后会自动站起。</div>
   <div><b>车首左侧</b>点驾驶杆接手。W / S 前进和倒车，A / D 转向，空格制动。也可点开关、长按操纵杆或踏板。</div>
+  <div><b>驾驶与油量</b>按 I 走向驾驶台，遇到低矮通道点按 C，再点驾驶台接手。只有驾驶员能看油表。怠速、行驶和转向会耗油，熄火后停止消耗。停车时长按 F 一秒可将油量降至 1 升，试开到耗尽。</div>
+  <div><b>车内加油</b>离开工位按 L 前往电台下方，点油桶。手持油桶再按 L 对准红盖加油口，按住左键倾倒，松开即停。车辆会自动熄火，油桶留在手上。点油桶架放回，或按 1–4 收纳。空手在架前按 F 补满架上两只油桶。回驾驶位按 E 点火，或按 W 起步。</div>
   <div><b>车首右侧</b>J 走到车首机枪，低矮处先蹲下。左键接手，鼠标转动机枪，按住左键或空格连射。C 回正，Z 变倍，R 换带。</div>
   <div><b>右侧炮瞄</b>按住左键转动手轮，点瞄具后移动鼠标瞄准，单击试射。滚轮或 Z 变倍，C 归中。</div>
   <div><b>左侧弹架</b>看向左下方，点一枚炮弹，转身对准中央炮尾，按住左键推进。鼠标前推可加快，松手可收回。空手点炮尾可退弹，点弹架底座可补给。</div>

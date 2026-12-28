@@ -1,3 +1,4 @@
+import {createFuel,fuelActions,isCan} from './fuel.js';
 import {healthActions,createHealth} from './health.js';
 import {repairActions,trackName,createDamage,damagePart,immobile,parts} from './repair.js';
 import {createIntel,radioNet} from './intel.js';
@@ -12,13 +13,13 @@ export const ammoName=x=>x==='AP'?'穿甲弹':x==='HE'?'榴弹':'空膛';
 const approach=(x,y,d)=>x+clamp(y-x,-d,d);
 const countdown=(remaining,dt)=>finished(dt,remaining)?0:remaining-dt;
 
-export const workNames={load:'推入炮膛',repair:'修复履带',refill:'补充弹架'};
+export const workNames={refuel:'正在加油',load:'推入炮膛',repair:'修复履带',refill:'补充弹架'};
 export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
   const s={}, keys=new Set(), views=Array.from({length:6},()=>[0,0,false]);
   function reset(){
     keys.clear();views.forEach(v=>v.fill(0));
     Object.assign(s,{
-      x:0,z:0,yaw:0,speed:0,rpm:0,steer:0,throttle:0,brake:false,engine:false,...createDamage(),...createHealth(),emote:'idle',emoteTime:0,
+      x:0,z:0,yaw:0,speed:0,rpm:0,steer:0,throttle:0,brake:false,engine:false,...createDamage(),...createFuel(),...createHealth(),emote:'idle',emoteTime:0,
       turret:0,pitch:-2*rad,seat:0,lights:true,hatch:false,lookX:0,lookY:0,zoom:false,external:false,
       climb:null,hatchTime:0,blink:0,outdoor:{x:0,y:1.59,z:0,yaw:0,pitch:0,stride:0},
       time:0,recoil:0,flash:0,gunDelay:0,
@@ -32,7 +33,8 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
   const kit=kitActions(s,notify,sound,type=>shootField(s,type,notify,sound));
   const repair=repairActions(s,notify,sound);
   const health=healthActions(s,notify,sound);
-  function clear(){health.stop();s.kit.aiming=false;repair.cancel();hands.cancel();keys.clear();s.throttle=s.steer=0;s.brake=true;}
+  const fuel=fuelActions(s,keys,sound,notify);
+  function clear(){s.drill=0;fuel.cancel();health.stop();s.kit.aiming=false;repair.cancel();hands.cancel();keys.clear();s.throttle=s.steer=0;s.brake=true;}
   function seat(n){
     if(s.external||s.climb||(n&&(s.holding||s.motion))||n===s.seat||!Number.isInteger(n)||n<0||n>4)return;
     clear();
@@ -45,6 +47,11 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
   }
   function start(){
     if(s.damage.engine)return notify('发动机损坏 · 带扳手到车尾检修');
+    if(!s.engine&&!s.fuel){
+      sound('switch');
+      if(!s.seat)notify('点火失败 · 在驾驶位检查仪表');
+      return;
+    }
     s.engine=!s.engine;
     if(!s.engine){s.brake=true;keys.clear();}
     sound(s.engine?'start':'clunk');
@@ -120,6 +127,7 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
       if(['KeyW','KeyA','KeyS','KeyD'].includes(code)){
         if(immobile(s))return notify(trackName(s)+'损坏 · 携带扳手出舱检修');
         if(!s.engine)start();
+        if(!s.engine)return;
         s.brake=false;
       }
     }
@@ -142,7 +150,10 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
   // Only callers that have resolved a nearby mesh may start these actions.
   function use(id,direction=1){
     if(s.external||s.climb)return;
-    if(id.startsWith('loose')||id==='wrench')return hands.pick(id);
+    if(s.work==='refuel')return;
+    if(id==='filler')return fuel.begin();
+    if(id==='resupply')return fuel.resupply();
+    if(id.startsWith('loose')||id==='wrench'||isCan(id)||id==='canRack')return hands.pick(id);
     if(s.holding&&!(id==='breech'||id.startsWith('slot')||(s.holding==='wrench'&&id==='tools')))
       return notify('双手正忙 · 右键将物品放在脚边');
     if(s.motion)return;
@@ -174,7 +185,7 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     if(id==='breech')breech();
     if(id==='rack'&&!s.work){
       if(s.kit.slots.some(isRound))notify('请先取出随身炮弹，装填或放回弹架');
-      else if(s.loose.some(o=>o.type!=='wrench'))notify('请先收好地上的炮弹');
+      else if(s.loose.some(o=>isRound(o.type)))notify('请先收好地上的炮弹');
       else if(s.slots.every(Boolean))notify('弹架已满');
       else operate('refill',1.2);
     }
@@ -190,6 +201,7 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     const k=code=>+keys.has(code), axis=(l,r)=>k(r)-k(l);
     const turn=axis('KeyA','KeyD'),power=axis('KeyS','KeyW');
     s.steer=s.seat===1?turn:0;s.throttle=s.seat===1?power:0;
+    fuel.drill(dt);fuel.consume(dt);
     s.brake=s.seat!==1||!s.engine||immobile(s)||!!k('Space');
     if(s.brake)s.speed=approach(s.speed,0,dt*14);
     else{
@@ -218,11 +230,11 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     kit.step(dt);
     stepField(s,dt,notify,sound);
     hands.tick(dt);
-    repair.step(dt);
+    repair.step(dt);fuel.step(dt);
     if(s.work==='refill'){
       s.progress+=dt/s.period;
       if(finished(s.progress))workDone();
     }
   }
-  return {s,keys,hands,kit,repair,health,press,release:code=>keys.delete(code),clear,seat,use,select,breech,maintenance,aim,tick,reset};
+  return {s,keys,hands,kit,repair,health,fuel,press,release(code){if(code==='KeyF')s.drill=0;keys.delete(code);},clear,seat,use,select,breech,maintenance,aim,tick,reset};
 }

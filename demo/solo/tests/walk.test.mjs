@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createSim, wrap } from '../src/sim.js';
 import { traveler, maxReach, rigOf, mountViews, approachPoint, clearPath, rotate } from '../src/walk.js';
 import { mouth, hook, socket } from '../src/cargo.js';
+import { canSockets, fillPoint } from '../src/fuel.js';
 
 function cabin() {
   const sim = createSim(), walk = traveler(sim);
@@ -105,7 +106,7 @@ test('approaching each marker reaches arm’s length without engaging its contro
     drive:{x:-.625,y:.86,z:-2.25}, mg:{x:.625,y:1.1,z:-2.18},
     breech:mouth, rack:{x:-1,y:.52,z:.04}, wrench:hook,
     scope:{x:.55,y:1.36,z:-.70}, radio:{x:0,y:1.44,z:1.06},
-    hatch:{x:.46,y:2.02,z:.43}
+    hatch:{x:.46,y:2.02,z:.43}, ...canSockets, filler:fillPoint
   };
   // The socket is the foot of the round. Aim at the body exposed above it.
   for (let i=0; i<4; i++) markers['slot'+i] = {...socket(i),y:.59};
@@ -130,7 +131,7 @@ test('the rotating platform carries the player and turret equipment, leaving the
     close(distance(p, rotate(start, s.turret)), 0);
     close(wrap(p.yaw - start.yaw - s.turret), 0);
   }
-  for (const id of ['slot0', 'breech', 'scope', 'radio', 'hatch']) {
+  for (const id of ['slot0', 'breech', 'scope', 'radio', 'hatch', 'canA', 'canB', 'filler']) {
     const original = approachPoint(id), target = approachPoint(id, null, s.turret);
     close(distance(target, rotate(original, s.turret)), 0);
     close(wrap(target.yaw - original.yaw - s.turret), 0);
@@ -165,7 +166,7 @@ test('the bow and turret stay connected through a full turn, including oblique a
     const { walk, p, view, s, advance } = cabin();
     s.turret = wrap(degrees * Math.PI / 180);
     advance(1/60);
-    for (const id of ['drive','mg','breech','rack','scope','radio','hatch','drive']) {
+    for (const id of ['drive','canA','filler','canRack','canB','drive','mg','breech','rack','scope','radio','hatch','drive']) {
       const target = approachPoint(id, null, s.turret);
       walk.press('ControlLeft',0);
       walk.go(id);
