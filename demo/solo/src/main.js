@@ -11,6 +11,21 @@ import {mouseLook} from './mouselook.js';
 import {drawCrew} from './crew.js';
 
 const el=id=>document.getElementById(id);
+// WebView2 only receives a few fixed status strings, never game inputs.
+function report(status){
+  if(__WINDOWS_APP__)window.chrome?.webview?.postMessage('cabin:'+status);
+}
+function rendered(canvas){
+  const probe=document.createElement('canvas');
+  probe.width=24;probe.height=14;
+  const ctx=probe.getContext('2d');
+  ctx.drawImage(canvas,0,0,24,14);
+  const data=ctx.getImageData(0,0,24,14).data;
+  const colors=new Set();
+  for(let i=0;i<data.length;i+=4)
+    colors.add((data[i]<<16)|(data[i+1]<<8)|data[i+2]);
+  return colors.size>16;
+}
 function startGame(){
   const canvas=el('world'),audio=createAudio(),world=createWorld(canvas),room=interior();
   const sim=createSim((...m)=>ui.toast(...m),audio.play,world.shoot),s=sim.s;
@@ -332,6 +347,7 @@ function startGame(){
     ui.hint(device?actionText(hit.id,s,hit.near):'',locked?innerWidth/2:mouse.x,locked?innerHeight/2:mouse.y);
   }
   // Limit the pixel workload on slower integrated GPUs without changing world units.
+  let probes=0;
   function frame(now){
     const dt=prev?clamp((now-prev)/1000,0,.25):.016;prev=now;
     if(paused||document.hidden){audio.update(s,true);requestAnimationFrame(frame);return;}
@@ -346,6 +362,15 @@ function startGame(){
     room.render(world.renderer,s,dt,walk.view,walk.stride);
     el('blink').style.opacity=s.blink;
     labelPositions();hover();ui.paint(look.state);drawCrew(el('crew'),s);
+    if(__WINDOWS_APP__&&!el('boot').hidden){
+      // Read the backing buffer before the browser composites and clears it.
+      if(!rendered(canvas)){
+        if(++probes<6){requestAnimationFrame(frame);return;}
+        el('boot').lastElementChild.textContent='车舱首帧没有显示，请尝试浏览器离线版。';
+        report('blank');return;
+      }
+      report('frame');
+    }
     el('boot').hidden=true;
     requestAnimationFrame(frame);
   }
@@ -354,7 +379,15 @@ function startGame(){
   });
   ui.toast('');requestAnimationFrame(frame);
 }
-try{startGame();}catch(err){
-  console.error(err);
-  el('boot').lastElementChild.textContent=__WINDOWS_APP__?'无法启动 3D 车舱。请检查显卡驱动和 WebView2 运行时是否支持 WebGL 2。':'无法启动 3D 车舱。请在已启用 WebGL 2 和硬件加速的桌面浏览器中打开。';
+function boot(){
+  try{startGame();}catch(err){
+    report('webgl');
+    console.error(err);
+    el('boot').lastElementChild.textContent=__WINDOWS_APP__?'无法启动 3D 车舱。请检查显卡驱动和 WebView2 运行时是否支持 WebGL 2。':'无法启动 3D 车舱。请在已启用 WebGL 2 和硬件加速的桌面浏览器中打开。';
+  }
 }
+if(__WINDOWS_APP__){
+  report('page');
+  window.addEventListener('error',()=>{if(!el('boot').hidden)report('script')});
+  requestAnimationFrame(()=>requestAnimationFrame(boot));
+}else boot();

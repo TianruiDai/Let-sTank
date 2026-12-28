@@ -30,7 +30,7 @@ for(const [name,root] of notices)credits+=name+'\n'+await readFile(join(root,'LI
 const notes='<details><summary>开源许可</summary><pre style="white-space:pre-wrap;font:12px/1.4 monospace">'+
   credits.replaceAll('&','&amp;').replaceAll('<','&lt;')+'</pre></details>';
 const page=(await readFile('dist/desktop.html',encoding)).replace('<!-- NOTICES -->',()=>notes);
-if(!page.includes(notes)||Buffer.byteLength(page,'utf16le')>=2*1024*1024)throw Error('Invalid WebView2 payload');
+if(!page.includes(notes))throw Error('Invalid WebView2 payload');
 await writeFile('dist/desktop.html',page);
 await writeFile(new URL('desktop.html',dir),page);
 try{

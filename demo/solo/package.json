@@ -1,6 +1,6 @@
 {
   "name": "lets-tank-solo",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "private": true,
   "description": "Let’s Tank · 雨燕号单人车内操作试玩",
   "type": "module",

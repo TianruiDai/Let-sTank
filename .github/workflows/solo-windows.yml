@@ -65,7 +65,7 @@ jobs:
               Start-Sleep -Milliseconds 500
               $game.Refresh()
               if ($game.HasExited) { throw "Game exited with code $($game.ExitCode)" }
-              $hwnd = [GameWindow]::FindWindow('LetsTank.Swift', "雨燕号  ·  Let’s Tank")
+              $hwnd = [GameWindow]::FindWindow('LetsTank.Swift', $null)
               $visible = [GameWindow]::IsWindowVisible($hwnd)
             } while (!$visible -and [DateTime]::UtcNow -lt $until)
             [uint32]$owner = 0
@@ -77,7 +77,7 @@ jobs:
             [void][GameWindow]::GetClientRect($hwnd, [ref]$rect)
             $frame = [Drawing.Bitmap]::new($rect.r, $rect.b)
             try {
-              foreach ($attempt in 1..4) {
+              foreach ($attempt in 1..6) {
                 Start-Sleep -Seconds 5
                 $gfx = [Drawing.Graphics]::FromImage($frame)
                 $dc = $gfx.GetHdc()
@@ -93,9 +93,10 @@ jobs:
                   }
                 }
                 Write-Host "Client $($rect.r)x$($rect.b), sample $rgb, unique colours $($tones.Count)"
-                if ($tones.Count -gt 70) { break }
+                $readyWindow = [GameWindow]::FindWindow('LetsTank.Swift', "雨燕号  ·  Let’s Tank")
+                if ($tones.Count -gt 70 -and $readyWindow -eq $hwnd) { break }
               }
-              if ($tones.Count -le 70) { throw 'The 3D cabin did not appear' }
+              if ($tones.Count -le 70 -or $readyWindow -ne $hwnd) { throw 'The 3D cabin did not appear' }
             } finally { $frame.Dispose() }
             if ($game.HasExited -or ![GameWindow]::IsWindowVisible($hwnd)) { throw 'Window closed unexpectedly' }
             if (![GameWindow]::PostMessage($hwnd, 0x10, 0, 0) -or !$game.WaitForExit(10000) -or $game.ExitCode -ne 0) {
