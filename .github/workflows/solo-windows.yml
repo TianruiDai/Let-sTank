@@ -37,6 +37,7 @@ jobs:
           $file = Get-Item dist/LetsTank-*-win-x64.exe
           # A WebView may own additional unnamed top-level windows.
           # Locate the actual game window, then verify its process and title.
+          Add-Type -AssemblyName System.Drawing
           Add-Type -TypeDefinition @"
           using System;
           using System.Runtime.InteropServices;
@@ -47,6 +48,11 @@ jobs:
             public static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint id);
             [DllImport("user32.dll")]
             public static extern bool IsWindowVisible(IntPtr hwnd);
+            [DllImport("user32.dll")]
+            public static extern bool PrintWindow(IntPtr hwnd, IntPtr dc, uint flags);
+            [DllImport("user32.dll")]
+            public static extern bool GetClientRect(IntPtr hwnd, out RECT rect);
+            public struct RECT { public int l,t,r,b; }
             [DllImport("user32.dll")]
             public static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr wp, IntPtr lp);
           }
@@ -66,7 +72,31 @@ jobs:
             [void][GameWindow]::GetWindowThreadProcessId($hwnd, [ref]$owner)
             Write-Host "Game handle $hwnd, visible $visible, owner $owner, expected $($game.Id), title $($game.MainWindowTitle)"
             if (!$visible -or $owner -ne $game.Id) { throw "The game window did not initialize" }
-            Start-Sleep -Seconds 5
+            # Only capture the owned game client. Reject blank or single-colour frames.
+            $rect = [GameWindow+RECT]::new()
+            [void][GameWindow]::GetClientRect($hwnd, [ref]$rect)
+            $frame = [Drawing.Bitmap]::new($rect.r, $rect.b)
+            try {
+              foreach ($attempt in 1..4) {
+                Start-Sleep -Seconds 5
+                $gfx = [Drawing.Graphics]::FromImage($frame)
+                $dc = $gfx.GetHdc()
+                try { $ok = [GameWindow]::PrintWindow($hwnd, $dc, 3) }
+                finally { $gfx.ReleaseHdc($dc); $gfx.Dispose() }
+                if (!$ok) { throw "Cannot capture game client" }
+                $frame.Save((Join-Path $pwd "dist/cabin.png"), [Drawing.Imaging.ImageFormat]::Png)
+                $tones = [Collections.Generic.HashSet[int]]::new()
+                for ($x=2; $x -lt 19; $x++) {
+                  for ($y=4; $y -lt 17; $y++) {
+                    $rgb = $frame.GetPixel([int]($rect.r*$x/20), [int]($rect.b*$y/20))
+                    [void]$tones.Add($rgb.ToArgb())
+                  }
+                }
+                Write-Host "Client $($rect.r)x$($rect.b), sample $rgb, unique colours $($tones.Count)"
+                if ($tones.Count -gt 70) { break }
+              }
+              if ($tones.Count -le 70) { throw 'The 3D cabin did not appear' }
+            } finally { $frame.Dispose() }
             if ($game.HasExited -or ![GameWindow]::IsWindowVisible($hwnd)) { throw 'Window closed unexpectedly' }
             if (![GameWindow]::PostMessage($hwnd, 0x10, 0, 0) -or !$game.WaitForExit(10000) -or $game.ExitCode -ne 0) {
               throw "Game did not shut down normally"
@@ -75,6 +105,12 @@ jobs:
             if (!$game.HasExited) { $game.Kill() }
             Get-Content $log -Tail 60
           }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Windows-game-frame
+          path: demo/solo/dist/cabin.png
+          retention-days: 3
       - uses: actions/upload-artifact@v4
         with:
           name: LetsTank-win-x64
