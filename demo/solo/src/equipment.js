@@ -370,7 +370,7 @@ export function buildEquipment(root,add){
   return (s,dt)=>{
     for(const slot of slots)slot.model.visible=!s.kit.slots.includes(slot.id);
     const unit=s.intel.support;
-    const version=[s.intel.known.join(':'),s.channel,s.radio,s.x.toFixed(0),s.z.toFixed(0),
+    const version=[!!s.range,s.intel.known.join(':'),s.channel,s.radio,s.x.toFixed(0),s.z.toFixed(0),
       s.yaw.toFixed(1),unit?.id,unit?.x.toFixed(0),unit?.z.toFixed(0),unit?.arrived].join('/');
     if(version!==lastMap&&!s.seat){
       drawMap(paper,s,true);paperTex.needsUpdate=true;lastMap=version;

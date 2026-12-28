@@ -13,7 +13,9 @@ import {createLocker} from './locker.js';
 import {isCan,onRack,fuelCans} from './fuel.js';
 import {armed} from './kit.js';
 import {createChart} from './chart.js';
+import {mounts} from './modules.js';
 import {trackHit,trackName,wrenchHint,targets,visibleTarget} from './repair.js';
+import {nearGate,toggleGate,restoreScene} from './range.js';
 import {drawCrew} from './crew.js';
 
 const el=id=>document.getElementById(id);
@@ -64,7 +66,7 @@ function startGame(){
     guiding=active;el('game').classList.toggle('guiding',active);
     if(!active)tagTarget=null;
   }
-  const markers=[el('coupling'),...Array.from({length:3},()=>{
+  const markers=[el('coupling'),...Array.from({length:mounts.length-1},()=>{
     const m=el('coupling').cloneNode(false);m.removeAttribute('id');el('game').append(m);return m;
   })];
   function showRepairPoint(){
@@ -185,7 +187,21 @@ function startGame(){
   el('mapKey').onclick=()=>showChart(true);
   el('sound').onclick=()=>audio.toggle();
   el('reset').onclick=()=>modal('reset');
-  el('confirm').onclick=()=>{sim.reset();world.reset();walk.reset();modal(null);ui.toast('雨燕号已复位');};
+  function begin(africa,capture=true){
+    modal(null);sim.reset(africa);world.reset();walk.reset();
+    if(africa){
+      walk.enter(3);
+      // The parked tank starts sighted on the first target. Take one round
+      // from the existing rack so manual unloading keeps its normal semantics.
+      s.round=s.slots[0];s.slots[0]=null;s.loaded=true;
+    }
+    refreshWorld=true;
+    ui.toast(africa?'北非 · 绿洲机场　　左键开火　P 复原场景':'雨燕号已复位',3);
+    if(capture){audio.wake();look.request();}
+  }
+  el('confirm').onclick=()=>begin(!!s.range);
+  el('desert').onclick=el('africa').onclick=()=>begin(true);
+  el('empty').onclick=()=>begin(false);
   el('help').onclick=()=>modal('help');
   el('close').onclick=()=>modal(null);
   el('overlay').onclick=e=>{if(e.target===el('overlay'))modal(null);};
@@ -219,6 +235,10 @@ function startGame(){
     if(!s.hp||s.bandage)return;
     if(code==='KeyU'&&!s.seat&&!s.holding&&!s.work&&!s.motion&&!walk.body.airborne){
       if(!e.repeat){releaseAll();sim.kit.cancel();s.kit.active=-1;sim.health.hurt(25);}
+      return;
+    }
+    if(code==='KeyP'&&s.range&&!e.repeat){
+      ui.toast(restoreScene(s)?'场景已复原 · 车况与物品保留':'复原位置被占用 · 先移开人物或坦克');
       return;
     }
     if(code==='KeyQ'&&!s.seat&&atDesk(walk,s)!=='radio'){
@@ -279,7 +299,10 @@ function startGame(){
       return;
     }
     if(code==='Space'&&drag)return;
-    if(s.external&&code==='KeyE')hatch.interact();
+    if(s.external&&code==='KeyE'){
+      if(nearGate(s)&&!s.work&&!s.holding&&!walk.body.airborne){toggleGate(s);audio.play('clunk');}
+      else hatch.interact();
+    }
     else if(!s.external&&code==='KeyF'&&hatch.under()&&s.hatch)hatch.interact(true);
     else if(code==='KeyE'&&!drag){
       const hit=centerHit();
@@ -511,7 +534,8 @@ function startGame(){
       let hint='';
       if(s.external&&!s.climb&&!s.work&&!walk.body.airborne){
         const hit=trackHit(s);
-        if(hit?.aimed&&!armed(s)){
+        if(nearGate(s)&&!s.holding)hint='E · '+(s.range.gate.open?'降下':'升起')+'道闸';
+        else if(hit?.aimed&&!armed(s)){
           hint=!hit.near?'':s.holding==='wrench'?'按住左键 · 修复'+trackName(s):wrenchHint(s);
         }else if(!s.holding&&bySide(s.outdoor)&&(!armed(s)||Math.sign(s.outdoor.x)*Math.sin(s.outdoor.yaw)<-.75)){
           hint='E · 爬上车身，返回舱口';
@@ -577,6 +601,7 @@ function startGame(){
   canvas.addEventListener('webglcontextlost',e=>{
     e.preventDefault();el('boot').hidden=false;el('boot').lastElementChild.textContent=__WINDOWS_APP__?'图形设备已暂停，请重新打开游戏。':'图形设备已暂停，请刷新页面重试。';
   });
+  if(new URLSearchParams(location.search).get('map')==='africa')begin(true,false);
   ui.toast('');requestAnimationFrame(frame);
 }
 function boot(){

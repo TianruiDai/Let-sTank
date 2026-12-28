@@ -79,3 +79,39 @@
  #fuelMeter svg{width:3.7em}
 }
 @media(max-width:530px){#fuelMeter svg,#game[data-station="1"] #mode{display:none}}
+#locker[data-mode=tools] .lockerBox{font-size:clamp(8px,min(1.61vw,2.29vh),19px);width:min(56em,96vw);padding:1.22em 1.55em}
+#locker[data-mode=tools] #cards{grid-template-columns:39% 1fr;gap:1.3em}
+.plans{border:1px solid #98b59452;border-radius:.66em;display:grid;place-items:center;background:#102723;overflow:hidden}
+.plans svg{width:100%;display:block}
+.plans [data-task]:is(:hover,.over){filter:brightness(1.32);cursor:pointer}
+.modules{display:grid;gap:.72em;grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,1fr) auto}
+.part{--condition:#91cfb0;display:grid;grid-template-columns:auto auto;align-content:center;gap:.55em .1em;padding:.75em .98em;height:auto;text-align:left;justify-content:stretch;box-shadow:none;background:#213b35;border:1px solid #8da6995c}
+.part strong{font-weight:800;font-size:1.09em}
+.part strong i{font-style:normal;color:var(--sun);font-weight:900}
+.part span{font:600 .91em var(--mono);text-align:right;color:var(--condition)}
+.part b{display:block;grid-column:span 2;background:#091e1d;border-radius:.18em;overflow:hidden;height:.32em}
+.part i{background:none}.part b i{display:block;height:100%;background:var(--condition)}
+.part.worn{--condition:#ffba5c}.part.broken{--condition:#ff8668;background:#482c25}
+.part[aria-pressed=true],button[data-task=testFire][aria-pressed=true]{box-shadow:inset 0 0 0 .1em #eeb054;border-color:#ecc76f;background:#404534}
+.partDetail{grid-column:span 2;background:#10211feb;border-radius:.6em;padding:1em 1.15em}
+.partDetail div{display:flex;align-items:center;justify-content:space-between;color:#b2cdbd}
+.partDetail strong{color:var(--cream);font-size:1.15em}
+.partDetail p{margin:.54em 0 .85em;font-size:.97em;color:#c9d6be}
+.partDetail button{width:100%;background:var(--sun);color:#221e11;font-weight:bold;box-shadow:none}
+.partDetail button:disabled{opacity:.45}
+#locker[data-mode=tools] .lockerFoot{margin-top:.8em}
+@media(max-width:620px){#locker[data-mode=tools] #cards{grid-template-columns:32% 1fr;gap:.55em}.modules{gap:.46em}.part{padding:.8em .47em}.part span{font-size:.83em}}
+#entry{position:absolute;bottom:7%;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:.8em}
+#entry #capture,#entry #africa{position:static;transform:none;pointer-events:auto}
+#africa{height:3.2em;border:1px solid #ffdf94aa;background:#192c29ed;color:#ffe2a3;font-weight:800;padding:0 1.35em}
+#africa:hover{background:#28463c}
+#game[data-look=ready][data-station="3"] #capture{display:inline-flex}
+#game[data-station="3"] #entry{bottom:17%}
+#contact{position:absolute;left:50%;top:62%;transform:translateX(-50%);font-weight:800;font-size:1.06em;text-shadow:var(--text);color:#ffedae;pointer-events:none;background:#192621ad;border-radius:.42em;padding:.33em .78em}
+#contact.next{top:auto;bottom:13%;font-size:.98em;color:#ffefcc}
+#game.browsing #contact{display:none}
+#maps{display:flex;align-items:center;gap:.8em;margin:.95em 0;flex-wrap:wrap}
+#maps span{font-size:.88em;color:#c9d7cb}
+#maps button{box-shadow:none}
+#maps #desert{color:#302514;background:var(--sun);font-weight:bold}
+@media(max-height:430px){#entry{bottom:17%}#contact.next{bottom:21%}}

@@ -3,37 +3,9 @@ import {hullScale} from './scale.js';
 // Ground coordinates are local to the vehicle, in metres. +Z is the rear.
 // The same points drive the repair meshes, the HUD and reticle intersection.
 export const shoeX=1.53*hullScale, shoeY=.72*hullScale, reach=1.16;
-function point(id,name,location,nx,nz,length,height){
-  return Object.freeze({id,name,location,nx,nz,
-    x:nx*length*hullScale,y:height*hullScale,z:nz*length*hullScale});
-}
-export const parts=Object.freeze({
-  left:point('left','左履带','左侧中段',-1,0,1.53,.72),
-  right:point('right','右履带','右侧中段',1,0,1.53,.72),
-  engine:point('engine','发动机','车尾中央',0,1,2.85,1.19),
-  armor:point('armor','前装甲','车头中央',0,-1,2.96,.87)
-});
-const stations=Object.values(parts);
-export function createDamage(){
-  return {damage:{left:false,right:false,engine:false,armor:false},hullHP:100,
-    fault:false,faultSide:-1,repairId:null};
-}
-export const targets=s=>stations.filter(t=>s.damage[t.id]);
-export const immobile=s=>s.damage.left||s.damage.right||s.damage.engine;
-function syncDamage(s){
-  const count=targets(s).length;
-  s.fault=count>0;
-  s.hullHP=100-count*25;
-}
-export function damagePart(s,id){
-  if(!Object.hasOwn(parts,id)||s.damage[id])return false;
-  s.damage[id]=true;
-  if(parts[id].nx)s.faultSide=parts[id].nx;
-  if(id==='engine')s.engine=false;
-  if(immobile(s)){s.speed=0;s.brake=true;}
-  syncDamage(s);
-  return true;
-}
+export {parts,createDamage,immobile,damagePart} from './modules.js';
+import {parts,mounts,needsRepair,restorePart} from './modules.js';
+export const targets=s=>mounts.filter(t=>needsRepair(s,t.id));
 
 const outward=(p,t)=>(p.x-t.x)*t.nx+(p.z-t.z)*t.nz;
 export const visibleTarget=(s,t)=>s.external&&!s.climb&&outward(s.outdoor,t)>0;
@@ -51,11 +23,11 @@ export function trackHit(s){
     let aimed=false;
     if(visible&&toward>.001){
       const ray=depth/toward;
-      const across=t.nx?p.z+ray*dz:p.x+ray*dx;
+      const across=t.nx?p.z+ray*dz-t.z:p.x+ray*dx-t.x;
       const y=p.y+ray*Math.tan(p.pitch);
-      aimed=Math.abs(across)<.48*hullScale&&(t.nx
+      aimed=Math.abs(across)<(t.frame==='hull'?.48:.26)*hullScale&&(t.nx
         ?y>=.2*hullScale&&y<=1.12*hullScale
-        :Math.abs(y-t.y)<=.34*hullScale);
+        :Math.abs(y-t.y)<=(t.frame==='hull'?.34:.24)*hullScale);
     }
     if(!best||aimed&&!best.aimed||aimed===best.aimed&&distance<best.distance)
       best={...t,visible,near,aimed,distance};
@@ -99,7 +71,7 @@ export function repairActions(s,notify,sound){
     const previous=s.progress;
     s.progress=Math.min(1,previous+dt/s.period);
     if(s.progress>=1-1e-9){
-      s.damage[hit.id]=false;syncDamage(s);
+      restorePart(s,hit.id);
       cancel();sound('latch');
       const next=trackHit(s);
       notify(hit.name+'已修好 · '+(next?'前往'+next.location+'检修'+next.name:'收好扳手，到车身侧面按 E 回车'),3);

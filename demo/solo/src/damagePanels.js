@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {parts} from './repair.js';
+import {needsRepair,parts} from './modules.js';
 import {hullScale} from './scale.js';
 
 // Build each assembly in a frame whose positive Z points out of the tank.
@@ -27,7 +27,7 @@ function panel(hull,batch,target,{dark,metal,light,amber}){
   bolt.box(light,0,0,.032,.061,.014,.006);
   bolt.done();
   return {root,update(s){
-    root.visible=s.damage[target.id];
+    root.visible=needsRepair(s,target.id);
     if(!root.visible)return;
     const p=s.repairId===target.id?s.progress:0;
     pin.rotation.z=.39-p*2*Math.PI;
@@ -63,10 +63,13 @@ function radiator(hull,batch,colors){
   return s=>{
     const p=update(s);
     if(p===undefined)return;
-    fan.rotation.z=.1*Math.sin(s.time*9)+p*p*12;
+    const broken=s.damage.engine;
+    fan.rotation.z=(broken?.1*Math.sin(s.time*9):s.time*(s.engine?6:0))+p*p*12;
+    smoke.material.color.setHex(broken?0x373635:0xfff6da);
+    smoke.material.opacity=broken?.48:.32;
     for(let i=0;i<smoke.count;i++){
       const a=(i/smoke.count+s.time*.58)%1;
-      const r=(.046+.215*a)*(1-a*a)*(1-p);
+      const r=(.046+.215*a)*(1-a*a)*(1-p)*(broken?1:.63);
       pivot.position.set(.32+.19*a+.065*Math.sin(i+5*a),.13+1.72*a,.014+.08*a);
       pivot.rotation.set(a*4,i+a,0);
       pivot.scale.set(r,r*.94,r*.86);
@@ -100,12 +103,38 @@ function armorPlate(hull,batch,colors){
   return s=>{
     const p=update(s);
     if(p===undefined)return;
-    const gap=.09*(1-T.MathUtils.smoothstep(p,.07,.91));
+    const gap=(s.damage.armor?.09:.012)*(1-T.MathUtils.smoothstep(p,.07,.91));
     halves[0].position.x=-gap;halves[1].position.x=gap;
   };
 }
 
+// Both gun linkages have a front-access fitting. Mount the sockets to
+// the hull, so slewing either weapon never moves a wrench target.
+function weaponSocket(hull,batch,target,{amber,light,dark,metal}){
+  const root=new T.Group(),pin=new T.Group();
+  root.name='service.'+target.id;
+  root.position.set(target.x,target.y,target.z).divideScalar(hullScale);
+  root.rotation.y=Math.PI;hull.add(root);root.add(pin);
+  const b=batch(root),nut=batch(pin);
+  b.disc(dark,0,0,-.216,.133,.371,'z',12);
+  b.disc(metal,0,0,-.045,.146,.048,'z',12);
+  b.ring(amber,0,0,-.019,.116,.014,'z');
+  b.disc(dark,0,0,-.018,.098,.019,'z',12);
+  nut.disc(amber,0,0,.006,.079,.038,'z',6);
+  nut.disc(dark,0,0,.03,.05,.011,'z',6);
+  nut.box(light,0,0,.038,.061,.015,.008);
+  b.done();nut.done();
+  return s=>{
+    root.visible=needsRepair(s,target.id);
+    if(!root.visible)return;
+    const p=s.repairId===target.id?s.progress:0;
+    pin.rotation.z=.39-2*Math.PI*p;
+    pin.position.z=-.016*p;
+  };
+}
+
 export function endDamage(hull,batch,colors){
-  const engine=radiator(hull,batch,colors),armor=armorPlate(hull,batch,colors);
-  return s=>{engine(s);armor(s);};
+  const updates=[radiator(hull,batch,colors),armorPlate(hull,batch,colors),
+    weaponSocket(hull,batch,parts.barrel,colors),weaponSocket(hull,batch,parts.mg,colors)];
+  return s=>{for(const update of updates)update(s);};
 }

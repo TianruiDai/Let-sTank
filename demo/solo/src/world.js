@@ -1,7 +1,9 @@
 // Rain Swift • sky, sand, a single M4A3, and the marks it leaves.
 // +X is right, -Z is forward. Angles in the simulation increase clockwise.
 import * as T from 'three';
+import {battlefield} from './battlefield.js';
 import {buildInfantry} from './infantry.js';
+import {buildModules,muzzleLength,mgLength} from './moduleMesh.js';
 import {trackDamage} from './trackmesh.js';
 import {hullScale} from './scale.js';
 import {weaponFov} from './kit.js';
@@ -225,7 +227,9 @@ function vehicle(scene){
   const segments=path.map(([z,y],i)=>{const q=path[(i+1)%path.length];return new T.LineCurve3(V(0,y,z),V(0,q[1],q[0]));});
   const belt=new T.CurvePath();segments.forEach(q=>belt.add(q));
   const len=belt.getLength(),k=84,spacing=len/k;
-  const damage=trackDamage(hull,batch,spacing,{dark,metal,light,green,shade});
+  const finishes={dark,metal,light,green,shade};
+  const damage=trackDamage(hull,batch,spacing,finishes);
+  const modules=buildModules(hull,batch,{...finishes,star},gun,bow);
   for(let i=0;i<path.length;i++){
     // Keep the centre of the upper run separate so it can part at a pin.
     if(i===2){
@@ -280,8 +284,6 @@ function vehicle(scene){
     for(let z of [-1.24,-1.04,-.42,1.55,2.34])box(shade,1.267*sign,1.331,z,.078,.235,.071,0,0,.215*sign);
   }
   disc(shade,.54,1.399,-2.45,.195,.16,'z');
-  const mg=batch(bow);
-  mg.disc(metal,0,0,-.427,.035,.751,'z',10);mg.done();
   // Access-panel bolts, spare cans and tie-downs on the engine deck.
   for(const sign of [-1,1]){
     for(let i=0;i<4;i++)disc(light,sign*(.61+.145*i),1.432,2.728,.018,.026,'z',6);
@@ -338,9 +340,6 @@ function vehicle(scene){
   g.disc(green,0,0,-.28,.31,.992,'x',16);
   g.disc(shade,0,0,-.492,.224,.283,'z');
   g.disc(green,0,0,-.689,.14,.349,'z',20,.119);
-  g.disc(green,0,0,-1.523,.13,1.866,'z',12,.105);
-  g.disc(shade,0,0,-2.44,.142,.098,'z',12);
-  g.disc(dark,0,0,-2.49,.09,.016,'z',12);
   g.disc(metal,.306,0,-.74,.037,.577,'z',10);
   g.done();
   const pads=new T.InstancedMesh(new T.BoxGeometry(.445,.093,spacing*.712),metal,k*2);
@@ -349,7 +348,7 @@ function vehicle(scene){
   let travel=0,previousDamage;
   function roll(ds,s){
     const broken=Number(s.damage.left)+2*Number(s.damage.right);
-    damage.update(s);
+    damage.update(s);modules(s,ds);
     if(!ds&&broken===previousDamage)return;
     previousDamage=broken;
     travel=(travel-ds/hullScale)%spacing;
@@ -445,9 +444,11 @@ function effects(scene){
     p.sprite.material.opacity=opacity;Object.assign(p,{v,size,opacity,life,t:0});
   }
   function shoot(s,kind){
-    const main=kind==='main',yaw=main?s.yaw+s.turret:s.yaw+s.lookX,pitch=main?s.pitch:s.lookY;
+    const main=kind==='main',yaw=s.yaw+(main?s.turret:s.bowYaw??s.lookX),pitch=main?s.pitch:s.bowPitch??s.lookY;
     const dir=heading(yaw,pitch),origin=mount(V(),s,main?3:2);
-    const start=origin.addScaledVector(dir,(main?3.375:.79)*hullScale);
+    if(main)origin.addScaledVector(heading(yaw),(.88-.146*(s.recoil||0))*hullScale);
+    else origin.y=1.399*hullScale;
+    const start=origin.addScaledVector(dir,(main?muzzleLength(s):mgLength)*hullScale);
     // The bow sight looks down the tracer path. Keep the muzzle glow and
     // smoke just beneath it so a burst doesn't cover the sight picture.
     const glow=main?start:start.clone().addScaledVector(heading(yaw,pitch+PI/2),-.19*hullScale);
@@ -456,6 +457,7 @@ function effects(scene){
       const v=V(Math.random()-.5,Math.random()*.76,Math.random()-.5).multiplyScalar(2).addScaledVector(dir,1.6);
       puff(glow,v,(main?.625:.115)*hullScale,0xccc3b0,.34,main?1.05:.26);
     }
+    if(s.range)return; // Desert projectiles advance in simulation time.
     const r=shells[roundId++%shells.length];r.ray.visible=true;r.ray.position.copy(start);
     r.ray.scale.set(main?.062:.011,main?.062:.011,main?1.65:.34).multiplyScalar(hullScale);
     r.ray.quaternion.setFromUnitVectors(front,dir);
@@ -510,7 +512,8 @@ export function createWorld(canvas){
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.00023;sun.shadow.normalBias=.019;
   scene.add(new T.HemisphereLight(0xe2f1ff,0xffe7da,1.51),sun,sun.target);
-  const infantry=buildInfantry(scene);
+  const infantry=buildInfantry(scene),desert=battlefield(scene);
+  const haze=new T.FogExp2(0xffdaa0,.0085);
   const surround=plain(scene),body=vehicle(scene),tracks=trails(scene),fx=effects(scene);
   function resize(w,h,dpr=1){
     renderer.setPixelRatio(dpr);renderer.setSize(w,h,false);
@@ -522,7 +525,7 @@ export function createWorld(canvas){
     const hull=body.hull;
     hull.position.set(x,0,z);hull.rotation.y=-yaw;
     body.tower.rotation.y=-turret;body.gun.rotation.x=s.pitch;
-    if(mg)body.bow.rotation.set(lookY,-lookX,0,'YXZ');
+    body.bow.rotation.set(s.bowPitch??0,-(s.bowYaw??0),0,'YXZ');
     body.gun.position.z=-.88+.146*(s.recoil||0);
     body.hood.visible=false;
     body.hood.position.copy(hull.position);body.hood.rotation.y=-yaw;
@@ -540,7 +543,7 @@ export function createWorld(canvas){
       // The periscope and sight show a separate optical axis from the hull.
       const station=gunner||commander||mg;
       const az=yaw+(station?(mg?0:turret)+(gunner?0:lookX):view.yaw);
-      const tilt=station?(gunner?s.pitch+.014*s.recoil:lookY):view.pitch;
+      const tilt=station?(gunner?s.pitch+.014*s.recoil*(s.weapons?.recoil??1):lookY):view.pitch;
       if(station){
         mount(camera.position,s,seat);
       }else{
@@ -556,6 +559,7 @@ export function createWorld(canvas){
     }
     renderer.shadowMap.enabled=!!hull.visible;
 
+    scene.fog=s.range?haze:null;desert(s);
     surround(camera.position);tracks.draw(s);fx.update(s,dt);infantry(s,dt);
     renderer.autoClear=true;
     renderer.render(scene,camera);

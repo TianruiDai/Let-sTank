@@ -1,0 +1,220 @@
+// The desert sandbox owns scenery, contacts and short-lived effects. No
+// objective state, targeting AI, pathfinding or enemy weapon timers live here.
+import {hullScale} from './scale.js';
+import {clipBox} from './impacts.js';
+
+const spec={
+  // name, hit points, width, height, length
+  tank:['敌军坦克',160,3,2.6,5.8],plane:['战斗机',100,10,2.8,9],soldier:['敌军步兵',45,.66,1.8,.58],
+  palm:['椰枣树',48,.58,6,.58],wall:['土墙',65,3.2,1.6,.5],crate:['木箱',25,1.2,1.2,1.2],
+  drum:['油桶',22,.78,1.12,.78],sandbags:['沙袋',65,3.2,1,.7],tower:['哨塔',95,3,7.3,3],
+  house:['土屋',140,6,4.3,5],tent:['军帐',38,5,2.7,4],gate:['道闸',32,6,1.23,.28]
+};
+// All units are metres. The front of each authored prop points towards +Z.
+const box=(x,y,z,w,h,d,part='')=>[x-w/2,x+w/2,y,y+h,z-d/2,z+d/2,part];
+const shapes={
+  tank:[box(0,.4,0,2.38,1.18,5.6,'车体'),box(0,1.58,0,2.16,1,2.7,'炮塔'),
+    box(0,1.89,2.95,.27,.27,3.6,'炮管'),...[-1,1].map(i=>box(1.25*i,.08,0,.54,1,5.76,'履带'))],
+  plane:[box(0,.67,0,1.1,1.39,8.95,'机身'),box(0,1.87,.2,.86,.8,2,'座舱'),
+    box(0,1,1,9.98,.31,1.84,'机翼'),box(0,.7,-3.42,3.6,.45,1.27,'尾翼'),
+    box(0,1,-3.91,.32,1.4,1.05,'尾翼'),...[-1,1].map(i=>box(.98*i,0,1.25,.43,1.14,.6,'起落架'))],
+  soldier:[box(0,.02,0,.6,1.42,.47),box(0,1.43,0,.46,.39,.45)],
+  gate:[box(-2.92,0,0,.27,1.38,.34),box(0,1.04,0,5.91,.2,.14)],
+  tower:[box(0,4.66,0,3,2.61,3),...[-1,1].flatMap(x=>[-1,1].map(z=>box(x*1.15,0,z*1.15,.28,4.7,.28)))]
+};
+const layout=[
+  ['tank',0,-34,-.53],['tank',-31,-49,.58],['plane',23,-36,-.48],['plane',42,-62,.28],
+  ['soldier',-4.65,-15,.28],['soldier',4.2,-19,-.45],['soldier',-10,-23,.42],
+  ['soldier',9,-30,-.51],['soldier',18,-38,-.75],['soldier',-24,-37,.2],['soldier',-19,9,2.54],
+  ['crate',-6.3,-12,.16],['crate',-7.8,-12,-.25],['drum',-5.18,-12.54],['drum',-6.35,-13.16],
+  ['sandbags',-9.96,-19,.15],['wall',4,-16,.12],['wall',7.17,-16.37,.12],
+  ['crate',6.5,-15,-.2],['drum',8.52,-15.2],['tower',11,-24,.15],
+  ['house',-15,-27,.25],['house',-21,-30,.25],['palm',-10.65,-26],['palm',-16,-22],
+  ['palm',-24,-23],['wall',-24,-25],['wall',-27.18,-25],['house',-8.9,-43,.35],
+  ['house',-3.5,-48,.05],['palm',-6.5,-38],['palm',-5,-42],['house',7,-51,-.35],
+  ['gate',10,-7],['sandbags',14.53,-7],['crate',6.25,-7.13],['drum',15.5,-8.5],
+  ['tent',13,-39,-.37],['tent',13,-47,-.37],['crate',16,-34],['drum',16.8,-33],
+  ['tent',34,-27,.55],['tent',37,-35,.55],['tower',34,-49],['palm',-31,-17],
+  ['house',-33,-8,1.56],['house',-32,-1,1.47],['wall',-27,-4,1.55],['palm',-26,2],
+  ['tent',-22,10,2.38],['crate',-18,8],['drum',-17,8],['palm',-25,13],
+  ['sandbags',3,18,.2],['tower',-8,23,2.8],['tank',5,32,2.8],['soldier',2,20,3.05],
+  ['tent',35,18,3.3],['palm',39,11],['palm',-48,24],['palm',-51,27],
+  ['house',-50,-40,.7],['palm',-43,-42],['tower',-18,-64,-.76],['house',-22,-70,.2]
+];
+export function createRange(){
+  const objects=layout.map(([kind,x,z,yaw=0],index)=>{
+    const [name,max,w,h,d]=spec[kind];
+    const boxes=shapes[kind]||[box(0,0,0,w,h,d)];
+    const radius=Math.max(...boxes.map(b=>Math.hypot(Math.max(-b[0],b[1]),Math.max(-b[4],b[5]))));
+    return {index,kind,name,x,z,yaw,c:Math.cos(yaw),sn:Math.sin(yaw),w,h,d,max,hp:max,
+      boxes,radius,open:false,lift:0,hit:0,fall:0,part:''};
+  });
+  return {objects,bullets:[],events:[],feedback:'',timeout:0,gate:objects.find(o=>o.kind==='gate')};
+}
+const wreck=o=>o.kind==='tank'||o.kind==='plane';
+function local(o,p){
+  const x=p.x-o.x,z=p.z-o.z;
+  return [x*o.c-z*o.sn,p.y,x*o.sn+z*o.c];
+}
+export function traceRange(range,a,b){
+  if(!range)return null;
+  let t=Infinity,object=null,part='';
+  for(const o of range.objects){
+    if(!o.hp&&!wreck(o))continue;
+    const size=o.radius;
+    if(o.x+size<Math.min(a.x,b.x)||o.x-size>Math.max(a.x,b.x)||
+      o.z+size<Math.min(a.z,b.z)||o.z-size>Math.max(a.z,b.z))continue;
+    const p=local(o,a),q=local(o,b);
+    for(const bounds of o.boxes){
+      if(o.kind==='gate'&&bounds===o.boxes[1]&&o.lift>.16)continue;
+      const u=clipBox(p,q,bounds);
+      if(u<t){t=u;object=o;part=bounds[6];}
+    }
+  }
+  return object?{object,part,t}:null;
+}
+const at=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,z:a.z+(b.z-a.z)*t});
+function event(r,p,kind,scale=1){
+  if(r.events.length>=32)r.events.shift();
+  r.events.push({x:p.x,y:p.y,z:p.z,kind,scale,age:0});
+}
+function feedback(r,text){r.feedback=text;r.timeout=1.15;}
+function damage(r,o,n,part,sound){
+  if(!o.hp)return;
+  o.hit=.21;o.part=part;o.hp=Math.max(0,o.hp-n);
+  if(n===0){feedback(r,o.name+' · 装甲弹开');return;}
+  if(o.hp){
+    feedback(r,o.name+(part?' · '+part:'')+(o.hp<=o.max*.5?' 重创':' 命中'));
+    return;
+  }
+  const explosive=wreck(o)||o.kind==='drum';
+  const p={x:o.x,y:Math.min(1.35,o.h*.51),z:o.z};
+  if(o.kind!=='soldier'){
+    event(r,p,explosive?'blast':o.kind==='wall'||o.kind==='house'?'brick':'wood',
+      o.kind==='house'?2:o.kind==='tower'||wreck(o)?1.6:1);
+    sound(explosive?'blast':'crash');
+  }
+  if(o.kind==='drum')splash(r,p,4.9,112,sound);
+  feedback(r,o.name+(o.kind==='soldier'?' · 倒地':o.kind==='drum'?' · 引爆':wreck(o)?' · 击毁':' · 摧毁'));
+}
+function splash(r,p,radius,force,sound,except){
+  for(const o of r.objects){
+    if(o===except||!o.hp)continue;
+    const target={x:o.x,y:Math.min(1,o.h*.5),z:o.z};
+    const d=Math.hypot(o.x-p.x,target.y-p.y,o.z-p.z);
+    if(d>=radius)continue;
+    const barrier=traceRange(r,p,target)?.object;
+    if(barrier&&barrier!==o)continue;
+    damage(r,o,Math.round(force*(1-d/radius)),'爆风',sound);
+  }
+}
+export function strike(range,contact,p,type,sound=()=>{}){
+  const o=contact?.object,part=contact?.part;
+  if(!range)return;
+  const he=type==='HE',heavy=type==='AP'||he;
+  event(range,p,he?'blast':o?'spark':'dust',heavy?1.15:.4);
+  if(he)sound('blast');
+  if(o){
+    const hard=o.kind==='tank';
+    const armor=hard||o.kind==='wall'||o.kind==='house'||o.kind==='sandbags'||o.kind==='tower';
+    const n=type==='AP'?110:he?(hard?56:120):type==='mg'?(hard?0:armor?6:22):
+      armor?0:type==='rifle'?60:type==='smg'?19:25;
+    damage(range,o,n,part,sound);
+  }
+  if(he)splash(range,p,6.8,115,sound,o);
+}
+export function launch(s,kind,sound){
+  const r=s.range;if(!r)return;
+  const main=kind==='main',type=main?s.round:'mg';
+  const yaw=s.yaw+(main?s.turret:s.bowYaw),pitch=main?s.pitch:s.bowPitch;
+  const c=Math.cos(yaw),d=Math.sin(yaw),cs=Math.cos(s.yaw),sn=Math.sin(s.yaw);
+  const origin={x:s.x+(sn*(main?.29:2.457)+(main?0:.54*cs))*hullScale,
+    y:(main?2.17:1.399)*hullScale,z:s.z+((main?0:.54*sn)-cs*(main?.29:2.457))*hullScale};
+  const u={x:d*Math.cos(pitch),y:Math.sin(pitch),z:-c*Math.cos(pitch)};
+  const length=(main?3.378+s.weapons.extension:.803)*hullScale;
+  const p={x:origin.x+length*u.x,y:origin.y+length*u.y,z:origin.z+length*u.z};
+  // Never start a projectile past nearby cover when the muzzle clips it.
+  const close=traceRange(r,origin,p);
+  if(close){strike(r,close,at(origin,p,close.t),type,sound);return;}
+  const speed=main?145:104;
+  r.bullets.push({p,v:{x:speed*u.x,y:speed*u.y,z:speed*u.z},type,age:0});
+}
+export function advanceRange(r,dt,sound){
+  if(!r)return;
+  r.timeout=Math.max(0,r.timeout-dt);
+  for(const o of r.objects){
+    o.hit=Math.max(0,o.hit-dt);
+    if(!o.hp)o.fall=Math.min(1,o.fall+dt*1.7);
+  }
+  const gate=r.gate;
+  gate.lift=Math.min(1,Math.max(0,gate.lift+(gate.open?1:-1)*dt*1.25));
+  for(let j=r.events.length-1;j>=0;j--)if((r.events[j].age+=dt)>1.55)r.events.splice(j,1);
+  for(let j=r.bullets.length-1;j>=0;j--){
+    const b=r.bullets[j],{p,v}=b;
+    b.age+=dt;
+    const q={x:p.x+dt*v.x,y:p.y+dt*v.y-4.9*dt*dt,z:p.z+dt*v.z};
+    v.y-=dt*9.8;
+    const contact=traceRange(r,p,q),ground=q.y<=0?p.y/(p.y-q.y):Infinity;
+    const t=Math.min(contact?.t??Infinity,ground);
+    if(t<=1){
+      strike(r,t<ground?contact:null,at(p,q,t),b.type,sound);r.bullets.splice(j,1);
+    }else if(b.age>2.1)r.bullets.splice(j,1);
+    else b.p=q;
+  }
+}
+
+// Ground contact in the prop's own orientation. The tank uses three
+// overlapping discs so that it can reverse and turn away from a corner.
+const gap=(n,h)=>Math.max(0,Math.abs(n)-h);
+function touches(o,p,radius){
+  if(!o.hp&&!wreck(o))return false;
+  const [x,,z]=local(o,p);
+  if(o.kind==='gate'&&o.lift>.75)return Math.hypot(x+2.92,z)<radius+.21;
+  if(o.kind==='plane')return (gap(x,.56)**2+gap(z,4.45)**2<radius*radius)||
+    (gap(x,4.98)**2+gap(z-1,.89)**2<radius*radius);
+  return gap(x,o.w/2)**2+gap(z,o.d/2)**2<radius*radius;
+}
+function within(p){return Math.abs(p.x)<75&&p.z>-95&&p.z<55;}
+function vehicleTouches(s,o){
+  for(const l of [-1.8,0,1.8])
+    if(touches(o,{x:s.x+l*Math.sin(s.yaw),z:s.z-l*Math.cos(s.yaw)},1.78))return true;
+  return false;
+}
+export function moveRange(s,prev,sound){
+  const r=s.range;
+  if(!r||s.x===prev.x&&s.z===prev.z&&s.yaw===prev.yaw)return;
+  const stop=msg=>{Object.assign(s,prev);s.speed=0;feedback(r,msg);};
+  if(!within(s))return stop('试验场边缘 · 请调头');
+  for(const o of r.objects){
+    if(Math.abs(s.x-o.x)>10||Math.abs(s.z-o.z)>10||!vehicleTouches(s,o))continue;
+    if(wreck(o)||o.kind==='house'||o.kind==='tower'||Math.abs(s.speed)<2)
+      return stop('前方受阻 · 倒车或转向');
+    damage(r,o,o.hp,'碾压',sound);s.speed*=.81;
+  }
+}
+export function footPosition(s,x=s.outdoor.x,z=s.outdoor.z){
+  return {x:s.x+Math.cos(s.yaw)*x-Math.sin(s.yaw)*z,z:s.z+Math.sin(s.yaw)*x+Math.cos(s.yaw)*z};
+}
+export function footClear(s,x,z){
+  if(!s.range)return true;
+  const p=footPosition(s,x,z);
+  return within(p)&&!s.range.objects.some(o=>touches(o,p,.25));
+}
+export function nearGate(s){
+  if(!s.range||!s.external||s.climb||!s.range.gate.hp)return false;
+  const g=s.range.gate,p=footPosition(s);
+  return Math.hypot(p.x-g.x+2.92,p.z-g.z)<2;
+}
+export function toggleGate(s){
+  const r=s.range,g=r.gate,p=footPosition(s);
+  if(g.open&&(vehicleTouches(s,{...g,lift:0})||touches({...g,lift:0},p,.28))){
+    feedback(r,'先离开横杆下方');return;
+  }
+  g.open=!g.open;feedback(r,g.open?'道闸升起':'道闸落下');
+}
+export function restoreScene(s){
+  if(!s.range)return false;
+  const fresh=createRange();
+  if(fresh.objects.some(o=>vehicleTouches(s,o)||s.external&&touches(o,footPosition(s),.27)))return false;
+  s.range=fresh;return true;
+}

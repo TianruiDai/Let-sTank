@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {parts} from './repair.js';
+import {needsRepair,parts} from './modules.js';
 import {hullScale} from './scale.js';
 import {endDamage} from './damagePanels.js';
 
@@ -31,9 +31,9 @@ function track(hull,batch,spacing,bridge,start,end,target,{dark,metal,light,ambe
   const band=new T.Mesh(bridge,dark);
   band.position.set(target.nx*1.115,1.10,(start+end)/2);
   band.castShadow=band.receiveShadow=true;
-  const root=new T.Group(),nut=new T.Group();
+  const root=new T.Group(),nut=new T.Group(),split=new T.Group();
   root.scale.x=target.nx;
-  hull.add(band,root);root.add(nut);
+  hull.add(band,root);root.add(nut,split);
   const steel=new T.MeshStandardMaterial({color:0xacada0,roughness:.73,flatShading:true});
   const socket=batch(root);
   socket.box(dark,1.437,.72,0,.034,.215,.342);
@@ -64,10 +64,10 @@ function track(hull,batch,spacing,bridge,start,end,target,{dark,metal,light,ambe
   const links=pattern.children.map(part=>{
     const mesh=new T.InstancedMesh(part.geometry,part.material,tails[0].length+tails[1].length);
     mesh.frustumCulled=false;mesh.castShadow=mesh.receiveShadow=true;
-    root.add(mesh);return mesh;
+    split.add(mesh);return mesh;
   });
   const tips=new T.InstancedMesh(new T.CylinderGeometry(.039,.039,.052,8).rotateZ(Math.PI/2),amber,2);
-  root.add(tips);tips.frustumCulled=false;
+  split.add(tips);tips.frustumCulled=false;
   const pivot=new T.Object3D();
   function lift(progress){
     let n=0;
@@ -100,11 +100,12 @@ function track(hull,batch,spacing,bridge,start,end,target,{dark,metal,light,ambe
   }
   let previous=-1;
   return s=>{
-    root.visible=s.damage[target.id];
-    band.visible=!root.visible;
+    root.visible=needsRepair(s,target.id);
+    split.visible=s.damage[target.id];
+    band.visible=!split.visible;
     if(!root.visible)return;
     const p=s.repairId===target.id?s.progress:0;
-    if(p!==previous){lift(p);previous=p;}
+    if(split.visible&&p!==previous){lift(p);previous=p;}
     nut.position.set(1.526-.034*p,.72,0);
     nut.rotation.x=.38+p*2*Math.PI;
   };

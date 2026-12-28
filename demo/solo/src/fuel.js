@@ -25,7 +25,7 @@ export function fuelActions(s,keys,sound,notify){
     if(!s.engine)return;
     const idle=.04,travel=.14*Math.min(1,Math.abs(s.speed)/11);
     const rate=idle+travel+.18*Math.abs(s.throttle)+.08*Math.abs(s.steer);
-    s.fuel=Math.max(0,s.fuel-rate*dt);
+    s.fuel=Math.max(0,s.fuel-rate*s.drive.burn*dt);
     if(s.fuel<=eps){
       s.fuel=0;stopEngine();sound('clunk');
     }

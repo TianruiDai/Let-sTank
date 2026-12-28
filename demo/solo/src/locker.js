@@ -1,4 +1,4 @@
-import {parts} from './repair.js';
+import {createWorkshop} from './workshop.js';
 import {isGun,kitNames,ammoFor,magSize,reserve} from './kit.js';
 const el=id=>document.getElementById(id);
 const gear=['smg','rifle','pistol','pistol2'];
@@ -11,15 +11,9 @@ const shapes={
 };
 const gearArt=id=>`<svg viewBox="0 0 180 72" fill="none" stroke="#101c1b" stroke-width="2.6" stroke-linejoin="round" aria-hidden="true">${shapes[id]||shapes.pistol}</svg>`;
 export const longIcon=id=>`<g transform="translate(6,19) rotate(-24) scale(.23) translate(0,0)" stroke-width="5">${shapes[id]}</g>`;
-function partArt(id){
-  const mirror=id==='right'?'translate(180) scale(-1 1)':'';
-  const track=`<g transform="${mirror}"><path fill="#75897a" d="M35 18h110l9 8-15 24-10 4H49L28 28Z"/><path d="M53 25h77l-6 19H58Z" fill="#293633"/>${[51,77,103,129].map(x=>`<circle cx="${x}" cy="36" r="12" fill="#bcbe8a"/><circle cx="${x}" cy="36" r="5" fill="#516460"/>`).join('')}<path d="m30 21 10-8 9 8M32 29l8-6 8 6" stroke="${brass}" stroke-width="5"/></g>`;
-  const engine=`<path d="M44 13h73v12h15v21l-11 3-6 12H65l-9-14H44Z" fill="${steel}"/><path d="M36 23h13v21H36Zm27-9V7h32v7m23 12V12h18v9h-9v8" fill="${wood}"/>${[60,73,86].map(x=>`<path d="M${x} 23v17" stroke="#38483e" stroke-width="7"/>`).join('')}<circle cx="111" cy="38" r="15" fill="#495c53"/><circle cx="111" cy="38" r="7" fill="${brass}"/>`;
-  const armor=`<path d="M54 9H126L149 55H31Z" fill="#93a67b"/><path d="M31 55h118v7H31Z" fill="#526351"/><path d="M87 9l11 17-12 4 10 12-20 13" stroke="#263226" stroke-width="6"/>${[[60,18],[120,18],[45,47],[135,47]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="4" fill="${brass}"/>`).join('')}`;
-  return `<svg viewBox="0 0 180 72" fill="none" stroke="#131d18" stroke-width="3" stroke-linejoin="round">${id==='armor'?armor:id==='engine'?engine:track}</svg>`;
-}
 export function createLocker(sim,audio){
   const {s,kit}=sim,kiosk=el('locker'),cursor=el('cursor');
+  const workshop=createWorkshop(sim);
   let mode='',x=0,y=0,hover;
   function point(){
     cursor.style.transform='translate('+x+'px,'+y+'px)';
@@ -34,27 +28,24 @@ export function createLocker(sim,audio){
     point();
   }
   function paint(note){
-    const k=s.kit,free=k.slots.filter(t=>!t).length,armory=mode==='armory';
-    el('lockerTitle').textContent=armory?'车载枪架':'故障演练';
-    el('lockerLimit').textContent=armory?'随身格  '+(4-free)+' / 4':'车体耐久  '+s.hullHP+' / 100';
-    el('cards').innerHTML=(armory?gear:Object.keys(parts)).map((id,i)=>{
-      const j=k.slots.indexOf(id),taken=armory?j!==-1:s.damage[id];
-      const label=armory?kitNames[id]:parts[id].name;
-      const desc=armory?captions[id]:parts[id].location;
-      const act=armory?taken?'归还':'拿取':taken?'待检修':'模拟损坏';
-      const ammo=armory?ammoFor(k,id)+' / '+magSize(id)+' 发':taken?'已损坏':'完好';
-      return `<button data-task="${id}" class="gearCard ${taken?'taken':''}" ${!armory&&taken?'disabled':''}>
-        <div><small>0${i+1}</small><strong>${label}</strong><span>${ammo}</span></div>
-        ${armory?gearArt(id):partArt(id)}
-        <div><span>${desc}</span><b>${act}</b></div></button>`;
+    if(mode==='tools')return workshop.paint(note);
+    const k=s.kit,free=k.slots.filter(t=>!t).length;
+    el('lockerTitle').textContent='车载枪架';
+    el('lockerLimit').textContent='随身格  '+(4-free)+' / 4';
+    el('cards').innerHTML=gear.map((id,i)=>{
+      const taken=k.slots.includes(id);
+      return `<button data-task="${id}" class="gearCard ${taken?'taken':''}">
+        <div><small>0${i+1}</small><strong>${kitNames[id]}</strong><span>${ammoFor(k,id)} / ${magSize(id)} 发</span></div>
+        ${gearArt(id)}
+        <div><span>${captions[id]}</span><b>${taken?'归还':'拿取'}</b></div></button>`;
     }).join('');
-    el('lockerOptions').innerHTML=armory?
+    el('lockerOptions').innerHTML=
       `<button data-task="mag">＋ 手枪弹匣　${reserve(k,'pistol')} 发</button>
-       <button data-task="returnMag" ${k.slots.includes('mag')?'':'disabled'}>退回弹匣</button><button data-task="ammo">补满弹药</button>`:
-      '<strong>每处故障扣 25 点耐久</strong><span>前装甲受损时，车内成员损失 25 点生命</span>';
-    el('lockerNote').textContent=note||(armory?'轻点枪械拿取或归还':'拿扳手出舱，找橙色标记');
+       <button data-task="returnMag" ${k.slots.includes('mag')?'':'disabled'}>退回弹匣</button><button data-task="ammo">补满弹药</button>`;
+    el('lockerNote').textContent=note||'轻点枪械拿取或归还';
   }
   function open(id,locked){
+    if(id==='tools')workshop.reset();
     mode=id;kiosk.dataset.mode=id;paint();kiosk.hidden=false;
     x=innerWidth/2;y=innerHeight/2;cursor.hidden=!locked;
     if(locked)point();
@@ -71,10 +62,8 @@ export function createLocker(sim,audio){
     const k=s.kit;
     let note='';
     if(mode==='tools'){
-      if(!Object.hasOwn(parts,id)||s.damage[id])return;
-      sim.maintenance(id);
+      note=workshop.action(id);
       if(!s.hp){close();return;}
-      note='检修位置 · '+parts[id].location;
     }else if(id==='ammo'){kit.replenish();note='全部枪械和弹匣已补满';}
     else if(id==='returnMag'||isGun(id)&&k.slots.includes(id)){
       const idx=k.slots.indexOf(id==='returnMag'?'mag':id);

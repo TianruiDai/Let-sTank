@@ -1,0 +1,442 @@
+// Static North African range silhouettes, in metres. Forward is +Z.
+// Bake each design once. Every instance still owns its paint for hit effects.
+import * as T from 'three';
+import {sculpt} from './crewman.js';
+
+const pi=Math.PI,half=pi/2,signs=[-1,1],V=(...a)=>new T.Vector3(...a);
+const canvas=0xb49961,sand=0xddad66,sun=0xf2c883,dust=0xa67c48,ochre=0x815632;
+const olive=0x71683d,khaki=0x8d814c,rubber=0x312e2b,iron=0x4a4840,ink=0x212327;
+const white=0xfff2d3,glass=0x264755,steel=0x798583,brass=0xd69739;
+
+// Loft through hand-cut cross sections. Keep facets sharp at plate seams and
+// colour them independently, so wing camouflage follows the airfoil itself.
+function tools({add,box,tube,round,line}){
+  function plate(c,p,normal){
+    const xyz=[];
+    const a=V(...p[0]);
+    for(let i=1;i<p.length-1;i++){
+      const b=V(...p[i]),d=V(...p[i+1]);
+      const n=b.clone().sub(a).cross(d.clone().sub(a));
+      if(n.lengthSq()<1e-15)continue;
+      if(n.dot(normal)<0)xyz.push(...p[0],...p[i+1],...p[i]);
+      else xyz.push(...p[0],...p[i],...p[i+1]);
+    }
+    if(!xyz.length)return;
+    const g=new T.BufferGeometry();
+    g.setAttribute('position',new T.Float32BufferAttribute(xyz,3));g.computeVertexNormals();
+    add(g,c,0,0,0);
+  }
+  function shell(color,rings){
+    const center=p=>p.reduce((a,v)=>a.add(V(...v)),V()).multiplyScalar(1/p.length);
+    const paint=(j,i)=>typeof color==='function'?color(j,i):color;
+    for(let i=0;i<rings.length-1;i++){
+      const a=rings[i],b=rings[i+1],o=center(a).lerp(center(b),.5);
+      if(!i)plate(paint(0,i),a,center(a).sub(o));
+      if(i===rings.length-2)plate(paint(0,i),b,center(b).sub(o));
+      for(let j=0;j<a.length;j++){
+        const k=(j+1)%a.length,q=[a[j],a[k],b[k],b[j]];
+        plate(paint(j,i),q,center(q).sub(o));
+      }
+    }
+  }
+  function rod(c,r,p,q,r2=r,n=8){
+    const a=V(...p),b=V(...q),v=b.clone().sub(a),m=a.add(b).multiplyScalar(.5);
+    const g=new T.CylinderGeometry(r2,r,v.length(),n);
+    g.applyQuaternion(new T.Quaternion().setFromUnitVectors(V(0,1,0),v.normalize()));
+    add(g,c,m.x,m.y,m.z);
+  }
+  function cross(w,draw){
+    for(const [col,t] of [[white,.42],[ink,.24]]){
+      draw(col,w,t*w);draw(col,t*w,w);
+    }
+  }
+  return {box,tube,round,line,plate,shell,rod,cross};
+}
+
+// Eight small road wheels on four bogies distinguish the Panzer IV chassis.
+function panzer({box,tube,round,shell,rod,cross,plate}){
+  const hull=(c,rows)=>shell(c,rows.map(([y,w,rear,front,k])=>[
+    [-w+k,y,front],[w-k,y,front],[w,y,front-k],[w,y,rear+k],
+    [w-k,y,rear],[-w+k,y,rear],[-w,y,rear+k],[-w,y,front-k]]));
+  const gun=(c,z,r,d,r2=r)=>tube(c,0,2.08,z,r,d,r2,half);
+  box(ochre,0,.79,0,2.11,.79,4.75);
+  hull(dust,[[.45,1,-2.24,2.29,.08],[.93,1.1,-2.72,2.76,.06],[1.17,1.09,-2.68,2.7,.05]]);
+  hull(sand,[[1.1,1.29,-2.69,2.72,.17],[1.33,1.29,-2.63,1.91,.15],[1.68,1.22,-2.56,1.78,.14]]);
+  box(dust,0,1.69,-1.98,2.31,.042,1.02);
+  box(olive,0,1.12,2.737,1.8,.081,.076);
+  box(dust,0,1.46,1.859,1.15,.31,.058,-.32);
+  box(iron,-.56,1.502,1.89,.45,.18,.086);
+  box(sun,-.56,1.59,1.93,.46,.055,.145);
+  box(ink,-.56,1.51,1.94,.35,.075,.045);
+  cross(.265,(c,w,h)=>box(c,.018,1.501,c===ink?1.917:1.91,w,h,.008,-.32));
+  round(ochre,.63,1.482,1.854,.21,.19,.17);
+  tube(iron,.63,1.48,2.224,.036,.64,.036,half);
+  tube(rubber,.63,1.48,2.54,.054,.095,.054,half);
+  tube(ochre,0,1.105,-2.795,.16,1.91,.16,0,0,half);
+  for(const side of signs){
+    const x=1.229*side;
+    const wheel=(c,w,y,z,r,d)=>tube(c,w*side,y,z,r,d,r,0,0,half);
+    box(0x392f24,x,.608,0,.203,.67,4.8);
+    for(let j=0;j<4;j++){
+      const z=(j-1.5)*1.037;
+      wheel(iron,1.284,.871,z,.147,.258);
+      wheel(dust,1.411,.871,z,.094,.024);
+      box(ochre,side*1.368,.635,z,.123,.063,.715);
+      wheel(dust,1.417,.576,z,.108,.056);
+      wheel(iron,1.459,.576,z,.064,.031);
+      for(const d of signs){
+        const p=z+.258*d;
+        rod(0x695035,.054,[1.384*side,.569,z],[1.384*side,.323,p]);
+        wheel(rubber,1.226,.323,p,.258,.398);
+        wheel(sand,1.429,.323,p,.206,.031);
+        wheel(j%2?dust:khaki,1.449,.323,p,.155,.024);
+        wheel(sun,1.465,.323,p,.077,.034);
+      }
+    }
+    for(const d of signs){
+      const z=2.4*d;
+      wheel(iron,1.23,.578,z,.395,.42);
+      wheel(dust,1.44,.578,z,.324,.034);
+      wheel(sand,1.463,.578,z,.139,.038);
+      for(let j=0;j<8;j++)wheel(iron,1.465,.578+.236*Math.sin(j*pi/4),z+.236*Math.cos(j*pi/4),.05,.026);
+      box(olive,side*.68,1.119,-2.785,.1,.363,.377);
+    }
+    // Tread wrap, with individual cleats following the drive and idler arcs.
+    const loop=[[.067,-2.06],[.067,2.06],[.255,2.72],[.524,2.853],[.844,2.77],[1.03,2.47],[1.03,-2.47],[.844,-2.77],[.524,-2.853],[.255,-2.72],[.067,-2.06]];
+    loop.slice(1).forEach(([y,z],j)=>{
+      const [a,b]=loop[j],h=y-a,d=z-b,n=Math.round(Math.hypot(h,d)/.206),angle=-Math.atan2(h,d);
+      box(ink,x,(y+a)/2,(z+b)/2,.444,.112,Math.hypot(h,d)+.025,angle);
+      for(let k=0;k<n;k++){
+        const f=(k+.5)/n;
+        box(k%3?iron:0x605446,x,a+f*h,b+f*d,.489,.134,Math.hypot(h,d)/n*.72,angle);
+      }
+    });
+    box(dust,x,1.136,0,.54,.103,5.64);
+    box(sun,x,1.185,0,.542,.033,5.605);
+    box(sand,x,1.098,2.793,.536,.083,.325,.598);
+    tube(ochre,x,1.375,2.309,.142,.194,.142,half);
+    tube(white,x,1.375,2.413,.113,.019,.113,half);
+    box(dust,x,1.407,2.448,.258,.059,.082);
+    for(let i=0;i<4;i++){
+      const z=-2.076+i*1.188;
+      box(i===1?olive:i===3?dust:sand,side*1.334,1.436,z,.232,.425,1.159);
+      box(i===1?khaki:sun,side*1.334,1.648,z,.246,.051,1.164);
+      if(i===0||i===2){
+        const x=side*1.453;
+        plate(i?khaki:olive,[[x,1.228,z-.53],[x,1.228,z-.314],[x,1.621,z+.126],[x,1.621,z-.342]],V(side,0,0));
+      }
+      box(ochre,side*1.453,1.601,z,.021,.023,1.141);
+      for(const v of signs){
+        box(ochre,side*1.456,1.522,z+.362*v,.038,.123,.065);
+        box(sun,side*1.479,1.525,z+.362*v,.009,.044,.045);
+      }
+    }
+    box(iron,.627*side,1.72,-1.966,.908,.041,.813);
+    for(let j=0;j<8;j++)box(khaki,.627*side,1.747,-2.313+.098*j,.915,.057,.052);
+    rod(iron,.054,[.78*side,1.17,2.827],[.78*side,.854,2.665]);
+    box(iron,side*.91,1.438,-2.637,.154,.102,.059);
+    box(0xaf4326,side*.91,1.44,-2.668,.102,.067,.031);
+    box(khaki,side*.875,1.679,1.39,.387,.066,.467);
+    box(iron,side*.875,1.72,1.435,.165,.045,.134);
+    box(sun,side*.875,1.75,1.435,.213,.036,.143);
+  }
+  // A strapped roll and two crossed-rib cans balance the rear stowage.
+  tube(olive,-1.249,1.803,-1.913,.142,1.219,.142,half);
+  for(const z of [-2.288,-1.513])tube(ochre,-1.249,1.804,z,.148,.074,.148,half);
+  for(const z of [-2.126,-1.686]){
+    box(khaki,1.26,1.904,z,.217,.457,.386);
+    box(olive,1.26,2.143,z,.08,.086,.25);
+    for(const dir of signs)box(sand,1.373,1.917,z,.027,.033,.417,dir*.816);
+    box(ochre,1.386,1.899,z,.017,.079,.392);
+  }
+  box(iron,0,1.394,-2.655,.92,.161,.035);
+  for(let j=0;j<7;j++)box(khaki,(j-3)*.127,1.401,-2.692,.067,.158,.046);
+  // Spare links and tools across the glacis.
+  for(let i=-4;i<=4;i++)box(i%2?iron:rubber,i*.188,1.281,2.38,.153,.103,.363,.28);
+  tube(olive,0,1.721,.052,1.06,.122);
+  hull(sand,[[1.769,.991,-1.111,1.18,.389],[2.32,.88,-.98,1.086,.326],[2.394,.842,-.944,1.038,.327]]);
+  box(dust,0,2.038,-1.139,1.45,.504,.468);
+  box(khaki,0,2.301,-1.14,1.484,.069,.496);
+  cross(.351,(c,w,h)=>box(c,0,2.046,c===ink?-1.385:-1.378,w,h,.008));
+  for(const side of signs){
+    const p=(y,z,offset=0)=>[side*(.991-(y-1.769)*.201+offset),y,z];
+    plate(olive,[p(1.78,-.706,.005),p(1.78,-.193,.005),p(2.317,-.437,.005),p(2.317,-.641,.005)],V(side,0,0));
+    cross(.412,(c,w,h)=>{
+      const d=c===ink?.019:.012;
+      plate(c,[p(2.055-h/2,-w/2,d),p(2.055+h/2,-w/2,d),p(2.055+h/2,w/2,d),p(2.055-h/2,w/2,d)],V(side,0,0));
+    });
+    box(ochre,.94*side,2.097,.503,.063,.28,.284,0,0,side*.199);
+    box(khaki,.958*side,2.103,.503,.077,.224,.251,0,0,side*.199);
+    box(ink,.992*side,2.134,.51,.025,.045,.179);
+    box(sand,.484*side,2.339,1.023,.158,.16,.124);
+    box(iron,.42*side,2.088,-1.387,.1,.459,.058);
+  }
+  box(ochre,0,2.074,1.155,1.108,.541,.2);
+  box(sand,0,2.08,1.306,.94,.469,.286);
+  for(const s of signs){
+    box(dust,s*.364,2.103,1.453,.146,.317,.021);
+    tube(iron,s*.364,2.16,1.479,.052,.051,.052,half);
+    box(olive,s*.34,2.412,.852,.254,.061,.185);
+    box(ink,s*.34,2.42,.954,.194,.039,.015);
+  }
+  gun(dust,1.506,.229,.303,.283);gun(olive,1.732,.169,.322,.187);
+  gun(sand,2.387,.111,1.069,.139);gun(khaki,3.01,.105,.245,.112);
+  gun(sand,3.768,.087,1.278,.109);gun(iron,4.411,.096,.077);
+  gun(dust,4.58,.132,.28);gun(sun,4.728,.143,.048);gun(ink,4.757,.083,.017);
+  for(const d of signs)for(const z of [4.509,4.635])box(ink,d*.123,2.08,z,.027,.127,.072);
+  tube(dust,-.268,2.443,-.392,.341,.126);
+  tube(ink,-.268,2.519,-.392,.307,.082);
+  tube(sand,-.268,2.586,-.392,.344,.068);
+  for(let j=0;j<8;j++)box(khaki,-.268+.299*Math.sin(j*pi/4),2.51,-.392+.299*Math.cos(j*pi/4),.095,.119,.055,0,j*pi/4);
+  tube(khaki,.469,2.412,.051,.247,.066);
+  rod(iron,.016,[.785,1.719,-1.664],[.881,2.852,-1.89],.01);
+}
+
+// A parked taildragger. The whole fuselage climbs toward the prop shaft;
+// wings taper and rise away from the root, including the painted markings.
+function fighter({box,tube,round,rod,shell,plate,cross}){
+  const sky=0x9dbec0,amber=0xffb128,green=0x555c37,blue=0x3f829f;
+  const axis=z=>1.436+.162*z;
+  const stations=[[-4.53,.042,.086],[-4.18,.148,.217],[-3.72,.189,.282],[-3.19,.212,.337],[-2.866,.237,.364],
+    [-2.522,.274,.39],[-1.98,.305,.411],[-1.016,.374,.46],[-.63,.401,.495],[.076,.454,.511],
+    [.877,.495,.542],[1.488,.524,.558],[2.508,.494,.538],[3.32,.448,.478],[3.715,.415,.409]];
+  const profile=[[1,.4],[.73,.855],[.34,1],[-.34,1],[-.73,.855],[-1,.4],[-1,-.49],[-.603,-.914],[0,-1],[.603,-.914],[1,-.49]];
+  shell((j,i)=>{
+    if(i===4)return white;
+    if(i===13)return amber;
+    if(j>=6&&j<10)return sky;
+    if(j===5||j===10)return i===8&&j===5?dust:sand;
+    return [4,9,12,17,23,29,32,40,57,60,62,70].includes(i*6+j)?green:(i+j)%6===0?dust:canvas;
+  },stations.map(([z,w,r])=>profile.map(([x,y])=>[x*w,axis(z)+y*r,z])));
+  // Angular glazed canopy, windscreen and tubular frame.
+  const glassRings=[[-.861,.295,.474],[-.191,.348,.977],[.747,.353,.977],[1.188,.414,.508]].map(([z,w,h])=>{
+    const y=axis(z);
+    return [[-w,y+.242,z],[-w*.787,y+h,z],[w*.787,y+h,z],[w,y+.242,z]];
+  });
+  shell((j,i)=>i===2?blue:j===1?0x48778b:glass,glassRings);
+  for(const ring of glassRings){
+    for(let j=0;j<3;j++)rod(olive,.031,ring[j],ring[j+1]);
+  }
+  for(let j=0;j<4;j++)for(let i=0;i<3;i++)rod(khaki,.026,glassRings[i][j],glassRings[i+1][j]);
+  rod(iron,.022,[0,axis(-.61)+.51,-.61],[0,2.573,-.71],.012);
+  rod(iron,.007,[0,2.573,-.71],[0,2.089,-4.209]);
+  const fin=[[-4.51,.739],[-4.49,1.915],[-4.38,2.113],[-4.13,2.133],[-3.91,1.878],[-3.408,1.134],[-3.233,.816]];
+  shell((j,i)=>j===0?green:canvas,signs.map(s=>fin.map(([z,y])=>[s*.073,y,z])));
+  for(const s of signs){
+    plate(sand,[[-4.48,1.29],[-4.48,1.876],[-3.942,1.876],[-3.597,1.39]].map(([z,y])=>[s*.075,y,z]),V(s,0,0));
+    plate(amber,[[-4.487,1.93],[-4.379,2.107],[-4.133,2.126],[-3.951,1.93]].map(([z,y])=>[s*.075,y,z]),V(s,0,0));
+    rod(olive,.018,[s*.076,.89,-4.25],[s*.076,2.116,-4.242]);
+    rod(0x99e4e9,.023,[s*.338,axis(.08)+.53,.08],[s*.291,axis(.337)+.936,.337]);
+    rod(0x76abb9,.012,[s*.336,axis(.248)+.558,.248],[s*.289,axis(.507)+.938,.507]);
+    const side=(z,y,off)=>{
+      const i=stations.findIndex(([t])=>t>=z);
+      const [a,w]=stations[i-1],[b,v]=stations[i];
+      return [s*(w+(v-w)*(z-a)/(b-a)+off),axis(z)+y,z];
+    };
+    cross(.67,(c,w,h)=>{
+      // A slightly compressed fuselage cross on the flat side panel.
+      const d=c===ink?.023:.016;
+      const corner=(a,b)=>side(-1.496+a*w*.5,b*h*.282-.024,d);
+      plate(c,[corner(1,1),corner(1,-1),corner(-1,-1),corner(-1,1)],V(s,0,0));
+    });
+    for(const d of signs)rod(ink,.032,side(-2.133,d*.107,.016),side(-2.299,0,.015));
+    for(const [z,r] of [[-3.46,.08],[-3.11,.115],[-2.719,.061],[-.876,.108],[-.579,.075]]){
+      const spot=[[-1,-.33],[-.59,.96],[.51,.69],[1.28,.015],[1,-.68],[-.54,-.91]];
+      plate(khaki,spot.map(([x,y])=>side(z+r*x,.029+r*y,.009)),V(s,0,0));
+    }
+    // Glider-like tailplane, plus the two narrow braces.
+    const foil=(x,y,z,r,depth)=>[[-1,0],[-.6,.8],[.51,1],[.953,.55],[1,-.38],[.4,-1],[-1,-.22]].map(([u,v])=>[x*s,y+r*v,z+depth*u]);
+    shell(j=>j<4?khaki:sky,[foil(.071,.997,-3.72,.073,.617),foil(1.357,1.042,-3.9,.048,.374),foil(1.55,1.072,-3.91,.028,.196)]);
+    rod(steel,.018,[s*.132,.702,-3.468],[s*1.14,.991,-3.791]);
+    const levels=[[.18,.757,1.239],[1.07,.796,1.174],[1.86,.896,1.063],[2.55,.931,.998],[3.527,.982,.883],[4.385,1.022,.777],[4.78,1.042,.715],[4.963,1.051,.614],[5,1.085,.478]];
+    const wing=x=>1.18+.068*x;
+    // Asymmetric splinter paint. Skew the panel breaks along the chord.
+    const livery=s>0?[canvas,green,green,sand,canvas,green,green,white]:[green,canvas,sand,green,green,canvas,sand,white];
+    const sweep=[0,.32,-.24,.267,-.18,.123,0,0,0];
+    shell((j,i)=>j>3?sky:j===3&&i<6?khaki:livery[i],levels.map(([x,z,d],i)=>
+      foil(x,wing(x),z,.119-.014*x,d).map(([u,v,w])=>{
+        const dx=sweep[i]*(w-z);
+        return [u+s*dx,v+.054*dx,w];
+      })));
+    cross(1.147,(c,w,h)=>{
+      const corner=(a,b)=>{
+        const x=3.253+a*w*.5;
+        return [s*x,wing(x)+.13-x*.012+(c===ink?.009:0),.967+b*h*.5];
+      };
+      plate(c,[corner(1,1),corner(1,-1),corner(-1,-1),corner(-1,1)],V(0,1,0));
+    });
+    rod(iron,.012,[s*1.187,1.337,.008],[s*4.76,1.576,.588]);
+    box(s<0?0x9d2d22:0x279077,s*4.98,1.528,1.112,.053,.078,.199);
+    box(olive,s*1.56,1.118,.699,.798,.227,1.067);
+    box(ink,s*1.56,1.118,1.24,.665,.145,.041);
+    rod(iron,.037,[s*1.788,1.278,1.831],[s*1.788,1.278,2.241]);
+    // Narrow, outward-splayed landing gear and their flush wheel covers.
+    const x=s*1.168;
+    rod(iron,.054,[s*.623,1.306,1.336],[x,.334,1.72]);
+    rod(steel,.033,[s*.77,1.162,.785],[x,.34,1.72]);
+    box(sky,x*.932,.784,1.541,.086,.947,.335,-.35,0,s*.29);
+    rod(rubber,.342,[x-.1,.342,1.72],[x+.1,.342,1.72],.342,12);
+    tube(steel,x,.342,1.72,.21,.221,.21,0,0,half);
+    tube(iron,x,.342,1.72,.128,.24,.128,0,0,half);
+    tube(sand,x,.342,1.72,.062,.252,.062,0,0,half);
+    for(let i=0;i<6;i++){
+      const z=2.201+i*.174;
+      box(iron,s*(.513-i*.008),axis(z)+.018,z,.116,.14,.141,-.168,s*.47);
+    }
+  }
+  rod(rubber,.16,[-.058,.16,-3.998],[.058,.16,-3.998],.16,12);
+  rod(iron,.04,[0,.164,-3.998],[0,.65,-3.917]);
+  rod(dust,.136,[.493,2.055,1.98],[.547,2.159,2.749]);
+  tube(ink,.547,2.159,2.753,.097,.026,.097,half);
+  box(sky,0,1.467,2.769,.5,.252,.797,-.155);
+  box(iron,0,1.53,3.159,.43,.178,.071,-.155);
+  const shaft=axis(3.805);
+  tube(ink,0,shaft,3.839,.396,.223,.396,half);
+  tube(white,0,shaft,4.013,.348,.177,.393,half);
+  tube(amber,0,shaft,4.233,.221,.28,.348,half);
+  round(amber,0,shaft,4.353,.22,.154,.171);
+  for(let i=0;i<3;i++){
+    const a=pi+i*2*pi/3;
+    const blade=(r,w,z)=>[-1,1].map(k=>[Math.sin(a)*r+k*Math.cos(a)*w,shaft+Math.cos(a)*r-k*Math.sin(a)*w,z+.026*k]);
+    const section=(r,w)=>[...blade(r,w,3.782),...blade(r,w,3.852).reverse()];
+    shell((j,k)=>k===3?amber:ink,[section(.255,.057),section(.933,.127),section(1.412,.105),section(1.519,.087),section(1.607,.051)]);
+  }
+}
+
+// Same stout proportions as the crew, with webbing, desert goggles on a
+// flared steel helmet, a red neck wrap and a wood-stock rifle across the body.
+function infantry({round,box,tube,rod,line,shell}){
+  const cloth=0xb7995e,trim=0x857247,boot=0x513326,leather=0x704128,skin=0xf1aa70;
+  const rust=0xba4226,scarlet=0xf3613d,gloves=0x98502b;
+  const stance=[[-.152,.077],[.167,-.094]];
+  for(const [x,z] of stance){
+    const foot=Math.sign(x);
+    box(rubber,x,.032,z+.064,.205,.064,.307,0,.138*foot);
+    round(boot,x,.092,z+.074,.116,.089,.191,0,.138*foot);
+    tube(boot,x,.194,z,.105,.22,.102);
+    tube(ochre,x,.296,z,.11,.047);
+    rod(trim,.116,[x,.308,z],[x*.822,.647,0],.127);
+    round(cloth,x*.908,.455,z*.62,.139,.139,.148);
+    for(let j=0;j<3;j++)box(dust,x,.153+.04*j,z+.094,.122,.016,.027);
+  }
+  round(olive,0,.601,0,.292,.124,.241);
+  round(cloth,0,.844,.014,.292,.332,.267);
+  round(ochre,0,.699,.003,.315,.097,.278);
+  round(boot,0,.705,.01,.317,.061,.28);
+  box(brass,0,.711,.286,.115,.087,.025);
+  box(ochre,0,.711,.301,.086,.054,.009);
+  box(olive,0,.91,-.265,.454,.421,.212);
+  box(trim,0,.937,-.339,.43,.248,.12);
+  box(khaki,0,.942,-.396,.4,.158,.039);
+  tube(canvas,0,1.121,-.304,.076,.524,.076,0,0,half);
+  for(const s of signs){
+    box(leather,s*.14,.956,-.347,.053,.413,.142);
+    box(brass,s*.14,.871,-.427,.067,.044,.021);
+    line(leather,.028,[s*.2,1.046,-.105],[s*.194,1.032,.125],[s*.15,.88,.237],[s*.124,.708,.264]);
+    box(leather,s*.175,.715,.228,.162,.143,.099,0,.571*s);
+    box(ochre,s*.184,.749,.242,.171,.094,.1,0,.571*s);
+    round(brass,s*.214,.738,.287,.014,.012,.012);
+    round(trim,s*.259,1.007,.012,.118,.133,.147);
+  }
+  for(let i=0;i<4;i++)round(brass,0,.8+i*.061,.281-.04*Math.abs(i-1),.015,.015,.011);
+  round(rust,0,1.102,.042,.302,.119,.265);
+  round(scarlet,0,1.126,.068,.294,.086,.264);
+  box(rust,-.088,1.011,.272,.092,.187,.043,0,0,-.31);
+  round(scarlet,-.071,1.084,.294,.078,.067,.054);
+  // Face planes and a furrowed brow leave a readable expression from afar.
+  round(0xca7243,0,1.334,-.002,.321,.27,.298);
+  round(skin,0,1.334,.046,.307,.261,.297);
+  for(const s of signs){
+    round(skin,s*.287,1.321,.095,.066,.086,.055);
+    round(0xf48356,s*.197,1.285,.264,.057,.028,.013,0,.62*s);
+    round(white,s*.115,1.36,.31,.059,.061,.022,0,.425*s);
+    round(ink,s*.104,1.353,.329,.032,.045,.016);
+    round(white,s*.104-.011,1.367,.346,.009,.012,.005);
+    round(boot,s*.111,1.411,.33,.081,.024,.018,0,.394*s,s*.258);
+    line(leather,.024,[s*.29,1.413,.13],[s*.243,1.231,.181],[s*.09,1.137,.196]);
+  }
+  round(0xe87851,0,1.299,.338,.071,.063,.052);
+  round(0xffb178,-.014,1.319,.372,.039,.019,.021);
+  line(boot,.011,[-.078,1.215,.299],[0,1.232,.321],[.074,1.213,.299]);
+  // Flared helmet skirt dips at the ears and pulls up above the eyes.
+  const rings=[[.381,1.453,.136],[.375,1.49,.114],[.335,1.536,.078],[.314,1.665,.021],[.247,1.753,0],[.122,1.801,0]];
+  shell((j,i)=>[olive,khaki,trim,canvas,canvas][i],rings.map(([r,y,dip])=>Array.from({length:16},(_,i)=>{
+    const a=i*pi/8;
+    return [r*Math.sin(a),y-dip*Math.min(1,1-Math.cos(a)),r*Math.cos(a)-.012];
+  })));
+  tube(boot,0,1.535,-.016,.346,.062,.351);
+  for(const s of signs){
+    round(boot,s*.125,1.583,.287,.145,.089,.062,0,.392*s);
+    round(ochre,s*.125,1.583,.307,.133,.082,.058,0,.392*s);
+    round(glass,s*.125,1.583,.323,.111,.063,.053,0,.392*s);
+    round(0x73afbb,s*.118,1.608,.354,.086,.028,.024,0,.392*s);
+    round(white,s*.089,1.602,.389,.013,.032,.006,0,.35*s,-.47);
+    round(iron,s*.324,1.609,0,.014,.021,.023);
+  }
+  box(leather,0,1.587,.356,.062,.033,.017);
+  // The support hand closes over the fore-end; the other sits at the trigger.
+  const hold=t=>[-.451+t*.902,.764+t*.482,.316+t*.095];
+  for(const [s,t] of [[-1,.314],[1,.727]]){
+    const elbow=[s*.335,.826+s*.038,.158],hand=hold(t);
+    rod(cloth,.106,[s*.261,1.009,.01],elbow,.087);
+    round(trim,...elbow,.096,.093,.097);
+    rod(cloth,.097,elbow,hand,.08);
+    rod(trim,.093,V(...elbow).lerp(V(...hand),.703).toArray(),hand,.081);
+    round(gloves,...hand,.091,.103,.089);
+    for(let i=0;i<3;i++)round(0xbb6a3c,hand[0]+(i-1)*.039,hand[1]-.023,hand[2]+.078,.02,.048,.024,0,0,.445);
+  }
+  rod(boot,.084,hold(0),hold(.253),.044);
+  rod(leather,.047,hold(.24),hold(.93),.039);
+  rod(iron,.022,hold(.854),hold(1.236));
+  for(const t of [.052,.427,.862,1.133])rod(ink,t<.25?.085:t>.95?.027:.052,hold(t),hold(t+.038));
+  const [x,y,z]=hold(.429);
+  box(iron,x,y+.041,z+.009,.197,.049,.084,0,-.104,.489);
+  box(iron,x+.073,y-.012,z,.117,.1,.076,0,-.104,.489);
+  round(steel,x-.076,y+.046,z+.056,.019,.021,.021);
+  line(leather,.009,hold(.119),[.006,.677,.42],hold(.873));
+}
+
+// A feathered contact patch for views where the vehicle shadow map is off.
+function contact(kind){
+  const pos=[],color=[],index=[];
+  function oval(x,z,w,d,a){
+    const start=pos.length/3;
+    for(const [r,opacity] of [[0,a],[.68,a*.75],[1,0]])for(let i=0;i<20;i++){
+      const angle=i*pi/10;
+      pos.push(x+Math.cos(angle)*r*w,.019,z+Math.sin(angle)*r*d);color.push(1,1,1,opacity);
+    }
+    for(let i=0;i<40;i++){
+      const p=start+i,q=i%20===19?p-19:p+1;
+      index.push(p,p+20,q+20,p,q+20,q);
+    }
+  }
+  if(kind==='tank'){
+    oval(0,0,2.06,3.68,.45);
+    for(const s of signs)oval(s*1.205,0,.467,2.865,.43);
+  }else if(kind==='plane'){
+    oval(.027,.06,1.279,5.001,.31);oval(0,1.117,5.229,1.402,.31);
+    for(const s of signs)oval(s*1.168,1.72,.374,.533,.51);
+    oval(0,-3.99,.231,.34,.39);
+  }else oval(0,0,.556,.407,.51);
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(color,4));
+  g.setIndex(index);return g;
+}
+
+const models={tank:panzer,plane:fighter,soldier:infantry},cache=new Map();
+export function buildAxis(kind){
+  if(!cache.has(kind)){
+    const geometry=sculpt(parts=>models[kind](tools(parts)));
+    geometry.computeBoundingBox();geometry.computeBoundingSphere();
+    cache.set(kind,{geometry,shade:contact(kind)});
+  }
+  const {geometry,shade}=cache.get(kind),group=new T.Group();
+  const body=new T.Mesh(geometry,new T.MeshLambertMaterial({vertexColors:true}));
+  const shadow=new T.Mesh(shade,new T.MeshBasicMaterial({color:0x462715,vertexColors:true,
+    transparent:true,depthWrite:false,side:T.DoubleSide}));
+  group.name='axis.'+kind;body.name='axis.body';shadow.name='axis.shadow';
+  shadow.userData.nonBlocking=true;
+  body.castShadow=body.receiveShadow=true;
+  group.add(body,shadow);
+  return group;
+}

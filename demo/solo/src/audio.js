@@ -41,6 +41,11 @@ export function createAudio(){
       pulse(285,97,.11,.095,900,.15);
     }else if(name==='main'){
       hiss(.34,2,3900);pulse(168,27,.82,1.1,350);hiss(1.8,1.15,450,.04);hiss(.43,.25,1600,.28);
+    }else if(name==='blast'){
+      pulse(103,25,.71,.82,342);hiss(.57,1.1,2570);hiss(1.53,.8,610,.04);
+    }else if(name==='crash'){
+      for(const t of [0,.063,.15,.27])hiss(.25,.49,1040+t*5000,t);
+      pulse(110,46,.37,.27,260);
     }else if(name==='pistol'){
       hiss(.16,.95,4800);pulse(247,46,.23,.6,720);hiss(.46,.22,1300,.07);
     }else if(name==='smg'){

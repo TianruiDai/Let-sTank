@@ -1,6 +1,9 @@
 import {createFuel,fuelActions,isCan} from './fuel.js';
 import {healthActions,createHealth} from './health.js';
-import {repairActions,trackName,createDamage,damagePart,immobile,parts} from './repair.js';
+import {repairActions,trackName} from './repair.js';
+import {createDamage,damagePart,fitPart,immobile,parts,mobilityFault} from './modules.js';
+import {createRange,advanceRange,launch,moveRange} from './range.js';
+import {traceVehicle} from './impacts.js';
 import {createIntel,radioNet} from './intel.js';
 import {createField,shootField,stepField} from './field.js';
 import {createKit,kitActions,isGun} from './kit.js';
@@ -16,11 +19,11 @@ const countdown=(remaining,dt)=>finished(dt,remaining)?0:remaining-dt;
 export const workNames={refuel:'正在加油',load:'推入炮膛',repair:'修复履带',refill:'补充弹架'};
 export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
   const s={}, keys=new Set(), views=Array.from({length:6},()=>[0,0,false]);
-  function reset(){
+  function reset(africa=false){
     keys.clear();views.forEach(v=>v.fill(0));
     Object.assign(s,{
-      x:0,z:0,yaw:0,speed:0,rpm:0,steer:0,throttle:0,brake:false,engine:false,...createDamage(),...createFuel(),...createHealth(),emote:'idle',emoteTime:0,
-      turret:0,pitch:-2*rad,seat:0,lights:true,hatch:false,lookX:0,lookY:0,zoom:false,external:false,
+      range:africa?createRange():null,x:0,z:0,yaw:0,speed:0,rpm:0,steer:0,throttle:0,brake:false,engine:false,...createDamage(),...createFuel(),...createHealth(),emote:'idle',emoteTime:0,
+      bowYaw:0,bowPitch:0,turret:0,pitch:-2*rad,seat:0,lights:true,hatch:false,lookX:0,lookY:0,zoom:false,external:false,
       climb:null,hatchTime:0,blink:0,outdoor:{x:0,y:1.59,z:0,yaw:0,pitch:0,stride:0},
       time:0,recoil:0,flash:0,gunDelay:0,
       ...inventory(),intel:createIntel(),kit:createKit(),field:createField(),work:'',progress:0,period:0,
@@ -30,7 +33,9 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
   reset();
   const hands=cargo(s,sound,notify);
   const net=radioNet(s,notify,sound);
-  const kit=kitActions(s,notify,sound,type=>shootField(s,type,notify,sound));
+  const kit=kitActions(s,notify,sound,type=>shootField(s,type,(id,n)=>{
+    if(hit(id,n))notify(parts[id].name+(s.damage[id]?'已损坏':'受损'),1.1);
+  },sound));
   const repair=repairActions(s,notify,sound);
   const health=healthActions(s,notify,sound);
   const fuel=fuelActions(s,keys,sound,notify);
@@ -55,7 +60,7 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     s.engine=!s.engine;
     if(!s.engine){s.brake=true;keys.clear();}
     sound(s.engine?'start':'clunk');
-    if(s.engine&&immobile(s))notify(trackName(s)+'损坏 · 携带扳手出舱检修');
+    if(s.engine&&immobile(s))notify(mobilityFault(s).name+'损坏 · 携带扳手出舱检修');
   }
   function aim(dx,dy){
     if(s.seat===3){
@@ -66,6 +71,7 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
       // The sight and the barrel always stop together at the travel limits.
       s.lookX=clamp(s.lookX+dx,-65*rad,65*rad);
       s.lookY=clamp(s.lookY+dy,-28*rad,36*rad);
+      s.bowYaw=s.lookX;s.bowPitch=s.lookY;
     }else if(s.seat!==0){
       const mx=63*rad, my=24*rad;
       s.lookX=s.seat===4?wrap(s.lookX+dx):clamp(s.lookX+dx,-mx,mx);
@@ -77,18 +83,31 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     s.work=work;s.period=period;s.progress=0;sound('clunk');
   }
   const {slot:select,breech}=hands;
+  function fit(id,variant){
+    if(!fitPart(s,id,variant))return false;
+    sound('latch');return true;
+  }
+  function hit(id,amount){
+    if(!Number.isFinite(amount)||!damagePart(s,id,amount))return false;
+    if(id===s.repairId)repair.cancel();
+    if(id==='armor'&&s.damage.armor&&!s.external&&!s.climb)
+      health.hurt(parts.armor.kits[s.modules.armor.variant].crewLoss);
+    else sound('jam');
+    return true;
+  }
+  function impact(a,b,amount){
+    const id=traceVehicle(s,a,b)?.id;
+    return id&&hit(id,amount)?id:null;
+  }
   function maintenance(id){
     if(s.work||s.external||s.climb||s.motion||s.seat||s.bandage||!s.hp)return;
     if(s.holding==='wrench')return hands.pick('tools');
     if(s.holding)return;
     // F is a quick track drill. The workshop can select several distinct failures.
     if(!id&&!s.fault)id=s.faultSide===1?'left':'right';
-    if(id&&damagePart(s,id)){
-      if(id==='armor')health.hurt(25);
-      else sound('jam');
-    }
+    if(id&&!hit(id,s.modules[id]?.hp))return;
     const name=parts[id]?.name||trackName(s);
-    notify(name+'损坏 · '+(s.kit.slots.includes('wrench')?'扳手已收好，V 找舱盖':
+    notify(name+'待修 · '+(s.kit.slots.includes('wrench')?'扳手已收好，V 找舱盖':
       s.loose.some(o=>o.type==='wrench')?'从地板捡起扳手':'点箱上扳手，再按 1–4 收纳'),3);
   }
   function workDone(){
@@ -96,25 +115,35 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     if(work==='refill'){s.slots=s.slots.map((round,i)=>round??readyRack()[i]);notify('弹架已补满');}
     s.work='';s.progress=0;sound('latch');
   }
+  // A range shortcut only transfers an existing round. No duplication or
+  // invented ammo if the player stowed, dropped or unloaded it by hand.
+  function trialLoad(type){
+    if(!s.range||s.seat!==3||s.holding||s.motion||s.work||s.loaded||s.damage.barrel)return;
+    const slot=s.slots.indexOf(type);
+    if(slot<0)return notify(ammoName(type)+'已用完 · 离座检查弹架');
+    s.slots[slot]=null;s.loaded=true;s.round=type;
+    s.gunDelay=Math.max(s.gunDelay,.56);sound('latch');
+  }
   function fire(){
     if(!s.hullHP)return notify('车体瘫痪 · 出舱检修');
+    if(s.damage.barrel)return notify('炮管损坏 · 到车头左上检修');
     if(s.work==='load'||s.motion||s.holding)return notify('炮闩开启 · 等待操作完成');
-    if(!s.loaded)return notify('空膛 · 到左侧拿弹，在炮尾按住左键');
+    if(!s.loaded)return notify(s.range&&s.seat===3?'空膛 · R 穿甲弹 / F 榴弹，或离座手动装填':'空膛 · 到左侧拿弹，在炮尾按住左键');
     if(s.gunDelay>0)return;
     s.recoil=1;s.gunDelay=.6;
-    shot(s,'main');shootField(s,'main',notify,sound);sound('main');s.round=null;s.loaded=false;
+    shot(s,'main');launch(s,'main',sound);sound('main');s.round=null;s.loaded=false;
 
   }
   function machineGun(){
-    if(!s.hullHP)return;
+    if(!s.hullHP||s.damage.mg)return;
     if(s.mgReload>0||s.mgDelay>0)return;
     if(s.belt<=0)return;
-    s.belt--;s.flash=1;s.mgDelay=.105;shot(s,'mg');shootField(s,'mg',notify,sound);sound('mg');
+    s.belt--;s.flash=1;s.mgDelay=s.weapons.interval;shot(s,'mg');launch(s,'mg',sound);sound('mg');
     if(!s.belt)notify('弹带用尽 · 按 R 换带');
   }
   function recenter(){
     if(s.seat===3){s.turret=0;s.pitch=-2*rad;}
-    else{s.lookX=s.lookY=0;}
+    else{s.lookX=s.lookY=0;if(s.seat===2)s.bowYaw=s.bowPitch=0;}
   }
   function press(code){
     if(keys.has(code))return;
@@ -125,7 +154,7 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     if(s.seat===1){
       if(code==='KeyE'){start();return;}
       if(['KeyW','KeyA','KeyS','KeyD'].includes(code)){
-        if(immobile(s))return notify(trackName(s)+'损坏 · 携带扳手出舱检修');
+        if(immobile(s))return notify(mobilityFault(s).name+'损坏 · 携带扳手出舱检修');
         if(!s.engine)start();
         if(!s.engine)return;
         s.brake=false;
@@ -133,11 +162,12 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     }
     keys.add(code);
     if(s.seat===2){
-      if(code==='Space')machineGun();
+      if(code==='Space'){if(s.damage.mg)notify('机枪损坏 · 到车头右上检修');else machineGun();}
       if(code==='KeyR')use('belt');
     }
     if(s.seat===3){
       if(code==='Space')fire();
+      if(code==='KeyR'||code==='KeyF')trialLoad(code==='KeyR'?'AP':'HE');
 
     }
     if(s.seat===4){
@@ -179,6 +209,7 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     if(id==='traverse'){s.turret=wrap(s.turret+.10*direction);sound('switch');}
     if(id==='elevate'){s.pitch=clamp(s.pitch+.025*direction,-10*rad,24*rad);sound('switch');}
     if(id==='belt'&&!s.mgReload){
+      if(s.damage.mg)return notify('先检修车首机枪');
       if(s.belt===100)notify('弹带已满');else{s.mgReload=1.4;sound('clunk');}
     }
     if(/^slot[0-3]$/.test(id))select(Number(id[4]));
@@ -192,6 +223,7 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     if(id==='tools')maintenance();
   }
   function tick(dt){
+    const prev=s.range&&{x:s.x,z:s.z,yaw:s.yaw};
     s.time+=dt;
     health.step(dt);
     if(s.emoteTime>0){
@@ -205,12 +237,13 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     s.brake=s.seat!==1||!s.engine||immobile(s)||!!k('Space');
     if(s.brake)s.speed=approach(s.speed,0,dt*14);
     else{
-      const target=power>0?11:power<0?-4:0;
-      s.speed=approach(s.speed,target,dt*(!power?2.4:s.speed*power<0?7:3.3));
-      s.yaw=wrap(s.yaw+dt*turn*(.56-.014*Math.abs(s.speed)));
+      const target=power>0?s.drive.forward:power<0?-s.drive.reverse:0;
+      s.speed=approach(s.speed,target,dt*(!power?2.4:s.speed*power<0?7:s.drive.accel));
+      s.yaw=wrap(s.yaw+dt*turn*s.drive.turn*(.56-.014*Math.abs(s.speed)));
     }
     s.rpm=approach(s.rpm,s.engine?650+Math.abs(s.speed)*145+(s.throttle?230:0)+(s.steer?120:0):0,dt*2450);
     s.x+=Math.sin(s.yaw)*dt*s.speed;s.z-=Math.cos(s.yaw)*dt*s.speed;
+    if(prev)moveRange(s,prev,sound);
     if(s.seat!==0){
       const rate=(s.zoom && !s.external ? .25 : 1)*(s.seat===4?1.35:s.seat===2?1.1:.75);
       const dx=clamp(axis('ArrowLeft','ArrowRight')+(s.seat===1?0:turn),-1,1);
@@ -226,6 +259,7 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
       if(!s.mgReload){s.belt=100;sound('latch');}
     }
     if(s.seat===2&&k('Space'))machineGun();
+    advanceRange(s.range,dt,sound);
     net.step(dt);
     kit.step(dt);
     stepField(s,dt,notify,sound);
@@ -236,5 +270,5 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
       if(finished(s.progress))workDone();
     }
   }
-  return {s,keys,hands,kit,repair,health,fuel,press,release(code){if(code==='KeyF')s.drill=0;keys.delete(code);},clear,seat,use,select,breech,maintenance,aim,tick,reset};
+  return {s,keys,hands,kit,repair,health,fuel,press,release(code){if(code==='KeyF')s.drill=0;keys.delete(code);},clear,seat,use,select,breech,fit,hit,impact,maintenance,aim,tick,reset};
 }

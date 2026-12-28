@@ -1,5 +1,5 @@
 // Same grid, fog and reports on the paper beside the radio and the expanded chart.
-import {stations} from './intel.js';
+import {stations,sectorName} from './intel.js';
 
 const ink='#233933', navy='#125161', paper='#fff0c5', red='#ad4029', gold='#ffce64';
 const pi=Math.PI, full=pi*2, mono='Consolas, "Liberation Mono", monospace';
@@ -147,7 +147,35 @@ function patina(){
   return g.canvas;
 }
 
-let cloudSheet,landSheet,grainSheet;
+// A pre-battle survey shows the road, runway and village, never hostile
+// positions. It goes beneath the same radio-reveal mask as the cabin chart.
+function oasisPlan(range){
+  const n=1152,g=surface(n),rng=random(1942);
+  g.fillStyle='#e9cf96';g.fillRect(0,0,n,n);
+  g.translate(n/2,n/2);g.scale(n/320,n/320);
+  for(let i=0;i<320;i++){
+    const x=rng()*340-170,z=rng()*340-170;
+    if(x>-61&&x<49&&z>-78&&z<40)continue;
+    for(let j=0;j<4;j++){
+      g.strokeStyle='#a5703761';g.lineWidth=.31;
+      g.beginPath();g.ellipse(x,z+2*j,8+1.1*j,4+j,.38,3.24,6.06);g.stroke();
+    }
+  }
+  g.fillStyle='#957747';g.fillRect(16,-90,14,140);
+  g.setLineDash([4,3]);line(g,'#fff2bc',.68,23,-89,23,49);
+  g.setLineDash([3,2]);g.strokeStyle='#814f36';g.lineWidth=.43;g.strokeRect(-75,-95,150,150);
+  g.setLineDash([]);
+  for(const o of range.objects){
+    const {kind,x,z,yaw,w,d}=o;
+    if(kind==='palm'){dot(g,x,z,1.54,'#688049');continue;}
+    if(!['house','tower','tent','gate','wall','sandbags'].includes(kind))continue;
+    g.save();g.translate(x,z);g.rotate(-yaw);
+    g.fillStyle=kind==='house'?'#874832':kind==='tent'?'#646339':'#524233';
+    g.fillRect(-w/2,-d/2,w,Math.max(.98,d));g.restore();
+  }
+  return g.canvas;
+}
+let cloudSheet,landSheet,desertSheet,grainSheet;
 function reveal(g,x,y,r){
   // Keep the whole soft transition inside the reported range.
   const grad=g.createRadialGradient(x,y,.76*r,x,y,r);
@@ -274,7 +302,7 @@ export function drawMap(canvas,s,compact=false){
   for(const u of units)reveal(g,px(u.x),px(u.z),u.radius*880/span);
   g.globalCompositeOperation='destination-over';
   const side=880*320/span;
-  g.drawImage(landSheet??=terrain(),500-side/2,500-side/2,side,side);
+  g.drawImage(s.range?(desertSheet??=oasisPlan(s.range)):(landSheet??=terrain()),500-side/2,500-side/2,side,side);
   g.fillStyle='#cfc898';g.fillRect(60,60,880,880);
   g.globalCompositeOperation='source-over';
   g.restore();
@@ -527,11 +555,12 @@ export function createChart(closeCallback){
   function paint(s){
     if(el.hidden)return;
     const i=s.intel,p=i.support,o=s.outdoor;
-    const key=[s.x,s.z,s.yaw,s.external,o?.x,o?.z,o?.yaw,s.channel,s.radio,
+    const key=[!!s.range,s.x,s.z,s.yaw,s.external,o?.x,o?.z,o?.yaw,s.channel,s.radio,
       i.known.join(','),i.listen>0,i.pending,p?.id,p?.arrived,Math.ceil(p?.eta),Math.round(p?.x*3),Math.round(p?.z*3)].join('|');
     if(last===key)return;
     last=key;
     drawMap(canvas,s);
+    find('.name').textContent=s.range?'绿洲机场':'战地态势图';
     find('.fig').classList.toggle('off',!s.radio);
     find('.fig strong').textContent=s.radio?'CH '+channel(s.channel):'已关闭';
     find('.receive i').textContent=channel(i.known.length)+' / '+stations.length;
@@ -540,7 +569,7 @@ export function createChart(closeCallback){
       row.className=(known?'known':'')+(active?' tuned':'');
       strips.children[u.id].className=known?'on':active?'listening':'';
       row.children[1].textContent=known?u.name+'班':active?'收听中':'';
-      row.children[2].textContent=known?u.sector:'—';
+      row.children[2].textContent=known?sectorName(s,u):'—';
     }
     find('.order span').textContent=logText(s);
   }

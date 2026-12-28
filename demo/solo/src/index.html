@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#162823">
-<title>雨燕号 · 3D 车内漫游 v0.8.0 | Let’s Tank</title>
+<title>雨燕号 · 北非试验场 v0.9.0 | Let’s Tank</title>
 <style>/* STYLE */</style>
 </head>
 <body><main id="game">
@@ -43,6 +43,7 @@
 <div id="fault" hidden><svg width="35" height="26" viewBox="0 0 42 31" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"><path d="M19 5H9Q2 5 3 14L9 23Q10 25 14 25H29Q33 25 34 22L39 13Q40 5 33 5H27"/><circle cx="12" cy="14" r="4"/><circle cx="30" cy="14" r="4"/><path d="M24 1L18 10h6l-5 9" stroke="#ffb347"/></svg><div><b></b><span></span></div></div>
 <div class="coupling" id="coupling" hidden></div>
 <div id="hint" hidden></div>
+<div id="contact" hidden></div>
 <div id="toast" role="status"></div>
 <div id="dot"></div>
 <div id="work" hidden><span id="worktitle"></span><i></i></div>
@@ -59,7 +60,7 @@
    </svg>
    <div><span id="fuelLabel"></span><b id="litres"></b></div>
   </div><span id="traverse" hidden></span><button id="leave">退出操作 <kbd>Esc</kbd></button></div>
- <button id="capture" hidden>单击进入车舱</button>
+ <div id="entry"><button id="capture" hidden>单击进入车舱</button><button id="africa" hidden>北非试验场　→</button></div>
  <div id="belt" aria-label="随身物品栏"></div>
  <div id="cue" hidden></div>
  <aside id="keys" aria-label="当前可用操作"></aside>
@@ -75,6 +76,11 @@
 <section id="overlay" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="title">
   <div class="manualHeading"><i>★</i><h2 id="title"></h2><i>★</i></div>
   <div id="manual">
+  <section id="maps"><button id="desert">北非试验场</button><button id="empty">空白沙地</button><span>选择场景会重置整局</span></section>
+  <details name="guide"><summary>北非 · 绿洲机场</summary>
+  <div><b>实弹试验</b>进入时已装好一发穿甲弹。正前方是敌方坦克，右转约 33° 是机场，左边有油桶和木箱。目标保持原位，没有敌军行动或任务。</div>
+  <div><b>主炮</b>左键发射。可离座手动装弹。为方便单人测试，在北非炮瞄内还可以按 R 从弹架装穿甲弹，按 F 装榴弹。用完后离座，点弹架底座补给。</div>
+  <div><b>破坏与互动</b>试试打油桶引爆周围木箱、用榴弹轰塌土墙，或开车撞碎路障。下车靠近右前方道闸的立柱，按 E 升降横杆。按 P 复原场景，保留车况、位置和物品。</div></details>
   <p>WASD 走动，移动鼠标环视。用准星对准设备，左键操作。按 Esc 释放鼠标，再点画面继续。</p>
   <details name="guide" open><summary>走动与操作</summary><div><b>车内导览</b>平时按住 Tab 显示当前按键和舱内设备位置，松开收起。在枪架和工具箱旁，Tab 直接打开对应面板。按 H 查看本指南。</div>
   <div><b>自由走动</b>/* CROUCH */按住 Shift 跑步，空格跳跃。</div>
@@ -88,8 +94,9 @@
   <div><b>双手操作</b>滚轮伸缩，右键放在脚边，左键捡起或放回空槽。按 1–4 将手上物品收进指定空格，再按该数字取出。</div>
   </details><details name="guide"><summary>车组与维修</summary><div><b>表情转盘</b>按住 Q，鼠标划向想做的表情，松开 Q 确认。右键取消。电台旁的 Q 用于换台。</div>
   <div><b>生命与耐久</b>心形是自己的生命，坦克图标只在舱内显示。步行时按 U 练习受伤，按住 Y 两秒包扎，恢复 50 点。生命为零会倒地，按住 Y 自救。</div>
-  <div><b>故障演练</b>K 前往工具箱，按 Tab 选择故障，可多选。F 快速模拟断带。每处扣 25 点耐久，前装甲破损时还会受伤。履带或发动机损坏后无法行驶，耐久为零时武器停用。</div>
-  <div><b>外出检修</b>点扳手，按 1–4 收好，V 前往舱盖，E 开盖再按 E 爬出。到受损履带中段、车尾发动机或车头装甲处，按原数字取出扳手，对准亮起的检修点按住左键 3 秒。松手或移开会中断。</div>
+  <div><b>模块工坊</b>K 前往工具箱，空手按 Tab 选部件，熄火后可试装。标准件 100 耐久，升级件 150。每次模拟命中扣 50，损坏后需修好再换装。开启本车试射损伤可在车外射击部件。F 快速模拟断带。</div>
+  <div><b>模块受损</b>两条履带、发动机和前装甲各占车体的 25%。炮管与机枪独立计算，哪件损坏就停用哪件。车体归零，两把车载武器停用。</div>
+  <div><b>外出检修</b>点扳手，按 1–4 收好，V 前往舱盖，E 开盖再按 E 爬出。到受损履带中段、车尾发动机或车头检修点（左上炮管、右上机枪、中间装甲），按原数字取出扳手，对准亮起的检修点按住左键 3 秒。松手或移开会中断。</div>
   </details><details name="guide"><summary>通讯与装备</summary><div><b>车载电台</b>T 走到炮塔后方，点机身或电源开机。点旋钮、用滚轮或 Q / R 换台。停留约一秒收听友军位置。点观察镜可环视，F 对准炮塔。</div>
   <div><b>地图与增援</b>按 M 或点电台上方的地图。收到通报后，地图才会揭开该区域。收报后点话筒或在电台前按 B 呼叫增援。地图中可看行进进度。</div>
   <div><b>车载枪架</b>G 走近右舷枪架并打开面板。点选取枪或归还，Tab 收起或重新打开。也可直接点枪架上的物品。1–4 选格，枪架前 X 归还选中装备。</div>
@@ -99,7 +106,7 @@
   </details>
   <!-- NOTICES -->
   </div>
-  <p id="confirmText">坦克将回到原点，操作中的设备、弹药和位置都会复位。</p>
+  <p id="confirmText">坦克将回到原点，模块、设备、弹药和场景都会复位。</p>
   <div class="choices"><button id="close">继续</button><button id="confirm">确认复位</button></div>
 </div></section>
 <div id="boot"><strong>雨燕号</strong><span>正在进入车舱…</span></div>

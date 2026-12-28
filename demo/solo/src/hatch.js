@@ -1,5 +1,6 @@
 // Coordinates on the ground are hull-relative. Only the two legs of this
 // path meet at the cupola. A station, a view change or a key cannot eject us.
+import {footClear} from './range.js';
 import {isGun} from './kit.js';
 import {trackName,wrenchHint} from './repair.js';
 import {clamp,wrap} from './sim.js';
@@ -37,7 +38,11 @@ export function hatchRoute(sim,walk,notify=()=>{},sound=()=>{}){
     }else if(!bySide(s.outdoor))return guide();
     if(!s.hatch)return;
     const cap=opening(s.turret),back=s.external;
-    const side=back?Math.sign(s.outdoor.x):Math.sign(cap.x)||1;
+    let side=back?Math.sign(s.outdoor.x):Math.sign(cap.x)||1;
+    if(!back&&!footClear(s,side*2.83,.94)){
+      side=-side;
+      if(!footClear(s,side*2.83,.94))return notify('两侧落脚点被挡住 · 先移动车辆');
+    }
     const end=back?{...s.outdoor}:{x:side*2.83,y:1.59,z:.94,yaw:-side*1.22,pitch:.146};
     if(!back&&s.fault&&s.kit.slots.includes('wrench')){
       s.kit.active=-1;
@@ -82,7 +87,7 @@ export function hatchRoute(sim,walk,notify=()=>{},sound=()=>{}){
     if(back){
       Object.assign(walk.p,approachPoint('hatch',null,s.turret),{pitch:.1,y:1.36});
       Object.assign(walk.view,walk.p);notify('已回到车内 · F 关闭舱盖');
-    }else if(s.fault)notify(s.kit.slots.includes('wrench')?'':trackName(s)+'损坏 · '+wrenchHint(s),2.5);
+    }else if(s.fault)notify(s.kit.slots.includes('wrench')?'':trackName(s)+'待修 · '+wrenchHint(s),2.5);
     else notify('车外步行 · 靠近车身侧面按 E 爬回舱口');
     sound('step');
   }
@@ -103,8 +108,8 @@ export function hatchRoute(sim,walk,notify=()=>{},sound=()=>{}){
       return Math.abs(x)>(broken?1.83:1.61)*hullScale||Math.abs(z)>(endPlate?3.32:3.05)*hullScale;
     };
     const ox=p.x,oz=p.z;
-    if(clear(x,p.z))p.x=x;
-    if(clear(p.x,z))p.z=z;
+    if(clear(x,p.z)&&footClear(s,x,p.z))p.x=x;
+    if(clear(p.x,z)&&footClear(s,p.x,z))p.z=z;
     const prev=p.stride,travel=Math.hypot(ox-p.x,oz-p.z);
     const moving=!body.airborne&&travel>.0001;
     body.finish(moving);
@@ -112,7 +117,7 @@ export function hatchRoute(sim,walk,notify=()=>{},sound=()=>{}){
     if((Math.sin(prev)>0)!==(Math.sin(p.stride)>0))sound('step');
     // The gun projects beyond the tracks, even when the turret is broadside.
     const q=rotate({x:p.x/hullScale,z:p.z/hullScale+.29},-s.turret),along=-q.z-.88;
-    const ceiling=Math.abs(q.x)<.24&&along>0&&along<2.58
+    const ceiling=Math.abs(q.x)<.24&&along>0&&along<2.58+s.weapons.extension
       ?(2.17+along*Math.tan(s.pitch)-.23)*hullScale:2.25;
     const base=body.crouched?.92:1.59;
     const y=base+body.rise(dt,Math.max(0,ceiling-base))+(moving?.017*Math.sin(p.stride*2):0);

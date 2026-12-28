@@ -1,6 +1,9 @@
 // Map reports and reinforcements use world coordinates. The camera on foot
 // uses coordinates relative to the tank, including after a turn.
 import {hullScale} from './scale.js';
+import {traceRange,strike} from './range.js';
+import {traceVehicle} from './impacts.js';
+import {drillDamage} from './modules.js';
 import {isGun} from './kit.js';
 export const createField=()=>({escort:[],effects:[],call:null});
 
@@ -13,36 +16,17 @@ function local(s,p){
   return {x:c*x+d*z,z:c*z-d*x};
 }
 
-// Clip the shot segment against the hull and turret, in the tank's frame.
-function armour(s,a,b){
-  const p=local(s,a),q=local(s,b);
-  const dx=q.x-p.x,dz=q.z-p.z,dy=b.y-a.y;
-  function clip(w,d,y0,y1,offset){
-    let lo=0,hi=1;
-    for(const [v,dv,lower,upper] of [[p.x,dx,-w,w],[p.z,dz,offset-d,offset+d],[a.y,dy,y0,y1]]){
-      const min=lower*hullScale,max=upper*hullScale;
-      if(Math.abs(dv)<1e-8){
-        if(v<min||v>max)return 1;
-      }else{
-        const i=(min-v)/dv,j=(max-v)/dv;
-        lo=Math.max(lo,Math.min(i,j));hi=Math.min(hi,Math.max(i,j));
-        if(hi<lo)return 1;
-      }
-    }
-    return lo;
-  }
-  return Math.min(clip(1.41,2.72,0,1.76,0),clip(1.07,1.18,1.67,2.82,-.29));
-}
-
-// Only the vehicle and ground accept cosmetic impacts. No crew or unit is
-// targeted. The existing tank weapons have their own effects in world.js.
-export function shootField(s,kind){
+// The same contact stops the tracer and, in a deliberate drill, hits a part.
+export function shootField(s,kind,onHit,sound){
   if(!s.field||s.climb||!s.external||!isGun(kind))return false;
   const p=s.outdoor,a={...world(s,p.x,p.z),y:p.y};
   const yaw=s.yaw+p.yaw,x=Math.sin(yaw),z=-Math.cos(yaw),slope=Math.tan(p.pitch);
   const end=d=>({x:a.x+x*d,y:a.y+slope*d,z:a.z+z*d});
   const range=Math.min(kind==='rifle'?220:kind==='smg'?85:65,slope<0?-a.y/slope:Infinity);
-  const stop=armour(s,a,end(range));
+  const own=traceVehicle(s,a,end(range)),scenery=traceRange(s.range,a,end(range));
+  const collision=scenery&&(!own||scenery.t<own.t)?scenery:own,stop=collision?.t??1;
+  if(collision?.object)strike(s.range,collision,end(range*stop),kind,sound);
+  if(s.testFire&&collision?.id)onHit?.(collision.id,drillDamage);
   const contact=end(range*stop),muzzle=end(Math.min(kind==='rifle'?.93:kind==='smg'?.74:.46,range*stop));
   const offset=1-(s.kit?.aim||0);
   muzzle.y-=.14*offset;muzzle.x-=z*.11*offset;muzzle.z+=x*.11*offset;

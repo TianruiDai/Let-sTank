@@ -1,0 +1,364 @@
+// Static scenery. Radii are measured from the middle of the airfield (0,-20).
+// Only stones, blades of grass and paint enter the playable rectangle.
+import * as T from 'three';
+
+const {PI,cos,sin,abs,pow}=Math,turn=PI*2;
+const mix=(a,b,t)=>a+(b-a)*t;
+const polar=(a,r,y)=>[sin(a)*r,y,-20-cos(a)*r];
+
+// Bake the sunlight into each facet. Only atmospheric perspective depends on
+// the camera. A separate translucent layer lets sand show through the road.
+function batch(root,name,decals=false){
+  const vertices=[],colors=[],rgb=new T.Color();
+  function point(p,c,l=1,opacity=1){
+    vertices.push(...p);
+    rgb.setHex(c);
+    colors.push(rgb.r*l,rgb.g*l,rgb.b*l);
+    if(decals)colors.push(opacity);
+  }
+  function tri(a,b,c,color,l=1,opacity=1){
+    for(const p of [a,b,c])point(p,color,l,opacity);
+  }
+  function quad(a,b,c,d,...finish){
+    tri(a,b,c,...finish);tri(a,c,d,...finish);
+  }
+  function finish(){
+    const g=new T.BufferGeometry();
+    g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+    g.setAttribute('color',new T.Float32BufferAttribute(colors,decals?4:3));
+    const m=new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true,fog:false,
+      transparent:decals,depthWrite:!decals,polygonOffset:decals,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+    m.forceSinglePass=true;
+    m.onBeforeCompile=sh=>{
+      sh.vertexShader='varying float rangeM;\n'+sh.vertexShader.replace('#include <project_vertex>',
+        '#include <project_vertex>\nrangeM=length(mvPosition.xyz);');
+      sh.fragmentShader='varying float rangeM;\n'+sh.fragmentShader.replace('#include <opaque_fragment>',decals?
+        'diffuseColor.a*=1.-smoothstep(68.,200.,rangeM);\n#include <opaque_fragment>':
+        'outgoingLight=mix(outgoingLight,vec3(1.,.68,.42),.68*smoothstep(52.,350.,rangeM));\n#include <opaque_fragment>');
+    };
+    const mesh=new T.Mesh(g,m);
+    mesh.name=name;
+    if(decals)mesh.renderOrder=-3;
+    root.add(mesh);
+  }
+  return {tri,quad,finish};
+}
+
+export function buildSahara(){
+  const root=new T.Group();
+  root.name='Sahara';
+  const solid=batch(root,'Sandstone and dunes'),dust=batch(root,'Airstrip and windblown sand',true);
+  const {tri,quad}=solid;
+  let seed=71219;
+  const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  const between=(a,b)=>mix(a,b,random());
+  const pick=palette=>palette[Math.floor(random()*palette.length)];
+  // The ergs have asymmetrical profiles. A pale knife edge separates the
+  // gentle windward shoulder from an abrupt apricot slip face.
+  function ridge(layer){
+    const n=128,rows=[];
+    for(let i=0;i<n;i++){
+      const a=turn*i/n,t=a+layer*1.62;
+      const w=sin(7*t+.62*cos(5*t))+.48*sin(13*t)+.22*cos(23*t);
+      const r=139+layer*47+10*cos(5*t)+6*sin(9*t);
+      const h=(10+4*layer)*(1+.48*w);
+      const light=.88+.24*cos(5*t)+.12*sin(12*t);
+      const toe=layer? r-41:111+3*cos(4*t);
+      rows.push({light,v:[
+        polar(a,toe,-.25),polar(a+.022,mix(toe,r,.55),h*(.34+.14*sin(8*t))),
+        polar(a+.014,r-1,h*.969),polar(a,r,h),
+        polar(a-.032,r+13,h*.37),polar(a,r+32,-.25)
+      ]});
+    }
+    for(let i=0;i<n;i++){
+      const {v:a,light}=rows[i],{v:b}=rows[(i+1)%n];
+      const shades=[0xffcb72,0xffac4e,0xffed9d,0xd97a41,0xe29b5e];
+      for(let j=0;j<5;j++){
+        const c=shades[j];
+        tri(a[j],b[j],b[j+1],c,light);
+        tri(a[j],b[j+1],a[j+1],c,light*between(.92,1.09));
+      }
+      if(random()<.52){
+        const t=between(.13,.7),len=between(3,10);
+        const start=a[2].map((x,k)=>mix(x,b[2][k],t));
+        const tip=[start[0]+len,start[1]+between(.4,1.25),start[2]+len*.21];
+        dust.tri(start,tip,[start[0],start[1]+.48,start[2]],0xffefbe,1,.43);
+      }
+    }
+  }
+  for(let i=0;i<3;i++)ridge(i);
+
+  // A common fractured outline keeps strata aligned through overhangs.
+  function mesa(x,z,w,d,h){
+    const n=12,phase=random()*.5;
+    const outline=Array.from({length:n},(_,i)=>{
+      const a=phase+turn*(i+random()*.33)/n;
+      const edge=t=>Math.sign(t)*pow(abs(t),.65)*between(.87,1.09);
+      return [edge(cos(a)),edge(sin(a)),between(-.047,.047),between(.85,1.1)];
+    });
+    let prev;
+    const strata=.037*cos(x*.55);
+    for(const [height,r,c] of [
+      [-.1,1.56,0],[.34,1.06,0xba6143],[.42,1,0xe09158],[.45,.87,0xffbd76],
+      [.64,.82,0xa95340],[.69,.83,0xc86a46],[.72,.78,0xffae65],[.91,.75,0xb95637],
+      [.92,.83,0x883e37],[.98,.81,0xe6844c],[1,.75,0xffbd6d]
+    ]){
+      const row=outline.map(([u,v,y],i)=>{
+        const bevel=.042*cos(i*7.5+y+height*9);
+        return [x+u*w*(r+bevel)+h*height*.054,(height+y+strata*u)*h,z+v*d*(r+bevel)];
+      });
+      if(prev)for(let i=0;i<n;i++){
+        const j=(i+1)%n,[u,v,,tone]=outline[i];
+        const light=tone*(.85-.36*u-.19*v);
+        tri(prev[i],prev[j],row[j],c,light);
+        tri(prev[i],row[j],row[i],c,light*(1+.15*cos(i*.8+height*7)));
+        if((height===.91||height===.64)&&sin(x+i*2.5+height*16)>.24){
+          // Recesses break up the vertical walls between softer strata.
+          const at=(s,t)=>prev[i].map((v,k)=>mix(mix(v,prev[j][k],s),mix(row[i][k],row[j][k],s),t));
+          const a=.14+.21*abs(sin(i+x+height*3)),b=a+.07+.10*abs(cos(x+i));
+          const foot=at(b,.14+.32*cos(z+i)**2),lip=at(a,1),shadow=at(b,1);
+          foot[0]+=u*w*.037;foot[2]+=v*d*.037;
+          tri(lip,foot,shadow,0x964b38,light);
+          tri(shadow,foot,at(b+.067,1),0xce7444,light);
+        }
+      }
+      prev=row;
+    }
+    for(let i=0;i<n;i++)tri(prev[i],prev[(i+1)%n],[x,h,z],0xf7a660);
+  }
+  for(const [x,z,w,d,h] of [
+    [-145,-198,59,24,45],[-92,-201,27,22,54],[-69,-197,10,13,32],
+    [-23,-293,57,23,36],[88,-229,37,26,46],[58,-202,10,13,34],
+    [127,-210,19,20,65],[138,-192,11,15,41],[195,-106,36,28,38],
+    [211,12,31,54,62],[179,32,19,17,41],[152,140,52,29,47],
+    [37,174,36,26,53],[5,179,14,15,44],[-12,153,9,13,26],
+    [-118,186,82,24,40],[-166,95,17,22,47],[-167,67,10,13,30],
+    [-221,-46,34,51,53],[-186,-26,15,24,31]
+  ])mesa(x,z,w,d,h);
+
+  function box(x,y,z,w,h,d,c){
+    const corners=[[x-w,y,z+d],[x+w,y,z+d],[x+w,y,z-d],[x-w,y,z-d]];
+    const upper=corners.map(([u,,v])=>[u,y+h,v]);
+    for(let i=0;i<4;i++){
+      const j=(i+1)%4;
+      quad(corners[i],corners[j],upper[j],upper[i],c,[.75,.52,.91,1.05][i]);
+    }
+    quad(...upper,c,1.1);
+  }
+  function dome(x,y,z,r,c){
+    const pos=(i,b)=>[x+r*cos(b)*sin(i*turn/10),y+r*sin(b),z+r*cos(b)*cos(i*turn/10)];
+    for(let i=0;i<10;i++)for(let j=0;j<3;j++){
+      const a=j*PI/6,b=a+PI/6;
+      quad(pos(i,a),pos(i+1,a),pos(i+1,b),pos(i,b),c,.68+.23*j-.31*sin(i*turn/10));
+    }
+  }
+  const grove=[];
+  function palm(x,z,h){
+    const lean=between(-.21,.21)*h,X=x+lean;
+    grove.push([x,z,h,X]);
+    const q=[X,h,z];
+    for(let i=0;i<3;i++){
+      const pt=(t,s,u)=>[x+lean*t*t+s*(.26-t*.09),h*t,z+u*(.26-t*.09)];
+      for(const [s,u] of [[1,0],[0,1]]){
+        quad(pt(i/3,-s,-u),pt(i/3,s,u),pt((i+1)/3,s,u),pt((i+1)/3,-s,-u),s?0x733d24:0x905430);
+      }
+    }
+    for(let j=0;j<11;j++){
+      const a=j*2.4,r=h*between(.27,.42),b=between(-.44,.56);
+      const p=(t,w,v)=>[X+cos(a)*r*t+sin(a)*w,h+v*r,z+sin(a)*r*t-cos(a)*w];
+      const mid=p(.55,0,.34+b*.35),tip=p(1,0,b-.27);
+      for(const side of [-1,1]){
+        const leaf=p(.57,side*r*.19,.17+b*.35);
+        const c=side>0?0x3f6d41:0x789f39;
+        tri(q,mid,leaf,c);
+        tri(leaf,mid,p(.67,side*r*.066,.18+b*.44),c,1.07);
+        tri(p(.77,side*r*.148,b*.65),mid,tip,c,1.19);
+      }
+    }
+  }
+  function village(x,z){
+    for(let i=0;i<20;i++){
+      const X=x+(i%10-5)*4+random()*1.8,Z=z+(i<10?-3:3);
+      const h=between(2.8,6.5)+(i<10?3:0),w=between(1.6,3.4),c=pick([0xffedc4,0xfad9a8,0xe4a66e,0xfff7db]);
+      box(X,0,Z,w,h,2.4,c);
+      box(X,h-.38,Z,w+.17,.44,2.52,0xffedc9);
+      for(const s of [-1,1])box(X+s*.5*w,h-2,Z+2.42,.29,.95,.06,0x425452);
+      if(i%6===1)dome(X,h,Z,w*.83,0xfff5ce);
+    }
+    box(x,0,z,1.6,13,1.6,0xffe4ad);
+    box(x,12.6,z,1.95,.86,1.95,0xfff0bd);
+    box(x,13.4,z,1.04,2.4,1.04,0xffd696);
+    for(let i=-1;i<=1;i++)box(x+i*.83,10.2,z+1.62,.17,1.7,.06,0x6b5942);
+    dome(x,15.8,z,1.1,0x439b98);
+    box(x,16,z,.075,2,.09,0x65513c);
+    box(x+5,5,z,3.9,3,3.9,0xffefd2);dome(x+5,8,z,3.6,0x56a6a2);
+  }
+  village(-30,-129);village(26,94);
+  for(const [x,z,n] of [[-57,-115,10],[-12,-121,7],[61,-114,12],[114,-52,7],[-117,5,10],[9,89,11],[49,85,6]]){
+    for(let j=0;j<n;j++)palm(x+between(-11,11),z+between(-4,4),between(5.5,13));
+  }
+
+  // The road and runway are translucent ground decals, below the tank's
+  // own track prints. Broken edges let the desert creep across the paint.
+  const ground=(x,z)=>[x,.002,z];
+  function patch(x,z,w,d,c,o){
+    dust.quad(ground(x-w,z-d),ground(x+w,z-d),ground(x+w,z+d),ground(x-w,z+d),c,1,o);
+  }
+  function streak(x,z,w,d,c,o,k=0){
+    dust.quad(ground(x-w,z),ground(x-k,z-d),ground(x+w,z),ground(x+k,z+d),c,1,o);
+  }
+  for(const [x,z] of [[-55,-122],[60,-118],[9,86]]){
+    for(const [r,w,c] of [[26,12,0x838a39],[21,9,0x8ca958],[16,7,0x43b5ad]]){
+      for(let i=0;i<24;i++){
+        const p=t=>ground(x+cos(t)*r*(1+.06*sin(t*7)),z+sin(t)*w*(1+.19*sin(t*5)));
+        dust.tri(ground(x,z),p(i*turn/24),p((i+1)*turn/24),c,1,.98);
+      }
+    }
+    for(let j=1;j<=11;j++){
+      const u=x+9*sin(j*3.8),v=z+j*.72-4;
+      dust.tri(ground(u-2,v),ground(u+2.4,v+.31),ground(u-.87,v+.66),0xaef4dc,1,.54);
+    }
+  }
+  // Project palm shadows away from the same northwest light as the tank.
+  for(const [x,z,h,X] of grove){
+    const u=X+.68*h,v=z+.59*h;
+    dust.quad(ground(x-.24,z),ground(x+.24,z),ground(u+.24,v),ground(u-.24,v),0x623f26,1,.44);
+    for(let i=0;i<7;i++){
+      const a=i*turn/7;
+      dust.tri(ground(u-.78,v),ground(u+.78,v+.48),ground(u+h*.38*cos(a),v+h*.31*sin(a)),
+        0x583f28,1,.33);
+    }
+  }
+  const road=z=>-3+11*sin(z*.055+.4)-.0023*z*z;
+  function ribbon(path,start,end,offset,width,color,alpha,fray=0){
+    let prev;
+    const n=Math.ceil((end-start)/1.38);
+    for(let i=0;i<=n;i++){
+      const z=mix(start,end,i/n),x=path(z)+offset,w=width+random()*fray;
+      const row=[ground(x-w,z),ground(x+w,z)];
+      if(prev)dust.quad(...prev,row[1],row[0],color,between(.89,1.05),alpha*between(.83,1));
+      prev=row;
+    }
+  }
+  ribbon(road,-124,101,0,3.4,0xc66d32,.44,1.5);
+  ribbon(road,-124,101,0,2.27,0xaf6c45,.5,.7);
+  for(const side of [-1,1]){
+    ribbon(road,-124,101,1.29*side,.53,0x8f502e,.39,.13);
+    for(const k of [-1,1])ribbon(road,-124,101,1.29*side+.31*k,.063,0xffd383,.41,.062);
+    for(let i=0;i<285;i++){
+      const z=between(-106,75),x=road(z)+side*between(.2,4.5);
+      streak(x,z,between(.04,.23),between(.03,.39),pick([0x743f2a,0xffd794]),.34);
+    }
+  }
+  const strip=()=>23;
+  ribbon(strip,-90,50,0,7.1,0x9e603e,.54,1.06);
+  ribbon(strip,-90,50,0,6.9,0x66574a,.76,.16);
+  for(let i=0;i<46;i++){
+    const off=between(-6.75,6.75),z=between(-90,38);
+    ribbon(strip,z,Math.min(50,z+between(7,68)),off,between(.06,.45),pick([0x574634,0xf1be81]),.15,.07);
+  }
+  const chalk=0xffedbc;
+  for(let z=-75;z<=35;z+=8)patch(23,z,.19,1.87,chalk,.83);
+  for(const sign of [-1,1]){
+    patch(23+6.46*sign,-20,.088,69,chalk,.75);
+    for(let z=-87;z<50;z+=10)patch(23+6.85*sign,z,.33,.74,0xffedc2,.7);
+    for(let i=0;i<4;i++)for(const z of [-87,47])patch(23+sign*(1+i*1.33),z,.42,2.13,chalk,.9);
+    for(let i=0;i<28;i++){
+      const x=23+sign*between(.75,2.5),z=between(-68,31);
+      streak(x,z,between(.072,.26),between(2,12),0x372928,between(.19,.72),between(-.21,.35));
+    }
+  }
+  // Painted runway headings, read towards the centre from each end.
+  function number(z,sign,digits){
+    const bars=[[0,1.9,.93,.19],[0,0,.93,.19],[0,-1.9,.93,.19],
+      [-.75,.94,.18,.97],[.75,.94,.18,.97],[-.75,-.94,.18,.97],[.75,-.94,.18,.97]];
+    digits.forEach((segments,i)=>{
+      for(const j of segments){
+        const [u,v,w,d]=bars[j];
+        patch(23+sign*((i-.5)*2.64+u),z-sign*v,w,d,chalk,.85);
+      }
+    });
+  }
+  number(41,1,[[0,1,2,4,6],[0,1,2,3,5,6]]);
+  number(-81,-1,[[4,6],[0,1,2,3,4,5,6]]);
+  for(let i=0;i<440;i++)streak(between(16,30),between(-90,50),random()*.26,random()*.76,0xd49a61,.36);
+
+  function stone(x,z,r){
+    const y=r*between(.31,.86),p=[x-r*.25,y,z],q=[x+r*.36,y*.89,z+r*.19];
+    const a=ground(x-r,z+r*.14),b=ground(x-.27*r,z-r*.62);
+    const c=ground(x+r,z-r*.27),d=ground(x+.08*r,z+r*.72);
+    tri(a,b,p,0xe19757);quad(b,c,q,p,0xffcd7a);
+    quad(a,p,q,d,0xb9663e);tri(c,d,q,0x92452d);
+    streak(x+.39*r,z+.24*r,1.53*r,r,0x703721,.55,.61*r);
+  }
+  function tuft(x,z,h){
+    streak(x+.32*h,z+.31*h,1.33*h,.63*h,0x88452a,.36,.66*h);
+    for(let j=0;j<8;j++){
+      const a=j*2.4,t=between(.25,1.19),w=h*.14;
+      const p=side=>ground(x+side*cos(a)*w,z+side*sin(a)*w);
+      tri(p(1),p(-1),[x+t*h*sin(a),h*(1.4-.72*t),z+t*h*cos(a)],
+        pick([0xb06524,0x967329,0xeeb142,0xffdf72,0x969039]));
+    }
+  }
+  seed=233780;
+  for(let i=0;i<610;i++){
+    const z=between(-106,69),x=i<145?road(z)+pick([-1,1])*between(3.8,6):between(-87,87);
+    if(abs(x-23)<8.8||abs(x-road(z))<3.08)continue;
+    if(random()<.52)tuft(x,z,between(.16,.37));
+    const r=between(.049,.29);
+    for(let j=1;j<=4;j++)stone(x+between(-.68,.68),z+between(-.59,.59),r/j);
+  }
+  // Split out a few weathered buttresses and talus fans along the skyline.
+  for(const [x,z,w,d,h] of [
+    [-135,-172,17,13,28],[-106,-171,10,15,33],[-82,-184,8,10,35],
+    [-90,-166,14,9,20],[-172,-139,12,14,29],[101,-196,13,18,24],
+    [122,-191,10,14,49],[150,-175,15,16,32],[185,1,13,21,30],
+    [168,83,11,13,24],[-195,-15,15,20,41],[-175,-70,20,15,24],
+    [22,154,17,16,23],[-145,104,9,12,34]
+  ])mesa(x,z,w,d,h);
+  // Isolated scree fans soften the circular boundary of the sand basin.
+  for(let i=0;i<27;i++){
+    const a=between(0,turn),r=between(106,111);
+    for(let j=0;j<22;j++){
+      const [x,,z]=polar(a+between(-.067,.067),r+between(-2,3),0);
+      if((abs(x)<79&&z<59&&z>-99)||(abs(x)<76&&z<-91))continue;
+      stone(x,z,between(.34,2.49));
+    }
+  }
+  // Low fans of date seedlings and split reeds at the water's edge.
+  for(const [x,z] of grove){
+    const size=between(.64,1.79);
+    streak(x+.3,z+.3,size*2,size*.97,0x664626,.58,size*.42);
+    for(let i=0;i<14;i++){
+      const a=i*2.4,r=size*between(.41,1.34);
+      const tip=[x+r*sin(a),size*between(.47,1.4),z+r*cos(a)];
+      const w=size*.28;
+      const mid=[x+sin(a)*r*.63,tip[1]*.49,z+cos(a)*r*.63];
+      for(const side of [1,-1]){
+        const edge=ground(x+side*w*cos(a),z-side*w*sin(a));
+        const color=side>0?0x477747:0x91a440;
+        tri(ground(x,z),mid,edge,color,.71);tri(mid,tip,edge,color,1.12);
+      }
+    }
+  }
+  // The compressed ruts catch the light at a different angle to the tread.
+  for(const side of [-1,1])for(let z=-106;z<73;z+=.43){
+    if(random()<.24)continue;
+    const x=road(z)+1.29*side,k=(road(z+.25)-road(z-.25))*.31;
+    const slope=side*.05-k;
+    dust.quad(ground(x-.39,z-slope),ground(x+.39,z+slope),
+      ground(x+.38,z+slope+.12),ground(x-.4,z-slope+.09),0x663720,1,between(.04,.19));
+  }
+  for(let i=0;i<280;i++){
+    const z=between(-97,60),x=between(-78,80);
+    if(abs(x-23)<11||abs(x-road(z))<5.4)continue;
+    // Fine aeolian streaks gather on the lee sides of the hummocks.
+    for(let j=0;j<4;j++){
+      const X=x+between(-1.13,1.13),Z=z+j*.21,w=between(.75,2.4);
+      dust.tri(ground(X-w,Z+.16),ground(X+w,Z-.23),ground(X-w*.35,Z+.22),
+        j%2?0xffefaa:0xd07e30,1,.21);
+    }
+  }
+  solid.finish();dust.finish();
+  return root;
+}

@@ -7,6 +7,8 @@ export const stations=[
   ['橡树','西侧洼地',-108,8,54], ['隼鸟','西侧坡地',-37,28,48]
 ].map(([name,sector,x,z,radius],id)=>({id,name,sector,x,z,radius}));
 
+const desertSectors=['西北哨所','北侧沙脊','东北高地','绿洲机场','东部荒漠','东南路口','南部营地','西南前哨','西侧洼地','西部沙谷'];
+export const sectorName=(s,u)=>s.range?desertSectors[u.id]:u.sector;
 export function createIntel(){
   return {known:[],listen:0,pending:null,support:null,reply:'',until:0};
 }
@@ -14,7 +16,7 @@ export const channelName=id=>'CH '+String(id).padStart(2,'0');
 export const stationRange=(s,u)=>Math.round(Math.hypot(s.x-u.x,s.z-u.z));
 export function signal(s){
   const u=stations[s.channel];
-  return channelName(s.channel)+' · '+u.name+'班　'+u.sector+' / '+stationRange(s,u)+' m';
+  return channelName(s.channel)+' · '+u.name+'班　'+sectorName(s,u)+' / '+stationRange(s,u)+' m';
 }
 
 export function radioNet(s,notify,sound){
