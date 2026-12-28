@@ -33,7 +33,8 @@ export function createAudio(){
   function play(name){
     if(muted||!ctx)return;
     const hiss=(len,vol,cutoff,delay)=>pulse(0,0,len,vol,cutoff,delay);
-    if(name==='main'){
+    if(name==='step'){hiss(.16,.14,780);pulse(145,50,.13,.064,220);}
+    else if(name==='main'){
       hiss(.34,2,3900);pulse(168,27,.82,1.1,350);hiss(1.8,1.15,450,.04);hiss(.43,.25,1600,.28);
     }else if(name==='mg'){
       hiss(.14,.8,3800);pulse(204,46,.125,.43,400);hiss(.08,.22,6400,.055);

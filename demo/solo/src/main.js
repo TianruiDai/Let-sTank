@@ -1,211 +1,217 @@
-import {drawCrew} from './crew.js';
-import {drawHands} from './hands.js';
+import * as T from 'three';
 import {createWorld} from './world.js';
-import {createFallback} from './fallback.js';
-import {drawCabin} from './cabin.js';
-import {drawLoader,hitLoader} from './loader.js';
-import {createAudio} from './audio.js';
-import {createPanel,showDialog} from './panel.js';
+import {interior} from './interior.js';
 import {createSim,clamp,wrap} from './sim.js';
+import {createAudio} from './audio.js';
+import {traveler,rigOf,maxReach} from './walk.js';
+import {panel,actionText} from './panel.js';
+import {drawCrew} from './crew.js';
 
 const el=id=>document.getElementById(id);
-const game=el('game'),glass=el('cabin'),ctx=glass.getContext('2d'),dim=el('dim');
-const audio=createAudio();
-let surface=el('world'),world,gl=true;
-function useSoftware(){
-  gl=false;
-  const fresh=surface.cloneNode();
-  surface.replaceWith(fresh);surface=fresh;
-  world=createFallback(surface);
-}
-try{
-  if(!window.WebGL2RenderingContext)throw new Error('WebGL 2');
-  world=createWorld(surface);
-}catch(err){console.warn('3D initialization:',err.message,err.stack);useSoftware();}
-let animateUntil=0,needsFrame=true;
-const sim=createSim((...a)=>panel.toast(...a),audio.play,(s,kind)=>{animateUntil=s.time+3.5;world.shoot(s,kind);});
-const {s}=sim;
-let panel=createPanel(s,audio,gl),scale=1,rotated=false,paused=false;
-function resize(){
-  needsFrame=true;rotated=innerWidth<innerHeight;
-  const w=rotated?innerHeight:innerWidth,h=rotated?innerWidth:innerHeight;
-  scale=Math.min(w/1536,h/864);
-  game.style.transform='translate(-50%, -50%) rotate('+(rotated?90:0)+'deg) scale('+scale+')';
-  const density=clamp(scale*devicePixelRatio,.55,1.15);
-  world.resize(1536,864,density);
-}
-function toSoftware(){
-  if(!gl)return;
-  useSoftware();
-  s.external=false;el('seats').replaceChildren();panel=createPanel(s,audio,false);resize();
-  panel.toast('已切换到兼容画面 · 车内操作可用');
-}
-surface.addEventListener('webglcontextlost',toSoftware);
-addEventListener('resize',resize);
-resize();
-const held=new Map();
-let drag=null,modal='';
-function clear(){
-  held.clear();drag=null;sim.clear();
-}
-function cancel(){
-  clear();paused=false;modal='';dim.hidden=true;document.activeElement?.blur();
-}
-function action(name){
-  if(name==='close')return cancel();
-  if(name==='confirm'){
-    sim.reset();world.reset();needsFrame=true;animateUntil=0;cancel();panel.toast('车辆已复位',1.3);return;
-  }
-  if(name==='reset'||name==='help'){
-    if(paused&&modal===name)return cancel();
-    clear();paused=true;modal=name;showDialog(name,gl);return;
-  }
-  if(name==='outside')return input('KeyV');
-  if(name==='sound')audio.toggle();
-}
-function input(code){
-  if(paused)return;
-  if(code==='KeyV'&&!gl){panel.toast('车外视角需要 WebGL 2');return;}
-  const seat=s.seat;
-  sim.press(code);
-  if(s.seat!==seat){panel.toast('');drag=null;}
-}
-function pressFor(ev,code){
-  held.set(ev.pointerId,code);input(code);
-}
-function point(ev){
-  const x=(ev.clientX-innerWidth/2)/scale,y=(ev.clientY-innerHeight/2)/scale;
-  return [768+(rotated?y:x),432+(rotated?-x:y)];
-}
-function hotSpot(x,y){
-  if(s.external)return null;
-  const near=(a,b,r)=>Math.hypot(x-a,y-b)<r;
-  if(s.seat===1){
-    if(near(540,541,30))return 'KeyE';
-    if(near(608,541,30))return 'Space';
-    if(y>475&&y<743){
-      if(x>55&&x<168)return 'KeyA';
-      if(x>1369&&x<1481)return 'KeyD';
+function startGame(){
+  const canvas=el('world'),audio=createAudio(),world=createWorld(canvas),room=interior();
+  const sim=createSim((...m)=>ui.toast(...m),audio.play,world.shoot),s=sim.s;
+  const walk=traveler(sim,audio.play),ui=panel(s,walk,audio);
+  const mouse={x:0,y:0,in:false};
+  const tags=[
+    ['drive','驾驶台',-.88,1.25,-2.94],['mg','车首机枪',.88,1.50,-2.64],
+    ['breech','炮闩',-1.40,1.64,-.73],['rack','弹架',-1.49,1.86,.62],
+    ['tools','工具箱',-1.56,1.66,1.62],['scope','主炮瞄具',1.49,1.92,-.4],
+    ['radio','电台',0,1.37,2.76],['hatch','舱盖',0,2.38,0]
+  ].map(([id,title,x,y,z])=>{
+    const tag=document.createElement('div');tag.textContent=title;tag.className='tag';el('tags').append(tag);
+    const point=new T.Vector3(x,y,z);
+    tag.addEventListener('click',()=>{
+      if(paused||s.seat||s.external)return;
+      audio.wake();walk.go(id,point);
+    });
+    return {tag,id,point};
+  });
+  const project=new T.Vector3();
+  function labelPositions(){
+    const active=!s.seat&&!s.external&&!paused;
+    el('tags').hidden=!active;
+    if(!active)return;
+    const boxes=[];
+    for(const {tag,point} of tags){
+      const d=point.distanceTo(room.camera.position);
+      project.copy(point).project(room.camera);
+      let x=innerWidth*(.5+.5*project.x),y=innerHeight*(.5-.5*project.y);
+      const show=d>maxReach-.03&&project.z<1&&project.z>0&&x>60&&x<innerWidth-60&&y>116&&y<innerHeight-103&&
+         !boxes.some(box=>Math.abs(box.x-x)<106&&Math.abs(box.y-y)<43);
+      tag.hidden=!show;
+      if(show){tag.style.left=Math.round(x)+'px';tag.style.top=Math.round(y)+'px';boxes.push({x,y});}
     }
   }
-  if(s.seat===2&&near(1366,614,73))return 'Space';
-  if(s.seat===2&&x>126&&x<467&&y>520&&y<679)return 'KeyR';
-  if(s.seat===3){
-    if(near(268,634,96))return 'elevate';
-    if(near(1268,634,96))return 'traverse';
+  let paused=false,drag=null,prev=0,quality=1,slow=0;
+  function resize(){
+    walk.view.aspect=innerWidth/innerHeight;
+    const density=Math.min(devicePixelRatio,1.45,Math.sqrt(2073600/(innerWidth*innerHeight)))*quality;
+    world.resize(innerWidth,innerHeight,density);
   }
-  if(s.seat===4){
-    if(near(383,621,47))return 'mute';
-    if(near(1198,662,54))return x<1198?'KeyQ':'KeyR';
-    if(near(1333,578,32))return 'KeyE';
-    if(near(1360,684,49))return 'Space';
+  resize();addEventListener('resize',resize);
+  function releaseAll(){
+    sim.clear();walk.cancel();drag=null;room.highlight(null);ui.hint('');mouse.in=false;
   }
-  if(s.seat===5)return hitLoader(x,y);
-  return null;
-}
-game.addEventListener('pointerdown',ev=>{
-  if(ev.button!==0)return;
-  audio.wake();
-  const btn=ev.target.closest('button');
-  if(btn?.dataset.action||btn?.dataset.seat||paused)return;
-  game.setPointerCapture(ev.pointerId);
-  if(btn?.dataset.key){
-    ev.preventDefault();pressFor(ev,btn.dataset.key);return;
+  function modal(mode){
+    releaseAll();paused=!!mode;el('overlay').hidden=!mode;
+    if(!mode){document.activeElement?.blur();return;}
+    el('manual').hidden=mode!=='help';el('confirm').hidden=el('confirmText').hidden=mode!=='reset';
+    el('title').textContent=mode==='help'?'雨燕号 · 操作指南':'让雨燕号回到起点？';
+    el('close').textContent=mode==='help'?'继续':'取消';
+    el('close').focus({preventScroll:true});
   }
-  if(ev.target!==glass)return;
-  const [x,y]=point(ev),hot=hotSpot(x,y);
-  if(typeof hot==='number')return sim.select(hot);
-  if(hot==='mute')return action('sound');
-  if(hot==='breech')return sim.breech();
-  if(hot==='repair')return sim.maintenance();
-  if(hot&&hot!=='elevate'&&hot!=='traverse'){pressFor(ev,hot);return;}
-  if(!drag)drag={id:ev.pointerId,x,y,hot};
-});
-game.addEventListener('pointermove',ev=>{
-  const [x,y]=point(ev);
-  if(!drag){
-    if(ev.target===glass)glass.style.cursor=hotSpot(x,y)!==null?'pointer':s.seat===5&&!s.external?'default':'grab';
-    return;
+  function leave(){
+    releaseAll();walk.leave();ui.toast('自由走动',.85);
   }
-  if(ev.pointerId!==drag.id||paused)return;
-  const dx=x-drag.x,dy=y-drag.y;
-  if(s.external){
-    s.orbit=wrap(s.orbit-dx*.006);
-    s.elevation=clamp(s.elevation+dy*.004,-.07,1.44);
-  }else if(drag.hot==='elevate')sim.aim(0,-dy*.0025);
-  else if(drag.hot==='traverse')sim.aim(dx*.005,0);
-  else{
-    const rate=(s.seat===3?.00155:s.seat===2?.00125:.003)*(s.zoom?.38:1);
-    sim.aim(dx*rate,-dy*rate);
+  function outside(){
+    releaseAll();sim.press('KeyV');ui.toast('');
   }
-  drag.x=x;drag.y=y;
-});
-const releasePointer=ev=>{
-  if(drag?.id===ev.pointerId)drag=null;
-  const code=held.get(ev.pointerId);
-  if(code){held.delete(ev.pointerId);sim.release(code);}
-};
-for(const event of ['pointerup','pointercancel','lostpointercapture'])game.addEventListener(event,releasePointer);
-game.addEventListener('click',ev=>{
-  const btn=ev.target.closest('button');
-  if(!btn){if(ev.target===dim)cancel();return;}
-  audio.wake();btn.blur();
-  if(btn.dataset.action)action(btn.dataset.action);
-  if(btn.dataset.seat&&!paused){clear();sim.seat(+btn.dataset.seat);panel.toast('');}
-  if(btn.dataset.key&&!ev.detail){input(btn.dataset.key);sim.release(btn.dataset.key);}
-});
-game.addEventListener('wheel',ev=>{
-  ev.preventDefault();
-  if(paused)return;
-  if(s.external)s.distance=clamp(s.distance+ev.deltaY*.009,6.9,18);
-  else if(s.seat!==5)s.zoom=ev.deltaY<0;
-},{passive:false});
-game.addEventListener('contextmenu',ev=>ev.preventDefault());
-addEventListener('keydown',ev=>{
-  if(ev.altKey||ev.ctrlKey||ev.metaKey)return;
-  if(ev.code==='Escape'||ev.code==='KeyH'){
-    ev.preventDefault();if(!ev.repeat)paused?cancel():action('help');return;
+  el('outside').onclick=outside;
+  el('sound').onclick=()=>audio.toggle();
+  el('reset').onclick=()=>modal('reset');
+  el('confirm').onclick=()=>{sim.reset();world.reset();walk.reset();modal(null);ui.toast('雨燕号已复位');};
+  el('help').onclick=()=>modal('help');
+  el('close').onclick=()=>modal(null);
+  el('overlay').onclick=e=>{if(e.target===el('overlay'))modal(null);};
+  el('leave').onclick=leave;
+  const unmount=()=>paused?modal(null):s.external?outside():s.seat?leave():modal('help');
+  const inputCodes=/^(Key[WASDEQRFZC]|Space|Arrow(Up|Down|Left|Right)|ShiftLeft)$/;
+  addEventListener('keydown',e=>{
+    if(e.ctrlKey||e.altKey||e.metaKey||e.repeat)return;
+    const code=e.code;
+    if(code==='Escape'){unmount();return;}
+    if(code==='KeyH'){modal(paused?null:'help');return;}
+    if(paused)return;
+    if(code==='KeyV'){outside();return;}
+    if(code==='KeyM'){audio.toggle();return;}
+    if(!inputCodes.test(code))return;
+    e.preventDefault();audio.wake();document.activeElement?.blur();
+    if(s.seat||s.external)sim.press(code);
+    else if(code==='KeyE')use(pick(innerWidth*.5,innerHeight*.5));
+    else walk.keys.add(code);
+  });
+  addEventListener('keyup',e=>{sim.release(e.code);walk.keys.delete(e.code);});
+  addEventListener('blur',()=>{releaseAll();audio.update(s,true);});
+  document.addEventListener('visibilitychange',()=>{releaseAll();prev=0;audio.update(s,true);});
+  function pick(x,y){
+    if(s.external||s.seat===3||s.seat===4)return null;
+    const hit=room.pick(x/innerWidth*2-1,1-y/innerHeight*2);
+    if(s.seat&&hit&&rigOf(hit.id)!==s.seat)return null;
+    return hit;
   }
-  if(paused)return;
-  const code=ev.code.replace(/^Numpad([1-5])$/,'Digit$1');
-  if(!/^(Key[WASDEQRFXCZVM]|Space|Arrow(Up|Down|Left|Right)|Digit[1-5])$/.test(code))return;
-  ev.preventDefault();if(ev.repeat)return;
-  document.activeElement?.blur();audio.wake();
-  if(code==='KeyM')action('sound');else input(code);
-});
-addEventListener('keyup',ev=>sim.release(ev.code));
-addEventListener('blur',()=>{clear();audio.update(s,true);});
-document.addEventListener('visibilitychange',()=>{clear();audio.update(s,document.hidden);});
-let prev=0,prevPose='',prevCabin='';
-function frame(now){
-  let dt=prev?clamp((now-prev)*.001,0,.32):.016;prev=now;
-  if(paused||document.hidden){audio.update(s,true);requestAnimationFrame(frame);return;}
-  for(let left=dt;left>0;left-=1/60)sim.tick(Math.min(left,1/60));
-  audio.update(s,!document.hasFocus());
-  if(s.speed)animateUntil=Math.max(animateUntil,s.time+1.65);
-  // Leave the world entirely alone behind the loader and cache the resting view.
-  const pose=[s.seat,s.external,s.x,s.z,s.yaw,s.turret,s.pitch,s.lookX,s.lookY,s.zoom,s.orbit,s.elevation,s.distance].join(',');
-  if(s.seat===5&&!s.external){
-    if(s.time<animateUntil)world.stepHidden?.(s,dt);
-  }else if(pose!==prevPose||needsFrame||s.time<animateUntil||s.external){
-    needsFrame=false;
-    try{world.render(s,dt);}catch(e){if(!gl)throw e;console.warn('3D renderer:',e.message,e.stack);toSoftware();}
-  }
-  prevPose=pose;
-  const cabin=[s.seat,s.external,s.speed,s.brake,s.throttle,s.steer,s.engine,s.rpm,s.belt,s.flash,
-    s.mgReload,s.turret,s.pitch,s.zoom,s.transmit,s.radio,s.channel,s.echo,s.work,s.progress,s.fault,
-    s.loaded,s.slot,s.round,...s.slots].join(',');
-  if((!s.external&&s.seat<=4)||cabin!==prevCabin||(!s.external&&((s.seat===1&&s.engine)||(s.seat===5&&s.fault)))){
-    ctx.clearRect(0,0,1536,864);
-    if(!s.external){
-      if(s.seat===5)drawLoader(ctx,s);else {drawCabin(ctx,s);drawHands(ctx,s);}
+  const held={left:'KeyA',right:'KeyD',forward:'KeyW',brake:'Space',trigger:'Space'};
+  function use(hit){
+    if(!hit)return;
+    const {id,near,point}=hit;
+    if(id==='floor'||!near){if(!s.seat)walk.go(id,point);return;}
+    if(held[id]||['drive','mg','gun','scope','observe'].includes(id)){
+      if(!s.seat){walk.enter(rigOf(id));ui.toast('右键或 Esc 退出操作',1.65);}
+      if(held[id]){
+        sim.press(held[id]);
+        if(drag)drag.hold=held[id];else sim.release(held[id]);
+      }
+    }else{
+      if(id==='radio'){sim.use('power');ui.toast(s.radio?'电台已开启':'电台已关闭');}
+      else{
+        sim.use(id);
+        if(id.startsWith('slot')&&!s.work){
+          const slot=s.slots[+id[4]];
+          ui.toast(!slot?'这是空弹位':s.loaded?'先点击炮闩退弹':(slot==='HE'?'榴弹':'穿甲弹')+'已选中 · 点击炮闩装填',1.35);
+        }
+        if(id==='channel')ui.toast('电台频道　0'+s.channel,1);
+      }
     }
-    prevCabin=cabin;
   }
-  drawCrew(el("crew"),s);
-  panel.render(sim.keys);
-  if(!el('boot').hidden)el('boot').hidden=true;
-  requestAnimationFrame(frame);
+  function aim(dx,dy){
+    if(s.external){
+      s.orbit=wrap(s.orbit-dx*.006);s.elevation=clamp(s.elevation+dy*.004,-.06,1.38);
+    }else if(s.seat){
+      const rate=(s.seat===3?.00175:s.seat===2?.0014:.003)*(s.zoom?.39:1);
+      sim.aim(dx*rate,-dy*rate);
+    }else walk.turn(dx*3.85/innerWidth,-dy*2.3/innerHeight);
+  }
+  function remember(e){mouse.in=true;mouse.x=e.clientX;mouse.y=e.clientY;}
+  canvas.addEventListener('contextmenu',e=>e.preventDefault());
+  canvas.addEventListener('pointerdown',e=>{
+    if(paused||drag||e.button>2)return;
+    audio.wake();remember(e);canvas.setPointerCapture(e.pointerId);
+    const hit=pick(mouse.x,mouse.y);
+    drag={id:e.pointerId,x:mouse.x,y:mouse.y,dist:0,button:e.button,hit};
+    if(!s.seat&&!s.external)walk.cancel();
+    if(e.button===0&&hit?.near&&held[hit.id]){use(hit);drag.used=true;}
+  });
+  canvas.addEventListener('pointermove',e=>{
+    remember(e);
+    if(!drag||e.pointerId!==drag.id||paused)return;
+    const dx=mouse.x-drag.x,dy=mouse.y-drag.y;
+    drag.x=mouse.x;drag.y=mouse.y;drag.dist+=Math.hypot(dx,dy);
+    if(drag.dist<4||drag.used)return;
+    const id=drag.hit?.id;
+    if(drag.button===0&&drag.hit?.near&&(id==='elevate'||id==='traverse')){
+      const amount=id==='elevate'?-dy:dx;
+      drag.turn=(drag.turn||0)+amount;
+      while(Math.abs(drag.turn)>6){
+        const dir=Math.sign(drag.turn);sim.use(id,dir*.43);drag.turn-=dir*6;
+      }
+    }else aim(dx,dy);
+  });
+  canvas.addEventListener('pointerleave',()=>{mouse.in=false;});
+  function end(e){
+    if(!drag||e.pointerId!==drag.id)return;
+    const point=drag;
+    if(point.hold)sim.release(point.hold);
+    drag=null;
+    if(e.type!=='pointerup'||point.dist>=4||point.used||paused)return;
+    if(point.button===2){
+      if(s.external||s.seat)unmount();else walk.cancel();
+    }else if(!s.external){
+      if(s.seat===3)sim.use('fire');
+      else if(s.seat===2&&(!point.hit||point.hit.id==='mg')){sim.press('Space');sim.release('Space');}
+      else if(s.seat===4)sim.use('align');
+      else use(point.hit);
+    }
+  }
+  for(const ev of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(ev,end);
+  canvas.addEventListener('wheel',e=>{
+    e.preventDefault();if(paused)return;
+    if(s.external)s.distance=clamp(s.distance+e.deltaY*.009,6.6,18);
+    else if(s.seat>1)s.zoom=e.deltaY<0;
+    else if(!s.seat){
+      const id=pick(e.clientX,e.clientY);
+      if(id?.near&&['elevate','traverse','channel'].includes(id.id))sim.use(id.id,e.deltaY<0?1:-1);
+      else walk.turn(0,-e.deltaY*.0017);
+    }
+  },{passive:false});
+  function hover(){
+    const hit=mouse.in&&!drag?pick(mouse.x,mouse.y):null;
+    const device=hit&&hit.id!=='floor';
+    room.highlight(device&&hit.near?hit.obj:null);
+    canvas.style.cursor=drag?'grabbing':device?'pointer':(s.seat===2||s.seat===3)?'crosshair':'grab';
+    ui.hint(device?actionText(hit.id,s,hit.near):'',mouse.x,mouse.y);
+  }
+  // Limit the pixel workload on slower integrated GPUs without changing world units.
+  function frame(now){
+    const dt=prev?clamp((now-prev)/1000,0,.25):.016;prev=now;
+    if(paused||document.hidden){audio.update(s,true);requestAnimationFrame(frame);return;}
+    if(dt>.066)slow++;else slow=Math.max(0,slow-1);
+    if(slow>9&&quality>.6){quality*=.82;slow=0;resize();}
+    for(let left=dt;left>0;left-=1/60){
+      const d=Math.min(left,1/60);sim.tick(d);walk.step(d);
+    }
+    audio.update(s,!document.hasFocus());
+    world.render(s,dt,walk.view);
+    if(!s.external)room.render(world.renderer,s,dt,walk.view);
+    labelPositions();hover();ui.paint();drawCrew(el('crew'),s);
+    el('boot').hidden=true;
+    requestAnimationFrame(frame);
+  }
+  canvas.addEventListener('webglcontextlost',e=>{
+    e.preventDefault();el('boot').hidden=false;el('boot').lastElementChild.textContent='图形设备已暂停，请刷新页面重试。';
+  });
+  ui.toast('');requestAnimationFrame(frame);
 }
-if(!gl)panel.toast('兼容画面 · 车内操作可用',3);
-requestAnimationFrame(frame);
+try{startGame();}catch(err){
+  console.error(err);
+  el('boot').lastElementChild.textContent='无法启动 3D 车舱。请在已启用 WebGL 2 和硬件加速的桌面浏览器中打开。';
+}

@@ -578,7 +578,7 @@ export function createWorld(canvas){
   function resize(w,h,dpr=1){
     renderer.setPixelRatio(dpr);renderer.setSize(w,h,false);
   }
-  function render(s,dt){
+  function render(s,dt,view){
     const {x,z,yaw,turret,speed,external,seat}=s;
     const t=s.time||0,lookX=s.lookX||0,lookY=s.lookY||0;
     const driver=seat===1,gunner=seat===3,commander=seat===4,mg=seat===2;
@@ -587,9 +587,9 @@ export function createWorld(canvas){
     body.tower.rotation.y=-turret;body.gun.rotation.x=s.pitch;
     if(mg)body.bow.rotation.set(lookY,-lookX,0,'YXZ');
     body.gun.position.z=-.88+.146*(s.recoil||0);
-    body.hood.visible=!external && driver;
+    body.hood.visible=false;
     body.hood.position.copy(hull.position);body.hood.rotation.y=-yaw;
-    hull.visible=external || commander;
+    hull.visible=external;
     body.pose(s,dt);
     if(hull.visible && (speed||!bodyReady)){body.roll(dt*speed);bodyReady=true;}
     sun.target.position.set(x,0,z);
@@ -599,30 +599,31 @@ export function createWorld(canvas){
       camera.position.copy(aim).addScaledVector(heading(yaw+s.orbit,-s.elevation),-s.distance);
       camera.position.y=Math.max(.28,camera.position.y);
       camera.lookAt(aim);
-      camera.fov=45;camera.setViewOffset(1536,864,0,58,1536,864);
+      camera.fov=45;camera.setViewOffset(view.aspect*864,864,0,24,view.aspect*864,864);
     }else{
-      const tilt=gunner?s.pitch+.012*s.recoil*Math.sin(s.recoil*3.14):lookY;
-      const az=yaw+(gunner||commander||seat===5?turret:0)+(gunner?0:lookX);
-      const bump=Math.min(1,Math.abs(speed)*.123);
-      camera.position.set(x,driver?1.922:mg?1.417:gunner?2.17:3.026,z);
-      camera.position.addScaledVector(heading(yaw),driver?1.337:mg?2.457:.29);
-      if(driver||mg)camera.position.addScaledVector(heading(yaw+PI*.5),driver?-.644:.54);
-      if(commander)camera.position.addScaledVector(heading(yaw+turret+PI*.5),.405).addScaledVector(heading(yaw+turret),-.26);
-      camera.position.y+=Math.sin(12.2*t)*.012*bump;
-      camera.rotation.set(tilt+.0021*Math.sin(t*21.2)*bump,-az,.003*Math.sin(t*4.81)*bump,'YXZ');
-      camera.fov=gunner?(s.zoom?12:32):s.zoom?26:64;
-      camera.setViewOffset(1536,864,0,82,1536,864);
+      // The periscope and sight show a separate optical axis from the hull.
+      const station=gunner||commander||mg;
+      const az=yaw+(station?(mg?0:turret)+(gunner?0:lookX):view.yaw);
+      const tilt=station?(gunner?s.pitch+.014*s.recoil:lookY):view.pitch;
+      camera.position.set(x,gunner?2.17:mg?1.417:commander?3.12:view.y+.46,z);
+      if(station){
+        camera.position.addScaledVector(heading(yaw),mg?2.457:.29);
+        if(mg)camera.position.addScaledVector(heading(yaw+PI*.5),.54);
+      }else{
+        camera.position.addScaledVector(heading(yaw),-view.z*.78);
+        camera.position.addScaledVector(heading(yaw+PI*.5),view.x*.78);
+      }
+      camera.rotation.set(tilt,-az,0,'YXZ');
+      camera.clearViewOffset();
+      camera.aspect=view.aspect;
+      camera.fov=gunner?(s.zoom?13:34):station&&s.zoom?28:view.fov;
+      camera.updateProjectionMatrix();
     }
     renderer.shadowMap.enabled=!!hull.visible;
 
     surround(camera.position);tracks.draw(s);fx.update(s,dt);
-    // Inside the tank, shade the glass area only. The metal frame is opaque.
-    renderer.setScissorTest(!external);
-    if(!external){
-      const [left,top,w,h]=[null,[170,135,1196,392],[260,118,1016,405],[505,92,526,516],[0,114,1536,412]][seat];
-      renderer.setScissor(left,864-top-h,w,h);
-    }
+    renderer.autoClear=true;
     renderer.render(scene,camera);
   }
-  return {resize,render,stepHidden:fx.update,shoot:fx.shoot,reset(){tracks.clear();fx.clear();body.bow.rotation.set(0,0,0);bodyReady=false;}};
+  return {resize,render,renderer,shoot:fx.shoot,reset(){tracks.clear();fx.clear();body.bow.rotation.set(0,0,0);bodyReady=false;}};
 }

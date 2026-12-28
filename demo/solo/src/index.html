@@ -1,43 +1,49 @@
 <!doctype html>
-<html lang="zh-CN"><head>
+<html lang="zh-CN">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>雨燕号 · 等我上车！</title>
-<meta name="theme-color" content="#0d100f">
-<style>/* STYLE */</style></head>
-<body>
-<main id="game" aria-label="雨燕号单人车内试玩">
-  <canvas id="world" width="1536" height="864"></canvas>
-  <canvas id="cabin" width="1536" height="864" aria-label="点击或拖动操作车内设备"></canvas>
-  <header>
-    <div class="brand">
-      <canvas id="crew" width="300" height="296" aria-label="雨燕号坦克兵"></canvas>
-      <div><h1>雨燕号</h1><div class="serial">★ 1944　M4A3</div></div>
-    </div>
-    <canvas id="compass" width="1100" height="144" aria-label="观察方位"></canvas>
-    <div class="utils">
-      <button data-action="outside" id="camera" title="车内 / 车外 V"></button>
-      <button data-action="sound" id="sound" title="音效 M" aria-label="音效"></button>
-      <button data-action="reset" id="reset" title="复位车辆" aria-label="复位车辆"></button>
-      <button data-action="help" id="help" title="操作指南 H" aria-label="操作指南">?</button>
-    </div>
-  </header>
-  <div id="toast" role="status"></div>
-  <section id="plate">
-    <div id="info"><i></i><span id="status"></span><span id="readout"></span></div>
-    <div id="actions"></div>
-    <div id="tip"></div>
-    <div id="line"></div>
-  </section>
-  <nav aria-label="车组换位" id="seats"></nav>
-  <div id="dim" hidden>
-    <section id="dialog" role="dialog" aria-modal="true" aria-labelledby="title">
-      <h2 id="title"></h2>
-      <div id="details"></div>
-      <div id="responses"></div>
-    </section>
+<meta name="theme-color" content="#162823">
+<title>雨燕号 · 3D 车内漫游 | Let’s Tank</title>
+<style>/* STYLE */</style>
+</head>
+<body><main id="game">
+<canvas id="world" aria-label="3D 坦克舱内，拖动环视，点击地面走动，点击设备使用"></canvas>
+<div id="shade"></div>
+<header>
+  <div class="brand"><canvas id="crew" width="300" height="296" aria-label="雨燕号坦克兵"></canvas>
+    <div><h1>雨燕号</h1><div class="serial">★ 1944　M4A3</div></div>
   </div>
-  <div id="boot">雨燕号　·　正在装配仪表</div>
-</main>
-<script>/* GAME */</script>
-</body></html>
+  <div id="bearing"><span id="sector"></span><span id="degrees"></span></div>
+  <div id="utils">
+    <button id="outside" title="切换视角 V"></button>
+    <button id="sound" title="音效 M" aria-label="开关音效"></button>
+    <button id="reset" title="复位坦克" aria-label="复位坦克"></button>
+    <button id="help" title="操作指南 H" aria-label="操作指南">?</button>
+  </div>
+</header>
+<div id="tags"></div>
+<div id="hint"></div>
+<div id="toast" role="status"></div>
+<div id="dot"></div>
+<div id="work" hidden><span id="worktitle"></span><i></i></div>
+<footer>
+ <div id="instruments"><strong id="mode"></strong><span id="gauge"></span><button id="leave">退出操作 <kbd>Esc</kbd></button></div>
+ <aside id="keys"></aside>
+</footer>
+<section id="overlay" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="title">
+  <h2 id="title"></h2>
+  <div id="manual">
+  <p>从车体中央出发。按住鼠标拖动环视，用 WASD 走到设备前，左键点击使用。也可以点击地面行走，点击远处的设备走近它。</p>
+  <div><b>车首左侧</b>点驾驶杆接手。W / S 前进和倒车，A / D 转向，空格制动。也可点开关、长按操纵杆或踏板。</div>
+  <div><b>车首右侧</b>点机枪，拖动瞄准，按住扳机或空格连射。点击弹带或按 R 换带。</div>
+  <div><b>右侧炮瞄</b>拖动手轮，点瞄具后拖动瞄准，单击试射。滚轮或 Z 变倍，C 归中。</div>
+  <div><b>左侧弹架</b>点炮弹，再点炮闩装填。已装弹可退弹。点底座补满空位，点工具箱模拟断履带和检修。</div>
+  <div><b>车尾电台</b>点击旋钮和话筒调频、试音。点击观察镜环视，F 让炮塔对准观察方向。</div>
+  <p>右键或 Esc 退出当前设备。行走时按住 C 蹲下，方向键也能环视。抬头试试舱盖和顶灯。V 查看车外，M 开关音效。</p>
+  </div>
+  <p id="confirmText">坦克将回到原点，操作中的设备、弹药和位置都会复位。</p>
+  <div class="choices"><button id="close">继续</button><button id="confirm">确认复位</button></div>
+</div></section>
+<div id="boot"><strong>雨燕号</strong><span>正在进入车舱…</span></div>
+</main><script>/* GAME */</script></body></html>
