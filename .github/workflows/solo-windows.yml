@@ -65,7 +65,7 @@ jobs:
               Start-Sleep -Milliseconds 500
               $game.Refresh()
               if ($game.HasExited) { throw "Game exited with code $($game.ExitCode)" }
-              $hwnd = [GameWindow]::FindWindow('LetsTank.Swift', $null)
+              $hwnd = [GameWindow]::FindWindow('LetsTank.Swift', "雨燕号  ·  Let’s Tank")
               $visible = [GameWindow]::IsWindowVisible($hwnd)
             } while (!$visible -and [DateTime]::UtcNow -lt $until)
             [uint32]$owner = 0
@@ -77,8 +77,8 @@ jobs:
             [void][GameWindow]::GetClientRect($hwnd, [ref]$rect)
             $frame = [Drawing.Bitmap]::new($rect.r, $rect.b)
             try {
-              foreach ($attempt in 1..6) {
-                Start-Sleep -Seconds 5
+              foreach ($attempt in 1..3) {
+                Start-Sleep -Seconds 3
                 $gfx = [Drawing.Graphics]::FromImage($frame)
                 $dc = $gfx.GetHdc()
                 try { $ok = [GameWindow]::PrintWindow($hwnd, $dc, 3) }
