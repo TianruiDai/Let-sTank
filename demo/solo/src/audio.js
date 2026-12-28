@@ -1,0 +1,61 @@
+// Mechanical effects only. All sounds are local, no microphone or network.
+export function createAudio(){
+  let ctx,bus,noise,engine,engineGain,treads,treadGain,muted=false;
+  function connect(source,gain,cutoff){
+    const f=ctx.createBiquadFilter(),g=ctx.createGain();f.frequency.value=cutoff;
+    source.connect(f);f.connect(g);g.connect(bus);g.gain.value=gain;return g;
+  }
+  function wake(){
+    if(muted)return;
+    try{
+      if(!ctx){
+        ctx=new (window.AudioContext||window.webkitAudioContext)();
+        const limiter=ctx.createDynamicsCompressor();
+        bus=ctx.createGain();bus.gain.value=.6;bus.connect(limiter);limiter.connect(ctx.destination);
+        noise=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate);
+        const d=noise.getChannelData(0);
+        for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+        engine=ctx.createOscillator();engine.type='sawtooth';engine.frequency.value=38;
+        engineGain=connect(engine,0,155);engine.start();
+        treads=ctx.createBufferSource();treads.buffer=noise;treads.loop=true;treadGain=connect(treads,0,510);treads.start();
+      }
+      if(ctx.state==='suspended')ctx.resume().catch(()=>{});
+    }catch{muted=true;}
+  }
+  function pulse(freq,end,length,level,cutoff,delay=0){
+    const t=ctx.currentTime+delay,src=freq?ctx.createOscillator():ctx.createBufferSource();
+    if(freq){src.frequency.setValueAtTime(freq,t);src.frequency.exponentialRampToValueAtTime(end,t+length);}
+    else src.buffer=noise;
+    const g=connect(src,0,cutoff);
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(level,t+.004);g.gain.exponentialRampToValueAtTime(.0001,t+length);
+    src.start(t);src.stop(t+length+.01);
+  }
+  function play(name){
+    if(muted||!ctx)return;
+    const hiss=(len,vol,cutoff,delay)=>pulse(0,0,len,vol,cutoff,delay);
+    if(name==='main'){
+      hiss(.34,2,3900);pulse(168,27,.82,1.1,350);hiss(1.8,1.15,450,.04);hiss(.43,.25,1600,.28);
+    }else if(name==='mg'){
+      hiss(.14,.8,3800);pulse(204,46,.125,.43,400);hiss(.08,.22,6400,.055);
+    }else if(name==='radio'||name==='reply'){
+      hiss(.55,.16,3600);pulse(name==='radio'?840:650,770,.12,.07,1700,.04);hiss(.2,.1,2900,.3);
+    }else if(name==='start'){
+      hiss(.8,.6,390);pulse(29,79,.75,.27,200);hiss(.3,.3,800,.28);
+    }else{
+      const soft=name==='switch';hiss(soft?.07:.19,soft?.14:.42,soft?4500:1700);
+      pulse(soft?760:235,soft?380:72,soft?.05:.19,soft?.04:.15,1300);
+      if(!soft)hiss(.13,.28,2700,name==='latch'?.16:.075);
+      if(name==='jam')hiss(.8,.5,440);
+    }
+  }
+  function update(s,paused){
+    if(!ctx||muted)return;
+    const t=ctx.currentTime, speed=Math.abs(s.speed);
+    engine.frequency.setTargetAtTime(21+s.rpm*.023+Math.sin(s.time*9)*1.1,t,.055);
+    engineGain.gain.setTargetAtTime(paused||!s.engine?0:.092+.014*Math.sin(s.time*37)+speed*.006,t,.065);
+    treadGain.gain.setTargetAtTime(paused?0:speed*(.013+Math.cos(s.time*(14+speed))*.003),t,.08);
+  }
+  return {wake,play,update,get muted(){return muted;},toggle(){
+    muted=!muted;if(!muted)wake();if(bus)bus.gain.setTargetAtTime(muted?0:.6,ctx.currentTime,.025);
+  }};
+}

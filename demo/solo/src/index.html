@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>雨燕号 · 等我上车！</title>
+<meta name="theme-color" content="#0d100f">
+<style>/* STYLE */</style></head>
+<body>
+<main id="game" aria-label="雨燕号单人车内试玩">
+  <canvas id="world" width="1536" height="864"></canvas>
+  <canvas id="cabin" width="1536" height="864" aria-label="点击或拖动操作车内设备"></canvas>
+  <header>
+    <div class="brand">
+      <canvas id="crew" width="300" height="296" aria-label="雨燕号坦克兵"></canvas>
+      <div><h1>雨燕号</h1><div class="serial">★ 1944　M4A3</div></div>
+    </div>
+    <canvas id="compass" width="1100" height="144" aria-label="观察方位"></canvas>
+    <div class="utils">
+      <button data-action="outside" id="camera" title="车内 / 车外 V"></button>
+      <button data-action="sound" id="sound" title="音效 M" aria-label="音效"></button>
+      <button data-action="reset" id="reset" title="复位车辆" aria-label="复位车辆"></button>
+      <button data-action="help" id="help" title="操作指南 H" aria-label="操作指南">?</button>
+    </div>
+  </header>
+  <div id="toast" role="status"></div>
+  <section id="plate">
+    <div id="info"><i></i><span id="status"></span><span id="readout"></span></div>
+    <div id="actions"></div>
+    <div id="tip"></div>
+    <div id="line"></div>
+  </section>
+  <nav aria-label="车组换位" id="seats"></nav>
+  <div id="dim" hidden>
+    <section id="dialog" role="dialog" aria-modal="true" aria-labelledby="title">
+      <h2 id="title"></h2>
+      <div id="details"></div>
+      <div id="responses"></div>
+    </section>
+  </div>
+  <div id="boot">雨燕号　·　正在装配仪表</div>
+</main>
+<script>/* GAME */</script>
+</body></html>
