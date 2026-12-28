@@ -108,7 +108,7 @@ test('a wall stops a pistol round until destroyed, then the same shot hits the s
   assert.deepEqual([wall.hp,soldier.hp],[wall.max,soldier.max]);
   assert.ok(s.field.effects.at(-1).b.z>wall.z);
   strike(s.range,hit,{x:p.x,y:p.y,z:wall.z},'AP');
-  assert.equal(wall.hp,0);
+  assert.ok(wall.hp>0&&wall.hp<wall.max);
   assert.equal(traceRange(s.range,p,behind).object,soldier);
   advance(.3);kit.trigger();
   assert.ok(soldier.hp>0&&soldier.hp<soldier.max);

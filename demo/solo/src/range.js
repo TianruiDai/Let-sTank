@@ -1,21 +1,28 @@
 // The desert sandbox owns scenery, contacts and short-lived effects. No
 // objective state, targeting AI, pathfinding or enemy weapon timers live here.
+import {drumWave,rebindCrew} from './blast.js';
 import {hullScale} from './scale.js';
 import {weapons,directDamage,shotDirection} from './weapons.js';
 import {clipBox} from './impacts.js';
+import {startOpposition} from './opposition.js';
+import {enemyModules,traceArmor,armorDamage,aircraftLocal} from './enemyArmor.js';
+import {breakCover,markGround,coverTouches} from './destruction.js';
 
 const spec={
   // name, hit points, width, height, length
   tank:['敌军坦克',160,3,2.6,5.8],plane:['战斗机',100,10,2.8,9],soldier:['敌军步兵',100,.66,1.8,.58],
   palm:['椰枣树',48,.58,6,.58],wall:['土墙',65,3.2,1.6,.5],crate:['木箱',25,1.2,1.2,1.2],
   drum:['油桶',22,.78,1.12,.78],sandbags:['沙袋',65,3.2,1,.7],tower:['哨塔',95,3,7.3,3],
+  truck:['补给卡车',85,2.35,2.6,5.6],flak:['高射炮',72,2.8,2.2,3],
+  wire:['铁丝网',28,3.4,1.1,.5],cache:['军需物资',38,2,1.45,1.6],
   house:['土屋',140,6,4.3,5],tent:['军帐',38,5,2.7,4],gate:['道闸',32,6,1.23,.28]
 };
 // All units are metres. The front of each authored prop points towards +Z.
 const box=(x,y,z,w,h,d,part='')=>[x-w/2,x+w/2,y,y+h,z-d/2,z+d/2,part];
 const shapes={
-  tank:[box(0,.4,0,2.38,1.18,5.6,'车体'),box(0,1.58,0,2.16,1,2.7,'炮塔'),
-    box(0,1.89,2.95,.27,.27,3.6,'炮管'),...[-1,1].map(i=>box(1.25*i,.08,0,.54,1,5.76,'履带'))],
+  truck:[box(0,.46,0,2.34,1.44,5.55),box(0,1.9,-.48,2.25,.7,4.05),
+    ...[-1,1].flatMap(i=>[-1.6,1.7].map(j=>box(i*.92,0,j,.49,.84,1)))],
+  flak:[box(0,.06,0,2.78,.52,2.92),box(0,.58,0,1.92,1.4,1.38)],
   plane:[box(0,.67,0,1.1,1.39,8.95,'机身'),box(0,1.87,.2,.86,.8,2,'座舱'),
     box(0,1,1,9.98,.31,1.84,'机翼'),box(0,.7,-3.42,3.6,.45,1.27,'尾翼'),
     box(0,1,-3.91,.32,1.4,1.05,'尾翼'),...[-1,1].map(i=>box(.98*i,0,1.25,.43,1.14,.6,'起落架'))],
@@ -40,39 +47,76 @@ const layout=[
   ['tent',-22,10,2.38],['crate',-18,8],['drum',-17,8],['palm',-25,13],
   ['sandbags',3,18,.2],['tower',-8,23,2.8],['tank',5,32,2.8],['soldier',2,20,3.05],
   ['tent',35,18,3.3],['palm',39,11],['palm',-48,24],['palm',-51,27],
-  ['house',-50,-40,.7],['palm',-43,-42],['tower',-18,-64,-.76],['house',-22,-70,.2]
+  ['house',-50,-40,.7],['palm',-43,-42],['tower',-18,-64,-.76],['house',-22,-70,.2],
+  ['soldier',-12,-40,.28,'sniper'],['soldier',33,-54,-.55,'sniper'],
+  ['soldier',15,-23,-.51,'gunner'],['soldier',-19,-24,.67,'gunner'],
+  // Supply column and a fallback line along the west road.
+  ['truck',-13.7,-10.4,.49],['cache',-11.4,-9.1,-.17],['drum',-12.3,-7.15],
+  ['wire',-17,-14,.35],['wire',-20.8,-12.75,.28],['truck',-27.7,-14.3,-.54],
+  ['crate',-28.3,-10],['cache',-30.6,-11,.48],['wire',-35,-19,.3],
+  ['tent',-43.8,-23,.82],['flak',-39,-27,-.46],['sandbags',-38,-24,-.63],
+  ['drum',-42.6,-27.7],['truck',-45,-32,.22],['wire',-48,-30.3,.74],
+  ['wall',-34,-36,-.27],['wall',-37.14,-36.9,-.27],['palm',-36,-31],
+  // East apron: an unloading point and two anti-aircraft emplacements.
+  ['wire',8,-10.9,.08],['cache',12.8,-11,.32],['truck',16.8,-15.1,-.32],
+  ['drum',14.7,-13.4],['flak',14.8,-28.7,.74],['sandbags',14.6,-26.5,-.04],
+  ['cache',12.2,-28.3,.6],['wire',31.5,-20,-.37],['wire',34.86,-18.8,-.3],
+  ['truck',34,-41,1.32],['cache',38.3,-42,-.37],['drum',37,-40.6],
+  ['flak',43,-47,-.46],['sandbags',40.42,-46,1.18],['drum',45.1,-46.2],
+  ['wire',50,-58,1.3],['cache',34,-58,-.34],['tent',37,-70,2.71],
+  // Forward gun pits, with a clear central approach to the first tank.
+  ['sandbags',-7,-33,.49],['wire',-5,-29,.21],['cache',-9.3,-34,.32],
+  ['drum',-8.7,-32.3],['sandbags',7,-35,-.7],['crate',7.7,-37],
+  ['tent',-5.3,-63,1.45],['truck',2.4,-67,-.65],['wire',-3,-59,.25],
+  ['drum',4.74,-68],['cache',3,-63,.5],['flak',12,-70,.2],
+  // A southern bivouac and a broken checkpoint behind the spawn.
+  ['wire',-8.6,12,.42],['sandbags',-11.5,14,.7],['tent',-15,19,-.84],
+  ['truck',-18.5,15.5,-1.35],['cache',-21,17],['drum',-22,15.46],
+  ['truck',13,17,-.72],['wire',11,11,.28],['crate',14.9,13],
+  ['flak',31,5,1.1],['sandbags',29,7,.8],['tent',39,23,2.7]
 ];
-export function createRange(){
-  const objects=layout.map(([kind,x,z,yaw=0],index)=>{
-    const [name,max,w,h,d]=spec[kind];
+export function createRange(combat=false){
+  const objects=layout.map(([kind,x,z,yaw=0,role=kind==='soldier'?'rifle':undefined],index)=>{
+    const [label,max,w,h,d]=spec[kind];
+    const name=role==='sniper'?'敌军狙击手':role==='gunner'?'敌军机枪手':label;
     const boxes=shapes[kind]||[box(0,0,0,w,h,d)];
-    const radius=Math.max(...boxes.map(b=>Math.hypot(Math.max(-b[0],b[1]),Math.max(-b[4],b[5]))));
-    return {index,kind,name,x,z,yaw,c:Math.cos(yaw),sn:Math.sin(yaw),w,h,d,max,hp:max,
+    const radius=kind==='tank'?5:kind==='plane'?6:Math.max(...boxes.map(b=>Math.hypot(Math.max(-b[0],b[1]),Math.max(-b[4],b[5]))));
+    const modules=kind==='tank'?enemyModules():undefined;
+    return {index,kind,role,name,x,z,y:0,yaw,pitch:0,roll:0,turret:0,elevation:0,stride:0,speed:0,
+      flash:0,mgFlash:0,modules,c:Math.cos(yaw),sn:Math.sin(yaw),w,h,d,max,hp:max,
       boxes,radius,open:false,lift:0,hit:0,fall:0,part:''};
   });
-  return {objects,bullets:[],events:[],feedback:'',timeout:0,gate:objects.find(o=>o.kind==='gate')};
+  const r={objects,combat,incoming:[],bullets:[],events:[],feedback:'',timeout:0,gate:objects.find(o=>o.kind==='gate')};
+  if(combat)startOpposition(r);
+  return r;
 }
 const wreck=o=>o.kind==='tank'||o.kind==='plane';
 function local(o,p){
   const x=p.x-o.x,z=p.z-o.z;
-  return [x*o.c-z*o.sn,p.y,x*o.sn+z*o.c];
+  const v=[x*o.c-z*o.sn,p.y-o.y,x*o.sn+z*o.c];
+  return o.kind==='plane'?aircraftLocal(o,v):v;
 }
-export function traceRange(range,a,b){
+export function traceRange(range,a,b,ignore=null,blast=false){
   if(!range)return null;
-  let t=Infinity,object=null,part='';
+  let hit=null,t=Infinity;
   for(const o of range.objects){
-    if(!o.hp&&!wreck(o))continue;
+    if(o===ignore||blast&&o.kind==='soldier'||!o.hp&&!wreck(o))continue;
     const size=o.radius;
     if(o.x+size<Math.min(a.x,b.x)||o.x-size>Math.max(a.x,b.x)||
       o.z+size<Math.min(a.z,b.z)||o.z-size>Math.max(a.z,b.z))continue;
     const p=local(o,a),q=local(o,b);
+    if(o.kind==='tank'){
+      const contact=traceArmor(o,p,q);
+      if(contact&&contact.t<t){hit=contact;t=hit.t;}
+      continue;
+    }
     for(const bounds of o.boxes){
       if(o.kind==='gate'&&bounds===o.boxes[1]&&o.lift>.16)continue;
       const u=clipBox(p,q,bounds);
-      if(u<t){t=u;object=o;part=bounds[6];}
+      if(u<t){t=u;hit={object:o,part:bounds[6],t};}
     }
   }
-  return object?{object,part,t}:null;
+  return hit;
 }
 const at=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,z:a.z+(b.z-a.z)*t});
 function event(r,p,kind,scale=1){
@@ -80,28 +124,41 @@ function event(r,p,kind,scale=1){
   r.events.push({x:p.x,y:p.y,z:p.z,kind,scale,age:0});
 }
 function feedback(r,text){r.feedback=text;r.timeout=1.15;}
-function damage(r,o,n,part,sound){
+function damage(r,o,n,part,sound,point,type,id){
   if(!o.hp)return;
   if(!n){feedback(r,o.name+' · 被挡住');return;}
+  if(breakCover(r,o,n,point,type,sound))return;
+  const hit=o.modules?armorDamage(o,id,type,n):{amount:n};
+  n=hit.amount;
   o.hit=.21;o.part=part;o.hp=Math.max(0,o.hp-n);
   if(o.hp){
-    feedback(r,o.name+(part?' · '+part:'')+(o.hp<=o.max*.5?' 重创':' 命中')+'  −'+n);
+    feedback(r,o.name+(part?' · '+part:'')+(hit.disabled&&id&&id!=='armor'?' 已瘫痪':o.hp<=o.max*.5?' 重创':' 命中')+'  −'+n);
     return;
   }
-  const explosive=wreck(o)||o.kind==='drum';
+  if(o.modules)for(const module of Object.values(o.modules))module.hp=0;
+  if(o.kind==='plane'&&o.y>0){
+    feedback(r,'战斗机 · 击落');
+    return;
+  }
+  const explosive=wreck(o)||o.kind==='drum'||o.kind==='cache'||o.kind==='truck';
   const p={x:o.x,y:Math.min(1.35,o.h*.51),z:o.z};
   if(o.kind!=='soldier'){
     event(r,p,explosive?'blast':o.kind==='wall'||o.kind==='house'?'brick':'wood',
       o.kind==='house'?2:o.kind==='tower'||wreck(o)?1.6:1);
     sound(explosive?'blast':'crash');
   }
-  if(o.kind==='drum')splash(r,p,4.9,112,sound);
+  if(o.kind==='drum'||o.kind==='cache'){
+    // Its hp has already reached zero, so another drum cannot trigger it again.
+    markGround(r,{...p,y:0},'HE');
+    for(const {o:target,n,id} of drumWave(r,p,traceRange,footPosition))
+      damage(r,target,n,'油桶爆风',sound,p,'blast',id);
+  }
   feedback(r,o.name+(o.kind==='soldier'?' · 倒地':o.kind==='drum'?' · 引爆':wreck(o)?' · 击毁':' · 摧毁'));
 }
 function splash(r,p,radius,force,sound,except){
   for(const o of r.objects){
     if(o===except||!o.hp)continue;
-    const target={x:o.x,y:Math.min(1,o.h*.5),z:o.z};
+    const target={x:o.x,y:o.y+Math.min(1,o.h*.5),z:o.z};
     const d=Math.hypot(o.x-p.x,target.y-p.y,o.z-p.z);
     if(d>=radius)continue;
     // Begin just off the impact surface. Outgoing fragments can escape
@@ -109,7 +166,7 @@ function splash(r,p,radius,force,sound,except){
     const barrier=traceRange(r,at(p,target,1e-5),target)?.object;
     if(barrier&&barrier!==o)continue;
     const n=Math.round(force*(1-d/radius)*(o.kind==='tank'?.15:1));
-    if(n>0)damage(r,o,n,'爆风',sound);
+    if(n>0)damage(r,o,n,'爆风',sound,p,'blast');
   }
 }
 export function strike(range,contact,p,type,sound=()=>{}){
@@ -121,7 +178,8 @@ export function strike(range,contact,p,type,sound=()=>{}){
   if(type!=='knife'||o?.kind!=='soldier')
     event(range,p,spec.blast?'blast':o?'spark':'dust',heavy?1.15:.4);
   if(spec.blast)sound('blast');
-  if(o)damage(range,o,directDamage(type,o.kind),part,sound);
+  if(o)damage(range,o,directDamage(type,o.kind),part,sound,p,type,contact.id);
+  else if(heavy&&p.y<.1)markGround(range,p,type);
   if(spec.blast)splash(range,p,spec.radius,spec.blast,sound,o);
 }
 export function launch(s,kind,sound,line=shotDirection(s,kind)){
@@ -143,6 +201,7 @@ export function launch(s,kind,sound,line=shotDirection(s,kind)){
 export function advanceRange(r,dt,sound){
   if(!r)return;
   r.timeout=Math.max(0,r.timeout-dt);
+  if(r.hitFlash)r.hitFlash=Math.max(0,r.hitFlash-dt*2.6);
   for(const o of r.objects){
     o.hit=Math.max(0,o.hit-dt);
     if(!o.hp)o.fall=Math.min(1,o.fall+dt*1.7);
@@ -167,9 +226,11 @@ export function advanceRange(r,dt,sound){
 // Ground contact in the prop's own orientation. The tank uses three
 // overlapping discs so that it can reverse and turn away from a corner.
 const gap=(n,h)=>Math.max(0,Math.abs(n)-h);
-function touches(o,p,radius){
+export function touches(o,p,radius){
   if(!o.hp&&!wreck(o))return false;
+  if(o.y>2.9)return false;
   const [x,,z]=local(o,p);
+  if(o.breakage)return coverTouches(o,x,z,radius);
   if(o.kind==='gate'&&o.lift>.75)return Math.hypot(x+2.92,z)<radius+.21;
   if(o.kind==='plane')return (gap(x,.56)**2+gap(z,4.45)**2<radius*radius)||
     (gap(x,4.98)**2+gap(z-1,.89)**2<radius*radius);
@@ -188,7 +249,7 @@ export function moveRange(s,prev,sound){
   if(!within(s))return stop('试验场边缘 · 请调头');
   for(const o of r.objects){
     if(Math.abs(s.x-o.x)>10||Math.abs(s.z-o.z)>10||!vehicleTouches(s,o))continue;
-    if(wreck(o)||o.kind==='house'||o.kind==='tower'||Math.abs(s.speed)<2)
+    if(wreck(o)||['house','tower','truck','flak'].includes(o.kind)||Math.abs(s.speed)<2)
       return stop('前方受阻 · 倒车或转向');
     damage(r,o,o.hp,'碾压',sound);s.speed*=.81;
   }
@@ -215,7 +276,8 @@ export function toggleGate(s){
 }
 export function restoreScene(s){
   if(!s.range)return false;
-  const fresh=createRange();
+  const fresh=createRange(s.range.combat);
+  if(fresh.combat)fresh.ceasefire=s.range.ceasefire;
   if(fresh.objects.some(o=>vehicleTouches(s,o)||s.external&&touches(o,footPosition(s),.27)))return false;
-  s.range=fresh;return true;
+  rebindCrew(s.range,fresh);s.range=fresh;return true;
 }

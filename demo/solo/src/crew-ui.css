@@ -115,3 +115,16 @@
 #maps button{box-shadow:none}
 #maps #desert{color:#302514;background:var(--sun);font-weight:bold}
 @media(max-height:430px){#entry{bottom:17%}#contact.next{bottom:21%}}
+
+/* The range remains a safe target sandbox. Ochre marks the live option. */
+#entry{width:max-content;max-width:96%;justify-content:center;flex-wrap:wrap}
+#entry button{white-space:nowrap}
+#entry #combat,#maps #combatMap{height:3.2em;border:1px solid #ffbf72;background:linear-gradient(#ab4929,#7e311c);color:#fff3ca;padding:0 1.35em;font-weight:850;pointer-events:auto}
+#entry #combat:hover,#maps #combatMap:hover{background:#bb5028}
+#battleAlert{position:absolute;pointer-events:none;top:25%;left:50%;transform:translateX(-50%);padding:.37em 1.3em;color:#ffdfac;font-size:.96em;font-weight:800;letter-spacing:.065em;white-space:nowrap;background:linear-gradient(90deg,transparent,#5b231eee 17%,#5b231eee 83%,transparent);text-shadow:0 1px 3px #281917}
+#battleAlert:before{content:'▲';font-size:.76em;margin-right:.64em;color:#ff8c58}
+#battleAlert.hold{color:#fef2c1;background:linear-gradient(90deg,transparent,#19332cd9 17%,#19332cd9 83%,transparent)}
+#battleAlert.hold:before{content:'Ⅱ';color:#bdedb2}
+#game.browsing #battleAlert{display:none}
+@media(max-width:620px){#entry{gap:.5em}#entry button{padding:0 .87em!important}}
+@media(max-height:480px){#battleAlert{top:29%;font-size:.86em}}

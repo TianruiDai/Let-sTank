@@ -55,7 +55,7 @@ test('HE fragments escape the exposed face of the struck hull, stop behind armor
   const nearSide=target(2.6,1),farSide=target(-2.6,0),fringe=target(6.5,0),outside=target(8.1,0);
   const r=s.range;
   r.objects=[hull,nearSide,farSide,fringe,outside];
-  const a={x:4,y:.9,z:0},b={...a,x:0};
+  const a={x:4,y:1.25,z:0},b={...a,x:0};
   const hit=traceRange(r,a,b);
   assert.equal(hit.object,hull);
   strike(r,hit,{...a,x:a.x*(1-hit.t)},'HE');

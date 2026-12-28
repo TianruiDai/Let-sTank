@@ -46,11 +46,12 @@ export function buildInfantry(scene){
   function soldier(e,t,station,emotion){
     const {x,z,yaw}=e;
     shadow(pose(x,.019,z,.49,.98,.364));
-    base.position.set(x,0,z);
-    base.rotation.set(0,pi-yaw,0,'YXZ');base.updateMatrix();
+    const fall=e.fall||0;
+    base.position.set(x,.26*fall,z);
+    base.rotation.set(-1.57*fall-(e.hit||0)*.45,pi-yaw,0,'YXZ');base.updateMatrix();
     const walk=legs(base.matrix,e.stride,e.moving);
     friend(base.matrix,t+x*.57,emotion,walk);
-    if(station)return;
+    if(station||e.hp===0)return;
     const alt=2.22+Math.sin(t*3+x)*.036;
     marker(pose(x,alt,z,.157,.224,.157),0x003959);
     marker(pose(x,alt+.038,z,.14,.211,.14),0x52dfff);
@@ -86,11 +87,11 @@ export function buildInfantry(scene){
         part.updateMatrix();banner(part.matrix);
         for(const side of [-1,1]){
           const x=u.x+side*1.35,z=u.z+.48*side;
-          if(Math.hypot(x-s.x,z-s.z)>3.6*hullScale) soldier({x,z,yaw:Math.atan2(s.x-x,z-s.z)},s.time,true);
+          if(Math.hypot(x-s.x,z-s.z)>3.6*hullScale) soldier({...s.field.posts[id+':'+side],x,z,yaw:Math.atan2(s.x-x,z-s.z)},s.time,true);
         }
       }
       for(const e of s.field.escort){
-        const responding=s.external&&s.emote&&s.emote!=='idle'&&!e.moving;
+        const responding=e.hp>0&&s.external&&s.emote&&s.emote!=='idle'&&!e.moving;
         const py=s.yaw,cs=Math.cos(py),sn=Math.sin(py);
         const dx=s.x+s.outdoor.x*cs-s.outdoor.z*sn-e.x;
         const dz=s.z+s.outdoor.x*sn+s.outdoor.z*cs-e.z;

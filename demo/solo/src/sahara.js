@@ -359,6 +359,44 @@ export function buildSahara(){
         j%2?0xffefaa:0xd07e30,1,.21);
     }
   }
+  // Two corrugated aircraft sheds beyond the runway. The arched ribs and
+  // split doors are silhouettes against the far ridge, outside playable bounds.
+  function hangar(x,z,r,depth){
+    const rib=(u,v,f)=>[x+u*cos(f),.83+u*sin(f),z-v];
+    const shade=[0xa29973,0x877e61,0x89856a,0x7f785d];
+    box(x,0,z-depth*.5,r,.86,depth*.5,0x685c48);
+    for(let i=0;i<18;i++){
+      const a=i*PI/18,b=(i+1)*PI/18;
+      quad(rib(r,0,a),rib(r,depth,a),rib(r,depth,b),rib(r,0,b),shade[i%4],.72+.28*sin(a));
+      solid.tri(rib(r,0,a),rib(r,0,b),[x,.83,z],0x493f32,.8);
+      for(let k=0;k<6;k++){
+        const u=k*depth/6;
+        quad(rib(r+.13,u,a),rib(r+.13,u+.16,a),rib(r+.13,u+.16,b),rib(r+.13,u,b),0x514a39,.93);
+      }
+      quad(rib(r+.1,-.08,a),rib(r+.1,-.08,b),rib(r-.38,-.08,b),rib(r-.38,-.08,a),0xb2aa85);
+    }
+    for(const sign of [-1,1])for(let i=0;i<6;i++){
+      const u=r*(.39+i*.09);
+      box(x+u*sign,0,z+.16,r*.044,Math.min(r*.73,Math.sqrt(r*r-u*u)),.08,i%2?0x796d51:0x8b7f60);
+    }
+    box(x,r*.77,z+.16,1.46,.9,.1,0xe6cc94);
+    box(x,r*.83,z+.29,1.16,.135,.04,0x594835);
+  }
+  hangar(9,-98,9.5,18);hangar(45,-98,12,25);
+  for(const [x,z] of [[-8,-99],[58,-108],[64,-105]]){
+    for(let i=0;i<11;i++)box(x,i*.94,z,.39,.945,.39,i%2?0xffe6c2:0xac5233);
+    box(x,10.32,z,1.74,.14,.1,0x494339);
+    box(x,10.77,z,.08,3.46,.08,0x494339);
+  }
+  // Wheel marks on the airport apron and along the supply convoy.
+  for(const [x,z,yaw] of [[16.8,-15.1,-.32],[-13.7,-10.4,.49],[34,-41,1.32],[13,17,-.72]]){
+    const point=(l,v)=>ground(x+v*cos(yaw)+l*sin(yaw),z-v*sin(yaw)+l*cos(yaw));
+    for(const side of [-1,1])for(let i=0;i<27;i++){
+      const t=-.9-i*.36,w=side*.91;
+      dust.quad(point(t,w-.128),point(t,w+.128),point(t-.31,w+.128),point(t-.31,w-.128),
+        0x744326,1,.28-i*.009);
+    }
+  }
   solid.finish();dust.finish();
   return root;
 }

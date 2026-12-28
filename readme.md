@@ -1,15 +1,18 @@
 <p align="center">
-  <img src="assets/readme/hero.svg" width="100%" alt="Let’s Tank · 等我上车！M4A3 雨燕号：坐进炮塔，装填、开火、修车、发报。当前可玩单人试玩 v0.10.0，支持浏览器与 Windows；2–5 人合作仍是设计稿。">
+  <img src="assets/readme/hero.svg" width="100%" alt="Let’s Tank · 等我上车！M4A3 雨燕号：坐进炮塔，装填、开火、修车、发报。当前可玩单人试玩 v0.11.0，支持浏览器与 Windows；2–5 人合作仍是设计稿。">
 </p>
 
 <p align="center">
   <a href="https://tianruidai.github.io/lets-tank/"><b>▶ 在线试玩 · 空白沙地</b></a>
-  　·　<a href="https://tianruidai.github.io/lets-tank/?map=africa"><b>北非试验场 · 绿洲机场</b></a>
+  　·　<a href="https://tianruidai.github.io/lets-tank/?map=battle"><b>北非交战</b></a>
+  　·　<a href="https://tianruidai.github.io/lets-tank/?map=africa">北非试验场</a>
   　·　<a href="demo/solo/README.md">操作手册</a>
   　·　<a href="docs/HANDOFF.md">开发交接</a>
 </p>
 
-**现在可玩的是单人坦克沙盒 · v0.10.0。** 在浏览器里单击画面进入第一人称：拿弹、推弹入膛、离开工位，或从舱盖爬到车外。空白沙地用来熟悉 M4A3「雨燕号」的车舱；北非试验场可以开炮、挥刀、看场景破坏——步兵、坦克和飞机会受伤、会被摧毁，但不会主动行动。
+**单人坦克沙盒 · v0.11.0**　开进二战北非的绿洲机场。步枪兵在村口巡逻，狙击手守着远处的射界，机枪手打出一串短点射。你可以先打断敌车履带，再趁它转炮塔时倒车躲进土墙后。留意头顶俯冲的战机和附近的红油桶。
+
+想从容练手，可以在空白沙地熟悉车舱，或进入目标静止的北非试验场。交战中按 **O** 让敌军停火或恢复射击，**H** 暂停并选择场景。
 
 <p align="center">
   <img src="assets/readme/play-exterior.webp" width="100%" alt="北非试验场实机画面：沙漠土路旁停着绿色的 M4A3 雨燕号，远处是棕榈、营房、塔楼与沙漠台地，画面下方是第一人称的双手">
@@ -26,7 +29,7 @@
 </p>
 
 - **炮塔里**　托起炮弹，推进炮膛、退弹。四格物品栏、四格枪架各管各的；主炮、车首机枪、两把手枪、冲锋枪、栓狙和匕首都能亲手操作。
-- **瞄准镜里**　穿甲弹打装甲，榴弹打工事、步兵和飞机。命中会跳伤害提示；油桶会连爆，墙倒后才能打到后方，击毁的残骸仍继续挡路、挡弹。
+- **瞄准镜里**　打坏敌车的履带或发动机能让它停下，打坏炮管能让主炮停火。穿甲弹能轰开墙面，榴弹能炸塌屋顶。红油桶的爆风波及 5.6 米内的敌我人员、车辆和掩体，残墙能挡住爆风。
 - **工坊和车外**　左右履带、发动机、前装甲、主炮炮管、车首机枪各自独立耐久。可免费试装升级件、模拟受损，再带扳手从舱盖出去，对准橙色检修点按住左键修补。
 - **表情与电台**　按住 Q 开表情转盘，附近已到达的友军会回应。走到电台收报后按 M 看地图：十个频道各有一支友军和一块报告区域，按 B 可呼叫两名友军到集合点。
 - **驾驶与燃油**　履带起转和制动都有惯性，炮塔的加速、限速和减速独立计算。油表只对驾驶位可见；停车长按 `F` 一秒可演练缺油，再提一只 20 L 油桶到红盖加油口按住左键倾倒。
@@ -45,7 +48,7 @@
 | 走动、跑、跳、蹲 | `WASD` · 按住 `Shift` 跑 · `空格` 跳 · 网页版 `C` 蹲起 / `C + W` 蹲走 · Windows 版 `Ctrl` 或 `C` 蹲起、按住 `Ctrl + W` 蹲走 |
 | 工位与舱盖 | `I` 驾驶 · `J` 车首机枪 · `K` 工具箱 · `T` 电台 · `L` 油桶 · `G` 枪架 · `V` 找舱盖 · `E` 开盖 / 爬出 / 回车 |
 | 主炮 | 右键离开瞄具 · 左键开火 · `R` 快装穿甲弹 · `F` 快装榴弹 · `Z` 变倍 · `C` 归中 |
-| 界面与场景 | 按住 `Tab` 看可用操作（枪架和工具箱旁为开关面板）· `M` 地图 · `Q` 表情转盘 · `P` 复原场景 |
+| 界面与场景 | 按住 `Tab` 看可用操作（枪架和工具箱旁为开关面板）· `M` 地图 · `Q` 表情转盘 · `O` 切换敌军停火 · `P` 复原场景 |
 
 > 网页版不要按 `Ctrl + W`：浏览器会关闭标签页。需要蹲走时请用 `C + W`，Windows 桌面版则可以放心使用 `Ctrl + W`。完整操作、伤害表与本地构建见[单人操作手册](demo/solo/README.md)。
 
@@ -65,7 +68,7 @@
 
 ## 一起开发
 
-源码在 [`demo/solo/`](demo/solo/README.md)，当前版本 **v0.10.0**。第一次接手先看[开发交接](docs/HANDOFF.md)：本地启动、功能与源码索引、已知问题、后续计划和发布流程都在那里。
+源码在 [`demo/solo/`](demo/solo/README.md)，当前版本 **v0.11.0**。第一次接手先看[开发交接](docs/HANDOFF.md)：本地启动、功能与源码索引、已知问题、后续计划和发布流程都在那里。
 
 - [单人操作手册](demo/solo/README.md)　每个按键、武器伤害表、模块升级与 Windows 打包。
 - [雨燕号内部剖面与 17 处交互设计](docs/vehicles/m4a3-75w/README.md)　M4A3(75)W 的布局与乘员位置；[矢量原图](docs/vehicles/m4a3-75w/cutaway.svg)。
@@ -87,5 +90,5 @@ npm run build
 ---
 
 <p align="center">
-  <b>现在上车</b>　<a href="https://tianruidai.github.io/lets-tank/">空白沙地 · 3D 车舱</a>　·　<a href="https://tianruidai.github.io/lets-tank/?map=africa">北非试验场 · 绿洲机场</a>
+  <b>现在上车</b>　<a href="https://tianruidai.github.io/lets-tank/">空白沙地 · 3D 车舱</a>　·　<a href="https://tianruidai.github.io/lets-tank/?map=africa">北非试验场</a>　·　<a href="https://tianruidai.github.io/lets-tank/?map=battle">北非交战</a>
 </p>

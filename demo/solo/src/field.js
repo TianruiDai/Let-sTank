@@ -5,7 +5,7 @@ import {traceRange,strike} from './range.js';
 import {traceVehicle} from './impacts.js';
 import {drillDamage} from './modules.js';
 import {isGun} from './kit.js';
-export const createField=()=>({escort:[],effects:[],call:null});
+export const createField=()=>({escort:[],posts:{},effects:[],call:null});
 
 function world(s,x,z){
   const c=Math.cos(s.yaw),d=Math.sin(s.yaw);
@@ -28,7 +28,7 @@ export function shootField(s,kind,onHit,sound){
   const own=traceVehicle(s,a,end(range)),scenery=traceRange(s.range,a,end(range));
   const collision=scenery&&(!own||scenery.t<own.t)?scenery:own,stop=collision?.t??1;
   if(collision?.object)strike(s.range,collision,end(range*stop),kind,sound);
-  if(s.testFire&&collision?.id)onHit?.(collision.id,drillDamage);
+  if(s.testFire&&collision===own&&own?.id)onHit?.(collision.id,drillDamage);
   const contact=end(range*stop),muzzle=end(Math.min(kind==='rifle'?.93:kind==='smg'?.74:.46,range*stop));
   const offset=1-(s.kit?.aim||0);
   muzzle.y-=.14*offset;muzzle.x-=z*.11*offset;muzzle.z+=x*.11*offset;
@@ -60,16 +60,21 @@ export function stepField(s,dt){
   for(let i=f.effects.length-1;i>=0;i--){
     if((f.effects[i].age+=dt)>.43)f.effects.splice(i,1);
   }
+  for(const e of [...f.escort,...Object.values(f.posts)]){
+    if(e.hit)e.hit=Math.max(0,e.hit-dt);
+    if(!e.hp)e.fall=Math.min(1,(e.fall||0)+dt*2);
+  }
   const team=s.intel?.support;
   if(!team){f.call=null;f.escort.length=0;return;}
   if(!f.call||f.call.team!==team){
     f.call={team,yaw:Math.atan2(s.x-team.x,team.z-s.z)};
     f.escort=[-1,1].map(side=>{
       const {pos,yaw}=formation(s,team,side);
-      return {...pos,yaw,stride:0,moving:false,side};
+      return {...pos,yaw,stride:0,moving:false,side,hp:100};
     });
   }
   for(const e of f.escort){
+    if(e.hp===0)continue;
     const {pos,yaw}=formation(s,team,e.side);
     f.call.yaw=yaw;
     const x=pos.x-e.x,z=pos.z-e.z,d=Math.hypot(x,z);

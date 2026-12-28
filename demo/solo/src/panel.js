@@ -184,14 +184,14 @@ export function panel(s,walk,audio){
     fuelGauge();
     gauge('life',s.hp);gauge('hull',visibleHull(s));
     el('med').hidden=!!s.hp||!!s.bandage;
-    el('hurt').style.opacity=Math.max(s.hurt,s.hp===0?.85:s.hp<=25?.36:0);
+    el('hurt').style.opacity=Math.max(s.hurt,(s.range?.hitFlash||0)*.52,s.hp===0?.85:s.hp<=25?.36:0);
     el('scopeGlass').hidden=!(armed(s)&&s.kit.slots[s.kit.active]==='rifle'&&s.kit.aim>.75);
     el('moodKey').hidden=!!s.seat||!!s.climb||atDesk(walk,s)==='radio';
     showFault();
     const desk=atDesk(walk,s);
     paintKit();paintRadio(desk==='radio');
     const sidearm=armed(s);
-    const key=[desk,sidearm,!!s.melee,!!s.range,s.seat===1&&s.fuel===0,isCan(s.holding)&&s.cans[s.holding]===0,s.kit.active,s.hp,!!s.bandage,s.fault,...s.kit.slots,s.seat,s.external,s.holding,s.work,s.hatch,!!s.climb,audio.muted,look].join('|');
+    const key=[desk,sidearm,!!s.melee,!!s.range,!!s.range?.combat,s.seat===1&&s.fuel===0,isCan(s.holding)&&s.cans[s.holding]===0,s.kit.active,s.hp,!!s.bandage,s.fault,...s.kit.slots,s.seat,s.external,s.holding,s.work,s.hatch,!!s.climb,audio.muted,look].join('|');
     if(last!==key){
       last=key;
       el('outside').innerHTML=icon('inside')+'<span>'+(s.external?'登车':'舱盖')+'</span><kbd>V</kbd>';
@@ -212,7 +212,7 @@ export function panel(s,walk,audio){
       el('leave').querySelector('kbd').textContent=locked?'右键':'Esc';
       started||=locked||s.external||s.seat||!!s.holding||s.loaded;
       el('capture').hidden=look!=='ready'||!!s.climb;
-      el('africa').hidden=started||look!=='ready';
+      el('combat').hidden=el('africa').hidden=started||look!=='ready';
       if(started)set('capture',s.range&&s.seat===3?'单击接管主炮':'点击恢复鼠标环视');
       let hints=shortcuts[s.external?5:s.seat];
       if(s.seat===1&&s.fuel===0)hints=[['右键','离开驾驶台'],['L','去油桶架']];
@@ -246,6 +246,7 @@ export function panel(s,walk,audio){
       hints=hints.map(hint=>[...hint]);
       if(locked&&(!s.seat||look==='free'))hints=[...hints,['Esc','释放鼠标']];
       if(locked&&!s.external&&s.seat===2)hints[1]=['左键','连射'];
+      if(s.range?.combat)hints.push(['O','敌军停火']);
       if(!s.seat&&!s.external&&!s.holding&&!desk&&!s.work)hints.push(['Q','表情']);
       const canSlash=s.external&&!s.work&&!s.bandage&&s.hp&&(!s.holding||s.holding==='wrench');
       if(canSlash)hints.push(['F','匕首']);
@@ -276,6 +277,13 @@ export function panel(s,walk,audio){
       el('belt').dataset.rounds=s.kit.ammo+' / '+reserve(s.kit);
     }else{el('dot').style.opacity=1;delete el('belt').dataset.rounds;}
     if(s.time>=until)el('toast').hidden=true;
+    const alert=el('battleAlert'),r=s.range;
+    const statusLine=r?.ceasefire?'停火中　O 恢复交战':r?.warning;
+    alert.hidden=!r?.combat||!statusLine||!s.hp||!s.combatLive;
+    if(!alert.hidden){
+      set('battleAlert',statusLine);
+      alert.classList.toggle('hold',!!r.ceasefire);
+    }
     const contact=el('contact');
     contact.hidden=!s.range||!!s.climb||(!s.range.timeout&&!(s.seat===3&&!s.loaded&&!s.damage.barrel));
     if(!contact.hidden){

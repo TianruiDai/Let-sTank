@@ -5,6 +5,8 @@ import {createFuel,fuelActions,isCan} from './fuel.js';
 import {healthActions,createHealth} from './health.js';
 import {repairActions,trackName} from './repair.js';
 import {createDamage,damagePart,fitPart,immobile,parts,mobilityFault} from './modules.js';
+import {bindCrew} from './blast.js';
+import {stepOpposition} from './opposition.js';
 import {createRange,advanceRange,launch,moveRange} from './range.js';
 import {traceVehicle} from './impacts.js';
 import {createIntel,radioNet} from './intel.js';
@@ -22,18 +24,18 @@ const countdown=(remaining,dt)=>finished(dt,remaining)?0:remaining-dt;
 export const workNames={refuel:'正在加油',load:'推入炮膛',repair:'修复履带',refill:'补充弹架'};
 export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
   const s={}, keys=new Set(), views=Array.from({length:6},()=>[0,0,false]);
-  function reset(africa=false){
+  function reset(africa=false,combat=false){
     keys.clear();views.forEach(v=>v.fill(0));
     Object.assign(s,{
-      range:africa?createRange():null,x:0,z:0,yaw:0,speed:0,rpm:0,steer:0,throttle:0,brake:false,engine:false,...createDamage(),...createFuel(),...createHealth(),emote:'idle',emoteTime:0,
+      combatLive:false,downed:false,range:africa?createRange(combat):null,x:0,z:0,yaw:0,speed:0,rpm:0,steer:0,throttle:0,brake:false,engine:false,...createDamage(),...createFuel(),...createHealth(),emote:'idle',emoteTime:0,
       bowYaw:0,bowPitch:0,turret:0,pitch:-2*rad,seat:0,lights:true,hatch:false,lookX:0,lookY:0,zoom:false,external:false,
       climb:null,hatchTime:0,blink:0,outdoor:{x:0,y:1.59,z:0,yaw:0,pitch:0,stride:0},
       time:0,melee:null,...createHandling(),kick:createKick(),recoil:0,flash:0,gunDelay:0,
       ...inventory(),intel:createIntel(),kit:createKit(),field:createField(),work:'',progress:0,period:0,
       belt:100,mgDelay:0,mgReload:0,radio:false,channel:3,transmit:false,echo:0
     });
+    if(s.range)bindCrew(s.range,s,hit,health,notify);
   }
-  reset();
   const hands=cargo(s,sound,notify);
   const net=radioNet(s,notify,sound);
   const kit=kitActions(s,notify,sound,type=>{
@@ -45,6 +47,7 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
   const repair=repairActions(s,notify,sound);
   const health=healthActions(s,notify,sound);
   const fuel=fuelActions(s,keys,sound,notify);
+  reset();
   function clear(){clearHandling(s);s.melee=null;s.drill=0;fuel.cancel();health.stop();s.kit.aiming=false;repair.cancel();hands.cancel();keys.clear();s.throttle=s.steer=0;s.brake=true;}
   function seat(n){
     if(s.external||s.climb||(n&&(s.holding||s.motion))||n===s.seat||!Number.isInteger(n)||n<0||n>4)return;
@@ -92,12 +95,12 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     if(!fitPart(s,id,variant))return false;
     sound('latch');return true;
   }
-  function hit(id,amount){
+  function hit(id,amount,quiet=false){
     if(!Number.isFinite(amount)||!damagePart(s,id,amount))return false;
     if(id===s.repairId)repair.cancel();
     if(id==='armor'&&s.damage.armor&&!s.external&&!s.climb)
       health.hurt(parts.armor.kits[s.modules.armor.variant].crewLoss);
-    else sound('jam');
+    else if(!quiet)sound('jam');
     return true;
   }
   function impact(a,b,amount){
@@ -275,6 +278,7 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     }
     if(s.seat===2&&k('Space'))machineGun();
     advanceRange(s.range,dt,sound);
+    if(s.range?.combat&&s.combatLive)stepOpposition(s,dt,{hit,hurt:health.hurt,sound});
     net.step(dt);
     kit.step(dt);
     stepMelee(s,dt,sound,notify);

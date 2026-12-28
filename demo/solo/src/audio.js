@@ -43,6 +43,19 @@ export function createAudio(){
       pulse(285,97,.11,.095,900,.15);
     }else if(name==='main'){
       hiss(.34,2,3900);pulse(168,27,.82,1.1,350);hiss(1.8,1.15,450,.04);hiss(.43,.25,1600,.28);
+    }else if(name==='enemyGun'){
+      hiss(.32,.64,1500);pulse(124,29,.62,.54,255);hiss(1.14,.32,450,.08);
+    }else if(name==='enemyBurst'){
+      hiss(.125,.2,2400);pulse(182,76,.105,.105,450);
+    }else if(name==='enemyRifle'||name==='enemySniper'){
+      const sharp=name==='enemySniper';
+      hiss(.12,sharp?.68:.33,sharp?4400:2100);pulse(250,66,.18,sharp?.37:.14,540);
+      hiss(.7,sharp?.25:.09,740,.08);
+    }else if(name==='flyby'){
+      pulse(93,192,1.29,.19,550);pulse(173,58,2.12,.3,435,.93);
+      hiss(2.3,.36,850,.81);
+    }else if(name==='incoming'){
+      pulse(124,56,.21,.45,390);hiss(.17,.51,3500);pulse(667,260,.19,.14,1200,.04);
     }else if(name==='blast'){
       pulse(103,25,.71,.82,342);hiss(.57,1.1,2570);hiss(1.53,.8,610,.04);
     }else if(name==='crash'){

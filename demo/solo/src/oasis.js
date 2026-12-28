@@ -378,7 +378,198 @@ function tent(b){
   return finish(4.306,3.719);
 }
 
-const builders={house,palm,wall,crate,drum,sandbags,tower,tent};
+// Sand-coloured supply lorry, bonnet towards local +Z. Soft cabin corners,
+// board sides and a ribbed canvas tilt share the existing one-draw prop batch.
+function truck({box,soft,beam,disc,frame,triangles,finish}){
+  const paint=0xc6a369,trim=0x92714c,rubber=0x312e2a,glass=0x385868;
+  const wheel=(x,y,z)=>{
+    disc(rubber,x,y,z,.463,.29,16,.463,half);
+    disc(ink,x,y,z+.133,.37,.048,16,.37,half);
+    disc(trim,x,y,z+.17,.282,.036,12,.26,half);
+    disc(paint,x,y,z+.196,.148,.073,10,.153,half);
+    for(let i=0;i<6;i++){
+      const a=i*pi/3;
+      disc(iron,x+.205*Math.cos(a),y+.205*Math.sin(a),z+.192,.026,.023,6,.026,half);
+    }
+  };
+  box(iron,0,.591,0,1.47,.33,5.15);
+  box(ink,0,.424,.04,.42,.214,3.83);
+  for(const k of [-1,1]){
+    frame(k*half,0,0,()=>{
+      for(const z of [1.88,-1.72]){
+        wheel(-k*z,.467,.915);
+        if(z>0)for(let i=-2;i<=2;i++){
+          const a=i*.476;
+          box(paint,-k*z+.55*Math.sin(a),.467+.55*Math.cos(a),.878,.294,.073,.463,0,0,-a);
+        }
+      }
+      box(trim,-k*.82,.588,1.014,.977,.095,.255);
+      box(iron,-k*.19,.704,.908,.49,.39,.252);
+      box(trim,-k*.19,.705,1.041,.4,.031,.019);
+      box(trim,-k*.82,1.111,.952,.992,.688,.059);
+      box(paint,-k*.82,1.115,.99,.914,.568,.045);
+      box(iron,-k*.573,1.29,1.027,.184,.039,.048);
+      box(glass,-k*.812,1.76,.949,.934,.579,.034);
+      box(0x79a4a0,-k*.856,1.97,.971,.789,.055,.02);
+      box(paint,-k*.82,1.44,.998,.963,.07,.04);
+      box(paint,-k*1.115,1.756,.977,.044,.624,.055);
+      for(let i=0;i<8;i++)box(iron,-k*(1.573+i*.103),1.217,.692,.042,.254,.029,0,0,.095);
+      for(let j=0;j<4;j++)box(j===2?trim:paint,k*1.252,1.164+.158*j,1.017,2.95,.144,.084);
+      for(let i=0;i<5;i++){
+        const z=-2.656+i*.703;
+        box(trim,-k*z,1.373,1.075,.094,.708,.044);
+        box(iron,-k*z,1.1,1.104,.13,.181,.032);
+        beam(rope,[-k*z,1.093,1.125],[-k*(z+.17),1.753,1.074],.019);
+      }
+      beam(iron,[-k*1.175,1.584,1],[-k*1.339,1.807,1.138],.022);
+      box(iron,-k*1.339,1.821,1.139,.099,.22,.052);
+      box(0xb32f21,k*2.724,.815,.795,.073,.151,.227);
+    });
+  }
+  soft(paint,0,1.429,.843,1.898,1.408,1.158,.086);
+  soft(paint,0,2.114,.836,1.993,.152,1.278,.071);
+  soft(paint,0,1.184,1.939,1.369,.555,1.175,.102);
+  box(trim,0,1.216,2.532,1.339,.679,.109);
+  box(ink,0,1.189,2.599,1.166,.562,.055);
+  for(let i=-5;i<=5;i++)box(paint,i*.101,1.199,2.639,.037,.545,.044);
+  box(paint,0,1.332,2.672,.831,.05,.027);
+  box(gold,0,1.332,2.705,.206,.142,.021,0,0,pi/4);
+  box(trim,0,.667,2.657,2.131,.158,.216);
+  for(const k of [-1,1]){
+    box(glass,k*.447,1.778,1.43,.81,.508,.048);
+    box(0x739592,k*.447,1.976,1.464,.787,.073,.02);
+    beam(iron,[k*.216,1.519,1.476],[k*.555,1.674,1.476],.017);
+    box(iron,k*.728,.668,2.661,.112,.196,.264);
+    disc(iron,k*.868,1.191,2.321,.149,.188,12,.162,half);
+    disc(ivory,k*.868,1.191,2.434,.121,.043,12,.11,half);
+    box(iron,k*.868,1.191,2.461,.236,.043,.018);
+  }
+  box(wood,0,1.004,-1.268,2.164,.127,2.956);
+  for(let j=0;j<4;j++)box(j===2?trim:paint,0,1.164+.158*j,-2.716,2.03,.14,.08);
+  for(const k of [-1,1])box(iron,k*.575,1.366,-2.768,.078,.713,.035);
+  const rib=(i,z)=>{
+    const a=i*pi/8;
+    return [1.047*Math.cos(a),2.108+.473*Math.sin(a),z];
+  };
+  for(let j=0;j<4;j++){
+    const f=.214-.73*j,b=f-.73;
+    for(let i=0;i<8;i++){
+      const tint=(i+j)%4?0x9d985f:0xa69f67;
+      triangles(tint,[rib(i,f),rib(i+1,f),rib(i,b),rib(i,b),rib(i+1,b),rib(i+1,f)]);
+      beam(0x777c4b,rib(i,f),rib(i+1,f),.018);
+    }
+    for(const k of [-1,1]){
+      box(olive,k*1.024,1.887,f-.365,.046,.45,.73);
+      box(deep,k*1.049,1.724,f-.365,.028,.064,.729);
+      box(khaki,k*1.05,1.893,f,.03,.46,.048);
+    }
+  }
+  for(const z of [-2.707,.215]){
+    for(let i=0;i<8;i++)triangles(olive,[rib(i,z),rib(i+1,z),[0,2.108,z]]);
+    box(olive,0,1.893,z,2.094,.434,.047);
+    box(rope,0,1.909,z-.032,.061,.438,.029);
+  }
+  return finish(2.262,5.577);
+}
+
+function flak({box,beam,frame,disc,add,finish}){
+  const paint=0x948952,trim=0xc6ae71;
+  for(let i=0;i<4;i++)frame(pi/4+i*half,0,0,()=>{
+    box(iron,0,.237,.752,.148,.162,1.532);
+    beam(paint,[0,.513,.17],[0,.354,1.394],.101,.117);
+    disc(ink,0,.067,1.469,.168,.105,8);
+    disc(slate,0,.244,1.469,.049,.426,8);
+    box(iron,0,.466,1.469,.227,.036,.061);
+  });
+  disc(iron,0,.436,0,.412,.439,12,.525);
+  disc(trim,0,.684,0,.517,.11,14);
+  box(paint,0,.778,0,.971,.104,1.029);
+  for(const k of [-1,1]){
+    box(paint,k*.242,1.065,0,.156,.657,.551,-.119);
+    box(trim,k*.569,1.351,.433,.882,1.176,.073,-.241,-k*.088);
+    box(paint,k*.569,1.88,.303,.882,.081,.074,-.241,-k*.088);
+    box(paint,k*.569,.867,.588,.86,.077,.098,-.241,-k*.088);
+    for(const x of [.244,.901])for(const y of [.991,1.76])
+      disc(iron,k*x,y,.497+.096*x-(y-1.3)*.247,.032,.057,6,.032,half);
+    beam(iron,[k*.222,1.23,-.181],[k*.677,1.318,.404],.047);
+    frame(k*half,0,0,()=>{
+      disc(iron,0,1.28,.321,.187,.136,12,.19,half);
+      disc(trim,0,1.28,.402,.128,.041,12,.128,half);
+      add(ink,new T.TorusGeometry(.154,.021,4,12),k*.249,1.12,.496);
+      box(iron,k*.249,1.12,.499,.312,.026,.026);
+      box(iron,k*.249,1.12,.499,.026,.312,.026);
+    });
+  }
+  const at=t=>[0,1.277+t*.446,t*.895];
+  box(iron,0,1.2,-.158,.331,.334,.77,-.462);
+  beam(ink,at(.163),at(1.574),.063);
+  beam(paint,at(.064),at(.807),.119);
+  beam(iron,at(1.416),at(1.611),.098);
+  beam(ink,at(1.606),at(1.623),.071);
+  for(const t of [.668,.798,1.497])beam(slate,at(t),at(t+.048),t<1?.127:.113);
+  beam(iron,[0,.698,-.371],[0,.633,-.917],.056);
+  beam(iron,[0,.634,-.91],[0,.81,-.91],.041);
+  box(bark,0,.844,-.916,.422,.083,.313);
+  box(bark,0,.975,-1.057,.396,.231,.046,.165);
+  for(const k of [-1,1])for(let j=0;j<2;j++){
+    box(deep,k*1.136,.173,-.644+.51*j,.436,.34,.47);
+    box(khaki,k*1.136,.351,-.644+.51*j,.45,.045,.486);
+    box(iron,k*1.136,.19,-.644+.51*j,.462,.379,.041);
+  }
+  return finish(2.66,2.617);
+}
+
+function wire({box,beam,finish}){
+  for(const x of [-1.59,0,1.59]){
+    box(wood,x,.535,0,.134,1.07,.138,0,0,.024*Math.sin(x));
+    box(cedar,x,.986,0,.153,.081,.149);
+    for(const y of [.27,.708,.929])box(iron,x,y,0,.158,.061,.157);
+  }
+  for(const k of [-1,1]){
+    beam(bark,[1.587*k,.119,-.081],[0,.877,-.081],.091,.086);
+    for(const y of [.285,.726,.936])beam(ink,[0,y,.086],[1.597*k,y,.086],.011);
+    for(let i=0;i<7;i++){
+      const a=(i+.5)*.224*k,y=i%2?.726:.936;
+      beam(iron,[a-.043,y-.057,.109],[a+.043,y+.057,.054],.011);
+      beam(iron,[a-.043,y+.052,.093],[a+.043,y-.052,.054],.011);
+    }
+  }
+  const twist=i=>[-1.61+i*3.22/78,.435+.264*Math.sin(i*pi/3),.222*Math.cos(i*pi/3)];
+  for(let i=0;i<78;i++)beam(slate,twist(i),twist(i+1),.012);
+  return finish(3.33,.441);
+}
+
+function cache({box,disc,soft,beam,frame,finish}){
+  const drum=(x,z)=>{
+    disc(0xb64725,x,.525,z,.343,1.05,20);
+    for(const y of [.053,.35,.717,1.022])disc(y>.7?iron:0x862d23,x,y,z,.356,.054,20);
+    disc(gold,x,.531,z,.352,.212,20);
+    disc(iron,x+.11,1.077,z-.14,.066,.062,8);
+    box(ivory,x,.536,z+.352,.224,.224,.021,0,0,pi/4);
+    box(0xbc3322,x,.536,z+.366,.152,.152,.019,0,0,pi/4);
+  };
+  drum(.623,.416);drum(.623,-.376);
+  for(let j=0;j<2;j++)for(let i=0;i<2;i++){
+    const z=.368-i*.739,y=.238+j*.467;
+    box(j===i?wood:cedar,-.396,y,z,1.131,.453,.7);
+    for(const k of [-1,1]){
+      box(bark,-.395+k*.412,y,z,.093,.465,.717);
+      box(iron,-.395+k*.411,y+.009,z,.051,.479,.729);
+      box(ochre,-.396,y+k*.189,z+.35,1.126,.048,.044);
+    }
+    box(sand,-.402,y,z+.36,.373,.168,.019);
+    for(const k of [-1,0,1])box(ink,-.401+.077*k,y,z+.375,.042,.09,.014);
+  }
+  soft(olive,-.385,1.104,-.18,1.135,.351,1.105,.082);
+  frame(half,-.385,-.396,()=>disc(khaki,0,1.27,0,.164,1.118,10,.164,half));
+  for(const k of [-1,1]){
+    box(deep,-.396+k*.332,1.115,-.181,.071,.385,1.127);
+    beam(rope,[-.396+k*.335,1.279,.344],[-.396+k*.315,.939,.414],.024);
+  }
+  return finish(1.973,1.582);
+}
+
+const builders={house,palm,wall,crate,drum,sandbags,tower,tent,truck,flak,wire,cache};
 export function buildProp(kind){
   if(!models.has(kind)){
     const group=builders[kind](model());

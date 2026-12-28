@@ -168,7 +168,7 @@ function oasisPlan(range){
   for(const o of range.objects){
     const {kind,x,z,yaw,w,d}=o;
     if(kind==='palm'){dot(g,x,z,1.54,'#688049');continue;}
-    if(!['house','tower','tent','gate','wall','sandbags'].includes(kind))continue;
+    if(!['house','tower','tent','gate','wall','sandbags','wire','flak'].includes(kind))continue;
     g.save();g.translate(x,z);g.rotate(-yaw);
     g.fillStyle=kind==='house'?'#874832':kind==='tent'?'#646339':'#524233';
     g.fillRect(-w/2,-d/2,w,Math.max(.98,d));g.restore();

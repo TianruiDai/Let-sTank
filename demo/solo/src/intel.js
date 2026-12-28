@@ -37,7 +37,7 @@ export function radioNet(s,notify,sound){
     if(linked&&i.support&&!i.support.arrived){
       notify(stations[i.support.id].name+'班正在赶来，约 '+Math.ceil(i.support.eta)+' 秒');return;
     }
-    if(linked&&i.support?.arrived&&stationRange(s,i.support)<12){
+    if(linked&&i.support?.arrived&&stationRange(s,i.support)<12&&s.field.escort.some(e=>e.hp>0)){
       notify(stations[i.support.id].name+'班已在车旁掩护');return;
     }
     s.transmit=true;s.echo=1.55;

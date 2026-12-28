@@ -1,8 +1,8 @@
 # Let’s Tank · 雨燕号开发交接
 
-交接基线为 [v0.10.0 源码快照 · d5ae193](https://github.com/TianruiDai/Let-sTank/tree/d5ae193d98605cfa4d06ecb42f6a8bc57e798966)，核对日期为 2026 年 12 月 28 日。后续开发在 [Let-sTank](https://github.com/TianruiDai/Let-sTank) 的 `main` 基础上继续。
+交接基线为 [单人试玩 v0.11.0](../demo/solo/package.json)，核对日期为 2026 年 12 月 28 日。后续开发在 [Let-sTank](https://github.com/TianruiDai/Let-sTank) 的 `main` 基础上继续。
 
-**当前可玩的是单人坦克沙盒。** [空白沙地](https://tianruidai.github.io/lets-tank/) 用来验证车内操作，[北非 · 绿洲机场](https://tianruidai.github.io/lets-tank/?map=africa) 用来验证射击、受击和场景破坏。先把这些机制做稳，保留一个没有任务、没有敌军 AI 的测试场。
+**单人沙盒有三个入口。** [空白沙地](https://tianruidai.github.io/lets-tank/) 验证车内操作，[北非试验场](https://tianruidai.github.io/lets-tank/?map=africa) 使用静态目标，[北非交战](https://tianruidai.github.io/lets-tank/?map=battle) 启用步兵、战车与战机。三者均无任务，联机仍在设计中。
 
 [本地启动](#本地启动) · [功能与代码](#功能与代码) · [运行逻辑](#运行逻辑) · [第一项建议修复](#第一项建议修复) · [后续计划](#后续计划) · [回归与发布](#回归与发布)
 
@@ -20,7 +20,7 @@ npm run build
 
 用支持 WebGL 2 的桌面浏览器打开 `dist/index.html`，单击画面接管鼠标。改完代码后重新执行 `npm run build` 并刷新页面。`src/index.html` 是打包模板，当前没有 `npm run dev`。网页用 **C** 蹲下，**Ctrl + W 会关闭标签页**。
 
-**第一次试玩建议走这条路线。** 选北非，开炮后按 **R** 装穿甲弹，等装填结束再开一炮。前方坦克应由冒烟变成残骸。右键离座，按 **V** 走到舱盖，按 **E** 开盖，再按 **E** 爬出。靠近车头左前方木箱旁的步兵，按 **F** 挥刀。这样能一次走通工位、弹药、舱盖、角色和场景五部分。
+**第一次试玩建议走这条路线。** 选北非试验场，开炮后按 **R** 装穿甲弹，等装填结束再开一炮。前方坦克应由冒烟变成残骸。右键离座，按 **V** 走到舱盖，按 **E** 开盖，再按 **E** 爬出。靠近车头左前方木箱旁的步兵，按 **F** 挥刀。这样能一次走通工位、弹药、舱盖、角色和场景五部分。
 
 - [单人操作手册](../demo/solo/README.md) 记录完整按键、伤害表和构建说明。
 - [M4A3(75)W 剖面与交互设计](vehicles/m4a3-75w/README.md) 解释舱内布局。实际通道和操作距离为第一人称体验做过调整。
@@ -39,7 +39,9 @@ npm run build
 | 左右履带、发动机、前装甲、炮管、机枪独立换装和损坏，车外持扳手修理 | [modules.js](../demo/solo/src/modules.js) 管部件，`impacts.js` 管本车命中，`repair.js` 管维修，`workshop.js`、`blueprint.js` 管工坊 | `modules`、`damage`、`impacts`、`repair` |
 | 个人血量、包扎自救、舱内车体耐久、驾驶位油表、表情转盘 | `health.js`、`panel.js`、`expressions.js`、`crew.js`、`crewman.js`、`portrait.js` | `health`，表情与可见性另做画面检查 |
 | 十个频道、收报后局部揭雾、呼叫两名友军前往呼叫时的集合点 | `intel.js` 的 `radioNet` 在本地模拟无线电，`chart.js` 画地图，`field.js`、`infantry.js` 处理友军 | `radio`、`chart`、`field` |
-| 北非 8 名步兵、3 辆坦克、2 架停放的飞机，道闸、障碍撞毁、油桶连爆和残骸遮挡 | [range.js](../demo/solo/src/range.js) 定义布置与碰撞，`battlefield.js` 更新画面，`axis.js`、`oasis.js`、`sahara.js` 建模 | `range`、`weapons`、`melee` |
+| 北非 8 名步枪兵、2 名狙击手、2 名机枪手、3 辆坦克、2 架飞机，分静态与交战模式 | [range.js](../demo/solo/src/range.js) 管布置，`battlefield.js` 更新画面，`axis.js`、`oasis.js`、`sahara.js` 建模 | `range`、`axis` |
+| 巡逻、瞄准预警、追击、俯冲扫射、来弹、敌车七处部件独立受损 | [opposition.js](../demo/solo/src/opposition.js)、`enemyArmor.js`、`axisMotion.js` | `opposition`、`enemyArmor` |
+| 分段缺口、屋顶坍塌、弹坑、油桶连爆与遮挡 | `destruction.js` 更新碰撞体，`breachMesh.js` 绘制残墙，`blast.js` 结算爆风 | `destruction`、`blast` |
 
 [package.json](../demo/solo/package.json) 定义了测试与构建命令。[build.mjs](../demo/solo/build.mjs) 从 `src/main.js` 入口用 esbuild 打包 JavaScript，把 Three.js、样式和脚本嵌入同一个 HTML 文件。添加新资源时也要验证断网后能加载。
 
@@ -51,7 +53,7 @@ npm run build
 
 1. `main.js` 的 `boot()` 调用 `startGame()`，创建模拟器、移动控制器、舱盖、内外景、音效和界面。键盘、鼠标事件先按当前工位和面板状态分派。**F** 在车外挥刀，在北非主炮位空膛时快装榴弹，在驾驶位停车长按则演练缺油。
 2. `frame(now)` 把单帧时间限制在 0.25 秒以内，再拆成每步最多 1/60 秒。各子步依次调用 `sim.tick(d)`、`hatch.step(d)`，然后处理按住扳机的冲锋枪。最后一步可以更短，高刷新率下模拟步长也会变短。
-3. 通常先执行 `world.render`、`room.render`，再更新提示和 `ui.paint`。帮助或复位弹窗、标签页隐藏会暂停模拟。地图、表情盘和装备面板打开时，模拟仍在推进。
+3. 通常先执行 `world.render`、`room.render`，再更新提示和 `ui.paint`。帮助或复位弹窗、标签页隐藏会暂停模拟。地图、表情盘和装备面板打开时，车辆模拟仍在推进，交战逻辑暂停。
 
 ### 改动前先分清的状态
 
@@ -62,7 +64,14 @@ npm run build
 | `s.slots` 与 `s.kit.slots` | 前者是弹架，后者是四格背包。拿走炮弹就腾空架位，手动推弹完成才写入 `s.round` 和 `s.loaded`。检查取消操作时，手、地板、背包、弹架和炮膛之间不能复制或吞掉物品。 |
 | `s.modules` 与仪表 | 改装走 `sim.fit`，已知部位受损走 `sim.hit`，世界坐标线段命中本车走 `sim.impact`。由 `modules.js` 的 `refresh` 重算 `damage`、`hullHP`、`drive` 和 `weapons`。只有左右履带、发动机和前装甲计入车体耐久。 |
 | 车内外坐标 | 世界北方是 −Z，东方是 +X。角度运算用弧度。`s.outdoor` 存车体相对坐标，`range.js` 的 `footPosition` 转到世界坐标。`scale.js` 的 `hullScale = 1.15` 用于模型换算，已按米表示的玩家和地图位置不要再乘一次。 |
-| 开局与复原 | `sim.reset(true)` 创建北非场景，`main.js` 的 `begin(true)` 还会进入主炮位并把弹架首发 AP 移入炮膛。**P** 只重建 `s.range`，保留车况、燃油和库存。人物或车身挡住刷新位置时会拒绝复原。 |
+| 开局与复原 | `sim.reset(true)` 创建静态试验场，`sim.reset(true,true)` 创建交战场，`main.js` 的 `begin(true)` 还会进入主炮位并把弹架首发 AP 移入炮膛。**P** 只重建 `s.range`，保留停火开关、车况、燃油和库存。人物或车身挡住刷新位置时会拒绝复原。 |
+
+### 战场更新
+
+- `s.combatLive` 由输入焦点和面板状态决定。开启后，`sim.tick` 调用 `stepOpposition`，敌方通过视线判定、瞄准计时和弹道检测攻击。巡逻使用局部避障，飞机按可移动的八字航线飞行。按 **O** 切换 `range.ceasefire`，敌军仍移动。
+- `traceRange` 将弹道变换到敌车局部坐标，炮塔和炮管有独立转角。部件失效影响行动和开火。敌车与我方朝向约定相反，敌车朝局部 +Z。
+- 油桶或军需箱先清零耐久，再计算整波可见目标，最后递归结算次生爆炸。用 `bindCrew` 关联车辆、血量与场景，按 **P** 后用 `rebindCrew` 保留关联。爆风伤害与工坊试射开关相互独立。
+- 土墙和房屋共用一组剩余碰撞盒，射线、角色、车体和渲染都读取这组数据。弹坑限 24 处，只做视觉效果。
 
 ### 两条常用的排查路径
 
@@ -103,8 +112,8 @@ node --test tests/mg.test.mjs tests/weapons.test.mjs
 | 1 · 稳定单人操作 | 先修上面的射速差异，补齐按住射击时失焦、开面板和离座的回归测试 | 低、高刷新率下弹药消耗一致。恢复焦点后不会自行开火或转向 |
 | 2 · 在本地模拟两名乘员 | 分开共享车辆、场景、每名玩家与本地输入。让工位和可拾取物记录持有者。先用两个玩家 ID 写测试 | 两人同时抢同一驾驶位或同一枚炮弹，只有一人成功。炮手离座不打断司机。玩家下车后坦克开走，玩家留在原地 |
 | 3 · 两台电脑共享一辆车 | 建议由房主确认工位、车辆、射击、损伤和库存，客户端发送操作。先打通驾驶与转炮塔，再接舱盖、装填和维修 | 一人开车、一人瞄准，换手后车况不丢。射击只扣一发，掉线释放工位，重连恢复车况和弹架 |
-| 4 · 扩充场景测试 | 在北非增加可破坏物和局部损伤反馈。同步更新 `range.js` 的布置、碰撞盒和 `battlefield.js` 的模型索引 | 同一处缺口能看穿、打穿并按尺寸通行。两端残骸一致，复原后碰撞也恢复 |
-| 5 · 再讨论战斗与成长 | 单独开新模式验证敌军行为和一项短任务，再接共用奖励、补给、付费改装与支援 | 保留两个无任务沙盒。两人能换手完成一轮任务，一次结算只发一次奖励 |
+| 4 · 扩充场景测试 | 同步墙体缺口、屋顶状态、敌车部件与油桶连爆。同步更新 `range.js` 的布置、碰撞盒和 `battlefield.js` 的模型索引 | 同一处缺口能看穿、打穿并按尺寸通行。两端残骸一致，复原后碰撞也恢复 |
+| 5 · 再讨论战斗与成长 | 在交战模式验证多人同步和一项短任务，再接共用奖励、补给、付费改装与支援 | 保留三个无任务入口。两人能换手完成一轮任务，一次结算只发一次奖励 |
 
 ### 多人改造先检查离座逻辑
 
@@ -114,24 +123,25 @@ node --test tests/mg.test.mjs tests/weapons.test.mjs
 
 ### 提交前
 
-从 `main` 新建分支，在 `demo/solo` 运行 `npm test`、`npm run build`。交接基线有 22 个测试文件、176 项通过。用 [Pull Requests](https://github.com/TianruiDai/Let-sTank/pulls) 提交时，写清修改前后的操作、实测结果和仍未验证的平台。按改动范围选做以下手动检查。
+从 `main` 新建分支，在 `demo/solo` 运行 `npm test`、`npm run build`。交接基线有 27 个测试文件、206 项通过。用 [Pull Requests](https://github.com/TianruiDai/Let-sTank/pulls) 提交时，写清修改前后的操作、实测结果和仍未验证的平台。按改动范围选做以下手动检查。
 
 | 场景 | 操作与预期 |
 | --- | --- |
 | 驾驶与补油 | **I** 走到驾驶台，低处按 **C**。接手后停车长按 **F** 演练缺油，开到熄火。离座后用 **L** 找油桶和加油口，倒入燃油后能重新点火。离开驾驶位油量隐藏 |
 | 维修与物品 | **K** 到工具箱，**Tab** 开工坊，模拟左履带损坏。拿扳手用数字键收好，经舱盖出去，取出扳手修理。移开准星应中断，重新修满后可以行驶 |
-| 射击与复原 | 北非正前方坦克耐久 160，穿甲弹直击 110，榴弹直击 40。试两发穿甲弹，再按 **P**。目标复原，已用炮弹不返还。持枪挥刀不耗弹，收刀后恢复原装备 |
+| 交战与爆风 | 观察敌炮预警与实弹命中，按 **O** 停火，按 **P** 复原后仍停火。引爆红桶，核对人员与车体近处受损、墙后受保护 |
+| 射击与复原 | 北非试验场正前方坦克耐久 160，穿甲弹直击车体装甲 110，榴弹直击 40。试两发穿甲弹，再按 **P**。目标复原，已用炮弹不返还。持枪挥刀不耗弹，收刀后恢复原装备 |
 | 通讯与界面 | **T** 到电台，开机收报，**M** 查地图，换台能揭开另一片迷雾。已收报后按 **B** 呼叫，移动车辆，友军仍前往原集合点 |
 
 ### 发布到哪里
 
 #### 网页试玩
 
-游戏仓库保存源码，线上页面由[个人主页仓库](https://github.com/TianruiDai/TianruiDai.github.io)单独发布。合并游戏代码不会自动更新试玩。发布者将 `demo/solo/dist/index.html` 复制到主页仓库的 `public/lets-tank/index.html`，核对只改了该文件，沿用 `[pages-only]` 提交前缀。主页 `main` 推送后查看 [Pages 工作流](https://github.com/TianruiDai/TianruiDai.github.io/actions/workflows/pages.yml)，成功后分别打开本文开头的两个入口。只有游戏仓库权限时，交给主页维护者发布即可。
+游戏仓库保存源码，线上页面由[个人主页仓库](https://github.com/TianruiDai/TianruiDai.github.io)单独发布。合并游戏代码不会自动更新试玩。发布者将 `demo/solo/dist/index.html` 复制到主页仓库的 `public/lets-tank/index.html`，核对只改了该文件，沿用 `[pages-only]` 提交前缀。主页 `main` 推送后查看 [Pages 工作流](https://github.com/TianruiDai/TianruiDai.github.io/actions/workflows/pages.yml)，成功后分别打开本文开头的三个入口。只有游戏仓库权限时，交给主页维护者发布即可。
 
 #### Windows 独立版
 
-安装 Go 1.22 或以上版本，在 `demo/solo` 执行 `npm run build:win`。交接版本产物为 `dist/LetsTank-v0.10.0-win-x64.exe`。桌面宿主使用 WebView2，支持 **Ctrl + W** 蹲走。`dist/desktop.html` 用于嵌入 EXE，网页发布只取 `dist/index.html`。构建产物与依赖目录由 [.gitignore](../demo/solo/.gitignore) 排除。
+安装 Go 1.22 或以上版本，在 `demo/solo` 执行 `npm run build:win`。交接版本产物为 `dist/LetsTank-v0.11.0-win-x64.exe`。桌面宿主使用 WebView2，支持 **Ctrl + W** 蹲走。`dist/desktop.html` 用于嵌入 EXE，网页发布只取 `dist/index.html`。构建产物与依赖目录由 [.gitignore](../demo/solo/.gitignore) 排除。
 
 - [Windows 工作流](../.github/workflows/solo-windows.yml) 只在推送到 `main` 且改动 `demo/solo/windows/**` 或工作流本身时自动触发。纯 JS 改动要验证 Windows 时，在 [Actions](https://github.com/TianruiDai/Let-sTank/actions/workflows/solo-windows.yml) 手动选择 **Run workflow**。
 - 在工作流的 Artifacts 中下载 `LetsTank-win-x64` 测试程序，并查看 `Windows-game-frame` 里的车舱首帧。白屏时先对照网页版，再检查 WebView2、WebGL 2 和启动日志。正常顺序为 `cabin:page` → `cabin:frame`，消息两端在 `src/main.js` 和 [windows/main.go](../demo/solo/windows/main.go)。

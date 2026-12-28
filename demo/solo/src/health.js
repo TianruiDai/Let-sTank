@@ -12,7 +12,7 @@ export function healthActions(s,notify,sound){
   }
   function start(){
     if(s.hp===100)return notify('身体状况良好',1);
-    if(s.melee||s.climb||s.motion||s.work||s.seat||s.kit.reload||s.holding)return notify('先腾出双手');
+    if(s.melee||s.climb||s.motion||s.work||s.seat||s.kit.reload||(s.hp&&s.holding))return notify('先腾出双手');
     s.kit.active=-1;s.bandage=.001;notify('');sound('switch');
   }
   function stop(){s.bandage=0;}

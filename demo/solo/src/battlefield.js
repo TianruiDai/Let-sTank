@@ -1,6 +1,8 @@
 // The visual layer follows the deterministic sandbox. Resetting a target
 // never creates new geometry or materials once this scene has been visited.
 import * as T from 'three';
+import {breachLayer} from './breachMesh.js';
+import {poseAxis} from './axisMotion.js';
 import {buildAxis} from './axis.js';
 import {buildProp} from './oasis.js';
 import {buildSahara} from './sahara.js';
@@ -32,7 +34,7 @@ function pieces(root,material,shape,n){
 }
 
 export function battlefield(scene){
-  let root,actors,pools;
+  let root,actors,pools,breach;
   function build(r){
     root=buildSahara();scene.add(root);
     actors=r.objects.map(o=>{
@@ -40,12 +42,13 @@ export function battlefield(scene){
         const g=gate();root.add(g.base);g.base.position.set(o.x,0,o.z);return g;
       }
       const axis=['plane','tank','soldier'].includes(o.kind);
-      const g=axis?buildAxis(o.kind):buildProp(o.kind);
+      const g=axis?buildAxis(o.kind,o.role):buildProp(o.kind);
       g.rotation.y=o.yaw;g.position.set(o.x,0,o.z);root.add(g);
       const body=g.children[0];
       if(!axis)body.material=body.material.clone();
       return {base:g,body,material:body.material};
     });
+    breach=breachLayer(root);
     const lit=new T.MeshLambertMaterial({flatShading:true}),glow=new T.MeshBasicMaterial();
     pools=[pieces(root,lit,new T.BoxGeometry(),1100),pieces(root,lit,new T.IcosahedronGeometry(.5,0),520),
       pieces(root,glow,new T.IcosahedronGeometry(.5,0),520)];
@@ -55,9 +58,11 @@ export function battlefield(scene){
     const r=s.range;
     if(!root)build(r);
     root.visible=true;
+    breach(r,actors);
     for(const {mesh} of pools)mesh.count=0;
     const [{add:block},{add:smoke},{add:spark}]=pools;
     for(const o of r.objects){
+      if(o.breakage)continue;
       const {base,pivot,body,material}=actors[o.index],{kind,x,z,fall,hit}=o;
       if(pivot){pivot.rotation.z=o.lift*1.46;base.visible=!!o.hp;continue;}
       const dead=!o.hp,armor=kind==='plane'||kind==='tank',man=kind==='soldier';
@@ -69,6 +74,15 @@ export function battlefield(scene){
       body.position.y=man&&dead?.3*fall:rubble?-o.h*sink*(kind==='palm'?.15:kind==='tower'?.4:1):0;
       material.color.setScalar(dead?(armor?.18:.65):.55+.45*o.hp/o.max);
       if(material.emissive)material.emissive.setHex(0xff862c).multiplyScalar(hit*2.3);
+      if(armor||man)poseAxis(base,o,s.time);
+      if(o.kind==='tank'&&o.hp&&Math.abs(o.speed)>.5){
+        for(let i=0;i<6;i++){
+          const a=(s.time*1.3+i*.36)%1,side=i%2?1:-1;
+          const back=(2.5+a*1.6)*Math.sign(o.speed);
+          const w=(1-a)*.47;
+          smoke(0xdbb278,x-back*o.sn+side*o.c*1.22,.21+a*.83,z-back*o.c-side*o.sn*1.22,w,w,w,a,a+i);
+        }
+      }
       if(rubble){
         const n=kind==='house'?26:kind==='wall'||kind==='tower'?13:7;
         for(let i=0;i<n;i++){
@@ -79,19 +93,25 @@ export function battlefield(scene){
             x+o.c*px+o.sn*pz,.04,z+o.c*pz-o.sn*px,size,.11+.05*(i%4),.36*size,i*.14,a,.08);
         }
       }
-      if(armor&&o.hp<=o.max*.5){
+      if(armor&&(o.hp<=o.max*.5||o.modules?.engine.hp===0)){
         const head=kind==='plane'?2.6:-1.62,sx=x+o.sn*head,sz=z+o.c*head;
         const t=s.time+o.index;
         for(let j=0;j<(dead?10:5);j++){
           const a=((t*.47+j*.2)%2),size=(dead?1.2:.57)*(.41+.65*Math.sin(a*1.57));
           smoke(dead?j%2?0x3d3739:0x544943:0x918575,sx+a*a*.7+.2*Math.sin(4*t+j),
-            1.54+a*(dead?3.2:1.95),sz+.32*Math.sin(2*a),size,size*1.2,size,a,j);
+            o.y+1.54+a*(dead?3.2:1.95),sz+.32*Math.sin(2*a),size,size*1.2,size,a,j);
         }
         if(dead)for(let j=0;j<5;j++){
           const y=(t*2+j*.27)%1;
-          spark(j%2?0xff8721:0xffcc4a,sx+.4*Math.cos(j*14),1.52+y,sz+Math.sin(j),.69*(1-y),1.52*(1-y),.63*(1-y),y,.3);
+          spark(j%2?0xff8721:0xffcc4a,sx+.4*Math.cos(j*14),o.y+1.52+y,sz+Math.sin(j),.69*(1-y),1.52*(1-y),.63*(1-y),y,.3);
         }
       }
+    }
+    for(const {p,v,type} of r.incoming){
+      const shell=type==='shell',w=shell?.105:type==='sniper'?.065:.042;
+      const pitch=-Math.atan2(v.y,Math.hypot(v.z,v.x)),yaw=Math.atan2(v.x,v.z);
+      spark(0xff5828,p.x,p.y,p.z,w,w,shell?2.05:1.36,pitch,yaw);
+      spark(0xffe9a8,p.x,p.y,p.z,w*.78,w*.78,shell?1.15:.65,pitch,yaw);
     }
     for(const {p,v,type} of r.bullets){
       const w=type==='mg'?.027:.11;
