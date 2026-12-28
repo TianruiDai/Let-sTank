@@ -162,21 +162,27 @@ function expression({round,line},m){
   }
 }
 
-function hand({round,pad},gesture){
+function hand({round,pad},gesture,mirror=1){
   round(0x924520,0,0,0,.096,.097,.079);
   round(glove,0,.01,.01,.094,.096,.077);
-  if(gesture==='salute'){
+  if(gesture==='palm'){
+    for(let j=0;j<4;j++){
+      const n=j-1.5;
+      pad(j===0?honey:glove,.055*n,.102-.014*n*n,.014,.044,.172,.061,.021,0,0,-.157*n);
+    }
+    round(honey,.054*mirror,.009,.052,.07,.035,.028,0,0,-.25*mirror);
+  }else if(gesture==='salute'){
     for(let j=0;j<4;j++){
       const y=(j-1.5)*.043;
       pad(j===3?honey:glove,.09,y,.014,.161+j*.017,.045,.077,.021,0,0,.03);
     }
     pad(honey,.032,-.063,.038,.138,.054,.081,.025,0,0,.44);
   }else{
-    for(let j=0;j<4;j++)round(j===3?honey:glove,.032,(j-1.5)*.043,.052,.074,.028,.047);
+    for(let j=0;j<4;j++)round(j===3?honey:glove,.032*mirror,(j-1.5)*.043,.052,.074,.028,.047);
     if(gesture==='wink'){
       pad(honey,.038,.128,.048,.077,.168,.08,.037,0,0,.25);
       round(glove,.049,.089,.05,.047,.045,.042);
-    }else round(honey,.063,.04,.068,.045,.048,.033);
+    }else round(honey,.063*mirror,.04,.068,.045,.048,.033);
   }
 }
 
@@ -205,6 +211,8 @@ export function crewRig(pool,count,portrait=false){
   },2);
   const fist=make(g=>hand(g,'idle'),2);
   const salute=make(g=>hand(g,'salute')),thumb=make(g=>hand(g,'wink'));
+  const right={fist,salute,thumb,palm:make(g=>hand(g,'palm'))};
+  const left={fist:make(g=>hand(g,'idle',-1)),palm:make(g=>hand(g,'palm',-1))};
   const torso=new T.Matrix4(),neck=new T.Matrix4(),m=new T.Matrix4();
   const local=new T.Object3D(),up=vec(0,1,0),v=vec(),a=vec(),b=vec(),c=vec();
   function joint(parent,x,y,z,rx=0,ry=0,rz=0,size=1){
@@ -218,21 +226,24 @@ export function crewRig(pool,count,portrait=false){
     local.quaternion.setFromUnitVectors(up,v.normalize());local.updateMatrix();
     mesh(m.multiplyMatrices(torso,local.matrix));
   }
-  return function draw(base,t,emotion='idle',walk=0,gear=null){
+  return function draw(base,t,emotion='idle',walk=0,gear=null,action=null){
+    if(action)emotion=action.face;
     const mood=moods.includes(emotion)?emotion:'idle';
     const wave=Math.sin(t*3.7),fast=Math.sin(t*12.8),idle=mood==='idle';
     const shy=mood==='sad',puff=mood==='angry',joy=mood==='happy',scared=mood==='shock',winking=mood==='wink';
-    const bounce=joy?Math.abs(fast)*.036:scared?wave*.012:wave*.007;
-    torso.copy(joint(base,0,bounce,0,.035+Math.abs(walk)*.15,walk*.163,walk*.087+(shy?.035*wave:0)));
+    const bounce=action?action.bob:joy?Math.abs(fast)*.036:scared?wave*.012:wave*.007;
+    if(action)torso.copy(joint(base,0,bounce,0,.035+action.bend,action.turn,action.lean));
+    else torso.copy(joint(base,0,bounce,0,.035+Math.abs(walk)*.15,walk*.163,walk*.087+(shy?.035*wave:0)));
     body(torso);
     const pitch=joy?-.12+.08*fast:shy?.12+.038*fast:scared?-.126:puff?.068:wave*.026;
     const tilt=winking?.155:joy?.06*wave:puff?.028*fast:wave*.03;
-    neck.copy(joint(torso,0,.806+bounce,.021,pitch-(gear?.pitch||0),(idle?.09:.02)*wave,tilt));
+    if(action)neck.copy(joint(torso,0,.806+bounce,.021,action.pitch,action.yaw,action.tilt));
+    else neck.copy(joint(torso,0,.806+bounce,.021,pitch-(gear?.pitch||0),(idle?.09:.02)*wave,tilt));
     // A crew mate can attach goggles, tools and a gun to the same joints.
     // Save the animated transforms, including the bob during each step.
     if(gear){gear.body.copy(torso);gear.head.copy(neck);}
     head(neck);
-    faces[idle&&t%4.33>4.19?'blink':mood](neck);
+    faces[!action&&idle&&t%4.33>4.19?'blink':mood](neck);
     for(const s of [-1,1]){
       if(shy){
         const d=((t*1.7+s*.15)%1+1)%1;
@@ -241,9 +252,13 @@ export function crewRig(pool,count,portrait=false){
       a.set(s*.286,.374,.02);
       b.set(s*.405,.2,.078);
       c.set(s*.403,.073,.208+s*walk*.37);
-      let pose=fist,roll=s*.25;
+      let pose=fist,roll=s*.25,yaw=-.13*s;
       const grip=s<0?gear?.right:gear?.left;
-      if(grip){
+      if(action){
+        const target=s<0?action.right:action.left;
+        b.set(target.ex,target.ey,target.ez);c.set(target.x,target.y,target.z);
+        pose=(s<0?right:left)[target.hand];roll=target.roll;yaw=target.yaw;
+      }else if(grip){
         c.copy(grip);
         b.lerpVectors(a,c,.46);
         b.x+=s*.135;b.y-=.163;
@@ -260,7 +275,7 @@ export function crewRig(pool,count,portrait=false){
         c.set(s*.163,.191,.364);b.set(s*.372,.157,.184);
       }
       arm(sleeve,a,b);arm(forearm,b,c);
-      pose(joint(torso,c.x,c.y,c.z,.02,-.13*s,roll));
+      pose(joint(torso,c.x,c.y,c.z,.02,yaw,roll));
     }
   };
 }
@@ -287,21 +302,26 @@ export function crewLegs(pool,count,detail=false){
     }
   },detail),count*2);
   const m=new T.Matrix4();
-  return function draw(base,stride,moving,seated=false){
-    const swing=moving?.46*Math.sin(stride):0,step=moving?Math.cos(stride):0;
+  return function draw(base,stride,moving,seated=false,action=null){
+    const swing=moving ? .46*Math.sin(stride) : 0;
+    const step=action?action.step:moving?Math.cos(stride):0;
+    const restHip=-.088-(action?.knees||0);
+    const kick=action ? .97 : .33,ankle=action ? .21 : .49;
+    // Push the hips back as the knees bend, keeping the planted soles fixed.
+    if(action)base.elements[14]=.271*(Math.sin(restHip)-Math.sin(-.088));
     let height=0;
     for(const side of [-1,1]){
       const lift=Math.max(0,step*side);
-      const hip=seated ? -1.39 : swing*side-.088-.33*lift;
-      const foot=swing*side*.44+.49*lift;
+      const hip=seated ? -1.39 : swing*side+restHip-kick*lift;
+      const foot=swing*side*.44+ankle*lift;
       const lowest=.271*Math.cos(hip)+.331*Math.cos(foot)+(foot>0?.229:-.127)*Math.sin(foot);
       height=Math.max(lowest,height);
     }
     base.elements[13]=height;
     for(const side of [-1,1]){
       const lift=Math.max(0,step*side);
-      const hip=seated ? -1.39 : swing*side-.088-.33*lift;
-      const foot=swing*side*.44+.49*lift;
+      const hip=seated ? -1.39 : swing*side+restHip-kick*lift;
+      const foot=swing*side*.44+ankle*lift;
       const x=.149*side,z=.031*side;
       thigh(m.makeRotationX(hip).setPosition(x,0,z).premultiply(base));
       boot(m.makeRotationX(foot).setPosition(x,-.271*Math.cos(hip),z-.271*Math.sin(hip)).premultiply(base));

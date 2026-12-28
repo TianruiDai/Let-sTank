@@ -18,10 +18,16 @@ export function createCrewLink({host,code,id,onOpen=noop,onClose=noop,onData=noo
   const peers=new Map();
   const canRelay=typeof location!=='undefined'&&location.protocol==='http:'&&
     signaling==='ws://'+location.host+'/peerjs';
+  const sameOnly=!signaling||!canRelay&&typeof RTCPeerConnection!=='function';
+  const mode=sameOnly?'同机':canRelay?'局域网':'公网直连';
   let relay=false,done=false,local,ws,online=false,started=0,retry=0,dial=0,ping=0,lastStatus='';
-  function status(msg){
-    if(done||msg===lastStatus)return;
-    lastStatus=msg;onStatus(msg);
+  function status(msg,via=mode){
+    if(done||via+msg===lastStatus)return;
+    lastStatus=via+msg;onStatus(msg,via);
+  }
+  function unavailable(){
+    status(canRelay?'连接中断 · 请确认房主的局域网服务仍在运行，正在重试':
+      '信令暂不可用 · 正在重试'+(local?'，仍可同机开多页':''));
   }
   function same(p){return !done&&peers.get(p.key)===p;}
   function broadcast(dst,nonce,body){
@@ -55,7 +61,10 @@ export function createCrewLink({host,code,id,onOpen=noop,onClose=noop,onData=noo
     }
     if(!host&&!done){
       dial=Date.now()+900;
-      status(p.open?'连接中断 · 正在重连':'暂未连上房主 · 正在重试');
+      if(!sameOnly&&!online)unavailable();
+      else if(p.open)status('连接中断 · 正在重连');
+      else if(p.answered)status('房主已回应，直连失败 · 正在重试，可尝试切换网络');
+      else if(!p.expired)status('暂未连上房主 · 正在重试');
     }
     if(p.open)onClose(p.key);
   }
@@ -68,7 +77,7 @@ export function createCrewLink({host,code,id,onOpen=noop,onClose=noop,onData=noo
   function ready(p){
     if(!same(p)||p.open)return;
     p.open=true;p.received=Date.now();
-    if(!host)status(p.relay?'已连接局域网房间':p.pc?'已连接房主':'已连接同机房间');
+    if(!host)status('已连接房主',p.relay||p.pc?mode:'同机');
     onOpen(p.key);
   }
   function receive(p,s){
@@ -87,6 +96,14 @@ export function createCrewLink({host,code,id,onOpen=noop,onClose=noop,onData=noo
     try{data=JSON.parse(p.partial);}catch{return end(p);}
     p.partial='';
     if(data&&typeof data==='object')onData(p.key,data);
+  }
+  // Check before building a periodic snapshot. An ordered RTC queue full of
+  // stale poses delays fresh state. The LAN socket is shared by all guests,
+  // so a per-peer cutoff there would starve whoever is last in the loop.
+  function canSnapshot(key){
+    const p=peers.get(key);
+    if(!p?.open)return false;
+    return !p.channel||p.channel.readyState==='open'&&p.channel.bufferedAmount<12*1024;
   }
   function send(key,data){
     const p=peers.get(key);
@@ -177,8 +194,17 @@ export function createCrewLink({host,code,id,onOpen=noop,onClose=noop,onData=noo
   function negotiate({type,payload,src}){
     if(typeof src!=='string'||!src.startsWith(prefix))return;
     const key=src.slice(prefix.length),nonce=payload?.connectionId;
-    if(!valid(key)||!validPeer(nonce)||payload.type!=='data')return;
-    const p=peers.get(key),sdp=payload.sdp;
+    if(!valid(key))return;
+    const p=peers.get(key);
+    // PeerServer may report an expired offer without a connectionId. Never
+    // tear down a live channel or cancel a newer offer on a late notification.
+    if(!host&&type==='EXPIRE'&&p?.pc&&!p.open&&!p.answered&&(!nonce||nonce===p.nonce)){
+      p.expired=true;
+      status('房主未回应 · 请核对房间码和联机模式，正在重试');
+      return;
+    }
+    if(!validPeer(nonce)||payload.type!=='data')return;
+    const sdp=payload.sdp;
     if(type==='OFFER'&&host&&sdp?.type==='offer'&&payload.label==='tank'){
       if(p?.open||p?.nonce===nonce||!p&&peers.size>=12)return;
       if(p)end(p);
@@ -186,6 +212,7 @@ export function createCrewLink({host,code,id,onOpen=noop,onClose=noop,onData=noo
     }else if(p?.pc&&p.nonce===nonce){
       if(type==='ANSWER'&&!host&&sdp?.type==='answer'&&!p.answered){
         p.answered=true;
+        status('房主已回应 · 正在建立直连…');
         remote(p,sdp).catch(()=>end(p));
       }else if(type==='CANDIDATE'&&payload.candidate){
         if(p.pending){
@@ -197,9 +224,11 @@ export function createCrewLink({host,code,id,onOpen=noop,onClose=noop,onData=noo
   function lost(socket){
     if(done||socket!==ws)return;
     ws=null;online=relay=false;retry=Date.now()+3500;
-    for(const p of peers.values())if(p.relay)end(p);
+    // Restart unanswered offers on the next socket. Established RTC channels
+    // no longer depend on signaling and must survive a signaling outage.
+    for(const p of peers.values())if(p.relay||!host&&p.pc&&!p.answered&&!p.open)end(p);
     socket?.close();
-    if(host||!peers.get('host')?.open)status('信令暂不可用 · 正在重试，可同机开多页');
+    if(host||!peers.get('host')?.open)unavailable();
   }
   function discover(){
     started=Date.now();
@@ -207,15 +236,15 @@ export function createCrewLink({host,code,id,onOpen=noop,onClose=noop,onData=noo
       const url=new URL(signaling);
       url.search=new URLSearchParams({key:'peerjs',id:prefix+me,token,version:'1.5.5'});
       const socket=ws=new WebSocket(url.href);
-      socket.onclose=()=>lost(socket);
+      socket.onerror=socket.onclose=()=>lost(socket);
       socket.onmessage=({data})=>{
         if(done||ws!==socket||typeof data!=='string'||data.length>32000)return;
         let msg;
         try{msg=JSON.parse(data);}catch{return;}
         if(msg?.type==='OPEN'){
-          online=true;ping=Date.now();
+          online=true;started=ping=Date.now();
           relay=canRelay&&msg.lan===true;
-          if(host)status('房间已就绪 · 等待队友');
+          if(host)status('房间已就绪');
           else if(!peers.get('host')?.open)status('正在连接房主…');
         }else if(msg?.type==='ID-TAKEN'||msg?.type==='ERROR'){
           lost(socket);
@@ -238,12 +267,15 @@ export function createCrewLink({host,code,id,onOpen=noop,onClose=noop,onData=noo
     }
     const server=peers.get('host');
     if(!host&&!server?.open&&now>=dial)broadcast('host',token,'hello');
-    if(!signaling||!canRelay&&typeof RTCPeerConnection!=='function')return;
+    if(sameOnly)return;
     if(ws&&!online&&now-started>12000)lost(ws);
     if(online&&ws.readyState===1){
       if(now-ping>=4800){ping=now;ws.send('{"type":"HEARTBEAT"}');}
       if(!host&&!server&&now>=dial){
-        if(relay)forward('host',token,'hello');
+        if(relay){
+          forward('host',token,'hello');
+          if(now-started>6000)status('房主未回应 · 请核对房间码和局域网地址，正在重试');
+        }
         else connect('host',random());
       }
     }else if(!ws&&now>=retry&&(host||!server?.open))discover();
@@ -252,11 +284,11 @@ export function createCrewLink({host,code,id,onOpen=noop,onClose=noop,onData=noo
   const timer=setInterval(update,500);
   queueMicrotask(()=>{
     if(done)return;
-    if(!signaling||!canRelay&&typeof RTCPeerConnection!=='function')
-      status('同机模式 · 用同一浏览器打开另一个标签页');
+    if(sameOnly)
+      status(local?'请用同一浏览器打开另一个标签页':'当前环境不支持联机');
     else if(host)update();
   });
-  return {send,drop:key=>end(peers.get(key),true),close(){
+  return {send,canSnapshot,drop:key=>end(peers.get(key),true),close(){
     if(done)return;
     done=true;clearInterval(timer);
     for(const p of peers.values())end(p,true);

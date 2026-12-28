@@ -44,7 +44,7 @@ export function createWheel(s,audio){
     });
     el('needle').hidden=choice<0;
     el('needle').style.transform='rotate('+60*choice+'deg)';
-    preview.lastElementChild.textContent=expressions[choice]?.[1]||'选个表情';
+    preview.lastElementChild.textContent=expressions[choice]?.[1]||'选择动作';
     if(choice>=0)audio.play('switch');
   }
   function open(){
@@ -71,17 +71,13 @@ export function createWheel(s,audio){
   }
   function paint(){
     const live=!wheel.hidden;
-    preview.hidden=!live&&!s.emoteTime;
-    if(preview.hidden)return;
-    if(!live){
-      preview.className='reaction';
-      preview.lastElementChild.textContent=expressions.find(([id])=>id===s.emote)?.[1]||'';
-    }
+    preview.hidden=!live;
+    if(!live)return;
     // Lazy portrait renderer. No portrait frame cost during normal movement.
     if(s.time>last&&s.time-last<1/30)return;
     last=s.time;
     draw??=createPortrait(el('portrait'));
-    draw(live?expressions[choice]?.[0]||'idle':s.emote,s.time);
+    draw(expressions[choice]?.[0]||'idle',s.time);
   }
   return {open,close,move,paint,get active(){return !wheel.hidden;}};
 }

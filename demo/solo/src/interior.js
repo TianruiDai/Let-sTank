@@ -119,11 +119,12 @@ export function interior(){
     return null;
   }
   const mates=crewMates(root,true);
-  function render(renderer,s,dt,v,stride){
+  function render(renderer,s,dt,v,stride,actor){
     const mg=s.seat===2&&!s.external;
     camera.layers.set(mg?sightLayer:0);
     ray.layers.mask=camera.layers.mask;
     root.visible=!s.external;
+    if(s.atTitle||s.external&&s.emoteTime)return;
     if(s.external){
       camera.position.set(0,0,0);camera.rotation.set(0,0,0);camera.aspect=v.aspect;
       camera.fov=76;camera.updateProjectionMatrix();
@@ -153,6 +154,17 @@ export function interior(){
       fill.intensity=1.75;
     }
     camera.updateProjectionMatrix();
+    if(s.emoteTime){
+      // Cut away only foreground cabin geometry. A second pass keeps the
+      // actor fully visible even when the camera is inside the breech.
+      const lens=actor.frame(s,v.aspect,v.x,v.z,v.yaw);
+      camera.visible=false;
+      mates(s,dt,lens);
+      renderer.autoClear=true;renderer.setClearColor(0x1b2b29);
+      renderer.render(scene,lens);
+      camera.visible=true;actor.draw(renderer);
+      return;
+    }
     mates(s,dt,camera);
     handPose(s,dt,v,stride);
     renderer.autoClear=false;renderer.clearDepth();renderer.render(scene,camera);

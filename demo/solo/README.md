@@ -1,10 +1,18 @@
-# 雨燕号 · 四人车组 v0.13.0
+# 雨燕号 · 四人车组 v0.14.0
 
 **工程包离线试玩**　完整解压后，双击包内根目录的 `开始游戏.html` 即可本地运行。浏览器中用 C 蹲下，按住 C + W 蹲走。无需启动服务器。
 
-**Windows x64 单文件版**　双击 `LetsTank-v0.13.0-win-x64.exe`，单击游戏画面后用 Ctrl + W 蹲走。需要支持 WebGL 2 的显卡和 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。游戏资源都在 EXE 里，运行时无需联网、Node.js 或 Go。
+**Windows x64 单文件版**　双击 `LetsTank-v0.14.0-win-x64.exe`，进入自由练车后用 Ctrl + W 蹲走。需要支持 WebGL 2 的显卡和 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。游戏资源都在 EXE 里，运行时无需联网、Node.js 或 Go。
 
-**[北非交战](https://tianruidai.github.io/lets-tank/?map=battle)**　·　**[北非静态试验场](https://tianruidai.github.io/lets-tank/?map=africa)**　单击接管主炮，左键开火。希望先自由操作车舱时，选择[空白沙地](https://tianruidai.github.io/lets-tank/)。离线版可从起始画面选北非，游戏中按 **H** 切换。切换会重开整局。
+**[北非交战](https://tianruidai.github.io/lets-tank/?map=battle)**　·　**[北非静态试验场](https://tianruidai.github.io/lets-tank/?map=africa)**　单击接管主炮，左键开火。希望先自由操作车舱时，选择[自由练车](https://tianruidai.github.io/lets-tank/?map=cabin)。离线版可从起始画面选北非，游戏中按 **H** 切换。切换会重开整局。
+
+## 主菜单与设置
+
+打开[主菜单](https://tianruidai.github.io/lets-tank/)可选多人联机、自由练车、北非交战、北非试验场、练枪房和设置。右上角可一键全屏。单人局按 **H** 可返回主菜单，离开会结束当前场景。单人和联机都可以按 **逗号键** 打开设置，联机不会暂停。
+
+- 环视和瞄准各自可设为 **0.20× 到 3.00×**。后者用于武器开镜、主炮、车首机枪等。表情盘和装填推弹沿用原始鼠标位移。
+- 在 **键位设置** 点中一项，再按希望使用的字母、数字、Shift、Tab 或空格。重复绑定会提示冲突，按 Esc 取消录入。方向键、Esc、逗号键、鼠标操作和 Windows 版额外的 Ctrl 蹲起保持固定。下文使用默认键位。
+- 设置自动保存。浏览器按来源保存在本机，Windows 客户端写入 `%LOCALAPPDATA%\LetsTank\controls.json`。全屏由玩家每次主动开启。**恢复默认** 同时重置键位和灵敏度。
 
 ## [多人联机](https://tianruidai.github.io/lets-tank/?map=coop)
 
@@ -14,6 +22,8 @@
 4. 保持房主游戏窗口开启。客机断线会释放工位，保留名额与物品约 12 秒并自动重试。重连后可重新操作设备。房主离开即解散，不迁移主机。
 
 公网模式会联系 PeerJS 公共信令服务和 STUN 服务。游戏数据通过 WebRTC 在房主和队友之间传输。使用直连时对方可能获知你的网络地址，请只邀请信任的朋友。没有 TURN 中继，受限网络可能无法连上。同一浏览器同源的不同标签页也可以直接通信。单人模式无需联网。
+
+房间面板显示本机 FPS、每秒收到的快照数及队员的输入确认时间。详见[异地联机与延迟排查](../../docs/ONLINE.md)。
 
 ### 局域网
 
@@ -119,7 +129,7 @@ python demo/solo/tools/crew-signal.py
 
 ## 胖车组和表情转盘
 
-自由走动时按住 **Q**，用鼠标划向一个方向，松开确认。滑回圆心或右键取消。圆盘中央可预览 3D 表情，松开后头像会继续播放 3 秒。大笑、敬礼、气鼓鼓、吃惊、哭泣和眨眼点赞各有独立的面部动作。已到达且停下的两名增援会在 12 米内转身回应。电台前和观察镜里，Q 仍用于调频。
+自由走动时按住 **Q**，用鼠标划向一个方向，松开确认。滑回圆心或右键取消。圆盘中央可预览 3D 表情，松开后切换到第三人称全身镜头，持续 3 秒。移动、单击或受击会提前结束，镜头回到原来的第一人称朝向。联机时队友能看见动作。大笑、敬礼、气鼓鼓、吃惊、哭泣和眨眼点赞各有独立的面部动作。已到达且停下的两名增援会在 12 米内转身回应。电台前和观察镜里，Q 仍用于调频。
 
 ## 生命、耐久与车外维修
 
@@ -233,7 +243,7 @@ npm run build
 
 ### 打包 Windows 版
 
-在同一目录安装好 npm 依赖并准备 Go 1.22 或更高版本后执行 `npm run build:win`。Windows、Linux 和 macOS 均可构建。首次构建需要联网获取依赖。输出为 `dist/LetsTank-v0.13.0-win-x64.exe`，可单独分发。普通浏览器使用 `dist/index.html`。`dist/desktop.html` 仅供打包，包含桌面键位和许可信息。
+在同一目录安装好 npm 依赖并准备 Go 1.22 或更高版本后执行 `npm run build:win`。Windows、Linux 和 macOS 均可构建。首次构建需要联网获取依赖。输出为 `dist/LetsTank-v0.14.0-win-x64.exe`，可单独分发。普通浏览器使用 `dist/index.html`。`dist/desktop.html` 仅供打包，包含桌面键位和许可信息。
 
 `windows/main.go` 创建独立窗口，关闭并检查 WebView2 的浏览器快捷键。窗口仍保留系统的 Alt + F4 和 Alt + Tab。游戏内按 H 可查看操作说明和开源许可。启动时先显示窗口，再加载内嵌游戏的本地临时文件。首帧检查通过后，窗口标题中的「正在进入车舱」会消失。运行时缓存放在 `%LOCALAPPDATA%\LetsTank\Player`。正常退出时删除临时页面。
 
@@ -241,7 +251,7 @@ npm run build
 
 [原型和手册图号](../../docs/vehicles/m4a3-75w/README.md)列出了 M4A3(75)W 的参考资料。驾驶员和副驾驶在前舱，中间是传动轴罩，后部由发动机防火墙封闭。战斗室里，中央炮尾、左侧待用架、右侧瞄具和炮塔尾部电台随平台转动。车底湿式弹架通过地板盖板表现，供弹过程简化为点击补给。
 
-通道、舱高与炮尾周围的净空为单人转身做了放大。双手、炮弹、扳手和炮膛使用三维模型。抓握采用预设姿势，推弹时辅助对正，放下时吸附到附近可用位置。车内外在舱口衔接，攀爬沿固定路径播放。多人联机与战役仍在[设计阶段](../../docs/COOP_DESIGN.md)。
+通道、舱高与炮尾周围的净空为单人转身做了放大。双手、炮弹、扳手和炮膛使用三维模型。抓握采用预设姿势，推弹时辅助对正，放下时吸附到附近可用位置。车内外在舱口衔接，攀爬沿固定路径播放。四人联机已开放试玩，战役仍在[设计阶段](../../docs/COOP_DESIGN.md)。
 
 - `src/mitt.js` 将手指和手掌连成连续曲面，弯曲后做两次 Catmull–Clark 细分。`src/arms.js` 控制自由走动和手持物件的姿态，`src/gloves.js` 控制驾驶与机枪握姿。
 - `src/fuel.js` 控制油量、发动机耗油、加油进度和演练。`src/fuelmesh.js` 和 `src/carry.js` 绘制油桶架、加油口和双手倾倒动作。

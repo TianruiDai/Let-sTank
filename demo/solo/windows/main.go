@@ -1,16 +1,20 @@
 //go:build windows
 
 // The standalone player hosts the same offline game as the web build.
-// Only fixed renderer status messages are accepted. No server or global hotkeys.
+// Only fixed renderer, settings and window messages are accepted. No server or global hotkeys.
 package main
 
 import (
 	_ "embed"
+	"encoding/json"
 	"fmt"
+	"io"
 	"log"
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strings"
 	"time"
 	"unsafe"
 
@@ -66,9 +70,70 @@ func configure(view *edge.Chromium) error {
 	return nil
 }
 
+const maxControls = 2048
+
+var bindingCode = regexp.MustCompile(`^(Key[A-Z]|Digit[0-9]|ShiftLeft|Tab|Space)$`)
+
+// Accept the same physical codes and gain range as controls.js. Re-encode
+// only typed, validated fields, both at the message boundary and on startup.
+func cleanControls(raw []byte) string {
+	var prefs struct {
+		Look     float64           `json:"look"`
+		Aim      float64           `json:"aim"`
+		Bindings map[string]string `json:"bindings"`
+	}
+	if len(raw) > maxControls || json.Unmarshal(raw, &prefs) != nil ||
+		prefs.Look < .2 || prefs.Look > 3 || prefs.Aim < .2 || prefs.Aim > 3 || len(prefs.Bindings) == 0 {
+		return ""
+	}
+	seen := make(map[string]bool)
+	for action, key := range prefs.Bindings {
+		if !bindingCode.MatchString(action) || !bindingCode.MatchString(key) || seen[key] {
+			return ""
+		}
+		seen[key] = true
+	}
+	clean, err := json.Marshal(prefs)
+	if err != nil || len(clean) > maxControls {
+		return ""
+	}
+	return string(clean)
+}
+
+func loadControls(path string) string {
+	f, err := os.Open(path)
+	if err == nil {
+		defer f.Close()
+		if raw, err := io.ReadAll(io.LimitReader(f, maxControls+1)); err == nil {
+			if prefs := cleanControls(raw); prefs != "" {
+				return prefs
+			}
+		}
+	}
+	return "{}"
+}
+
+// A short write or a failed rename must leave the previous settings intact.
+func saveControls(path, prefs string) error {
+	f, err := os.CreateTemp(filepath.Dir(path), "controls-*.tmp")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	_, writeErr := f.WriteString(prefs)
+	err = f.Close()
+	if writeErr != nil {
+		return writeErr
+	}
+	if err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), path)
+}
+
 // Give the page a concrete origin and avoid NavigateToString's interim
 // about:blank document. Each instance owns only its own temporary HTML.
-func writePage(root string) (string, func(), error) {
+func writePage(root, controlsPath string) (string, func(), error) {
 	if err := os.MkdirAll(root, 0700); err != nil {
 		return "", nil, err
 	}
@@ -77,7 +142,9 @@ func writePage(root string) (string, func(), error) {
 		return "", nil, err
 	}
 	remove := func() { _ = os.Remove(f.Name()) }
-	_, writeErr := f.WriteString(game)
+	// Initialize only this temporary launch page, before the game scripts run.
+	init := "<script>window.swiftControls=" + loadControls(controlsPath) + ";</script>"
+	_, writeErr := f.WriteString(strings.Replace(game, "</head>", init+"</head>", 1))
 	err = f.Close()
 	if writeErr != nil {
 		err = writeErr
@@ -90,6 +157,54 @@ func writePage(root string) (string, func(), error) {
 	return u.String(), remove, nil
 }
 
+// Keep the same HWND and WebView controller when switching modes. The saved
+// placement also remembers a maximized window and its normal restore bounds.
+type windowMode struct {
+	fullscreen bool
+	placement  w32.WINDOWPLACEMENT
+	style      int32
+}
+
+const frameFlags = w32.SWP_FRAMECHANGED | w32.SWP_NOACTIVATE | w32.SWP_NOZORDER | w32.SWP_NOOWNERZORDER
+
+func coverMonitor(hwnd w32.HWND) bool {
+	var info w32.MONITORINFO
+	monitor := w32.MonitorFromWindow(hwnd, w32.MONITOR_DEFAULTTONEAREST)
+	if !w32.GetMonitorInfo(monitor, &info) {
+		return false
+	}
+	r := info.RcMonitor
+	return w32.SetWindowPos(hwnd, 0, int(r.Left), int(r.Top), int(r.Width()), int(r.Height()), frameFlags)
+}
+
+func (m *windowMode) set(hwnd w32.HWND, want bool) {
+	if m.fullscreen == want {
+		return
+	}
+	if want {
+		m.style = w32.GetWindowLong(hwnd, w32.GWL_STYLE)
+		if m.style == 0 || !w32.GetWindowPlacement(hwnd, &m.placement) {
+			return
+		}
+		if w32.SetWindowLong(hwnd, w32.GWL_STYLE, m.style&^w32.WS_OVERLAPPEDWINDOW) == 0 {
+			return
+		}
+		m.fullscreen = true
+		if coverMonitor(hwnd) {
+			return
+		}
+		// Fall through and restore the frame if the monitor disappeared.
+	}
+	if w32.SetWindowLong(hwnd, w32.GWL_STYLE, m.style) == 0 {
+		return
+	}
+	m.fullscreen = false
+	if !w32.SetWindowPlacement(hwnd, &m.placement) {
+		log.Print("LetsTank: could not restore window placement")
+	}
+	w32.SetWindowPos(hwnd, 0, 0, 0, 0, 0, frameFlags|w32.SWP_NOMOVE|w32.SWP_NOSIZE)
+}
+
 func run() error {
 	if version, err := webviewloader.GetAvailableCoreWebView2BrowserVersionString(""); err != nil || version == "" {
 		return fmt.Errorf("%s", runtimeHint)
@@ -98,7 +213,8 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	page, remove, err := writePage(filepath.Join(cache, "LetsTank", "Game"))
+	controlsPath := filepath.Join(cache, "LetsTank", "controls.json")
+	page, remove, err := writePage(filepath.Join(cache, "LetsTank", "Game"), controlsPath)
 	if err != nil {
 		return fmt.Errorf("无法准备离线车舱资源。%w", err)
 	}
@@ -109,6 +225,31 @@ func run() error {
 	ready, loaded, minimized := false, false, false
 	const checkStartup = w32.WM_APP + 11
 	const failedFrame = w32.WM_APP + 12
+	const setFullscreen = w32.WM_APP + 13
+	const flushSettings = w32.WM_APP + 14
+	// Coalesce changes during a slider drag. Keep all writes on the UI
+	// thread and flush a final edit even when closing the window immediately.
+	var pending string
+	var saveTimer *time.Timer
+	flush := func() {
+		if pending == "" {
+			return
+		}
+		if err := saveControls(controlsPath, pending); err != nil {
+			log.Printf("LetsTank: save controls: %v", err)
+			if ready {
+				view.Eval("window.dispatchEvent(new Event('swiftsettingsfailed'))")
+			}
+		}
+		pending = ""
+	}
+	defer func() {
+		if saveTimer != nil {
+			saveTimer.Stop()
+		}
+		flush()
+	}()
+	var mode windowMode
 	var stage = "初始化车舱"
 	bg := w32.CreateSolidBrush(0x232617)
 	// Embed runs its own pump while creating the controller.
@@ -138,6 +279,27 @@ func run() error {
 					view.Resize()
 					_ = view.Show()
 				}
+			}
+		case flushSettings:
+			flush()
+			return 0
+		case setFullscreen:
+			if !ready {
+				return 0
+			}
+			if !minimized && w32.GetForegroundWindow() == hwnd {
+				mode.set(hwnd, w != 0)
+				view.Resize()
+				// Leave the active WebView child alone if it retained focus.
+				if focus := w32.GetFocus(); (focus == 0 || focus == hwnd) && w32.GetForegroundWindow() == hwnd {
+					view.Focus()
+				}
+			}
+			view.Eval(fmt.Sprintf("window.dispatchEvent(new CustomEvent('swiftfullscreen',{detail:%t}))", mode.fullscreen))
+			return 0
+		case w32.WM_DISPLAYCHANGE:
+			if ready && mode.fullscreen && !minimized {
+				coverMonitor(hwnd)
 			}
 		case checkStartup, failedFrame:
 			if !ready || (msg == checkStartup && loaded) {
@@ -196,13 +358,44 @@ func run() error {
 		kind, err := args.GetProcessFailedKind()
 		log.Printf("LetsTank: process failed %d %v", kind, err)
 	}
-	view.MessageCallback = func(message string, _ *edge.ICoreWebView2, _ *edge.ICoreWebView2WebMessageReceivedEventArgs) {
+	launchURL, _ := url.Parse(page)
+	view.MessageCallback = func(message string, _ *edge.ICoreWebView2, args *edge.ICoreWebView2WebMessageReceivedEventArgs) {
+		if data, ok := strings.CutPrefix(message, "cabin:settings-"); ok {
+			if !ready || len(data) > maxControls {
+				return
+			}
+			source, err := args.GetSource()
+			if err != nil {
+				return
+			}
+			u, err := url.Parse(source)
+			if err != nil || u.Scheme != "file" || u.Host != "" || !strings.EqualFold(u.Path, launchURL.Path) {
+				return
+			}
+			if prefs := cleanControls([]byte(data)); prefs != "" {
+				pending = prefs
+				const delay = 180 * time.Millisecond
+				if saveTimer == nil {
+					saveTimer = time.AfterFunc(delay, func() { w32.PostMessage(hwnd, flushSettings, 0, 0) })
+				} else {
+					saveTimer.Reset(delay)
+				}
+			}
+			return
+		}
 		switch message {
 		case "cabin:page":
 			stage = "启动 3D 引擎"
 		case "cabin:frame":
 			loaded = true
 			w32.SetWindowText(hwnd, title)
+		case "cabin:fullscreen-on", "cabin:fullscreen-off":
+			// Defer window sizing until after the WebView COM callback.
+			var want uintptr
+			if message == "cabin:fullscreen-on" {
+				want = 1
+			}
+			w32.PostMessage(hwnd, setFullscreen, want, 0)
 		case "cabin:webgl", "cabin:blank", "cabin:script":
 			stage = map[string]string{"cabin:webgl": "WebGL 2 初始化", "cabin:blank": "首帧空白", "cabin:script": "游戏脚本"}[message]
 			w32.PostMessage(hwnd, failedFrame, 0, 0)

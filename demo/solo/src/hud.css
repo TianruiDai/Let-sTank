@@ -1,0 +1,196 @@
+/* Cockpit instruments. No backdrop blur or animated filters over the 3D view. */
+#game{
+ --hud-amber:#ffbf60;
+ --hud-jade:#87efc3;
+ --hud-ivory:#fff5da;
+ --hud-ink:#112523;
+ --hud-base:linear-gradient(162deg,#24423dec,#102622ec 67%);
+ --hud-seam:inset 0 1px #ffe1a426,0 0 0 1px #0b1919a8,0 .16em .45em #0b171843;
+ --hud-line:1px solid #f5d1976b;
+ --slot-height:3.64em;
+}
+/* The round portrait overlaps the gauge backing like a brass cap. */
+#game:not([data-look=ready]) .brand{margin:-.25em 0 0 -.26em;gap:0}
+#game:not([data-look=ready]) #crew{
+ width:4.66em;height:4.60em;position:relative;z-index:1;
+ filter:drop-shadow(0 .17em .13em #081713b8)
+}
+#game:not([data-look=ready]) .plate{
+ margin-left:-2em;min-width:13.3em;padding:.36em .86em .36em 2.25em;
+ border:var(--hud-line);border-radius:.52em;background:var(--hud-base);box-shadow:var(--hud-seam);
+}
+#game:not([data-look=ready]) .vitals{height:1.45em;gap:.54em;color:var(--hud-jade)}
+#game:not([data-look=ready]) #hull{color:#92d8f2}
+#game:not([data-look=ready]) :is(.vitals.low,#hull.low){color:#ff896b}
+#game:not([data-look=ready]) .vitals i{
+ height:.6em;border-radius:.14em;background:#091b19;box-shadow:0 1px #cee5c22a;
+ mask:repeating-linear-gradient(90deg,#000 0 calc(20% - 1.5px),transparent calc(20% - 1.5px) 20%);
+}
+#game:not([data-look=ready]) .vitals span{box-shadow:inset 0 1px #ffffff61,inset 0 -2px #0d46383d}
+#game:not([data-look=ready]) .vitals b{font:900 1.12em/1 var(--mono)}
+#game.guiding #moodKey{z-index:1;bottom:-.05em;left:3.05em}
+#game.guiding .callsign{gap:.5em;margin-bottom:.25em}
+#game.guiding .serial{font-size:.72em}
+#game.inCrew #fault{top:9.8em}
+#game.inCrew.guiding #fault{top:10.8em}
+#game.guiding #fault{top:7.7em}
+#game.inCrew.guiding #crewStrip{top:7.1em}
+#bearing{width:min(22em,30vw)}
+#bearing>div{background:#112523db;padding:.33em .86em;border-radius:.26em;box-shadow:inset 0 -1px #ffdb945e}
+#degrees{color:var(--hud-amber)}
+#tape{background:linear-gradient(90deg,transparent,#102521b3 13% 87%,transparent)}
+/* Key caps and the contextual guide share one continuous strip. */
+#guideKey,#keys,#cue,#instruments,#transceiver,#dispatch,#stance,#hint,#work{
+ border:var(--hud-line);background:var(--hud-base);border-radius:.42em;
+ color:var(--hud-ivory);box-shadow:var(--hud-seam)
+}
+:is(#guideKey,#cue,#keys,#instruments) kbd{
+ display:inline-grid;place-content:center;min-width:1.52em;height:1.52em;
+ padding:0 .34em;color:var(--hud-ink);background:var(--hud-ivory);
+ box-shadow:0 .12em #aa9873;font:900 .98em/1 var(--mono);border-radius:.22em
+}
+#guideKey,#cue{font-size:.95em;line-height:1.15;gap:1.12em;padding:.58em .76em .63em}
+#guideKey span,#cue span,#keys span{gap:.52em}
+#guideKey>span:last-child kbd{background:var(--hud-amber);box-shadow:0 .12em #a3682d}
+#cue{bottom:var(--edge)}
+#keys{padding:.85em 1.16em;max-width:min(94vw,68em);gap:.87em 1.45em}
+#keys span:not(:last-child){position:relative}
+#keys span:not(:last-child)::after{
+ content:'';position:absolute;right:-.73em;height:1em;border-right:1px solid #ffe1a637
+}
+#game.guiding :is(#toast,#hint,#contact.next,#battleAlert.hold){display:none}
+/* Let wrapped Tab commands determine where the station readout sits. */
+#game.guiding:not([data-look=ready]) footer{
+ display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:.68em;padding:var(--edge)
+}
+#game.guiding:not([data-look=ready]) :is(#instruments,#stance,#keys){position:static;transform:none}
+#game.guiding #transceiver{bottom:calc(var(--edge) + 6.2em)}
+.tag{background:#112523ed;border:1px solid #ffd392aa;color:var(--hud-ivory);border-radius:.28em}
+.tag::before{width:.43em;height:.43em;background:var(--hud-amber)}
+/* Four pouches, with a larger counter for the gun currently in hand. */
+#belt{gap:.34em}
+#belt>div,#belt:not(:has(.packed))>div{
+ width:4.55em;height:var(--slot-height);border-radius:.4em;
+ border:1px solid #f2deac75;background:#1226229c;box-shadow:var(--hud-seam)
+}
+#belt:not(:has(.packed))>div{width:2.72em;height:2.66em;opacity:.85}
+#belt>div.packed{background:var(--hud-base);border-color:#f6d69996}
+#belt>div.selected{
+ background:linear-gradient(140deg,#715126e6,#3f331eee);border-color:var(--hud-amber);
+ box-shadow:0 0 0 1px #ffca70,inset 0 .19em #ffbf6044,0 .16em .48em #110c0473
+}
+#belt em{
+ top:0;left:0;display:grid;place-items:center;
+ width:1.46em;height:1.38em;border-radius:.3em 0 .29em 0;
+ background:#06181688;color:#f5e8c8;font-size:.87em
+}
+#belt .selected em{background:var(--hud-amber);text-shadow:none;color:#1d2b23}
+#belt:not(:has(.packed)) em{background:none;color:var(--hud-ivory)}
+#belt svg{
+ display:block;width:90%;height:86%;margin:6% auto 0;stroke-width:1.12;
+ filter:drop-shadow(0 1px 1px #0d1718)
+}
+#belt small{bottom:.21em;right:.36em;padding:0;color:#f6deb3;background:transparent}
+#belt[data-rounds]::after{content:none}
+#magazine{
+ position:absolute;right:var(--edge);bottom:calc(var(--edge) + var(--slot-height) + .55em);
+ display:flex;align-items:center;gap:.42em;padding:.38em .67em .4em 1.48em;color:var(--hud-ivory);
+ background:linear-gradient(90deg,transparent,#112523d9 12%,#112523ed);border-radius:.32em;
+}
+#gunLabel{display:block;font-size:.93em;letter-spacing:.05em}
+#magazine i{
+ display:block;margin-top:.25em;height:.22em;min-width:4.2em;
+ background:linear-gradient(90deg,var(--hud-amber) var(--ammo),#73968877 var(--ammo));border-radius:1px
+}
+#loadedAmmo{font:900 2.2em/.94 var(--mono);letter-spacing:-.04em;color:var(--hud-ivory);margin-left:.12em}
+#reserveAmmo{font:800 1.12em/1 var(--mono);color:var(--hud-amber)}
+#magazine.low{--hud-amber:#ff885c}
+#magazine.low #loadedAmmo{color:var(--hud-amber)}
+#game:is([data-look=ready],.guiding) #magazine,.aiming #magazine>div{display:none}
+.aiming #belt{display:none}
+.aiming #magazine{bottom:var(--edge);font-size:.9em;opacity:.85}
+/* Vehicle stations and optics. Keep the reticle centred on the projectile path. */
+#mode{display:flex;align-items:center;gap:.48em}
+#mode svg{height:1.5em;width:1.5em}
+#instruments{border-color:#e8c2829e;padding:.42em .55em .42em .88em}
+#instruments strong{color:var(--hud-amber)}
+#instruments #leave{border-radius:.3em;box-shadow:none;background:#0c1c1aa6;height:2.67em}
+#instruments #leave:hover{background:#446659}
+#instruments .readout{padding-left:1em;border-left:1px solid #ffdc934d}
+#traverse{color:#b2e6d3}
+#fuelLabel{color:#cfdfd7}
+#litres{color:var(--hud-amber)}
+#optic.gun{
+ background:radial-gradient(circle,transparent 0 41vmin,#233d3169 44.8vmin,#172c27 45vmin,
+ #bea171 45.2vmin,#78684e 45.45vmin,#172e29 45.7vmin,#25413b 46.4vmin,#0a1716 46.65vmin)
+}
+#optic.gun::before{border:1.5px solid #253329;box-shadow:0 0 0 1px #ffefb648}
+#optic.gun::after{opacity:.86}
+#contact{background:#112523dc;border-radius:.28em}
+#contact.next{bottom:max(13%,calc(var(--edge) + 4.55em))}
+#stance{font-size:.94em;letter-spacing:.08em;color:#ffe1a6}
+#work{padding:.53em .85em .83em;width:max-content;min-width:14em}
+#work i{background:var(--hud-amber)}
+#game:not(.practice) #toast{top:calc(var(--edge) + 4.85em)}
+#game:has(#toast:not([hidden])) #battleAlert:not(.hold){top:max(24%,calc(var(--edge) + 8.9em))}
+#toast{background:#102420e6;border-radius:.32em;border-bottom:1px solid #ffcf8580}
+#hint{border-color:#ffcd75a8}
+#hint:not([hidden])~#dot{background:var(--hud-amber);outline-color:#fff5ce}
+#drillScore{
+ background:var(--hud-base);box-shadow:var(--hud-seam);border:var(--hud-line);
+ top:var(--edge);padding:.45em .38em;border-radius:.41em;font-size:.95em
+}
+#drillScore span{padding:0 .82em;color:#d5e4da;line-height:1.58}
+#drillScore b{font-size:1.26em;vertical-align:middle;color:var(--hud-amber)}
+#drillScore span:first-child b{color:var(--hud-ivory)}
+#drillScore span:last-child b{color:var(--hud-jade)}
+#game.practice #battleAlert.hold{top:auto;bottom:calc(var(--edge) + 4em);left:var(--edge);transform:none;padding:.28em .65em;background:#112523d7;border-radius:.3em}
+#game.browsing :is(#drillScore,#drillMark){visibility:hidden}
+@media(max-width:850px),(max-height:520px){
+ #magazine{font-size:.94em}
+ #game.inCrew #fault{top:11em}
+ #game.inCrew.guiding #fault{top:12.3em}
+ #guideKey,#cue{gap:.84em}
+ #drillScore{font-size:.89em}
+ #drillScore span{padding-inline:.56em}
+ #mode svg{width:1.3em;height:1.3em}
+ #instruments{gap:.7em}
+ #instruments .readout{padding-left:.68em}
+ #game.guiding #transceiver{bottom:calc(var(--edge) + 7em)}
+}
+@media(max-width:715px){
+ #drillScore{font-size:.86em}
+ #drillScore span{padding-inline:.43em}
+ #keys{gap:.75em 1.08em}
+ #keys span:not(:last-child)::after{right:-.55em}
+ #game:not(.guiding) #stance{bottom:calc(var(--edge) + 4.1em)}
+}
+@media(max-width:625px){
+ #guideKey>span:first-child{display:none}
+ #drillScore{top:calc(var(--edge) + 4.9em)}
+ .practice:has(#toast:not([hidden])) #drillScore{display:none}
+ #game.practice #battleAlert:not(.hold){top:calc(var(--edge) + 9.3em)}
+}
+@media(max-width:565px),(max-height:410px){
+ #belt,#magazine{font-size:.83em}
+ #game:not([data-look=ready]) .plate{min-width:11.28em;padding-right:.6em}
+ #cue,#guideKey{gap:.75em;font-size:.89em}
+ #guideKey span,#cue span{gap:.38em}
+ #keys{font-size:.86em;padding:.72em}
+ #game:has(#work:not([hidden])) #stance{display:none}
+ #game.practice #battleAlert.hold{bottom:calc(var(--edge) + 3.7em)}
+ #game.inCrew #fault{top:11.6em}
+ #game.inCrew.guiding #fault{top:13em}
+ #game:not(.guiding):has(#transceiver:not([hidden])) #stance{bottom:var(--edge)}
+ #toast{top:5.65em}
+ #instruments{padding-inline:.5em;gap:.53em}
+ #instruments .readout{padding-left:.53em}
+ #mode svg{display:none}
+}
+@media(max-width:430px){
+ #cue{flex-direction:column;align-items:flex-start}
+ #game.practice #battleAlert.hold{bottom:calc(var(--edge) + 7.7em)}
+ #game:not(.guiding) #stance{bottom:calc(var(--edge) + 7.7em)}
+ #instruments #mode{display:none}
+ #instruments .readout{border:0;padding:0}
+}

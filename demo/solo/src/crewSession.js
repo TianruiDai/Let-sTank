@@ -1,5 +1,6 @@
 // Shared browser/desktop client. Even the owner sends ordered inputs through
 // the host boundary. Camera and walking are local, the tank is simulated once.
+import {crewStats} from './crewStats.js';
 import {createCrewHost,hullFields,label,mapNames,protocol,seatNames,rebase} from './crewHost.js';
 import {createCrewLink} from './crewLink.js';
 import {applyRange} from './crewRange.js';
@@ -13,6 +14,7 @@ const query=()=>new URLSearchParams(location.hash.slice(1));
 const digits='abcdefghjkmnpqrstuvwxyz23456789';
 const random=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>digits[b%digits.length]).join('');
 const local=location.protocol==='http:'&&location.port==='8765';
+const network=local?'局域网':'公网直连';
 const base=local?location.origin+'/':'https://tianruidai.github.io/lets-tank/';
 const normal=x=>x.trim().toLowerCase().split('crew=').at(-1).split('&')[0].replace(/[\s-]/g,'');
 const colors=['#f5c869','#62dad1','#99beff','#ff937e'];
@@ -21,17 +23,37 @@ const fmt=code=>code.toUpperCase().replace(/^(.{4})(.+)$/,'$1 $2');
 function read(key,def){try{return sessionStorage.getItem(key)||def;}catch{return def;}}
 function store(key,val){try{sessionStorage.setItem(key,val);}catch{}}
 
+
 export function crewSession({sim,walk,world,ui,audio,look,begin,release,closeMenus}){
   const s=sim.s,panel=el('crewPanel'),message=el('crewStatus'),name=el('nickname');
   let owner=null,link=null,ready=false,id='',code='',mode='',hosting=false,active=false;
   let roster=[],ops=[],seq=0,dx=0,dy=0,seatPending=0,connected=false,first=true;
   let last=0,sent=0,broadcast=0,received=0,goal=null,stamp='';
-  let status='',timer=0,joining=false;
-  const remote=new Set();
+  let status='',feedback='',feedbackTimer=0,timer=0,joining=false;
+  const remote=new Set(),stats=crewStats(),meters=el('crewStats');
+  function frame(now){
+    if(!ready||!connected||document.hidden)return;
+    const sample=stats.frame(now);
+    if(!sample)return;
+    const {fps,hz,ack}=sample;
+    const who=hosting?'本机房主':'输入确认 '+(ack==null?'…':ack+' ms');
+    meters.textContent=fps+' FPS   ·   同步 '+hz+' Hz   ·   '+who;
+  }
   const initial=normal(query().get('crew')||'');
   name.value=read('lt-name','');
   el('roomKey').value=initial.slice(0,12);
-  const banner=text=>{status=text;message.textContent=text;};
+  function paintStatus(){
+    const full=hosting&&roster.filter(p=>p.online).length===4;
+    message.textContent=status+(full?' · 车组已满':'')+(feedback?'　'+feedback:'');
+  }
+  function banner(text,via=network){
+    status=via+' · '+text;paintStatus();
+  }
+  function copied(text=''){
+    clearTimeout(feedbackTimer);
+    feedback=text;paintStatus();
+    if(text)feedbackTimer=setTimeout(()=>copied(),3500);
+  }
   const invitation=()=>base+'#crew='+code;
 
   function paint(){
@@ -46,12 +68,13 @@ export function crewSession({sim,walk,world,ui,audio,look,begin,release,closeMen
     el('crewGo').hidden=!ready;
     el('crewGo').textContent=first?'上车 · 自由走动':'继续游戏';
     el('crewStrip').hidden=!ready;
+    meters.hidden=!ready||!connected;
     el('game').classList.toggle('inCrew',active);
-    el('crewBadge').textContent=connected?'车组  '+count+'　H 房间':'正在重连…';
+    el('crewBadge').textContent=connected?'车组  '+count+'　'+ui.format('H 房间'):'正在重连…';
     if(!active)return;
     el('roomNumber').textContent=fmt(code);
     el('roomCount').textContent=count;
-    if(hosting)message.textContent=online.length===4?'全员到齐 · 车组已满':status;
+    paintStatus();
     el('crewName').textContent=(hosting?'房主':'队员')+'  /  '+(mapNames[mode]||'等待同步');
     el('roomList').replaceChildren();
     for(let i=0;i<4;i++){
@@ -72,11 +95,11 @@ export function crewSession({sim,walk,world,ui,audio,look,begin,release,closeMen
     }
     el('roomHint').textContent=!ready?'等待连接。请房主保持游戏窗口开启。':first?
       '选择首次上车的工位，或自由走动。右键离座，走近另一台设备后点击即可换手。':
-      '右键离座 · I 驾驶台 · J 机枪 · T 电台 · V 舱盖。前舱需先蹲下。H 打开房间，游戏继续运行。';
+      ui.format('右键离座 · I 驾驶台 · J 机枪 · T 电台 · V 舱盖。前舱需先蹲下。H 打开房间，游戏继续运行。');
   }
   function open(){
     closeMenus();look.exit();release();panel.hidden=false;paint();
-    if(!active)banner(local?'局域网模式 · 队友需打开同一台电脑提供的页面':'好友房 · 直连模式，房主需保持在线');
+    if(!active)banner(local?'队友需打开同一台电脑提供的页面':'可跨网络尝试连接，房主需保持在线');
   }
   function play(n=0){
     if(!ready||!connected)return;
@@ -90,23 +113,36 @@ export function crewSession({sim,walk,world,ui,audio,look,begin,release,closeMen
     else link?.send('host',{kind:'bye'});
     link?.close();link=null;remote.clear();owner=null;
     clearInterval(timer);ops=[];roster=[];goal=null;dx=dy=0;
+    copied();
     delete s.mates;delete s.multiplayer;delete s.claimed;
     if(was){look.exit();begin(false,false);}
     stamp='';paint();panel.hidden=!reason;
     if(reason)banner(reason);
   }
   function command(...op){
-    if(!ready||!connected||ops.length>=32)return;
+    if(!ready||!connected)return;
+    const prev=ops.at(-1);
+    if(op[0]==='shove'&&prev?.[0]==='shove'&&op[1]*prev[1]>=0){
+      prev[1]=Math.max(-160,Math.min(160,prev[1]+op[1]));return;
+    }
+    // Flush before the input limit. Leave room for releases on a busy link.
+    if(ops.length>=28&&!send()){
+      if(!['clear','up','cancelLoad','cancelFuel'].includes(op[0]))return;
+      if(ops.length>=32){ops[31]=['clear'];return;}
+    }
     ops.push(op);
     if(op[0]==='seat')seatPending=seq+1;
   }
   function send(){
     if(!ready||!connected)return;
     const p={kind:'input',seq:++seq,ops,v:walk.view,o:s.outdoor,h:[s.x,s.z,s.yaw],
-      c:!!s.climb,e:s.external,auto:!!s.automatic,scope:s.kit.aiming,face:s.emote,dx,dy};
+      c:!!s.climb,e:s.external,auto:!!s.automatic,scope:s.kit.aiming,face:s.emote,faceLeft:s.emoteTime,dx,dy};
     if(owner)owner.input(id,p);
     else if(!link.send('host',p)){seq--;return;}
+    sent=performance.now();
+    if(!owner)stats.sent(seq,sent);
     ops=[];dx=dy=0;
+    return true;
   }
   function apply(packet){
     if(!packet||packet.kind!=='state'||packet.version!==protocol||!Object.hasOwn(mapNames,packet.map))return;
@@ -126,7 +162,10 @@ export function crewSession({sim,walk,world,ui,audio,look,begin,release,closeMen
       goal=null;
     }
     if(!connected&&!first)ui.toast('已重新接入车组',1.4);
-    connected=true;received=performance.now();
+    received=performance.now();
+    if(!connected){stats.reset(received);meters.textContent='正在测量…';}
+    stats.received(packet.ack,received);
+    connected=true;
     const prev=roster;
     roster=people;
     s.mates=roster.filter(p=>p.id!==id&&p.online);
@@ -164,7 +203,7 @@ export function crewSession({sim,walk,world,ui,audio,look,begin,release,closeMen
   function update(){
     if(!active)return;
     const now=performance.now(),dt=Math.min(.25,(now-last)/1000);last=now;
-    if(now-sent>=32||ops.length){send();sent=now;}
+    if(now-sent>=30||ops.length)send();
     if(!owner){
       if(connected&&now-received>5000){
         connected=false;release();link.drop('host');paint();
@@ -172,10 +211,11 @@ export function crewSession({sim,walk,world,ui,audio,look,begin,release,closeMen
       return;
     }
     for(let t=dt;t>0;t-=1/60)owner.tick(Math.min(t,1/60));
-    if(now-broadcast<48)return;
+    if(now-broadcast<46)return;
     broadcast=now;
     const get=owner.snapshot();
-    for(const key of remote)if(owner.members.get(key)?.online)link.send(key,get(key));
+    // Never serialize an obsolete state behind a slow peer's pending frames.
+    for(const key of remote)if(owner.members.get(key)?.online&&link.canSnapshot(key))link.send(key,get(key));
     // Keep the local renderer from mutating simulation objects.
     apply(structuredClone(get('host')));
   }
@@ -193,7 +233,7 @@ export function crewSession({sim,walk,world,ui,audio,look,begin,release,closeMen
     paint();banner(host?'正在建房…':'正在连接房主…');
     const options=local?{signaling:'ws://'+location.host+'/peerjs'}:{};
     const wire=createCrewLink({host,code,id,...options,
-      onStatus:text=>{if(active)banner(text);},
+      onStatus:(text,via)=>{if(active)banner(text,via);},
       onOpen:key=>{
         if(!active)return;
         if(!host)link.send(key,{kind:'hello',name:nickname,version:protocol});
@@ -219,7 +259,7 @@ export function crewSession({sim,walk,world,ui,audio,look,begin,release,closeMen
         if(host){if(remote.delete(key))owner.disconnect(key);}
         else{
           connected=false;ops=[];seatPending=0;dx=dy=0;release();paint();
-          banner('连接中断 · 正在重连');ui.toast('暂时断线，正在重连…',3);
+          ui.toast('暂时断线，正在重连…',3);
         }
       }
     });
@@ -287,21 +327,24 @@ export function crewSession({sim,walk,world,ui,audio,look,begin,release,closeMen
   el('crewBack').onclick=()=>quit();
   el('crewGo').onclick=()=>play();
   el('roomSeats').onclick=e=>{if(e.target.tagName==='BUTTON'&&!e.target.disabled)play(+e.target.value);};
-  el('copyInvite').onclick=async()=>{
-    if(local&&['127.0.0.1','localhost'].includes(location.hostname)){
-      banner('请用启动窗口中的局域网 IP 打开游戏，再分享链接。也可给好友发该 IP 和房间码。');return;
-    }
-    const url=invitation();
-    try{await navigator.clipboard.writeText(url);banner('邀请链接已复制 · 仅发给队友');}
+  async function copy(value,notice){
+    const current=link;
+    try{await navigator.clipboard.writeText(value);}
     catch{
-      const box=el('inviteText');box.hidden=false;box.value=url;box.select();
-      banner(document.execCommand('copy')?'邀请链接已复制':'选中链接后按 Ctrl + C 复制');
+      if(!active||current!==link)return;
+      const box=el('inviteText');box.hidden=false;box.value=value;box.select();
+      let ok=false;
+      try{ok=document.execCommand('copy');}catch{}
+      if(!ok)return copied('按 Ctrl + C 复制选中的内容');
     }
+    if(active&&current===link)copied(notice);
+  }
+  el('copyInvite').onclick=()=>{
+    if(local&&['127.0.0.1','localhost'].includes(location.hostname))
+      return copied('请用启动窗口中的局域网 IP 打开游戏后再分享');
+    return copy(invitation(),'邀请链接已复制');
   };
-  el('copyCode').onclick=async()=>{
-    try{await navigator.clipboard.writeText(code.toUpperCase());banner('已复制房间码');}
-    catch{const box=el('inviteText');box.hidden=false;box.value=code.toUpperCase();box.select();}
-  };
+  el('copyCode').onclick=()=>copy(code.toUpperCase(),'房间码已复制');
   function key(e){
     if(!panel.hidden){
       if(e.code==='Escape'&&!e.repeat){if(ready)play();else quit();}
@@ -321,6 +364,6 @@ export function crewSession({sim,walk,world,ui,audio,look,begin,release,closeMen
     return !connected;
   }
   addEventListener('pagehide',()=>{if(active)quit();});
-  return {key,open,command,advance,get ready(){return ready;},get opened(){return !panel.hidden;},
+  return {key,open,command,advance,frame,refreshKeys(){stamp='';paint();},get ready(){return ready;},get opened(){return !panel.hidden;},
     start:()=>{if(initial||new URLSearchParams(location.search).get('map')==='coop')open();}};
 }

@@ -1,8 +1,10 @@
 # Let’s Tank · 雨燕号开发交接
 
-交接基线为 [车组试玩 v0.13.0](../demo/solo/package.json)，核对日期为 2026 年 12 月 28 日。后续开发在 [Let-sTank](https://github.com/TianruiDai/Let-sTank) 的 `main` 基础上继续。
+交接基线为 [车组试玩 v0.14.0](../demo/solo/package.json)，核对日期为 2026 年 12 月 28 日。后续开发在 [Let-sTank](https://github.com/TianruiDai/Let-sTank) 的 `main` 基础上继续。
 
-**单人沙盒有四个入口。** [空白沙地](https://tianruidai.github.io/lets-tank/) 验证车内操作，[北非试验场](https://tianruidai.github.io/lets-tank/?map=africa) 使用静态目标，[北非交战](https://tianruidai.github.io/lets-tank/?map=battle) 启用步兵、战车与战机，[练枪房](https://tianruidai.github.io/lets-tank/?map=practice) 可直接持枪练习。四者均无任务。另有[四人联机入口](https://tianruidai.github.io/lets-tank/?map=coop)，支持除练枪房以外的三个场景。
+**新入口**　[主菜单](https://tianruidai.github.io/lets-tank/)由 `showcase.js`、`menu.css` 和 `main.js` 共同绘制。启动时只画一帧，窗口尺寸变化时重绘。场景入口保留直达 URL。
+
+**单人沙盒有四个入口。** [自由练车](https://tianruidai.github.io/lets-tank/?map=cabin) 验证车内操作，[北非试验场](https://tianruidai.github.io/lets-tank/?map=africa) 使用静态目标，[北非交战](https://tianruidai.github.io/lets-tank/?map=battle) 启用步兵、战车与战机，[练枪房](https://tianruidai.github.io/lets-tank/?map=practice) 可直接持枪练习。四者均无任务。另有[四人联机入口](https://tianruidai.github.io/lets-tank/?map=coop)，支持除练枪房以外的三个场景。
 
 [本地启动](#本地启动) · [功能与代码](#功能与代码) · [运行逻辑](#运行逻辑) · [连射与移动手感](#连射与移动手感) · [后续计划](#后续计划) · [回归与发布](#回归与发布)
 
@@ -86,12 +88,20 @@ npm run build
 
 **对准损坏件却不能修。** 从 `sim.repair.begin()` 进入 [repair.js](../demo/solo/src/repair.js) 的 `trackHit`，先看 `near`、`aimed` 和检修面的朝向，再看手里是否有扳手、角色是否落地、车是否停稳。`repair.step` 会持续校验同一个部件，连续满足 3 秒才调用 `restorePart`。改检修点时一起检查 `modules.js` 的安装位、`impacts.js` 的命中盒和 `damagePanels.js` 的提示位置。
 
+## 操作、显示和演出
+
+- `controls.js` 将物理按键映射到游戏原有的逻辑码，按下与松开走同一套规则。配置只留在本机。更改允许键名时，同步 Windows 的 `cleanControls` 校验。按逗号打开 `settings.js`，全屏由网页或 WebView2 宿主处理。HUD 的覆盖样式在 `hud.css`。
+- `expressions.js` 负责 Q 转盘，`gestures.js` 驱动骨架，`performance.js` 负责独立的三维演出镜头。舱内用前景裁切保住人物轮廓，舱外按车体和地物选择角度。演出不改变玩家朝向和瞄准。动作剩余时间从 `faceLeft` 传到房主，再由 `roster[].emoteTime` 分发，仍兼容原有协议。
+- 回归时验证按键冲突、改键后松开、重启读取、恢复默认、全屏切换、H 返回主菜单。分别在舱内、履带边、练枪房触发动作，验证取消后可以移动、开火，队友动作与道具恢复正常。
+
 ## 连射与移动手感
 
 - `mg.test.mjs` 按 30、60、90、120、144 Hz 验证累计射速。持续射击保留跨过冷却终点的余量，5 秒内标准机枪 48 发，重管 60 发。停火与换带不积攒弹数。冲锋枪连续 2 秒为 20 发。
 - `weapons.js` 的 `handAxis` 为视角和射击射线提供同一脚步偏移。`movement.js` 积分平移、反向、急停和跳跃，`hatch.js` 在碰撞后记录实际步速。`pistol2` 是 7 发沙漠之鹰，保留旧物品编号，作为跨时代试验武器。回归看 `stride` 和 `eagle`。
 
 ## 四人联机
+
+参考[公网联机、流量和排障](ONLINE.md)。`crewStats.js` 统计本机帧率、收到的快照频率及输入确认时间。为避免旧状态排队，单条 WebRTC 连接积压到 12 KiB 时略过该队友的本次周期快照，恢复后发送最新全量状态。跳过的瞬时音效可能听不到。握手、首次同步、输入与局域网共用的 WebSocket 不套用该阈值。
 
 - `crewSession.js` 连接房间 UI、原操作逻辑与本机渲染。点击和按键走有序输入，房主也经过同一入口。移动、转头、过舱动画保留在本机。工位、车辆与战场由房主裁定，角色位置依赖客户端报告，适用于好友局。
 - `crewHost.js` 用一个车辆时钟，加最多四套个人手部、健康与物品状态。驾驶、操炮、机枪和电台分开收输入。离座释放操作权，客机失联时清输入、释放工位并短暂保留物品。房主关页后无主机迁移。
@@ -109,7 +119,7 @@ npm run build
 
 ### 提交前
 
-从 `main` 新建分支，在 `demo/solo` 运行 `npm test`、`npm run build`。交接基线有 37 个测试文件、260 项通过。用 [Pull Requests](https://github.com/TianruiDai/Let-sTank/pulls) 提交时，写清修改前后的操作、实测结果和仍未验证的平台。按改动范围选做以下手动检查。
+从 `main` 新建分支，在 `demo/solo` 运行 `npm test`、`npm run build`。交接基线有 40 个测试文件、275 项通过。用 [Pull Requests](https://github.com/TianruiDai/Let-sTank/pulls) 提交时，写清修改前后的操作、实测结果和仍未验证的平台。按改动范围选做以下手动检查。
 
 | 场景 | 操作与预期 |
 | --- | --- |
@@ -127,7 +137,7 @@ npm run build
 
 #### Windows 独立版
 
-安装 Go 1.22 或以上版本，在 `demo/solo` 执行 `npm run build:win`。交接版本产物为 `dist/LetsTank-v0.13.0-win-x64.exe`。桌面宿主使用 WebView2，支持 **Ctrl + W** 蹲走。`dist/desktop.html` 用于嵌入 EXE，网页发布只取 `dist/index.html`。构建产物与依赖目录由 [.gitignore](../demo/solo/.gitignore) 排除。
+安装 Go 1.22 或以上版本，在 `demo/solo` 执行 `npm run build:win`。交接版本产物为 `dist/LetsTank-v0.14.0-win-x64.exe`。桌面宿主使用 WebView2，支持 **Ctrl + W** 蹲走。`dist/desktop.html` 用于嵌入 EXE，网页发布只取 `dist/index.html`。构建产物与依赖目录由 [.gitignore](../demo/solo/.gitignore) 排除。
 
 - [Windows 工作流](../.github/workflows/solo-windows.yml) 只在推送到 `main` 且改动 `demo/solo/windows/**` 或工作流本身时自动触发。纯 JS 改动要验证 Windows 时，在 [Actions](https://github.com/TianruiDai/Let-sTank/actions/workflows/solo-windows.yml) 手动选择 **Run workflow**。
 - 在工作流的 Artifacts 中下载 `LetsTank-win-x64` 测试程序，并查看 `Windows-game-frame` 里的车舱首帧。白屏时先对照网页版，再检查 WebView2、WebGL 2 和启动日志。正常顺序为 `cabin:page` → `cabin:frame`，消息两端在 `src/main.js` 和 [windows/main.go](../demo/solo/windows/main.go)。

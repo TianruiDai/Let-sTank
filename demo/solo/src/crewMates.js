@@ -2,6 +2,7 @@
 // Both render passes read the same remote poses but have different unit scales.
 import * as T from 'three';
 import {crewLegs,crewRig,sculpt} from './crewman.js';
+import {gesturePose} from './gestures.js';
 import {makePistol} from './pistol.js';
 import {makeLongArm} from './longarm.js';
 import {makeItem} from './rack.js';
@@ -57,11 +58,11 @@ function playerSlot(root){
     if(prop)prop.visible=false;
     if(tag)tag.sprite.visible=false;
   }
-  function equip(m,angle,kick){
+  function equip(m,angle,kick,action){
     grip.pitch=clamp(angle,-.42,.35)*.66;
     grip.left=grip.right=null;
     prop=null;
-    if(!m.hp||m.climb)return grip;
+    if(!m.hp||m.climb||action)return grip;
     if(m.seat){
       // Rest both hands at the levers or wheels when not gesturing.
       if(m.seat<4&&m.emote==='idle'){
@@ -112,6 +113,29 @@ function playerSlot(root){
     prop.matrixWorldNeedsUpdate=true;prop.visible=true;
   }
   return {hide,equip,attach,tag};
+}
+
+// The network sends the remaining time roughly every 50 ms. Advance the
+// pose between snapshots, correcting drift gently until a replay or late join.
+function gesture(slot,m,dt){
+  if(!m.hp||m.climb||!(m.emoteTime>0)){
+    slot.mood=null;
+    return null;
+  }
+  const elapsed=3-clamp(m.emoteTime,0,3);
+  if(slot.mood!==m.emote){
+    slot.mood=m.emote;
+    slot.elapsed=elapsed;
+  }else{
+    const previous=slot.elapsed;
+    slot.elapsed=Math.min(3,previous+dt);
+    if(slot.sample!==elapsed){
+      const error=elapsed-slot.elapsed;
+      slot.elapsed=Math.abs(error)>.2?elapsed:Math.max(previous,slot.elapsed+.28*error);
+    }
+  }
+  slot.sample=elapsed;
+  return gesturePose(m.emote,slot.elapsed);
 }
 
 function build(root,inside){
@@ -190,7 +214,7 @@ function build(root,inside){
       const legHeight=m.seat?(m.seat<=2?.876:1.16):(inside?1.012:1.182)-.65*duck;
       const fallen=!m.hp;
       if(slot.id!==m.id||slot.external!==m.external||slot.seat!==m.seat){
-        Object.assign(slot,{id:m.id,seat:m.seat,external:m.external,x,z,y,yaw,stride:0,kick:0,fall:0});
+        Object.assign(slot,{id:m.id,seat:m.seat,external:m.external,x,z,y,yaw,stride:0,kick:0,fall:0,mood:null});
       }
       const blend=1-Math.exp(-dt*22);
       const dist=Math.hypot(x-slot.x,z-slot.z);
@@ -214,13 +238,14 @@ function build(root,inside){
       base.makeRotationY(PI-yaw).setPosition(x,footY+lift,z);
       lower.copy(base).scale(scale.set(width,legHeight,width));
       localLegs.identity();
-      const swing=legs(localLegs,slot.stride,moving,!!m.seat);
+      const action=gesture(slot,m,dt);
+      const swing=legs(localLegs,slot.stride,moving,!!m.seat,moving||m.seat?null:action);
       const h=localLegs.elements[13]*legHeight;
-      base.multiply(tmp.makeTranslation(0,h,0));
+      base.multiply(tmp.makeTranslation(0,h,localLegs.elements[14]*width));
       base.multiply(tmp.makeRotationX((m.seat?.105:.18*duck)+1.45*slot.fall));
       base.scale(scale.set(width,height,width));
-      const gear=slot.equip(m,p.pitch||0,slot.kick);
-      body(base,s.time+.86*color,fallen?'sad':m.emote,swing,gear);
+      const gear=slot.equip(m,p.pitch||0,slot.kick,action);
+      body(base,action?.elapsed??s.time+.86*color,fallen?'sad':m.emote,swing,gear,action);
       slot.attach();insignia(gear.head,colors[color]);
       if(shadow&&!m.climb)shadow(tmp.makeScale(.41,1,.338).setPosition(x,.017,z));
       if(slot.tag&&!m.climb&&!s.zoom&&distance>(inside?.73:1.06)&&distance<42){

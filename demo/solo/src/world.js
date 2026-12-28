@@ -1,5 +1,6 @@
 // Rain Swift • sky, sand, a single M4A3, and the marks it leaves.
 // +X is right, -Z is forward. Angles in the simulation increase clockwise.
+import {encampment,titleShot} from './showcase.js';
 import {crewMates} from './crewMates.js';
 import * as T from 'three';
 import {weapons,gunAxis,handAxis,barrelStroke} from './weapons.js';
@@ -522,7 +523,10 @@ export function createWorld(canvas){
   function resize(w,h,dpr=1){
     renderer.setPixelRatio(dpr);renderer.setSize(w,h,false);
   }
-  function render(s,dt,view){
+  let camp;
+  function render(s,dt,view,actor){
+    if(s.atTitle&&!camp){camp=encampment();scene.add(camp);}
+    if(camp)camp.visible=!!s.atTitle;
     const {x,z,yaw,turret,speed,external,seat}=s;
     const t=s.time||0,lookX=s.lookX||0,lookY=s.lookY||0;
     const driver=seat===1,gunner=seat===3,commander=seat===4,mg=seat===2;
@@ -533,11 +537,14 @@ export function createWorld(canvas){
     body.gun.position.z=-.88+barrelStroke*(s.recoil||0);
     body.hood.visible=false;
     body.hood.position.copy(hull.position);body.hood.rotation.y=-yaw;
-    hull.visible=external&&!s.range?.drill;
+    hull.visible=s.atTitle||external&&!s.range?.drill;
     if(hull.visible)body.roll(dt*speed,s);
     sun.target.position.set(x,0,z);
     sun.position.copy(sun.target.position).addScaledVector(lightDir,21);
-    if(external){
+    if(s.atTitle){
+      body.tower.rotation.y=.135;body.gun.rotation.x=.105;
+      titleShot(camera,view.aspect);
+    }else if(external){
       const p=s.outdoor;
       camera.position.set(x,p.y,z).addScaledVector(heading(yaw),-p.z).addScaledVector(heading(yaw+PI*.5),p.x);
       const k=armed(s)?handAxis(s):noKick;
@@ -570,8 +577,10 @@ export function createWorld(canvas){
     scene.fog=s.range?haze:null;desert(s);
     surround(camera.position);tracks.draw(s);fx.update(s,dt);infantry(s,dt);
     renderer.autoClear=true;
-    mates(s,dt,camera);
-    renderer.render(scene,camera);
+    const lens=external&&s.emoteTime?actor.frame(s,view.aspect,camera.position.x,camera.position.z,yaw+s.outdoor.yaw):camera;
+    mates(s,dt,lens);
+    renderer.render(scene,lens);
+    if(lens!==camera)actor.draw(renderer);
   }
   return {resize,render,renderer,camera,shoot:fx.shoot,reset(){tracks.clear();fx.clear();body.bow.rotation.set(0,0,0);}};
 }

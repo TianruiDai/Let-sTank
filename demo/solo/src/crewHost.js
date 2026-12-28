@@ -118,6 +118,8 @@ export function createCrewHost(map='battle'){
     s.automatic=!!m.auto&&s.external;
     s.kit.aiming=!!m.scope&&s.external&&s.hp>0;
     s.emote=['happy','salute','angry','shock','sad','wink'].includes(m.face)?m.face:'idle';
+    s.emoteTime=s.emote==='idle'?0:Math.max(0,number(m.faceLeft??3,3));
+    if(!s.emoteTime)s.emote='idle';
     if(m.dx||m.dy)p.sim.aim(number(m.dx,1.2),number(m.dy,1.2));
   }
   function station(p,n){
@@ -230,7 +232,7 @@ export function createCrewHost(map='battle'){
   function snapshot(){
     const roster=all().map(({id,name,color,view,s,online,shooting})=>({
       id,name,color,online,view,seat:s.seat,climb:!!s.climb,external:s.external,outdoor:s.outdoor,
-      hp:+!!s.hp,emote:s.emote,holding:s.holding,gun:s.kit.slots[s.kit.active]||null,shot:!!shooting}));
+      hp:+!!s.hp,emote:s.emote,emoteTime:s.emoteTime,holding:s.holding,gun:s.kit.slots[s.kit.active]||null,shot:!!shooting}));
     const common={kind:'state',version:protocol,map,roster,world:pick(ship,hullFields),
       range:captureRange(ship),fx:ship.field.effects,audio:effects.splice(0)};
     return id=>{

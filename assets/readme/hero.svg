@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="400" viewBox="0 0 1200 400" role="img" aria-labelledby="hero-title hero-desc">
   <title id="hero-title">Let’s Tank · 等我上车！</title>
-  <desc id="hero-desc">M4A3(75)W 雨燕号：坐进炮塔，装填、开火、修车、发报。当前可玩车组试玩 v0.13.0，支持浏览器与 Windows；已支持 1–4 人联机。右侧为雨燕号俯视示意图，标出驾驶、主炮、机枪、电台和车外五个工位。</desc>
+  <desc id="hero-desc">M4A3(75)W 雨燕号：坐进炮塔，装填、开火、修车、发报。当前可玩车组试玩 v0.14.0，支持浏览器与 Windows；已支持 1–4 人联机。右侧为雨燕号俯视示意图，标出驾驶、主炮、机枪、电台和车外五个工位。</desc>
 
   <defs>
     <clipPath id="plate-clip">
@@ -33,7 +33,7 @@
 
     <g id="status-chips" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="20" font-weight="700">
       <rect x="64" y="334" width="194" height="38" rx="8" fill="#F3B13F"/>
-      <text x="161" y="360" text-anchor="middle" fill="#10201B">车组试玩 v0.13.0</text>
+      <text x="161" y="360" text-anchor="middle" fill="#10201B">车组试玩 v0.14.0</text>
       <rect x="270" y="335.5" width="190" height="35" rx="8" fill="none" stroke="#F5EBD3" stroke-opacity="0.4" stroke-width="1.5"/>
       <text x="365" y="360" text-anchor="middle" fill="#F5EBD3">浏览器 / Windows</text>
       <rect x="472" y="335.5" width="242" height="35" rx="8" fill="none" stroke="#F3B13F" stroke-opacity="0.55" stroke-width="1.5"/>

@@ -4,11 +4,57 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#162823">
-<title>雨燕号 · 四人车组 v0.13.0 | Let’s Tank</title>
+<title>雨燕号 · 四人车组 v0.14.0 | Let’s Tank</title>
 <style>/* STYLE */</style>
 </head>
 <body><main id="game">
 <canvas id="world" aria-label="3D 坦克舱内，单击进入车舱，移动鼠标环视，准星对准设备后左键操作"></canvas>
+<section id="hangar" aria-label="主菜单" hidden>
+ <div class="menuActions">
+  <button id="quickFull" aria-label="进入全屏"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
+ </div>
+ <div class="front">
+  <div class="logotype">
+   <svg viewBox="0 0 284 150" role="img" aria-label="Let's Tank" fill="currentColor" fill-rule="evenodd">
+    <g transform="translate(14 2) skewX(-7)">
+     <path d="M1 0H15V35H34V46H1ZM39 0H75V11H53V17H71V28H53V35H75V46H39ZM80 0H120V12H107V46H93V12H80ZM125 0H137L132 17H123ZM150 0H176L182 6V14H168V10H156V17L178 23L182 27V40L176 46H149L143 40V31H157V36H168V30L147 24L143 20V7Z"/>
+     <path fill="#ffd16c" d="m228 0 6 16 18 1-14 11 5 18-15-10-15 10 5-18-14-11 18-1Z"/>
+     <g fill="#ffca60" transform="translate(0 55)">
+      <path d="M0 0H61V21H43V87H18V21H0ZM71 0H111L127 87H101L99 72H81L79 87H54ZM85 52H96L91 18H90ZM133 0H157L178 42V0H201V87H177L156 46V87H133ZM211 0H236V33L252 0H279L256 42L279 87H250L236 53V87H211Z"/>
+     </g>
+    </g>
+   </svg>
+   <div class="subLogo"><i></i>等我上车！<i></i></div>
+  </div>
+  <nav aria-label="游戏模式">
+   <button id="crewStart" data-play="crewStart"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.6"/><path d="M2 20v-2a7 5 0 0 1 14 0v2M16 5a3 3 0 0 1 0 6m2 3q4 1 4 6"/></svg>多人联机<small>1 – 4 人</small><i>›</i></button>
+   <button id="enterCabin" data-play="capture"><svg viewBox="0 0 24 24"><path d="M2 14h20v3l-3 3H5l-3-3zm3-3h12l-2-5H7zm11-3h6"/></svg>自由练车<i>›</i></button>
+   <button id="combat" data-play="combat"><svg viewBox="0 0 24 24"><path d="M2 19h20L16 7l-5 8-3-5zM5 4h4m-2-2v4"/></svg>北非交战<i>›</i></button>
+   <button id="africa" data-play="africa"><svg viewBox="0 0 24 24"><path d="M3 21V4l9-2 1 3 8-1v11l-8 1-1-3-9 2"/></svg>北非试验场<i>›</i></button>
+   <button id="practice" data-play="practice"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/><circle cx="12" cy="12" r=".8"/></svg>练枪房<i>›</i></button>
+   <button data-settings><svg viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="6" r="2.5"/><circle cx="15" cy="17" r="2.5"/></svg>设置<i>›</i></button>
+  </nav>
+ </div>
+ <div class="build">V 0.14.0</div><div class="unit"><b>★</b> M4A3　/　雨燕号</div>
+</section>
+<div id="actionLabel" hidden><b></b><span>移动或单击结束</span><i></i></div>
+<dialog id="settings" aria-labelledby="prefTitle">
+ <div class="config">
+  <div class="prefHead"><span>★</span><h2 id="prefTitle">游戏设置</h2><small>LET’S TANK</small></div>
+  <div class="tabs"><button id="tabLook">鼠标与画面</button><button id="tabKeys">键位设置</button></div>
+  <div id="prefBody">
+   <div id="screenPrefs">
+    <label>环视灵敏度<input id="lookGain" type="range" min="20" max="300" step="5" value="100"><output></output></label>
+    <label>瞄准灵敏度<input id="aimGain" type="range" min="20" max="300" step="5" value="100"><output></output></label>
+    <p>瞄准灵敏度用于枪械开镜、主炮和机枪。默认值为 1.00×。</p>
+    <div class="screenMode">显示模式<button id="full">进入全屏</button></div>
+   </div>
+   <div id="bindings" hidden></div>
+  </div>
+  <div id="prefNotice" role="status"></div>
+  <div class="prefFooter"><button id="defaults">恢复默认</button><button id="prefDone">完成</button></div>
+ </div>
+</dialog>
 <div id="optic" hidden></div><div id="blink"></div>
 <div id="shade"></div><div id="scopeGlass" hidden><i></i><i></i><b>5×</b></div>
 <div id="hurt"></div>
@@ -64,12 +110,12 @@
    </svg>
    <div><span id="fuelLabel"></span><b id="litres"></b></div>
   </div><span id="traverse" hidden></span><button id="leave">退出操作 <kbd>Esc</kbd></button></div>
- <div id="entry"><button id="crewStart" hidden>★　多人联机</button><button id="capture" hidden>单击进入车舱</button><button id="africa" hidden>北非试验场</button><button id="practice" hidden>◎　练枪房</button><button id="combat" hidden>北非交战　→</button></div>
+ <div id="entry"><button id="capture" hidden>单击进入车舱</button></div>
  <div id="belt" aria-label="随身物品栏"></div>
  <div id="cue" hidden></div>
  <aside id="keys" aria-label="当前可用操作"></aside>
 </footer>
-<div id="moodWheel" hidden><div id="moodDisc"><svg viewBox="-220 -220 440 440" id="slices"></svg><div id="moods"></div><div id="needle"></div></div><div class="moodGuide">滑动选择　·　松开 <kbd>Q</kbd> 做表情　·　右键取消</div></div>
+<div id="moodWheel" hidden><div id="moodDisc"><svg viewBox="-220 -220 440 440" id="slices"></svg><div id="moods"></div><div id="needle"></div></div><div class="moodGuide">滑动选择　·　松开 <kbd>Q</kbd> 做动作　·　右键取消</div></div>
 <div id="preview" hidden><canvas id="portrait" width="360" height="360"></canvas><strong></strong></div>
 <section id="locker" hidden><div class="lockerBox" role="dialog" aria-labelledby="lockerTitle">
  <div class="lockerHead"><span>★</span><h2 id="lockerTitle"></h2><div id="lockerLimit"></div><button data-task="close" aria-label="关闭">×</button></div>
@@ -102,8 +148,9 @@
       <div id="roomSeats" hidden><button value="1">驾驶员</button><button value="2">机枪手</button><button value="3">炮手</button><button value="4">车长</button></div>
       <p id="roomHint"></p>
     </div>
+    <div id="crewStats" hidden></div>
     <div id="crewStatus" role="status"></div>
-    <div class="squadFooter"><button id="crewBack">返回</button><button id="crewToggle" hidden>恢复交战</button><button id="crewGo" class="joinGold" hidden>上车 · 自由走动</button></div>
+    <div class="squadFooter"><button id="crewBack">返回</button><button data-settings>设置</button><button id="crewToggle" hidden>恢复交战</button><button id="crewGo" class="joinGold" hidden>上车 · 自由走动</button></div>
   </div>
 </section>
 <section id="overlay" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="title">
@@ -122,7 +169,7 @@
   <div><b>主炮</b>左键发射。车身颠簸和开炮后的上跳都会影响弹道，停稳后等准星回落再补炮。可离座手动装弹。为方便单人测试，在北非炮瞄内还可以按 R 从弹架装穿甲弹，按 F 装榴弹。用完后离座，点弹架底座补给。</div>
   <div><b>破坏与互动</b>穿甲弹可打穿局部墙面，榴弹可炸塌屋顶。下车靠近右前方道闸的立柱，按 E 升降横杆。按 P 复原场景，保留车况、位置和物品。</div></details>
   <p>WASD 走动，移动鼠标环视。用准星对准设备，左键操作。按 Esc 释放鼠标，再点画面继续。</p>
-  <details name="guide" open><summary>走动与操作</summary><div><b>车内导览</b>平时按住 Tab 显示当前按键和舱内设备位置，松开收起。在枪架和工具箱旁，Tab 直接打开对应面板。按 H 查看本指南。</div>
+  <details name="guide" open><summary>走动与操作</summary><div><b>车内导览</b>平时按住 Tab 显示当前按键和舱内设备位置，松开收起。在枪架和工具箱旁，Tab 直接打开对应面板。按 H 查看本指南，逗号键打开设置。</div>
   <div><b>自由走动</b>/* CROUCH */按住 Shift 跑步，空格跳跃。</div>
   <div><b>低矮通道</b>去前舱要先蹲下，自动走近时也会停下等你。头顶空间不足时无法起跳或站直，想起身可先解除蹲姿，走出通道后会自动站起。</div>
   </details><details name="guide"><summary>驾驶与加油</summary><div><b>车首左侧</b>点驾驶杆接手。W / S 前进和倒车，A / D 转向，空格制动。也可点开关、长按操纵杆或踏板。</div>
@@ -134,7 +181,7 @@
   <div><b>右侧炮瞄</b>按住左键转动手轮，点瞄具后移动鼠标瞄准，单击试射。滚轮或 Z 变倍，C 归中。</div>
   <div><b>左侧弹架</b>看向左下方，点一枚炮弹，转身对准中央炮尾，按住左键推进。鼠标前推可加快，松手可收回。空手点炮尾可退弹，点弹架底座可补给。</div>
   <div><b>双手操作</b>滚轮伸缩，右键放在脚边，左键捡起或放回空槽。按 1–4 将手上物品收进指定空格，再按该数字取出。</div>
-  </details><details name="guide"><summary>车组与维修</summary><div><b>表情转盘</b>按住 Q，鼠标划向想做的表情，松开 Q 确认。右键取消。电台旁的 Q 用于换台。</div>
+  </details><details name="guide"><summary>车组与维修</summary><div><b>表情转盘</b>按住 Q，鼠标划向想做的表情，松开 Q 以第三人称播放，移动或单击可结束。右键取消选择。电台旁的 Q 用于换台。</div>
   <div><b>生命与耐久</b>心形是自己的生命，坦克图标只在舱内显示。步行时按 U 练习受伤，按住 Y 两秒包扎，恢复 50 点。生命为零会倒地，按住 Y 自救。</div>
   <div><b>模块工坊</b>K 前往工具箱，空手按 Tab 选部件，熄火后可试装。标准件 100 耐久，升级件 150。每次模拟命中扣 50，损坏后需修好再换装。开启本车试射损伤可在车外射击部件。F 快速模拟断带。</div>
   <div><b>模块受损</b>两条履带、发动机和前装甲各占车体的 25%。炮管与机枪独立计算，哪件损坏就停用哪件。车体归零，两把车载武器停用。</div>
@@ -150,7 +197,7 @@
   <!-- NOTICES -->
   </div>
   <p id="confirmText">坦克将回到原点，模块、设备、弹药和场景都会复位。</p>
-  <div class="choices"><button id="close">继续</button><button id="confirm">确认复位</button></div>
+  <div class="choices"><button data-settings>设置</button><button id="menuHome">主菜单</button><button id="close">继续</button><button id="confirm">确认复位</button></div>
 </div></section>
-<div id="boot"><strong>雨燕号</strong><span>正在进入车舱…</span></div>
+<div id="boot"><strong>雨燕号</strong><span>正在准备雨燕号…</span></div>
 </main><script>/* GAME */</script></body></html>

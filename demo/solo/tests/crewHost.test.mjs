@@ -206,3 +206,17 @@ test('resupply locks the rack against manual and shortcut grabs until the refill
   send(1,[['use','slot1']]);
   assert.equal(actors[1].s.holding,'HE');
 });
+
+test('gestures keep their remaining time on the wire and clear on the next input',()=>{
+  const {host,send,tick}=crew('empty');
+  const read=()=>host.snapshot()('bow').roster.find(a=>a.id==='host');
+  send(0,[],{face:'salute',faceLeft:8});
+  assert.equal(read().emoteTime,3);
+  send(0,[],{face:'salute',faceLeft:2});tick(6);
+  assert.equal(read().emote,'salute');
+  assert.ok(Math.abs(read().emoteTime-1.9)<.001);
+  send(0,[],{face:'idle',faceLeft:1});
+  assert.equal(read().emoteTime,0);
+  send(0,[],{face:'unknown',faceLeft:2});
+  assert.equal(read().emote,'idle');
+});

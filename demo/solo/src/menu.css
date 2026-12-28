@@ -1,0 +1,108 @@
+/* Painted field manual cover. The tank and scenery are live WebGL geometry. */
+#game.atTitle>:not(#world,#hangar,#crewPanel,#settings,#boot),
+#game.performing>:is(header,footer,#toast,#hint,#tags,#dot,#fault,#work,#dispatch,#transceiver,.coupling,#optic,#scopeGlass,#drillMark,#drillScore,#crewStrip,#contact,#battleAlert){display:none!important}
+#game.atTitle #world{cursor:default}
+#hangar{position:fixed;inset:0;z-index:4;pointer-events:auto;
+ background:linear-gradient(90deg,#081e20f7 0%,#102925df 19%,#18312c8a 35%,transparent 57%),
+ linear-gradient(0deg,#081616b8,transparent 17%,transparent 80%,#12374425);
+ --gold:#ffca60;--paper:#fff3d4;--inset:6.5vw;
+ color:var(--paper);font-size:clamp(12px,min(1.36vw,2.32vh),28px)}
+#hangar button{pointer-events:auto;cursor:pointer;padding:0;position:relative;box-shadow:none;border:0;font:inherit;transition:background .15s,color .15s,transform .2s}
+#hangar button svg{width:1.32em;height:1.32em;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;fill:none;flex:none}
+#hangar .front{position:absolute;left:var(--inset);top:48.5%;transform:translateY(-50%);width:clamp(190px,min(26vw,39vh),490px)}
+.logotype{width:100%;margin:0 auto 4.6vh;filter:drop-shadow(0 .28em 0 #081b1e9c)}
+.logotype svg{width:100%;display:block;overflow:visible}
+.subLogo{display:flex;align-items:center;justify-content:center;gap:.7em;margin-top:.52em;font-size:1.06em;font-weight:900;letter-spacing:.36em;white-space:nowrap}
+.subLogo i{flex:1;height:3px;background:currentColor}
+.subLogo i:first-child{margin-right:.25em}
+#hangar nav{display:grid;gap:.42em}
+#hangar nav button,#hangar .menuActions button{
+ display:flex;align-items:center;justify-content:start;gap:.83em;border:1px solid #b3dfc743;
+ border-radius:.32em;color:#fff3d7;font-weight:800;
+ background:linear-gradient(120deg,#25433efc,#102b28ed);
+ height:clamp(32px,5.78vh,74px);padding:0 1em;letter-spacing:.06em;
+ box-shadow:inset 0 1px #f4d09d14,0 .13em .23em #05141742
+}
+#hangar nav button i{margin-left:auto;font:500 1.6em/1 Arial;opacity:.66}
+#hangar nav button small{margin-left:auto;font:700 .76em var(--mono);letter-spacing:0}
+#hangar nav small+i{margin-left:0}
+#hangar nav button:first-child{
+ height:clamp(37px,7vh,90px);color:#142d29;
+ background:linear-gradient(105deg,#ffda83,#f9b345);border-color:#ffe09b;
+ box-shadow:0 .19em #935b2e,0 .32em .34em #10161654;margin-bottom:.36em
+}
+#hangar nav button:is(:hover,:focus-visible){background:#365e52;border-color:var(--gold);transform:translateX(.28em)}
+#hangar nav button:first-child:is(:hover,:focus-visible){background:#ffdf92}
+#hangar nav button:active{transform:translate(.23em,.13em)}
+#hangar .menuActions{position:absolute;display:flex;right:3.6vw;top:4.4vh;gap:.55em}
+#hangar .menuActions button{height:2.75em;padding:0 .8em;gap:.47em;background:#0b2527bc;border-color:#fff1c694;justify-content:center}
+#hangar .menuActions button:hover{background:#244a42}
+#quickFull.isFull svg{transform:rotate(45deg) scale(.8)}
+#hangar :is(.build,.unit){position:absolute;bottom:3.7vh;color:#fff1d7c9;font:700 .74em var(--mono);letter-spacing:.15em;text-shadow:0 1px 4px #132118}
+#hangar .build{left:var(--inset)}
+#hangar .unit{right:3.6vw;font-size:.91em;color:var(--paper)}
+#hangar .unit b{color:var(--gold)}
+
+@media(max-aspect-ratio:113/100){
+ #hangar{--inset:5vw;background:linear-gradient(0deg,#0e2423 0%,#102a27de 37%,transparent 63%,#09232342 79%,#0e2625cd);font-size:clamp(13px,2.8vw,19px)}
+ #hangar .front{display:contents}
+ #hangar nav{position:absolute;bottom:10vh;left:5vw;right:5vw;grid-template-columns:1fr 1fr;gap:.62em}
+ #hangar nav button,#hangar nav button:first-child{height:clamp(38px,7vh,76px);padding:0 .7em;gap:.5em;margin:0;white-space:nowrap}
+ #hangar nav button small{display:none}
+ #hangar nav small+i{margin-left:auto}
+ .logotype{width:min(44vw,30vh);position:absolute;top:4vh;left:5vw}
+ .subLogo{font-size:.84em}
+}
+@media(max-height:542px) and (min-aspect-ratio:114/100){
+ #hangar{--inset:4vw;font-size:clamp(10px,2.85vh,14px)}
+ #hangar .front{width:max(164px,40vh)}
+ #hangar nav{gap:.29em}
+ #hangar nav button,#hangar nav button:first-child{height:7.65vh}
+ .logotype{width:80%;margin:0 0 3vh}
+ .subLogo{display:none}
+}
+#settings{padding:0;background:#122b28;color:#fff1d4;width:min(94vw,570px);max-height:95vh;overflow:hidden;
+ border:1px solid #a3996c;border-radius:14px;box-shadow:0 12px 84px #03100fd9;font-size:clamp(13px,2.05vh,17px)}
+#settings::backdrop{background:#041718af;backdrop-filter:blur(6px)}
+#settings .config{display:flex;flex-direction:column;padding:1.38em 1.58em;max-height:94vh;gap:.9em;background:linear-gradient(125deg,#27453c,transparent 55%)}
+.prefHead,.prefFooter,.screenMode,#settings label,.tabs{display:flex;align-items:center;gap:.83em}
+.prefHead span,.prefHead small{color:#f6c86d}
+.prefHead h2{margin:0;font-size:1.45em}
+.prefHead small{margin-left:auto;letter-spacing:.11em;font:900 .85em var(--mono)}
+#settings button{border:1px solid #9ac3ae63;background:#10232191;font:inherit;box-shadow:none;
+ border-radius:.38em;padding:.62em .9em;color:#fff6de;cursor:pointer;white-space:nowrap}
+#settings button:is(:hover,:focus-visible){background:#3c6156;border-color:#ffd687}
+#settings .tabs{gap:.32em}
+#settings .tabs button{flex:1;border-radius:.25em;border:0;border-bottom:3px solid #446357;color:#cee0cc}
+#settings .tabs [aria-pressed=true]{background:#ffffff0d;border-color:#ffc962;color:#ffd78a}
+#prefBody{overflow:auto;min-height:0;scrollbar-width:thin;scrollbar-color:#879b7d transparent}
+#settings label{display:grid;grid-template-columns:6em 1fr 3.6em;margin:1.25em 0}
+#settings input{appearance:none;outline-offset:8px;width:100%;margin:0;height:.37em;border-radius:4em;background:linear-gradient(90deg,#ffcc72 var(--amount),#567569 var(--amount));cursor:pointer}
+#settings input::-webkit-slider-thumb{appearance:none;background:#ffe1a3;border-radius:50%;width:1.28em;height:1.28em;box-shadow:0 1px 5px #082421}
+#settings output{text-align:right;font:800 1em var(--mono);color:#ffda83}
+#settings p{font-size:.84em;line-height:1.6;color:#b9d2c5;margin:.8em 0}
+.screenMode{justify-content:space-between;border-top:1px solid #cbe6cc30;padding-top:1em}
+#bindings{height:min(47vh,445px)}
+#bindings section{display:grid;grid-template-columns:1fr 1fr;gap:.35em;padding-right:.3em}
+#bindings h3{grid-column:1/-1;font-size:.84em;margin:.68em 0 .35em;letter-spacing:.12em;color:#ffdb88}
+#bindings button{display:flex;justify-content:space-between;align-items:center;gap:.3em;padding:.52em .7em;font-size:.9em;border-color:#a4c4af2b}
+#bindings kbd{min-width:2em;color:#ffe4aa;background:#324e45;border-color:#668075}
+#bindings .listen kbd{color:#192c2a;background:#ffcf6c}
+#prefNotice{font-size:.86em;color:#ffd586;min-height:1.35em}
+#settings .prefFooter{justify-content:space-between}
+#settings #prefDone{background:#ffcb6c;padding-inline:2.35em;color:#182b26;font-weight:900}
+@media(max-height:535px){#settings .config{gap:.48em;padding:.8em 1.3em}#settings label{margin:.85em 0}}
+@media(max-width:480px){#bindings section{grid-template-columns:1fr}#settings .config{padding:1em}}
+#game.performing #world{cursor:default}
+#actionLabel{position:absolute;bottom:4%;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:1em;color:#fff4d1;
+ padding:.65em 1.38em;background:#0e2626e3;border:1px solid #f7d49478;border-radius:.45em;overflow:hidden;pointer-events:none;box-shadow:0 2px 8px #06141466}
+#actionLabel b{font-size:1.14em;color:#ffce72}
+#actionLabel span{font-size:.85em;opacity:.89;white-space:nowrap}
+#actionLabel i{position:absolute;bottom:0;left:0;right:0;height:3px;background:#ffcc62;transform-origin:left}
+#game #moodDisc{background:radial-gradient(circle,#193530,#0d2422f5);box-shadow:0 0 0 1px #fcd58b,0 0 0 6px #13241fe6,0 12px 60px #04110ecc}
+#game #slices path{fill:#2a443be8;stroke:#71917d94}
+#game #slices path.chosen{fill:#b97837;stroke:#ffdd8a}
+#game.performing #shade{display:block;background:radial-gradient(ellipse at center,transparent 38%,#091715b5 100%)}
+#actionLabel{bottom:2.6%}
+#crewStats{color:#ffdf9b;font:700 .96em/1.8 var(--mono);letter-spacing:.035em;white-space:pre-wrap}
+.squadFooter{flex-wrap:wrap}
