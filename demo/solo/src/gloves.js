@@ -1,107 +1,103 @@
 import * as T from 'three';
-import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
-const leather=0xc97033,honey=0xe99a48,dark=0x703522,ochre=0xad5327;
-const drab=0x687944,shadow=0x354431,thread=0xffc665;
-const brass=0xe7a23e;
+const leather=0xeba953,honey=0xffcc79,saddle=0xb46136,strap=0x643c2e;
+const field=0x77875b,rib=0x546440,thread=0xffda84,brass=0xf4b643;
+const halfPi=Math.PI/2;
 
-// Model one right-handed fist around a vertical grip. The left is mirrored.
-// Each rigid section is one coloured mesh, including piping and stitches.
+// Each moving piece is baked into one mesh. A soft colour roll-off around
+// the leather keeps the palms and fingers readable in the dim driving seat.
 function sculpt(draw){
   const parts=[];
-  function part(geometry,color,p,rotation,scale){
-    if(geometry.index)geometry=geometry.toNonIndexed();
-    geometry.deleteAttribute('uv');
-    if(scale)geometry.scale(...scale);
-    if(rotation)geometry.applyMatrix4(new T.Matrix4().makeRotationFromEuler(new T.Euler(...rotation)));
-    geometry.translate(...p);
-    const rgb=new T.Color(color);
-    const arr=new Float32Array(geometry.attributes.position.count*3);
-    for(let i=0;i<arr.length;i+=3)rgb.toArray(arr,i);
-    geometry.setAttribute('color',new T.BufferAttribute(arr,3));
-    parts.push(geometry);
+  function part(g,color,p,rotation){
+    if(g.index)g=g.toNonIndexed();
+    g.deleteAttribute('uv');
+    if(rotation)g.applyMatrix4(new T.Matrix4().makeRotationFromEuler(new T.Euler(...rotation)));
+    g.translate(...p);
+    const base=new T.Color(color),light=new T.Color(honey),dark=new T.Color(saddle);
+    const tint=new T.Color(),norm=g.attributes.normal,colors=new Float32Array(norm.count*3);
+    for(let j=0;j<norm.count;j++){
+      tint.copy(base);
+      if(color===leather){
+        const t=norm.getY(j)*.78+norm.getZ(j)*.22;
+        tint.lerp(t<0?dark:light,Math.sqrt(Math.abs(t)));
+      }
+      tint.toArray(colors,j*3);
+    }
+    g.setAttribute('color',new T.BufferAttribute(colors,3));
+    parts.push(g);
   }
-  function pad(color,p,size,r=.009,rotation){
-    part(new RoundedBoxGeometry(...size,1,r),color,p,rotation);
+  function puff(color,p,scale,rot){
+    part(new T.SphereGeometry(1,24,16).scale(...scale),color,p,rot);
   }
-  function band(color,z,depth,top,bottom=top){
-    part(new T.CylinderGeometry(top,bottom,depth,10),color,[0,0,z],[Math.PI/2,0,0],[1,.93,1]);
+  // A continuous padded curve around the grip, with hemispherical ends.
+  function curl(points,radius,color=leather){
+    const line=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)));
+    const steps=points.length*3,g=new T.TubeGeometry(line,steps,radius,16);
+    part(g,color,[0,0,0]);
+    // Match the tube's seam and vertex normals exactly at the two joins.
+    for(const i of [0,steps]){
+      const side=i?1:-1;
+      const basis=new T.Matrix4().makeBasis(g.normals[i],
+        g.tangents[i].clone().multiplyScalar(side),g.binormals[i].clone().multiplyScalar(-side));
+      const cap=new T.SphereGeometry(radius,16,6,0,Math.PI*2,0,halfPi);
+      part(cap.applyMatrix4(basis),color,i?points.at(-1):points[0]);
+    }
   }
-  function stud(color,p,r,rot=[0,0,0]){
-    part(new T.CylinderGeometry(r*.91,r,r*.48,8),color,p,rot);
+  function fold(color,profile,scale=.9){
+    const rings=profile.map(([z,r])=>new T.Vector2(r,z));
+    const g=new T.LatheGeometry(rings,32).rotateX(halfPi).scale(1,scale,1);
+    part(g,color,[0,0,0]);
   }
-  draw({pad,band,stud,part});
+  draw({puff,curl,fold});
   return mergeGeometries(parts);
 }
 function fist(){
-  return sculpt(({pad,stud})=>{
-    // Thick leather over the outside of the palm, fitted around the wood.
-    pad(dark,[.087,0,.026],[.088,.186,.169],.029,[.04,-.16,.06]);
-    pad(ochre,[.09,-.003,.039],[.083,.184,.158],.025,[.04,-.18,.06]);
-    pad(leather,[.089,-.014,.086],[.112,.152,.115],.034,[.12,-.22,.02]);
-    pad(ochre,[.088,.027,.111],[.103,.078,.081],.02,[.12,-.16,.03]);
-    // The fingertips curl behind the handle onto its inboard edge.
+  return sculpt(({puff,curl})=>{
+    puff(leather,[.099,0,.027],[.067,.124,.115],[0,-.17,.05]);
+    puff(leather,[.073,-.012,.079],[.085,.103,.084],[0,-.26,.09]);
+    // Broad fingertips curl back into view on the inboard side of the wood.
     for(let i=0;i<4;i++){
-      const y=.071-i*.047, finger=i===0?honey:leather;
-      const reach=[.104,.112,.102,.085][i],rise=(1.5-i)*.035;
-      pad(dark,[.078,y,-.034],[.078,.049,.101],.019,[rise,.3,0]);
-      pad(finger,[.072,y+.003,-.047],[.084,.046,.102],.021,[rise,.36,0]);
-      pad(finger,[.014,y,-.085],[.117,.044,.049],.020,[rise,-.08,rise]);
-      pad(ochre,[-.049,y,-.064],[.077,.044,.055],.021,[rise,.75,0]);
-      pad(i===3?ochre:leather,[-.077+i*.003,y,-.014-i*.007],[.047,.042,reach*.75],.020,[-rise,-.18,.02]);
+      const y=.079-i*.052,r=[.033,.034,.033,.03][i];
+      curl([[.117,y*.8,.009],[.102,y,-.053],[.058,y,-.091],
+        [0,y,-.101],[-.072,y,-.074],[-.102,y,0],[-.082,y-.004,.055],
+        [-.045+i*.006,y-.01,.082-i*.002]],r);
     }
-    pad(honey,[.067,.083,-.001],[.091,.036,.058],.014,[0,.18,.05]);
-    pad(ochre,[.076,.057,.054],[.095,.067,.073],.021,[0,.36,-.07]);
-    pad(leather,[.091,.062,.066],[.074,.061,.061],.021,[.2,.25,-.16]);
-    // Lapped wrist strap with yellow stitching and a brass button.
-    pad(dark,[.079,-.016,.122],[.164,.163,.052],.02,[.4,.1,.07]);
-    pad(ochre,[.078,.036,.134],[.157,.068,.047],.014,[.42,.1,.08]);
-    for(let i=0;i<5;i++)pad(thread,[.035+i*.02,.064+i*.001,.128-i*.002],[.011,.004,.005],.001);
-    stud(dark,[.033,.067,.14],.019,[.4,0,0]);
-    stud(brass,[.033,.073,.143],.015,[.4,0,0]);
   });
 }
 function thumb(forMG){
-  return sculpt(({pad})=>{
-    if(forMG){
-      // Local origin on the palm. Tip rests just beside the red button.
-      pad(leather,[-.019,.039,.022],[.062,.109,.058],.018,[.41,0,.48]);
-      pad(honey,[-.046,.092,.044],[.056,.081,.058],.019,[.29,0,.28]);
-      pad(ochre,[-.048,.113,.03],[.046,.042,.035],.013);
-    }else{
-      pad(ochre,[-.011,-.012,.008],[.074,.079,.059],.018,[0,0,.25]);
-      pad(leather,[-.045,.015,.008],[.092,.064,.066],.022,[0,.03,-.54]);
-      pad(honey,[-.088,.04,-.002],[.066,.054,.058],.019,[.04,-.29,-.29]);
-      pad(ochre,[-.069,.052,-.009],[.005,.013,.045],.002,[.12,-.1,-.3]);
-    }
+  return sculpt(({curl})=>{
+    // Origin is the moving thumb joint. The long thumb follows the trigger.
+    if(forMG)curl([[.03,-.035,.016],[-.002,.011,.033],[-.032,.065,.046],[-.049,.108,.037]],.043);
+    else curl([[.046,-.044,.015],[.012,-.016,.037],[-.03,.018,.037],[-.068,.042,.02],[-.096,.045,0]],.041);
   });
 }
 function jacket(){
-  return sculpt(({band,pad})=>{
-    band(shadow,.28,.54,.168,.092);
-    band(drab,.311,.45,.171,.109);
-    band(0x879457,.119,.083,.135,.12);
-    band(0x485a33,.188,.039,.129,.145);
-    band(0x728149,.246,.091,.151,.136);
-    band(0x54663b,.328,.074,.163,.143);
-    band(shadow,.047,.091,.107,.103);
-    for(let i=0;i<5;i++)band(i===4?0x75854e:0x5c6741,.013+i*.016,.011,.111+i*.001);
-    // Sewn double chevron on the upper sleeve, pointed toward the hand.
-    pad(shadow,[0,.119,.135],[.116,.019,.095],.012,[-.09,0,0]);
-    for(const z of [.115,.145])for(const side of [-1,1]){
-      pad(0xf6bd48,[side*.021,.13,z],[.055,.008,.014],.003,[-.11,-side*.48,0]);
+  return sculpt(({fold,puff,curl})=>{
+    // The band and snap turn together with the wrist.
+    fold(strap,[[-.038,.071],[-.036,.096],[-.032,.103],[-.024,.106],[.012,.106],[.02,.103],[.024,.094],[.025,.075]]);
+    puff(0x43291f,[.057,.08,-.005],[.022,.01,.022],[0,0,-.52]);
+    puff(brass,[.06,.086,-.005],[.018,.009,.018],[0,0,-.52]);
+    fold(rib,[[.012,.09],[.02,.104],[.09,.111],[.106,.104]]);
+    for(let i=0;i<4;i++){
+      const z=.031+i*.018,r=.109+i*.002;
+      fold(0x64764a,[[z-.01,r-.008],[z-.007,r-.003],[z,r],[z+.007,r-.003],[z+.01,r-.008]]);
+    }
+    fold(field,[[.077,.099],[.083,.116],[.094,.131],[.11,.139],[.14,.142],
+      [.19,.144],[.221,.145],[.238,.141],[.249,.142],[.263,.151],[.283,.157],
+      [.345,.165],[.424,.174],[.492,.175],[.529,.17],[.553,.143],[.566,.087],[.571,0]]);
+    // Twin embroidered chevrons follow the curvature of the fabric.
+    for(const z of [.122,.158]){
+      const y=.129+(z-.14)*.046;
+      curl([[-.051,y-.009,z+.025],[-.025,y-.002,z+.012],[0,y,z],[.025,y-.002,z+.012],[.051,y-.009,z+.025]],.009,thread);
     }
   });
 }
 function upperSleeve(){
-  return sculpt(({part,band})=>{
-    part(new T.SphereGeometry(.171,10,7),0x5d713d,[0,0,0]);
-    band(drab,.29,.58,.195,.16);
-    band(0x53643a,.087,.056,.164,.178);
-    band(0x78874c,.138,.074,.182,.167);
-    band(0x556337,.196,.052,.173,.181);
-    part(new T.SphereGeometry(.195,10,7),drab,[0,0,.58]);
+  return sculpt(({fold})=>{
+    fold(field,[[-.139,0],[-.124,.085],[-.102,.123],[-.065,.152],[-.019,.169],
+      [.032,.176],[.071,.174],[.092,.169],[.107,.17],[.139,.183],
+      [.237,.19],[.48,.204],[.575,.197],[.638,.18],[.69,.147],[.725,.1],[.753,0]],1);
   });
 }
 export function buildGloves(root){

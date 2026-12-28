@@ -1,10 +1,18 @@
-# 雨燕号 · 单人 3D 车舱 v0.7.0
+# 雨燕号 · 单人 3D 车舱 v0.8.0
 
 **工程包离线试玩**　完整解压后，双击包内根目录的 `开始游戏.html` 即可本地运行。浏览器中用 C 蹲下，按住 C + W 蹲走。无需启动服务器。
 
-**Windows x64 单文件版**　双击 `LetsTank-v0.7.0-win-x64.exe`，单击游戏画面后用 Ctrl + W 蹲走。需要支持 WebGL 2 的显卡和 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。游戏资源都在 EXE 里，运行时无需联网、Node.js 或 Go。
+**Windows x64 单文件版**　双击 `LetsTank-v0.8.0-win-x64.exe`，单击游戏画面后用 Ctrl + W 蹲走。需要支持 WebGL 2 的显卡和 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。游戏资源都在 EXE 里，运行时无需联网、Node.js 或 Go。
 
 **[在电脑浏览器中试玩](https://tianruidai.github.io/lets-tank/)**　一个人，一辆坦克，一片空地。使用键鼠和支持 WebGL 2 的浏览器。没有任务、敌人、靶标或倒计时。
+
+## 第一人称双手与界面
+
+空手时双手放松，靠近可互动的设备时右手稍稍前探。托炮弹、握扳手、拎油桶和持枪时，手指会按握把粗细调整。驾驶杆和车首机枪上也能看到厚手套和军服袖口。
+
+- **按住 Tab** 显示当前操作，车内步行时还会标出视野内较远的设备。松开恢复简洁视野。枪架和工具箱旁的 Tab 仍用于开关面板。
+- **H** 查看分组操作指南。**Esc** 释放鼠标后，可用右上角按钮开关声音或复位。
+- 左上角显示生命和车内耐久，右下角是四格物品栏。空栏时缩小，取物后展开。车外持枪瞄准时物品栏收起，保留弹药数。
 
 ## 驾驶位油表与车内加油
 
@@ -132,7 +140,7 @@ npm run build
 
 ### 打包 Windows 版
 
-在同一目录安装好 npm 依赖并准备 Go 1.22 或更高版本后执行 `npm run build:win`。Windows、Linux 和 macOS 均可构建。首次构建需要联网获取依赖。输出为 `dist/LetsTank-v0.7.0-win-x64.exe`，可单独分发。普通浏览器使用 `dist/index.html`。`dist/desktop.html` 仅供打包，包含桌面键位和许可信息。
+在同一目录安装好 npm 依赖并准备 Go 1.22 或更高版本后执行 `npm run build:win`。Windows、Linux 和 macOS 均可构建。首次构建需要联网获取依赖。输出为 `dist/LetsTank-v0.8.0-win-x64.exe`，可单独分发。普通浏览器使用 `dist/index.html`。`dist/desktop.html` 仅供打包，包含桌面键位和许可信息。
 
 `windows/main.go` 创建独立窗口，关闭并检查 WebView2 的浏览器快捷键。窗口仍保留系统的 Alt + F4 和 Alt + Tab。游戏内按 H 可查看操作说明和开源许可。启动时先显示窗口，再加载内嵌游戏的本地临时文件。首帧检查通过后，窗口标题中的「正在进入车舱」会消失。运行时缓存放在 `%LOCALAPPDATA%\LetsTank\Player`。正常退出时删除临时页面。
 
@@ -142,6 +150,7 @@ npm run build
 
 通道、舱高与炮尾周围的净空为单人转身做了放大。双手、炮弹、扳手和炮膛使用三维模型。抓握采用预设姿势，推弹时辅助对正，放下时吸附到附近可用位置。车内外在舱口衔接，攀爬沿固定路径播放。多人联机与战役仍在[设计阶段](../../readme.md)。
 
+- `src/mitt.js` 将手指和手掌连成连续曲面，弯曲后做两次 Catmull–Clark 细分。`src/arms.js` 控制自由走动和手持物件的姿态，`src/gloves.js` 控制驾驶与机枪握姿。
 - `src/fuel.js` 控制油量、发动机耗油、加油进度和演练。`src/fuelmesh.js` 和 `src/carry.js` 绘制油桶架、加油口和双手倾倒动作。
 - `src/cargo.js` 管理弹架、手中、炮膛、地面的物品归属。只有完成推弹才改变装填状态。
 - `src/interior.js` 处理准星拾取、距离和遮挡。`src/arms.js` 将物品的车内坐标转为双手抓握姿态，`src/gloves.js` 处理前排操纵杆和机枪。

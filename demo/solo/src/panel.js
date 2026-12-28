@@ -112,7 +112,7 @@ export function panel(s,walk,audio){
   }
   let last='',until=0,started=false;
   const shortcuts=[
-    [['WASD','走动'],['T','电台'],['G','枪架'],['L','油桶'],['K','工具箱'],['J','机枪'],['M','地图']],
+    [['WASD','走动'],['I','驾驶'],['T','电台'],['G','枪架'],['L','油桶'],['K','工具箱'],['J','机枪'],['V','舱盖']],
     [['W S','前进 / 倒车'],['A D','转向'],['空格','制动'],['E','启停'],['长按 F','缺油演练']],
     [['鼠标','转向'],['空格','连射'],['R','换带'],['Z','变倍'],['C','回正']],
     [['鼠标','瞄准'],['单击','试射'],['Z','变倍'],['C','回正']],
@@ -198,6 +198,8 @@ export function panel(s,walk,audio){
       el('outside').title=s.external?'登车提示 V':'寻找舱盖 V';
       el('optic').hidden=s.seat<3;el('optic').className=s.seat===3?'gun':'commander';
       el('keys').hidden=!!s.climb;
+      el('guideKey').hidden=!!s.climb||!s.hp||!!s.bandage;
+      set('guideLabel',desk==='armory'?'枪架':desk==='tools'?'故障演练':'按住导览');
       el('outside').hidden=!!s.seat||!!s.climb;
       el('sound').innerHTML=icon(audio.muted?'mute':'sound');el('reset').innerHTML=icon('reset');
       el('instruments').hidden=!s.seat;
@@ -242,9 +244,27 @@ export function panel(s,walk,audio){
       hints=hints.map(hint=>[...hint]);
       if(locked&&(!s.seat||look==='free'))hints=[...hints,['Esc','释放鼠标']];
       if(locked&&!s.external&&s.seat===2)hints[1]=['左键','连射'];
-      el('keys').innerHTML=hints.map(([cap,desc])=>'<span><kbd>'+cap+'</kbd>'+desc+'</span>').join('');
+      if(!s.seat&&!s.external&&!s.holding&&!desk&&!s.work)hints.push(['Q','表情']);
+      hints.push(['H','帮助']);
+      const shortcutsHTML=rows=>rows.map(([cap,desc])=>'<span><kbd>'+cap+'</kbd>'+desc+'</span>').join('');
+      el('keys').innerHTML=shortcutsHTML(hints);
+      // Keep only a next step visible. The full command list is momentary.
+      let cue=[];
+      if(s.seat===1&&!s.fuel)cue=[['右键','离座'],['L','油桶架']];
+      else if(!s.seat&&!s.climb&&s.hp&&!s.work&&!s.bandage){
+        if(isCan(s.holding)&&!s.external)cue=[['L',s.cans[s.holding]?'加油口':'油桶架'],['1–4','收纳']];
+        else if(s.holding&&!s.external)cue=[['1–4','收纳'],['右键','放下']];
+        else if(desk==='fuel')cue=[['F','补给架上油桶']];
+        else if(desk==='armory')cue=[['X','归还']];
+        else if(s.hp<100&&!s.holding)cue=[['长按 Y','包扎']];
+        else if(sidearm)cue=[['R','换弹'],[s.kit.active+1,'收枪']];
+      }
+      el('cue').hidden=!cue.length;
+      el('cue').innerHTML=shortcutsHTML(cue);
       set('mode',namesByMode[s.seat]);
     }
+    el('game').classList.toggle('aiming',!!(sidearm&&s.kit.aim>.6));
+    el('game').classList.toggle('outside',s.external);
     if(sidearm){
       el('dot').style.opacity=1-s.kit.aim;
       el('belt').dataset.rounds=s.kit.ammo+' / '+reserve(s.kit);
@@ -280,6 +300,7 @@ export function panel(s,walk,audio){
     const h=el('hint');
     h.hidden=!msg;if(!msg)return;
     set('hint',msg);
+    if(['free','locked'].includes(el('game').dataset.look))return;
     h.style.left=Math.max(6,Math.min(innerWidth-h.offsetWidth-8,x+15))+'px';
     h.style.top=Math.max(4,Math.min(innerHeight-h.offsetHeight-10,y+21))+'px';
   }

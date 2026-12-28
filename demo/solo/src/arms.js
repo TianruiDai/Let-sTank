@@ -1,5 +1,6 @@
 // First person gloves. Distances are metres, in the player's eye frame.
 import * as T from 'three';
+import {makeMitt} from './mitt.js';
 import {carryCan} from './carry.js';
 import {fuelCans,isCan} from './fuel.js';
 import {makePistol} from './pistol.js';
@@ -11,8 +12,6 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const Q=()=>new T.Quaternion();
 const {smoothstep,clamp,lerp}=T.MathUtils;
-const leather=0xc97033, light=0xe99a48, edge=0xfabb66, suede=0xad5327, seam=0x703522;
-const rib=0x37432a, canvas=0x708249, fold=0x52643b, gold=0xf7bc42;
 const up=V(0,1,0),back=V(0,0,1);
 
 // One vertex-coloured mesh per rigid part, with pivot at the proximal joint.
@@ -27,10 +26,9 @@ function form(draw){
     for(let i=0;i<n;i++)rgb.toArray(a,i*3);
     g.setAttribute('color',new T.BufferAttribute(a,3));parts.push(g);
   }
-  const pad=(c,x,y,z,w,h,d,r=.006,...rot)=>add(new RoundedBoxGeometry(w,h,d,1,r),c,x,y,z,...rot);
-  const band=(c,z,h,r,t=r)=>add(new T.CylinderGeometry(t,r,h,12),c,0,0,z,Math.PI/2);
-  // Tapered cross sections give leather a soft crown, asymmetric heel
-  // and rolled finger pads. A finger occupies just one mesh per joint.
+  const pad=(c,x,y,z,w,h,d,r=.006,...rot)=>add(new RoundedBoxGeometry(w,h,d,3,r),c,x,y,z,...rot);
+  const snap=(c,x,y,z)=>add(new T.CylinderGeometry(.013,.014,.009,24),c,x,y,z,0,0,-1.04);
+  // Tapered cross sections for soft sleeves and the leather wrist strap.
   function loft(c,rings,facets=12){
     const v=[],ix=[];
     for(const [z,rx,ry,x=0,y=0] of rings)for(let j=0;j<facets;j++){
@@ -47,118 +45,56 @@ function form(draw){
     shape.setAttribute('position',new T.Float32BufferAttribute(v,3));
     shape.setIndex(ix);shape.computeVertexNormals();add(shape,c,0,0,0);
   }
-  draw(pad,band,loft);
+  draw(pad,snap,loft);
   const g=mergeGeometries(parts);parts.forEach(p=>p.dispose());return g;
 }
-function palmGeometry(){
-  return form((pad,band,loft)=>{
-    loft(leather,[[-.052,.012,.045,0,.005],[-.042,.022,.056,0,.004],
-      [-.015,.026,.057],[.013,.025,.055,-.001],[.038,.024,.048,-.004,-.004],
-      [.065,.022,.038,-.003,-.008]],16);
-    // Padded thumb base and the back of the glove.
-    loft(suede,[[-.021,.003,.009,-.015,.023],[.003,.014,.026,-.016,.017],
-      [.022,.016,.026,-.015,.019],[.045,.004,.009,-.012,.01]]);
-    loft(0xd77a38,[[-.046,.005,.031,.011,.003],[-.028,.009,.045,.015,.003],
-      [.002,.009,.046,.017],[.026,.006,.039,.016,-.003],[.039,.003,.024,.011,-.007]]);
-    for(let i=0;i<4;i++){
-      const y=[.037,.013,-.011,-.034][i],z=[-.044,-.047,-.044,-.036][i];
-      loft(0xe28b43,[[z-.007,.004,.006,.009,y],[z+.006,.010,.013,.010,y],
-        [z+.020,.007,.012,.014,y*.95],[z+.030,.003,.006,.016,y*.93]],9);
-      // Raised piping follows the spread of the metacarpals.
-      if(i<3)pad(suede,.025,(1-i)*.022,.002,.002,.002,.043,.001,-(1-i)*.122);
-    }
-    loft(seam,[[.031,.026,.043,-.003,-.004],[.036,.034,.049,-.004,-.004],
-      [.060,.036,.049,-.004,-.006],[.067,.032,.045,-.004,-.006]],16);
-    loft(suede,[[.036,.035,.050,-.003,-.005],[.056,.036,.050,-.004,-.006]],16);
-    pad(leather,.027,.002,.047,.014,.057,.023,.005);
-    for(let i=0;i<5;i++)pad(edge,.034,.018-i*.009,.040,.0015,.005,.0014,.0006);
-    pad(seam,.023,.028,.048,.017,.022,.022,.006,0,0,.54);
-    pad(gold,.029,.032,.048,.010,.015,.016,.004,0,0,.54);
-  });
-}
-function segment(length,width,shade,tip=false){
-  return form((pad,band,loft)=>{
-    const r=width*.52,z=-length;
-    loft(shade,[[z-.004,.27*r,.25*r,-.001],[z+.002,.91*r,.87*r,-.001],
-      [z*.58,1.01*r,.97*r],[z*.13,1.025*r,r],[.004,.92*r,.91*r],[.009,.43*r,.46*r]],10);
-    loft(tip?0xc97537:light,[[z*.85,.12*r,.32*r,.74*r],
-      [z*.52,.26*r,.67*r,.82*r],[z*.17,.18*r,.64*r,.85*r],[0,.11*r,.37*r,.85*r]],8);
-    if(!tip)loft(suede,[[z+.002,.93*r,.87*r,-.001],[z+.004,.97*r,.93*r,-.001]],10);
+function binding(){
+  return form((pad,snap,loft)=>{
+    loft(0x653827,[[.022,.032,.056,-.002,-.004],[.027,.046,.073,-.001,-.004],
+      [.041,.047,.070,-.002,-.006],[.056,.044,.064,-.002,-.008],[.069,.039,.055,-.002,-.010],[.074,.034,.045,-.002,-.010]],24);
+    loft(0x84402a,[[.032,.048,.073,-.001,-.004],[.046,.048,.070,-.002,-.006],
+      [.062,.043,.061,-.002,-.01]],24);
+    pad(0x653827,.034,.037,.048,.024,.043,.038,.012,0,0,.52);
+    snap(0xf5ac47,.046,.043,.048);
   });
 }
 function forearm(){
-  return form((pad,band)=>{
-    band(rib,.044,.112,.048,.059);
-    for(let i=0;i<5;i++)band(i%2?canvas:fold,.012+.012*i,.013,.051+i*.002);
-    band(fold,.081,.048,.07,.076);
-    band(canvas,.23,.27,.076,.097);
-    band(rib,.071,.014,.073);
-    band(0x869251,.092,.024,.077,.076);
-    band(fold,.119,.024,.079,.077);
-    band(0x7e8e4d,.268,.056,.087,.094);
-    band(fold,.30,.035,.093,.095);
-    pad(rib,0,.077,.171,.079,.009,.069,.004,-.076);
-    for(const z of [.156,.18])for(const side of [-1,1])
-      pad(gold,.014*side,.083,z,.035,.006,.009,.002,-.1,-side*.47);
+  return form((pad,snap,loft)=>{
+    loft(0x435134,[[-.010,.041,.043],[.007,.055,.055],[.06,.060,.06],[.1,.053,.053]],24);
+    for(let i=0;i<3;i++){
+      const t=.01+i*.014,r=.056+i*.0018;
+      loft(0x58663c,[[t-.008,r-.007,r-.007],[t-.005,r,r],[t+.001,r+.001,r+.001],[t+.008,r-.004,r-.004]],20);
+    }
+    loft(0x78864d,[[.042,.054,.056],[.046,.066,.065],[.059,.074,.076],[.082,.079,.08],
+      [.119,.081,.083],[.158,.082,.082],[.177,.079,.080],[.196,.086,.083],
+      [.244,.093,.093],[.302,.099,.1],[.35,.097,.102],[.41,.084,.084]],24);
+    for(const z of [.103,.13])for(const side of [-1,1])
+      pad(0xffd271,.014*side,.081,z,.034,.007,.010,.003,-.04,-side*.48,-side*.15);
   });
 }
-
-// X faces out through the back of the glove. The four fingers curl around
-// the far side of a cylinder, and the opposable thumb braces its near side.
 function makeHand(parent,side,geometry,material){
   const joint=new T.Group();joint.scale.x=side;parent.add(joint);
-  const mesh=(g,p)=>{const m=new T.Mesh(g,material);p.add(m);return m;};
-  const palm=mesh(geometry.palm,joint),sleeve=mesh(geometry.jacket,parent);
-  sleeve.scale.x=sleeve.scale.y=.88;
-  const fingers=[.94,1,.94,.78].map((size,i)=>{
-    const a=mesh(geometry.upper,palm),b=mesh(geometry.middle,a),c=mesh(geometry.tip,b);
-    a.position.set(-.002,.038-i*.024,-.037);
-    a.scale.set(1,1,size);
-    b.position.z=-.046;c.position.z=-.037;
-    return [a,b,c];
-  });
-  const thumb=mesh(geometry.thumb,palm),tip=mesh(geometry.end,thumb);
-  thumb.position.set(-.015,.033,.020);tip.position.z=-.049;
-  const origin=V(),end=V(),elbow=V(side*.37,-.47,-.064);
-  function place(pos,rot,grip,radius,point,gun=0,trigger=0,flex=0,brace=0){
+  const {skin,bend}=makeMitt(joint,material);
+  const strap=new T.Mesh(geometry.binding,material);skin.add(strap);
+  const sleeve=new T.Mesh(geometry.jacket,material);parent.add(sleeve);
+  const origin=V(),end=V(),elbow=V(side*.47,-.535,-.058);
+  return function place(pos,rot,grip,radius,point,gun=0,trigger=0,flex=0,brace=0){
     joint.position.copy(pos);joint.quaternion.copy(rot);
-    const tight=grip*clamp((.068-radius)/.05,0,1);
-    const offset=lerp(.049,radius+.019,grip);
-    palm.position.x=offset;
-    fingers.forEach(([a,b,c],i)=>{
-      const idle=lerp(.21+i*.103+flex*(.68+i*.12)-(i===0?point*.24:0),.06+i*.016,brace);
-      const index=gun>0&&side>0&&i===0;
-      a.rotation.y=index?.30+trigger*.11:lerp(idle,.64,grip)+tight*.30;
-      a.rotation.x=(1.5-i)*(.080+.052*brace)*(1-grip)+(index?.095:0);
-      b.rotation.y=index?1.39+trigger*.38:lerp(idle*1.32,.49,grip)+tight*.98;
-      c.rotation.y=index?1.11:lerp(idle*.88,.43,grip)+tight*.64;
-      a.position.z=lerp([-.044,-.047,-.044,-.036][i],index?-.012:-.003,tight);
-    });
-    thumb.rotation.set(lerp(.53+.08*point,.22,grip),lerp(.77+.24*flex,2.39,grip)-tight*.87,.13);
-    tip.rotation.y=lerp(-.58,-.62,grip)-tight*.41;
-    tip.rotation.x=.045-.27*point-.085*brace;
-    if(gun){
-      // Both thumbs follow the slide, with the support thumb farther forward.
-      thumb.rotation.set(side>0?.09:.24,side>0?1.78:.48,0);
-      tip.rotation.y=side>0?-1.39:-.72;
-      tip.rotation.x=.08;
-    }
-    // Always anchor the cuff inside the wrist; draw the arm to an offscreen elbow.
-    origin.set((offset-.002)*side,-.015,.067).applyQuaternion(rot).add(pos);
+    const offset=lerp(.049,radius+.026,grip);
+    skin.position.x=offset;
+    bend(grip,radius,point,gun,trigger,flex,brace,side);
+    origin.set((offset-.002)*side,-.010,.067).applyQuaternion(rot).add(pos);
     end.copy(elbow).sub(origin);
     sleeve.position.copy(origin);
     sleeve.scale.z=end.length()/.35;
     sleeve.quaternion.setFromUnitVectors(back,end.normalize());
-  }
-  return place;
+  };
 }
 
 export function buildArms(camera,makeItem){
   const group=new T.Group();
   group.name='crew.arms';group.userData.nonBlocking=true;camera.add(group);
-  const geometry={palm:palmGeometry(),jacket:forearm(),
-    upper:segment(.046,.024,leather),middle:segment(.037,.023,leather),tip:segment(.029,.022,leather,true),
-    thumb:segment(.049,.035,leather),end:segment(.043,.031,light,true)};
+  const geometry={binding:binding(),jacket:forearm()};
   const cloth=new T.MeshStandardMaterial({vertexColors:true,roughness:.89,flatShading:false});
   const hands=[makeHand(group,-1,geometry,cloth),makeHand(group,1,geometry,cloth)];
   const carriedCan=carryCan(group),items={},carryTypes=['AP','HE','wrench',...fuelCans];
@@ -306,10 +242,10 @@ export function buildArms(camera,makeItem){
       const side=i?1:-1,extend=i?reach:reach*.18;
       const rhythm=side*march*Math.sin(phase);
       const breath=Math.sin(t*2.19+.42*side),roll=Math.sin(t*1.6+.53*side);
-      p.set(side*(.212*narrow-.048*extend+.004*roll)+swayX,
-        -.249+.044*extend+swayY+bob*.67+.019*rhythm+.005*breath+.004*side,
-        -.448-.058*extend+.043*rhythm-depth*.5+.004*roll);
-      rot.setFromEuler(angles.set(-.087+.15*extend+.053*rhythm+.028*roll,(.16+.04*breath)*side,(.76+.076*breath-.072*rhythm)*side,'YXZ'));
+      p.set(side*(.294*narrow-.065*extend+.004*roll)+swayX,
+        -.334+.050*extend+swayY+bob*.67+.019*rhythm+.005*breath+.004*side,
+        -.433-.070*extend+.043*rhythm-depth*.5+.004*roll);
+      rot.setFromEuler(angles.set(-.012+.092*extend+.053*rhythm+.028*roll,(.27+.11*side+.043*breath)*side,(.094+.112*extend+.069*breath-.072*rhythm)*side,'YXZ'));
       let grip=0;
       if(armed){
         // Gun-local wrist targets keep the hands attached through recoil.
@@ -331,7 +267,7 @@ export function buildArms(camera,makeItem){
           p.lerp(target,exchange);
           gunLocal.setFromEuler(angles.set(1.28-1.1*exchange,-.42-.18*exchange,-.34-.25*pull,'YXZ'));
         }else if(i){
-          p.set(.002,-.063,.009);
+          p.set(.002,-.072,.012);
           gunLocal.setFromEuler(angles.set(-.20,-.09,.028,'YXZ'));
         }else{
           p.set(-.003-.022*pull,-.079-.183*pull,-.024+.036*exchange+.052*pull);
@@ -348,16 +284,18 @@ export function buildArms(camera,makeItem){
         p.lerp(target,contact);rot.slerp(grasp,contact);
       }else if(active&&(!tool||i===1)){
         grip=i?1:1-smoothstep(push,0,.26);
-        const along=tool ? .116 : i ? .105 : .411;
+        const along=tool ? .116 : i ? .093 : .405;
         target.copy(base).addScaledVector(axis,along);
         if(tool){
           grasp.setFromUnitVectors(up,axis);
         }else{
           // Mirror thumb directions so both palms cradle the cartridge.
-          y.copy(held).multiplyScalar(-side);
+          y.copy(held).multiplyScalar(side);
           x.crossVectors(y,z.set(0,.38,1)).normalize();
           z.crossVectors(x,y);
           grasp.setFromRotationMatrix(basis.makeBasis(x,y,z));
+          // Support the nose with one hand and roll the other over the base.
+          grasp.multiply(swing.setFromAxisAngle(up,(i?-2.10:-2.38)*side));
           swing.setFromUnitVectors(held,axis);
           grasp.premultiply(swing);
           if(i===1&&push>0){
@@ -383,7 +321,7 @@ export function buildArms(camera,makeItem){
       prior.point.copy(p);prior.rotation.copy(rot);
       prior.grip=grip;prior.ready=true;
       if(active||armed)prior.radius=radius;
-      hands[i](p,rot,grip,prior.radius,extend,armed,kick,.026*breath+.044*rhythm,i?0:contact);
+      hands[i](p,rot,grip,prior.radius,extend,armed&&weapon,kick,.026*breath+.044*rhythm,i?0:contact);
     }
   };
 }

@@ -59,7 +59,11 @@ function startGame(){
     return {tag,id,point,local:point.clone()};
   });
   const project=new T.Vector3();
-  let tagTarget=null;
+  let tagTarget=null,guiding=false;
+  function guide(active){
+    guiding=active;el('game').classList.toggle('guiding',active);
+    if(!active)tagTarget=null;
+  }
   const markers=[el('coupling'),...Array.from({length:3},()=>{
     const m=el('coupling').cloneNode(false);m.removeAttribute('id');el('game').append(m);return m;
   })];
@@ -82,7 +86,7 @@ function startGame(){
   function labelPositions(){
     showRepairPoint();
     tagTarget=null;
-    const active=!s.seat&&!s.external&&!s.climb&&!s.work&&!paused;
+    const active=guiding&&!s.seat&&!s.external&&!s.climb&&!s.work&&!paused;
     el('tags').hidden=!active;
     if(!active)return;
     const boxes=[];
@@ -153,7 +157,7 @@ function startGame(){
   }
   resize();addEventListener('resize',resize);
   function releaseAll(){
-    automatic=visitRack=false;
+    guide(false);automatic=visitRack=false;
     wheel.close(false);locker.releasePointer();
     physical.clear();sim.clear();walk.cancel();drag=null;room.highlight(null);ui.hint('');mouse.in=false;
   }
@@ -226,9 +230,9 @@ function startGame(){
     if(code==='Tab'){
       e.preventDefault();
       const desk=atDesk(walk,s);
-      if(!e.repeat&&!walk.body.airborne){
-        if(desk==='armory'||desk==='tools')cabinet(desk);
-        else ui.toast('G 走到枪架 · K 走到工具箱',1.4);
+      if(!e.repeat){
+        if(!walk.body.airborne&&(desk==='armory'||desk==='tools'))cabinet(desk);
+        else guide(true);
       }
       return;
     }
@@ -287,6 +291,7 @@ function startGame(){
     else walk.press(code,e.timeStamp);
   });
   addEventListener('keyup',e=>{
+    if(e.code==='Tab')guide(false);
     if(e.code==='KeyQ')wheel.close(true);
     if(e.code==='KeyY')sim.health.stop();
     physical.delete(e.code);
@@ -508,14 +513,14 @@ function startGame(){
         const hit=trackHit(s);
         if(hit?.aimed&&!armed(s)){
           hint=!hit.near?'':s.holding==='wrench'?'按住左键 · 修复'+trackName(s):wrenchHint(s);
-        }else if(!s.holding&&bySide(s.outdoor)&&(!armed(s)||s.outdoor.x*Math.sin(s.outdoor.yaw)<-.75)){
+        }else if(!s.holding&&bySide(s.outdoor)&&(!armed(s)||Math.sign(s.outdoor.x)*Math.sin(s.outdoor.yaw)<-.75)){
           hint='E · 爬上车身，返回舱口';
         }
       }
       ui.hint(hint,innerWidth/2,innerHeight/2);
       return;
     }
-    if(!locked&&!mouse.in){canvas.style.cursor='pointer';return;}
+    if(!locked&&!mouse.in){canvas.style.cursor='pointer';ui.hint('');room.highlight(null);return;}
     const hit=drag?null:locked?centerHit():mouse.in?pick(mouse.x,mouse.y):null;
     const device=hit&&hit.id!=='floor'&&!(locked&&s.seat&&(hit.id==='drive'||hit.id==='mg'));
     room.highlight(device&&hit.near?hit.obj:null);
