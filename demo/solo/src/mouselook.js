@@ -36,7 +36,12 @@ export function mouseLook(canvas,{reset,move,press,release,notice}){
   });
   const locked=()=>state==='locked'&&doc.pointerLockElement===canvas;
   doc.addEventListener('mousemove',e=>{
-    if(locked()&&(e.movementX||e.movementY))move(e.movementX,e.movementY);
+    const {movementX:dx,movementY:dy}=e;
+    if(!locked()||(!dx&&!dy))return;
+    // Some browser hosts warp to the origin after capture or a click, reporting
+    // the negative frozen client coordinates as one large relative motion.
+    if(Math.hypot(dx,dy)>120&&dx===-e.clientX&&dy===-e.clientY)return;
+    move(dx,dy);
   });
   canvas.addEventListener('mousedown',e=>{
     if(state==='fallback')return;

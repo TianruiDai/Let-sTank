@@ -83,3 +83,13 @@ test('turning the head preserves an approach, manual movement takes over',()=>{
   walk.go('radio');walk.keys.add('KeyW');walk.step(.1);
   assert.equal(walk.walking,false);
 });
+
+test('an origin warp after lock does not swing the aim, fast real movement still works',()=>{
+  const {doc,emit,click,log}=rig();
+  click();
+  const motion={clientX:319,clientY:285,movementX:-319,movementY:-285};
+  emit(doc,'mousemove',motion);
+  assert.equal(log.at(-1),'reset');
+  emit(doc,'mousemove',{...motion,movementY:15});
+  assert.deepEqual(log.at(-1),[-319,15]);
+});
