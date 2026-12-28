@@ -104,10 +104,13 @@ export function buildArms(camera,makeItem){
   for(const type of carryTypes){
     const o=makeItem(type);o.visible=false;group.add(o);items[type]=o;
   }
-  const pistol=makePistol(),slide=pistol.getObjectByName('sidearm.slide'),mag=pistol.getObjectByName('sidearm.magazine');
+  const pistol=makePistol(),eagle=makePistol('pistol2');
+  const pistols=[pistol,eagle].map(model=>({
+    slide:model.getObjectByName('sidearm.slide'),mag:model.getObjectByName('sidearm.magazine')
+  }));
   const smg=makeLongArm('smg'),stick=smg.getObjectByName('smg.magazine');
   const rifle=makeLongArm('rifle'),bolt=rifle.getObjectByName('rifle.bolt');
-  group.add(pistol,smg,rifle);
+  group.add(pistol,eagle,smg,rifle);
   const brass=ejection(group);
   const flare=new T.Group();
   const muzzle=V();
@@ -196,13 +199,13 @@ export function buildArms(camera,makeItem){
     const kit=s.kit;
     const weapon=kit?.slots[kit.active],armed=!active&&kit&&(gunReady(s)||s.external&&!!s.melee&&isGun(weapon));
     const sniping=weapon==='rifle',automatic=weapon==='smg',long=sniping||automatic;
-    const gun=sniping?rifle:automatic?smg:pistol;
+    const heavy=weapon==='pistol2',gun=sniping?rifle:automatic?smg:heavy?eagle:pistol;
     if(carried!==weapon)draw=0;
     carried=weapon;
     draw=armed?Math.min(1,draw+dt*4.2):0;
     if(knife(s,hands,narrow,depth)){
       brass(s,null);
-      rifle.visible=smg.visible=pistol.visible=flare.visible=false;
+      rifle.visible=smg.visible=pistol.visible=eagle.visible=flare.visible=false;
       if(active)active.visible=false;
       for(const hand of last)hand.ready=false;
       return;
@@ -215,14 +218,15 @@ export function buildArms(camera,makeItem){
     const age=1-kick;
     const snap=(.22+.78*smoothstep(age,0,.18))*(1-smoothstep(age,.18,.79));
     const climb=snap-.10*smoothstep(age,.60,.81)*(1-smoothstep(age,.81,1));
-    const shoulder=climb*(1-.55*aim),wrist=climb*(1-.85*aim);
+    const shoulder=climb*(1-.55*aim),wrist=climb*(1-(heavy?.68:.85)*aim);
     const twist=Math.sin(2.17*count)*wrist;
     const cycle=armed&&kit.reload>0?clamp(1-kit.reload/reloadPeriod(kit),0,1):0;
     const exchange=smoothstep(cycle,.02,.31)*(1-smoothstep(cycle,.70,1));
     const pull=smoothstep(cycle,.13,.38)*(1-smoothstep(cycle,.55,.76));
     // The optic overlay takes over once the shooter's eye reaches the lens.
     if(armed&&sniping&&aim>.75){brass(s,null);group.visible=false;return;}
-    rifle.visible=armed&&sniping;smg.visible=armed&&automatic;pistol.visible=armed&&!long;
+    rifle.visible=armed&&sniping;smg.visible=armed&&automatic;
+    pistol.visible=armed&&gun===pistol;eagle.visible=armed&&heavy;
     flare.visible=armed&&age<.28;
     const action=armed&&sniping&&!cycle?1-kit.delay/1.10:1;
     const lever=smoothstep(action,.15,.32)*(1-smoothstep(action,.63,.75));
@@ -243,24 +247,27 @@ export function buildArms(camera,makeItem){
         bolt.position.z=.093*(travel+exchange);
         bolt.rotation.z=.99*(lever+exchange);
       }else{
+        const {slide,mag}=pistols[heavy?1:0];
+        // Align the centre of the rear notch to each barrel's front bead.
+        const sight=heavy?.059:.044;
         gun.position.set(
           (.155+swayX+.006*march*Math.sin(phase))*rest-.061*exchange+.009*twist,
-          -.044+(-.087+swayY+bob*.75)*rest-.235*rise+.024*wrist+.041*exchange,
-          -.443-.046*aim+.068*shoulder+.058*exchange-depth*.6);
-        gunPose.setFromEuler(angles.set(.025*rest+.251*wrist-.44*rise+.27*exchange,
-          .206*rest+.118*exchange-.014*twist,-.075*rest-.64*exchange+.064*twist,'YXZ'));
+          -sight+(-.087+swayY+bob*.75)*rest-.235*rise+(heavy?.035:.024)*wrist+.041*exchange,
+          -.443-.046*aim+(heavy?.085:.068)*shoulder+.058*exchange-depth*.6);
+        gunPose.setFromEuler(angles.set(.025*rest+(heavy?.4:.251)*wrist-.44*rise+.27*exchange,
+          .206*rest+.118*exchange-.014*twist,-.075*rest-.64*exchange+(heavy?.117:.064)*twist,'YXZ'));
         // An empty pistol locks back until the new magazine seats.
         const locked=kit.ammo===0?1-smoothstep(cycle,.77,.91):0;
-        slide.position.z=.036*Math.max(locked,smoothstep(kick,.39,.90));
-        mag.position.set(-.023*pull,-.134*pull,.036*pull);
+        slide.position.z=(heavy?.05:.036)*Math.max(locked,smoothstep(kick,.39,.90));
+        mag.position.set(-.023*pull,-(heavy?.15:.134)*pull,.036*pull);
       }
       gun.quaternion.copy(gunPose);
       if(flare.visible){
-        muzzle.set(0,sniping?.018:automatic?.030:.024,sniping?-.754:automatic?-.536:-.196);
+        muzzle.set(0,sniping?.018:automatic?.030:heavy?.028:.024,sniping?-.754:automatic?-.536:heavy?-.24:-.196);
         flare.position.copy(muzzle.applyQuaternion(gunPose).add(gun.position));
         flare.quaternion.copy(gunPose);flare.rotateZ(count*2.4+age);
         const light=1-smoothstep(age,.11,.28);
-        const size=(sniping?1.95:automatic?1.42:1.12)*(1-.44*aim)*(.8+.2*light);
+        const size=(sniping?1.95:automatic?1.42:heavy?1.8:1.12)*(1-.44*aim)*(.8+.2*light);
         flare.scale.setScalar(size);
         for(const ray of flare.children)ray.material.opacity=light*(1-.43*aim);
       }
@@ -338,7 +345,7 @@ export function buildArms(camera,makeItem){
       }
       // The object follows its world anchor exactly. Hands reach to it on
       // pickup and ease back after the object changes owner.
-      const prior=last[i],radius=can?(i?.067:.014):armed?(i?.019:.031):tool ? .017 : .069;
+      const prior=last[i],radius=can?(i?.067:.014):armed?(i?.019:.031)+(heavy?.004:0):tool ? .017 : .069;
       const changing=!armed&&(active ? s.motion&&!s.motion.reverse : prior.grip>.002);
       if(changing&&prior.ready){
         const lag=Math.exp(-(active?32:19)*dt);

@@ -1,9 +1,9 @@
 <p align="center">
-  <img src="assets/readme/hero.svg" width="100%" alt="Let’s Tank · 等我上车！M4A3 雨燕号：坐进炮塔，装填、开火、修车、发报。当前可玩单人试玩 v0.12.0，支持浏览器与 Windows；2–5 人合作仍是设计稿。">
+  <img src="assets/readme/hero.svg" width="100%" alt="Let’s Tank · 等我上车！M4A3 雨燕号：坐进炮塔，装填、开火、修车、发报。当前可玩车组试玩 v0.13.0，支持浏览器与 Windows；已支持 1–4 人联机。">
 </p>
 
 <p align="center">
-  <a href="https://tianruidai.github.io/lets-tank/"><b>▶ 在线试玩 · 空白沙地</b></a>
+  <a href="https://tianruidai.github.io/lets-tank/?map=coop"><b>★ 多人联机</b></a>　·　<a href="https://tianruidai.github.io/lets-tank/"><b>▶ 在线试玩 · 空白沙地</b></a>
   　·　<a href="https://tianruidai.github.io/lets-tank/?map=battle"><b>北非交战</b></a>
   　·　<a href="https://tianruidai.github.io/lets-tank/?map=practice"><b>练枪房</b></a>
   　·　<a href="https://tianruidai.github.io/lets-tank/?map=africa">北非试验场</a>
@@ -11,9 +11,11 @@
   　·　<a href="docs/HANDOFF.md">开发交接</a>
 </p>
 
-**单人坦克沙盒 · v0.12.0**　开进二战北非的绿洲机场。步兵会找掩体、侧身开火再撤回。敌车发现炮口对准自己时会尝试换位。你可以先打断敌车履带，再趁它转炮塔时倒车躲进土墙后。留意头顶俯冲的战机和附近的红油桶。
+**[四人车组 · v0.13.0](https://tianruidai.github.io/lets-tank/?map=coop)**　创建房间，把邀请链接或房间码发给最多三位朋友。上车时可各选一个工位，也可以进舱自由走动。右键离座，按 H 查看成员与邀请链接。北非交战从停火开始，房主按 O 开战。房主离开会解散房间。公网直连受网络环境影响，另有[局域网启动说明](demo/solo/README.md#局域网)。
 
-**[进练枪房](https://tianruidai.github.io/lets-tank/?map=practice)**　按 1 / 2 / 3 切换手枪、冲锋枪、栓狙。按 O 让敌人停火，对着两侧圆靶打完一个弹匣，看看连射时弹孔往哪边走。再按 O 恢复交火。按 P 重新练习。
+**单人坦克沙盒**　开进二战北非的绿洲机场。步兵会找掩体、侧身开火再撤回。敌车发现炮口对准自己时会尝试换位。你可以先打断敌车履带，再趁它转炮塔时倒车躲进土墙后。留意头顶俯冲的战机和附近的红油桶。
+
+**[进练枪房](https://tianruidai.github.io/lets-tank/?map=practice)**　按 1 / 2 / 3 / 4 切换 M1911、冲锋枪、栓狙和沙漠之鹰。按 O 让敌人停火，对着两侧圆靶打完一个弹匣，看看连射时弹孔往哪边走。再按 O 恢复交火。按 P 重新练习。
 
 想从容练手，可以在空白沙地熟悉车舱，或进入目标静止的北非试验场。交战中按 **O** 让敌军停火或恢复射击，**H** 暂停并选择场景。
 
@@ -55,9 +57,9 @@
 
 > 网页版不要按 `Ctrl + W`：浏览器会关闭标签页。需要蹲走时请用 `C + W`，Windows 桌面版则可以放心使用 `Ctrl + W`。完整操作、伤害表与本地构建见[单人操作手册](demo/solo/README.md)。
 
-## 下一站：2–5 人共用一辆坦克
+## 共用一辆坦克
 
-**联机和战役仍是设计稿，没有在当前可玩版本实现。** 目标是 2–5 个人共用同一辆「雨燕号」，岗位跟着设备走，途中随时换手；每次出勤约 15–25 分钟。先把两个人稳定地开同一辆车做出来，再扩到五人。
+当前房间含房主最多 4 人，没有固定职业。工位包括驾驶、车首机枪、主炮和车长。装填、补给、维修可随时换人。下表是未来战役的分工设想，战役、拖车和烟幕仍在设计中。
 
 | 常见分工 | 主动做什么 | 能给队友创造什么机会 |
 | --- | --- | --- |
@@ -71,7 +73,7 @@
 
 ## 一起开发
 
-源码在 [`demo/solo/`](demo/solo/README.md)，当前版本 **v0.12.0**。第一次接手先看[开发交接](docs/HANDOFF.md)：本地启动、功能与源码索引、已知问题、后续计划和发布流程都在那里。
+源码在 [`demo/solo/`](demo/solo/README.md)，当前版本 **v0.13.0**。第一次接手先看[开发交接](docs/HANDOFF.md)：本地启动、功能与源码索引、已知问题、后续计划和发布流程都在那里。
 
 - [单人操作手册](demo/solo/README.md)　每个按键、武器伤害表、模块升级与 Windows 打包。
 - [雨燕号内部剖面与 17 处交互设计](docs/vehicles/m4a3-75w/README.md)　M4A3(75)W 的布局与乘员位置；[矢量原图](docs/vehicles/m4a3-75w/cutaway.svg)。

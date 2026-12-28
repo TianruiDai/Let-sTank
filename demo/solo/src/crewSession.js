@@ -1,0 +1,326 @@
+// Shared browser/desktop client. Even the owner sends ordered inputs through
+// the host boundary. Camera and walking are local, the tank is simulated once.
+import {createCrewHost,hullFields,label,mapNames,protocol,seatNames,rebase} from './crewHost.js';
+import {createCrewLink} from './crewLink.js';
+import {applyRange} from './crewRange.js';
+import {refresh,parts} from './modules.js';
+import {createKit} from './kit.js';
+import {wrap} from './sim.js';
+import {settleKick} from './weapons.js';
+
+const el=id=>document.getElementById(id);
+const query=()=>new URLSearchParams(location.hash.slice(1));
+const digits='abcdefghjkmnpqrstuvwxyz23456789';
+const random=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>digits[b%digits.length]).join('');
+const local=location.protocol==='http:'&&location.port==='8765';
+const base=local?location.origin+'/':'https://tianruidai.github.io/lets-tank/';
+const normal=x=>x.trim().toLowerCase().split('crew=').at(-1).split('&')[0].replace(/[\s-]/g,'');
+const colors=['#f5c869','#62dad1','#99beff','#ff937e'];
+const vehicles=['x','z','yaw','turret','pitch','bowPitch','bowYaw'];
+const fmt=code=>code.toUpperCase().replace(/^(.{4})(.+)$/,'$1 $2');
+function read(key,def){try{return sessionStorage.getItem(key)||def;}catch{return def;}}
+function store(key,val){try{sessionStorage.setItem(key,val);}catch{}}
+
+export function crewSession({sim,walk,world,ui,audio,look,begin,release,closeMenus}){
+  const s=sim.s,panel=el('crewPanel'),message=el('crewStatus'),name=el('nickname');
+  let owner=null,link=null,ready=false,id='',code='',mode='',hosting=false,active=false;
+  let roster=[],ops=[],seq=0,dx=0,dy=0,seatPending=0,connected=false,first=true;
+  let last=0,sent=0,broadcast=0,received=0,goal=null,stamp='';
+  let status='',timer=0,joining=false;
+  const remote=new Set();
+  const initial=normal(query().get('crew')||'');
+  name.value=read('lt-name','');
+  el('roomKey').value=initial.slice(0,12);
+  const banner=text=>{status=text;message.textContent=text;};
+  const invitation=()=>base+'#crew='+code;
+
+  function paint(){
+    const online=roster.filter(p=>p.online);
+    const key=JSON.stringify([ready,hosting,connected,active,first,mode,code,id,online.map(p=>[p.id,p.color,p.name,p.seat,p.external]),s.seat,s.external,!!s.climb,!!s.holding,!!s.range?.ceasefire]);
+    if(key===stamp)return;
+    stamp=key;
+    const count=online.length+' / 4';
+    el('roomSetup').hidden=active;
+    el('roomLive').hidden=!active;
+    el('crewBack').textContent=active?hosting?'解散房间':'离开房间':'返回';
+    el('crewGo').hidden=!ready;
+    el('crewGo').textContent=first?'上车 · 自由走动':'继续游戏';
+    el('crewStrip').hidden=!ready;
+    el('game').classList.toggle('inCrew',active);
+    el('crewBadge').textContent=connected?'车组  '+count+'　H 房间':'正在重连…';
+    if(!active)return;
+    el('roomNumber').textContent=fmt(code);
+    el('roomCount').textContent=count;
+    if(hosting)message.textContent=online.length===4?'全员到齐 · 车组已满':status;
+    el('crewName').textContent=(hosting?'房主':'队员')+'  /  '+(mapNames[mode]||'等待同步');
+    el('roomList').replaceChildren();
+    for(let i=0;i<4;i++){
+      const p=roster.find(q=>q.color===i),line=document.createElement('div');
+      const who=document.createElement('strong'),role=document.createElement('span');
+      who.textContent=p?(p.name+(p.id===id?' · 你':'')+(p.id==='host'?' ★':'')):'等待加入';
+      line.style.setProperty('--c',p?colors[i]:'#65736b');
+      role.textContent=p?!p.online?'重连中':p.external?'车外':seatNames[p.seat]:'—';
+      line.append(who,role);el('roomList').append(line);
+    }
+    el('roomSeats').hidden=!ready||!first;
+    el('crewToggle').hidden=!ready||!hosting||mode!=='battle';
+    el('crewToggle').textContent=s.range?.ceasefire?'恢复交战':'敌军停火';
+    for(const b of el('roomSeats').querySelectorAll('button')){
+      const occupied=online.some(p=>p.seat===+b.value);
+      b.disabled=occupied;
+      b.textContent=seatNames[+b.value]+(occupied?' · 有人':'');
+    }
+    el('roomHint').textContent=!ready?'等待连接。请房主保持游戏窗口开启。':first?
+      '选择首次上车的工位，或自由走动。右键离座，走近另一台设备后点击即可换手。':
+      '右键离座 · I 驾驶台 · J 机枪 · T 电台 · V 舱盖。前舱需先蹲下。H 打开房间，游戏继续运行。';
+  }
+  function open(){
+    closeMenus();look.exit();release();panel.hidden=false;paint();
+    if(!active)banner(local?'局域网模式 · 队友需打开同一台电脑提供的页面':'好友房 · 直连模式，房主需保持在线');
+  }
+  function play(n=0){
+    if(!ready||!connected)return;
+    if(first&&n)sim.seat(n);
+    first=false;panel.hidden=true;audio.wake();look.request();paint();
+  }
+  function quit(reason=''){
+    const was=ready||joining;
+    active=ready=connected=joining=false;
+    if(owner){for(const key of remote)link?.send(key,{kind:'end'});}
+    else link?.send('host',{kind:'bye'});
+    link?.close();link=null;remote.clear();owner=null;
+    clearInterval(timer);ops=[];roster=[];goal=null;dx=dy=0;
+    delete s.mates;delete s.multiplayer;delete s.claimed;
+    if(was){look.exit();begin(false,false);}
+    stamp='';paint();panel.hidden=!reason;
+    if(reason)banner(reason);
+  }
+  function command(...op){
+    if(!ready||!connected||ops.length>=32)return;
+    ops.push(op);
+    if(op[0]==='seat')seatPending=seq+1;
+  }
+  function send(){
+    if(!ready||!connected)return;
+    const p={kind:'input',seq:++seq,ops,v:walk.view,o:s.outdoor,h:[s.x,s.z,s.yaw],
+      c:!!s.climb,e:s.external,auto:!!s.automatic,scope:s.kit.aiming,face:s.emote,dx,dy};
+    if(owner)owner.input(id,p);
+    else if(!link.send('host',p)){seq--;return;}
+    ops=[];dx=dy=0;
+  }
+  function apply(packet){
+    if(!packet||packet.kind!=='state'||packet.version!==protocol||!Object.hasOwn(mapNames,packet.map))return;
+    const {me:a,roster:people,world:w}=packet;
+    if(!Array.isArray(people)||people.length>4||!people.some(p=>p.id===id)||!a?.kit||!w?.modules||
+      !seatNames[a.seat]||!Object.keys(parts).every(k=>Object.hasOwn(parts[k].kits,w.modules[k]?.variant)))return;
+    if(!ready){
+      mode=packet.map;
+      begin(mode!=='empty',false,mode==='battle',false,true);
+      s.multiplayer=true;ready=true;joining=false;first=true;
+      const pos=[[-.41,.74],[.49,.47],[.03,.49],[-.49,.02]][people.find(p=>p.id===id).color];
+      if(pos){
+        Object.assign(walk.p,{x:pos[0],z:pos[1]});
+        Object.assign(walk.view,walk.p);
+      }
+      el('crewPanel').hidden=false;
+      goal=null;
+    }
+    if(!connected&&!first)ui.toast('已重新接入车组',1.4);
+    connected=true;received=performance.now();
+    const prev=roster;
+    roster=people;
+    s.mates=roster.filter(p=>p.id!==id&&p.online);
+    if(!first&&prev.length){
+      const newcomer=s.mates.find(p=>!prev.some(q=>q.id===p.id&&q.online));
+      if(newcomer)ui.toast(label(newcomer.name)+' 已加入车组',1.5);
+    }
+    const old={x:s.x,z:s.z,yaw:s.yaw};
+    for(const k of hullFields)if(!goal||!vehicles.includes(k))s[k]=w[k];
+    if(!goal&&s.external&&!s.climb)rebase(s.outdoor,old,s);
+    goal=w;refresh(s);
+    s.claimed=packet.claimed;
+    s.field.effects=packet.fx;
+    applyRange(s,packet.range);
+    if(packet.ack>=seatPending){
+      if(s.seat!==a.seat){
+        if(s.seat){walk.reset();walk.cancel();}
+        s.seat=a.seat;
+      }
+      seatPending=0;
+    }
+    const aiming=s.kit.aiming;
+    const kit=createKit();
+    for(const key of Object.keys(kit))if(!['ammo','delay','aiming'].includes(key))kit[key]=a.kit[key];
+    kit.aiming=aiming&&!!a.hp&&!kit.reload;
+    s.kit=kit;
+    for(const k of ['hp','hurt','bandage','holding','motion','extension','loadingTime','slot','work','period','progress','repairId','melee','lookX','lookY','zoom','drill','kick'])s[k]=a[k];
+    for(const e of [...packet.audio,...packet.ear]){
+      if(typeof e==='string')audio.play(e);
+      else if(Array.isArray(e)&&['mg','main'].includes(e[0]))world.shoot(s,e[0],e[1]);
+    }
+    if(packet.notice)ui.toast(packet.notice,1.6);
+    paint();
+  }
+  function update(){
+    if(!active)return;
+    const now=performance.now(),dt=Math.min(.25,(now-last)/1000);last=now;
+    if(now-sent>=32||ops.length){send();sent=now;}
+    if(!owner){
+      if(connected&&now-received>5000){
+        connected=false;release();link.drop('host');paint();
+      }
+      return;
+    }
+    for(let t=dt;t>0;t-=1/60)owner.tick(Math.min(t,1/60));
+    if(now-broadcast<48)return;
+    broadcast=now;
+    const get=owner.snapshot();
+    for(const key of remote)if(owner.members.get(key)?.online)link.send(key,get(key));
+    // Keep the local renderer from mutating simulation objects.
+    apply(structuredClone(get('host')));
+  }
+  function connect(host){
+    if(active)return;
+    hosting=host;mode=host?el('crewMap').value:'';
+    code=host?random(8):normal(el('roomKey').value);
+    if(!/^[a-z0-9]{8,12}$/.test(code))return banner('请输入房间码，或粘贴完整邀请链接');
+    const nickname=label(name.value)||('坦克兵'+Math.floor(100+Math.random()*900));
+    store('lt-name',nickname);
+    id=host?'host':random(18);
+    active=joining=true;first=true;last=performance.now();seq=seatPending=0;
+    el('inviteText').hidden=true;
+    if(host){owner=createCrewHost(mode);owner.join(id,nickname);}
+    paint();banner(host?'正在建房…':'正在连接房主…');
+    const options=local?{signaling:'ws://'+location.host+'/peerjs'}:{};
+    const wire=createCrewLink({host,code,id,...options,
+      onStatus:text=>{if(active)banner(text);},
+      onOpen:key=>{
+        if(!active)return;
+        if(!host)link.send(key,{kind:'hello',name:nickname,version:protocol});
+      },
+      onData:(key,m)=>{
+        if(!active||wire!==link||!m)return;
+        if(host){
+          if(m.kind==='hello'){
+            if(m.version!==protocol||!owner.join(key,m.name)){
+              link.send(key,{kind:'denied',reason:m.version!==protocol?'版本不同，请刷新页面':'车组已满，最多 4 人'});
+              link.drop(key);return;
+            }
+            remote.add(key);link.send(key,owner.snapshot()(key));
+          }else if(remote.has(key)){
+            if(m.kind==='bye'){remote.delete(key);owner.disconnect(key,true);link.drop(key);}
+            if(m.kind==='input')owner.input(key,m);
+          }
+        }else if(m.kind==='denied'||m.kind==='end')quit(m.kind==='end'?'房主已解散房间':m.reason);
+        else if(m.kind==='state')apply(m);
+      },
+      onClose:key=>{
+        if(!active||wire!==link)return;
+        if(host){if(remote.delete(key))owner.disconnect(key);}
+        else{
+          connected=false;ops=[];seatPending=0;dx=dy=0;release();paint();
+          banner('连接中断 · 正在重连');ui.toast('暂时断线，正在重连…',3);
+        }
+      }
+    });
+    link=wire;
+    if(owner)apply(structuredClone(owner.snapshot()('host')));
+    timer=setInterval(update,16);
+  }
+  function advance(dt){
+    if(!ready||!connected||!goal)return;
+    const prev={x:s.x,z:s.z,yaw:s.yaw};
+    const f=1-Math.exp(-dt*31);
+    for(const k of vehicles){
+      const n=goal[k]-s[k];
+      s[k]+=f*(k==='yaw'||k==='turret'?wrap(n):n);
+    }
+    if(s.external&&!s.climb)rebase(s.outdoor,prev,s);
+    settleKick(s.kick,dt);
+    s.time+=dt;
+    if(s.emoteTime>0&&(s.emoteTime-=dt)<=0){s.emote='idle';s.emoteTime=0;}
+  }
+  // Keep existing click and key handlers. Only project short local animations
+  // immediately. The owner's next state decides contested items and seats.
+  let previewing=false;
+  function route(object,method,action,preview=false){
+    const original=object[method];
+    object[method]=(...args)=>{
+      if(!ready||previewing)return original(...args);
+      if(!connected)return;
+      action(...args);
+      if(preview===true||typeof preview==='function'&&preview(...args)){
+        previewing=true;
+        try{return original(...args);}finally{previewing=false;}
+      }
+    };
+  }
+  const op=key=>(a,b)=>command(key,a,b);
+  route(sim,'seat',op('seat'),true);
+  route(sim,'clear',()=>command('clear'),true);
+  route(sim,'aim',(x,y)=>{dx+=x;dy+=y;},true);
+  route(sim,'press',op('down'));
+  route(sim,'release',op('up'));
+  route(sim,'use',(key,d)=>command('use',key,d),key=>key!=='fire');
+  route(sim,'maintenance',op('maintenance'));
+  route(sim,'fit',op('fit'),true);
+  route(sim,'hit',op('practiceHit'),true);
+  route(sim.hands,'cancel',op('cancelLoad'),true);
+  route(sim.hands,'shove',op('shove'),true);
+  route(sim.hands,'drop',op('drop'),true);
+  route(sim.fuel,'cancel',op('cancelFuel'),true);
+  route(sim.repair,'begin',()=>command('repair',true));
+  route(sim.repair,'cancel',()=>command('repair',false),true);
+  route(sim.health,'start',()=>command('bandage',true));
+  route(sim.health,'stop',()=>command('bandage',false));
+  route(sim.kit,'take',v=>command('use',v),true);
+  route(sim.kit,'replenish',()=>command('use','ammo'),true);
+  route(sim.kit,'putAway',()=>command('return',s.kit.active),true);
+  route(sim.kit,'select',op('select'),true);
+  route(sim.kit,'cancel',op('cancelKit'),true);
+  route(sim.kit,'reload',op('reload'),true);
+  route(sim.kit,'trigger',()=>{if(s.kit.delay<=0&&!s.kit.reload)command('trigger');});
+  el('crewStart').onclick=el('crewFromHelp').onclick=el('crewBadge').onclick=open;
+  el('makeCrew').onclick=()=>connect(true);
+  el('joinCrew').onclick=()=>connect(false);
+  el('crewToggle').onclick=()=>command('cease');
+  el('crewBack').onclick=()=>quit();
+  el('crewGo').onclick=()=>play();
+  el('roomSeats').onclick=e=>{if(e.target.tagName==='BUTTON'&&!e.target.disabled)play(+e.target.value);};
+  el('copyInvite').onclick=async()=>{
+    if(local&&['127.0.0.1','localhost'].includes(location.hostname)){
+      banner('请用启动窗口中的局域网 IP 打开游戏，再分享链接。也可给好友发该 IP 和房间码。');return;
+    }
+    const url=invitation();
+    try{await navigator.clipboard.writeText(url);banner('邀请链接已复制 · 仅发给队友');}
+    catch{
+      const box=el('inviteText');box.hidden=false;box.value=url;box.select();
+      banner(document.execCommand('copy')?'邀请链接已复制':'选中链接后按 Ctrl + C 复制');
+    }
+  };
+  el('copyCode').onclick=async()=>{
+    try{await navigator.clipboard.writeText(code.toUpperCase());banner('已复制房间码');}
+    catch{const box=el('inviteText');box.hidden=false;box.value=code.toUpperCase();box.select();}
+  };
+  function key(e){
+    if(!panel.hidden){
+      if(e.code==='Escape'&&!e.repeat){if(ready)play();else quit();}
+      if(e.code==='Enter'&&!active&&!e.isComposing)connect(!!(!el('roomKey').value));
+      return true;
+    }
+    if(e.code==='KeyH'&&ready){if(!e.repeat)open();return true;}
+    if(!ready)return false;
+    if(e.code==='KeyO'||e.code==='KeyP'||e.code==='KeyU'){
+      if(!e.repeat){
+        if(e.code==='KeyU')ui.toast('联机时关闭模拟受伤');
+        else if(hosting)command(e.code==='KeyO'?'cease':'restore');
+        else ui.toast('请房主操作');
+      }
+      return true;
+    }
+    return !connected;
+  }
+  addEventListener('pagehide',()=>{if(active)quit();});
+  return {key,open,command,advance,get ready(){return ready;},get opened(){return !panel.hidden;},
+    start:()=>{if(initial||new URLSearchParams(location.search).get('map')==='coop')open();}};
+}

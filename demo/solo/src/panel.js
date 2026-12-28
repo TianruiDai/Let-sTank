@@ -18,7 +18,7 @@ const paths={
   reset:'M5 5v9h9M5 14a11 11 0 1 1 2 9',
 };
 function icon(which){return '<svg width="26" height="26" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[which]+'"/></svg>';}
-const names={canA:itemName('canA'),canB:itemName('canB'),canRack:'油桶架',filler:'加油口',chart:'战地态势图',armory:'随身枪架',pistol:'M1911 手枪 Ⅰ',pistol2:'M1911 手枪 Ⅱ',smg:'汤普森冲锋枪',rifle:'M1903A4 栓狙',mag:'备用弹匣',ammo:'弹药补给盒',drive:'驾驶台',forward:'油门踏板',brake:'制动踏板',left:'左转向杆',right:'右转向杆',ignition:'点火开关',mg:'车首机枪',trigger:'扳机',belt:'弹带箱',scope:'主炮瞄具',gun:'炮塔控制台',fire:'击发钮',traverse:'回转手轮',elevate:'俯仰手轮',observe:'车长观察镜',radio:'车载电台',channel:'调频旋钮',mic:'话筒',power:'电台电源',rack:'备用弹架',breech:'炮尾',wrench:'扳手',lamp:'舱灯',hatch:'舱盖',tools:'维修工具箱'};
+const names={canA:itemName('canA'),canB:itemName('canB'),canRack:'油桶架',filler:'加油口',chart:'战地态势图',armory:'随身枪架',pistol:'M1911 手枪',pistol2:'沙漠之鹰',smg:'汤普森冲锋枪',rifle:'M1903A4 栓狙',mag:'备用弹匣',ammo:'弹药补给盒',drive:'驾驶台',forward:'油门踏板',brake:'制动踏板',left:'左转向杆',right:'右转向杆',ignition:'点火开关',mg:'车首机枪',trigger:'扳机',belt:'弹带箱',scope:'主炮瞄具',gun:'炮塔控制台',fire:'击发钮',traverse:'回转手轮',elevate:'俯仰手轮',observe:'车长观察镜',radio:'车载电台',channel:'调频旋钮',mic:'话筒',power:'电台电源',rack:'备用弹架',breech:'炮尾',wrench:'扳手',lamp:'舱灯',hatch:'舱盖',tools:'维修工具箱'};
 const namesByMode=['步行','驾驶台','车首机枪','主炮瞄具','车长观察镜'];
 export function actionText(id,s,near){
   const slot=id.startsWith('slot')?s.slots[+id[4]]:undefined;
@@ -74,7 +74,7 @@ const itemArt={canA:jerryArt,canB:jerryArt,
 };
 export function panel(s,walk,audio){
   const updateTape=compass(el('tape'));
-  itemArt.pistol2=itemArt.pistol;
+  itemArt.pistol2=longIcon('pistol2');
   itemArt.smg=longIcon('smg');itemArt.rifle=longIcon('rifle');
   let beltKey='';
   const pockets=Array.from({length:4},(_,i)=>{
@@ -255,7 +255,7 @@ export function panel(s,walk,audio){
       if(s.work==='load')hints=[['鼠标前推','加快装填'],['松开左键','收回炮弹']];
       if(s.hp<100&&!s.climb&&!s.work&&!s.seat&&!s.holding)hints=s.hp?[['Y','包扎'],...hints]:[['长按 Y','自救']];
       if(s.bandage)hints=[['松开 Y','中断包扎']];
-      if(drill)hints=[['1','手枪'],['2','冲锋枪'],['3','栓狙'],['右键','瞄准'],['R','换弹'],[crouchKey,'蹲下'],['Y','包扎']];
+      if(drill)hints=[['1','手枪'],['2','冲锋枪'],['3','栓狙'],['4','沙鹰'],['右键','瞄准'],['R','换弹'],[crouchKey,'蹲下'],['Y','包扎']];
       hints=hints.map(hint=>[...hint]);
       if(locked&&(!s.seat||look==='free'))hints=[...hints,['Esc','释放鼠标']];
       if(locked&&!s.external&&s.seat===2)hints[1]=['左键','连射'];
@@ -280,7 +280,7 @@ export function panel(s,walk,audio){
       }
       if(canSlash&&!s.melee)cue.push(['F','挥刀']);
       if(drill&&s.hp&&!s.bandage&&!s.melee){
-        cue=[['1','手枪'],['2','冲锋枪'],['3','栓狙']];
+        cue=[['1','手枪'],['2','冲锋枪'],['3','栓狙'],['4','沙鹰']];
         if(s.hp<100)cue.push(['Y','包扎']);
       }
       el('cue').hidden=!cue.length;

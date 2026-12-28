@@ -12,10 +12,10 @@ function practice(){
   }};
 }
 
-test('practice opens on foot with three weapons, bounded lanes and no invisible vehicle',()=>{
+test('practice opens on foot with four weapons, bounded lanes and no invisible vehicle',()=>{
   const {s,r,reset}=practice();
   assert.equal(s.external,true);
-  assert.deepEqual(s.kit.slots,['pistol','smg','rifle',null]);
+  assert.deepEqual(s.kit.slots,['pistol','smg','rifle','pistol2']);
   assert.equal(footPosition(s).z,0);
   assert.equal(nearGate(s),false);
   assert.ok(footClear(s,0,-16));

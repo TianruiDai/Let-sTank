@@ -218,7 +218,7 @@ export function crewRig(pool,count,portrait=false){
     local.quaternion.setFromUnitVectors(up,v.normalize());local.updateMatrix();
     mesh(m.multiplyMatrices(torso,local.matrix));
   }
-  return function draw(base,t,emotion='idle',walk=0){
+  return function draw(base,t,emotion='idle',walk=0,gear=null){
     const mood=moods.includes(emotion)?emotion:'idle';
     const wave=Math.sin(t*3.7),fast=Math.sin(t*12.8),idle=mood==='idle';
     const shy=mood==='sad',puff=mood==='angry',joy=mood==='happy',scared=mood==='shock',winking=mood==='wink';
@@ -227,7 +227,10 @@ export function crewRig(pool,count,portrait=false){
     body(torso);
     const pitch=joy?-.12+.08*fast:shy?.12+.038*fast:scared?-.126:puff?.068:wave*.026;
     const tilt=winking?.155:joy?.06*wave:puff?.028*fast:wave*.03;
-    neck.copy(joint(torso,0,.806+bounce,.021,pitch,(idle?.09:.02)*wave,tilt));
+    neck.copy(joint(torso,0,.806+bounce,.021,pitch-(gear?.pitch||0),(idle?.09:.02)*wave,tilt));
+    // A crew mate can attach goggles, tools and a gun to the same joints.
+    // Save the animated transforms, including the bob during each step.
+    if(gear){gear.body.copy(torso);gear.head.copy(neck);}
     head(neck);
     faces[idle&&t%4.33>4.19?'blink':mood](neck);
     for(const s of [-1,1]){
@@ -239,7 +242,12 @@ export function crewRig(pool,count,portrait=false){
       b.set(s*.405,.2,.078);
       c.set(s*.403,.073,.208+s*walk*.37);
       let pose=fist,roll=s*.25;
-      if(mood==='salute'&&s===-1){
+      const grip=s<0?gear?.right:gear?.left;
+      if(grip){
+        c.copy(grip);
+        b.lerpVectors(a,c,.46);
+        b.x+=s*.135;b.y-=.163;
+      }else if(mood==='salute'&&s===-1){
         b.set(-.528,.53,.116);c.set(-.437,.762,.341);
         pose=salute;roll=.41;
       }else if(winking&&s===-1){
@@ -279,12 +287,12 @@ export function crewLegs(pool,count,detail=false){
     }
   },detail),count*2);
   const m=new T.Matrix4();
-  return function draw(base,stride,moving){
+  return function draw(base,stride,moving,seated=false){
     const swing=moving?.46*Math.sin(stride):0,step=moving?Math.cos(stride):0;
     let height=0;
     for(const side of [-1,1]){
       const lift=Math.max(0,step*side);
-      const hip=swing*side-.088-.33*lift;
+      const hip=seated ? -1.39 : swing*side-.088-.33*lift;
       const foot=swing*side*.44+.49*lift;
       const lowest=.271*Math.cos(hip)+.331*Math.cos(foot)+(foot>0?.229:-.127)*Math.sin(foot);
       height=Math.max(lowest,height);
@@ -292,7 +300,7 @@ export function crewLegs(pool,count,detail=false){
     base.elements[13]=height;
     for(const side of [-1,1]){
       const lift=Math.max(0,step*side);
-      const hip=swing*side-.088-.33*lift;
+      const hip=seated ? -1.39 : swing*side-.088-.33*lift;
       const foot=swing*side*.44+.49*lift;
       const x=.149*side,z=.031*side;
       thigh(m.makeRotationX(hip).setPosition(x,0,z).premultiply(base));

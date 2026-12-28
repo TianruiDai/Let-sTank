@@ -5,7 +5,7 @@ const profile=(infantry,light,aircraft,cover,armor,other={})=>
 const sidearm=profile(52,14,3,0,0);
 export const weapons=Object.freeze({
   knife:profile(115,30,0,0,0),
-  pistol:sidearm,pistol2:sidearm,
+  pistol:sidearm,pistol2:profile(105,26,7,0,0),
   smg:profile(27,10,2,0,0),
   rifle:profile(120,34,16,0,0),
   mg:profile(16,9,8,3,0,{speed:104}),
@@ -27,7 +27,7 @@ export function directDamage(type,target){
 const deg=Math.PI/180;
 const tuning={
   // pitch impulse (peak degrees), lateral kick, spring frequency
-  pistol:[2.55,.49,16],smg:[1.25,.35,12.8],rifle:[4.25,.62,13.5],
+  pistol:[2.55,.49,16],pistol2:[7.8,1.32,9.4],smg:[1.18,.32,13.5],rifle:[4.25,.62,13.5],
   mg:[.39,.17,20],AP:[4.75,1.34,5.25],HE:[4.10,1.13,5.25]
 };
 export const barrelStroke=.27;
@@ -36,12 +36,13 @@ export const createKick=()=>({hand:spring(),main:spring(),mg:spring(),heat:0,bur
 const lane=type=>type==='mg'?'mg':type==='AP'||type==='HE'?'main':'hand';
 export function kick(s,type){
   const slot=lane(type),k=s.kick[slot];
-  const [up,side,freq]=tuning[type==='pistol2'?'pistol':type];
+  const [up,side,freq]=tuning[type];
   // Long bursts push the shoulder back. Bracing and aiming reduce the
   // impulse. The first round still follows the current line of sight.
   const braced=s.outdoor?.y<1.12&&!s.outdoor.airborne;
+  const run=s.outdoor?.airborne?.43:Math.min(1,(s.outdoor?.moveSpeed||0)/4.75)*.24;
   const scale=slot==='main'?s.weapons.recoil:slot==='hand'?
-    (1-.36*s.kit.aim)*(braced?.82:1):1;
+    (1-.36*s.kit.aim)*(braced?.82:1)*(1+run):1;
   const climb=type==='smg'?s.kick.burst:0;
   if(type==='smg')s.kick.burst=Math.min(1,climb+.21);
   k.w=freq;k.count++;
@@ -51,18 +52,31 @@ export function kick(s,type){
   k.vy+=side*rate*(Math.sin(k.count*2.17)+climb*1.6*Math.sin(k.count*.67));
   if(type==='mg')s.kick.heat=Math.min(1,s.kick.heat+.245);
 }
-export function settleKick(kick,dt){
-  for(const k of [kick.hand,kick.main,kick.mg]){
+export function settleHand(kick,dt){
+  damp(kick.hand,dt);
+  kick.burst=Math.max(0,kick.burst-dt*1.14);
+}
+function damp(k,dt,threshold=1e-6){
     const f=Math.exp(-dt*k.w);
     const a=k.vp+k.w*k.pitch,b=k.vy+k.w*k.yaw;
     k.pitch=(k.pitch+dt*a)*f;k.vp=(k.vp-dt*k.w*a)*f;
     k.yaw=(k.yaw+dt*b)*f;k.vy=(k.vy-dt*k.w*b)*f;
     // End the slow carriage return below a hundredth of a degree.
-    if(Math.abs(k.pitch)+Math.abs(k.yaw)+Math.abs(k.vp)+Math.abs(k.vy)<(k===kick.main ? .00032 : 1e-6))
+    if(Math.abs(k.pitch)+Math.abs(k.yaw)+Math.abs(k.vp)+Math.abs(k.vy)<threshold)
       k.pitch=k.yaw=k.vp=k.vy=0;
-  }
-  kick.burst=Math.max(0,kick.burst-dt*1.14);
+}
+export function settleKick(kick,dt){
+  settleHand(kick,dt);damp(kick.main,dt,.00032);damp(kick.mg,dt);
   kick.heat=Math.max(0,kick.heat-dt*1.05);
+}
+// The sight and the actual hitscan ray share footfall sway, including ADS.
+export function handAxis(s){
+  const p=s.outdoor,k=s.kick?.hand||{pitch:0,yaw:0};
+  const speed=Math.min(1,(p?.moveSpeed||0)/4.75);
+  if(!speed)return k;
+  const gain=speed*(.006+.004*speed)*(1-.68*(s.kit?.aim||0));
+  const phase=p.stride||0;
+  return {yaw:k.yaw+gain*.62*Math.sin(phase),pitch:k.pitch+gain*Math.sin(2*phase)};
 }
 // Unstabilised optics move with the hull. The shooter sees exactly the
 // same motion as the shot, including in the magnified view.

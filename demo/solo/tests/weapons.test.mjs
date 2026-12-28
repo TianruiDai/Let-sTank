@@ -13,7 +13,7 @@ function range(shot){
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,a+' != '+b);
 
 test('infantry hit counts, light weapons blocked by heavy armor',()=>{
-  for(const [kind,count] of Object.entries({knife:1,pistol:2,pistol2:2,smg:4,rifle:1,mg:7})){
+  for(const [kind,count] of Object.entries({knife:1,pistol:2,pistol2:1,smg:4,rifle:1,mg:7})){
     const {s,find}=range(),inf=find('soldier'),armor=find('tank');
     assert.equal(inf.hp,100);
     for(let i=0;i<count;i++){
@@ -118,7 +118,7 @@ test('weapon feel and stabilization survive different frame rates and barrel var
     return k.pitch;
   }
   assert.ok(peak('rifle')>peak('pistol')&&peak('pistol')>peak('smg'));
-  near(peak('pistol2'),peak('pistol'));
+  near(peak('pistol2'),7.8*rad);
   near(peak('rifle',1),peak('rifle')*.64);
   near(peak('AP',0,1,15),peak('AP'));
   assert.ok(peak('AP')>peak('HE'));

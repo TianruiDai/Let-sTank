@@ -19,6 +19,7 @@ export function createWorkshop(sim){
     const m=moduleInfo(s,selected);
     if(task==='stop'&&s.engine)sim.use('ignition');
     if(task==='testFire'){
+      if(s.multiplayer)return '联机时关闭本车试射损伤';
       s.testFire=!s.testFire;
       return s.testFire?'车外用随身枪械射击本车，每次命中部件扣 50':'已关闭本车试射损伤';
     }

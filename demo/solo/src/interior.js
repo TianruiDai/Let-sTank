@@ -1,3 +1,4 @@
+import {crewMates} from './crewMates.js';
 import * as T from 'three';
 import {buildFront,buildBowSight} from './front.js';
 import {buildFuelStation} from './fuelmesh.js';
@@ -117,6 +118,7 @@ export function interior(){
     }
     return null;
   }
+  const mates=crewMates(root,true);
   function render(renderer,s,dt,v,stride){
     const mg=s.seat===2&&!s.external;
     camera.layers.set(mg?sightLayer:0);
@@ -151,6 +153,7 @@ export function interior(){
       fill.intensity=1.75;
     }
     camera.updateProjectionMatrix();
+    mates(s,dt,camera);
     handPose(s,dt,v,stride);
     renderer.autoClear=false;renderer.clearDepth();renderer.render(scene,camera);
     renderer.autoClear=true;

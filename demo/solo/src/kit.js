@@ -9,10 +9,10 @@ const guns={
   pistol,
   smg:{size:30,reload:1.75,delay:.10,sight:52},
   rifle:{size:5,reload:2.2,delay:1.10,sight:18},
-  pistol2:pistol
+  pistol2:{size:capacity,reload:1.5,delay:.43,sight:54}
 };
 export const gunTypes=Object.keys(guns);
-export const kitNames={canA:itemName('canA'),canB:itemName('canB'),pistol:'手枪 Ⅰ',pistol2:'手枪 Ⅱ',smg:'冲锋枪',rifle:'栓狙',mag:'手枪弹匣',wrench:'扳手',AP:'穿甲弹',HE:'榴弹'};
+export const kitNames={canA:itemName('canA'),canB:itemName('canB'),pistol:'M1911',pistol2:'沙漠之鹰',smg:'冲锋枪',rifle:'栓狙',mag:'手枪弹匣',wrench:'扳手',AP:'穿甲弹',HE:'榴弹'};
 const cargo=t=>t==='wrench'||isCan(t)||isRound(t);
 export const isGun=type=>gunTypes.includes(type);
 const active=k=>k.slots[k.active];
@@ -117,17 +117,21 @@ export function kitActions(s,notify,sound,fire){
       return notify(s.range?.drill||reserve(k)?'弹匣已空 · R 换弹':'弹药用尽 · 回车补给',1.3);
     }
     k.loaded[type]--;k.cooldown[type]=guns[type].delay;k.kick=1;
-    sound(isPistol(type)?'pistol':type);fire(type);
+    sound(type);fire(type);
   }
   function step(dt){
     const k=s.kit,type=active(k);
-    const bolt=k.cooldown.rifle;
+    const bolt=k.cooldown.rifle,smg=k.cooldown.smg;
     for(const id of gunTypes){
       const left=k.cooldown[id]-dt;
       k.cooldown[id]=left>1e-8?left:0;
     }
     k.kick=Math.max(0,k.kick-dt*(type==='smg'?10:5.5));
     if(!armed(s)){cancel();return;}
+    if(s.automatic&&type==='smg'&&!k.reload&&!k.delay&&k.ammo){
+      trigger();
+      if(smg>0)k.cooldown.smg-=Math.min(.05,Math.max(0,dt-smg));
+    }
     if(type==='rifle'&&!k.reload){
       if(bolt>.82&&k.delay<=.82)sound('bolt');
       if(bolt>.40&&k.delay<=.40)sound('lock');
@@ -135,7 +139,9 @@ export function kitActions(s,notify,sound,fire){
     // Lower the optic to work the bolt. Keeping the aim button held brings
     // the scope back up as soon as the action locks.
     const cycling=type==='rifle'&&k.delay>.15&&k.delay<1.02;
-    k.aim+=((k.aiming&&!k.reload&&!cycling?1:0)-k.aim)*(1-Math.exp(-dt*18));
+    const raise=k.aiming&&!k.reload&&!cycling;
+    const rate=!raise?24:type==='rifle'?13:type==='pistol2'?14:type==='smg'?17:21;
+    k.aim+=((raise?1:0)-k.aim)*(1-Math.exp(-dt*rate));
     if(!k.reload)return;
     k.reload=Math.max(0,k.reload-dt);
     if(k.reload<1e-8){

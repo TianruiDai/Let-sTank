@@ -1,7 +1,8 @@
 // Rain Swift • sky, sand, a single M4A3, and the marks it leaves.
 // +X is right, -Z is forward. Angles in the simulation increase clockwise.
+import {crewMates} from './crewMates.js';
 import * as T from 'three';
-import {weapons,gunAxis,barrelStroke} from './weapons.js';
+import {weapons,gunAxis,handAxis,barrelStroke} from './weapons.js';
 import {battlefield} from './battlefield.js';
 import {buildInfantry} from './infantry.js';
 import {buildModules,muzzleLength,mgLength} from './moduleMesh.js';
@@ -514,6 +515,7 @@ export function createWorld(canvas){
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.00023;sun.shadow.normalBias=.019;
   scene.add(new T.HemisphereLight(0xe2f1ff,0xffe7da,1.51),sun,sun.target);
+  const mates=crewMates(scene,false);
   const infantry=buildInfantry(scene),desert=battlefield(scene);
   const haze=new T.FogExp2(0xffdaa0,.0085);
   const surround=plain(scene),body=vehicle(scene),tracks=trails(scene),fx=effects(scene);
@@ -538,7 +540,7 @@ export function createWorld(canvas){
     if(external){
       const p=s.outdoor;
       camera.position.set(x,p.y,z).addScaledVector(heading(yaw),-p.z).addScaledVector(heading(yaw+PI*.5),p.x);
-      const k=armed(s)?s.kick.hand:noKick;
+      const k=armed(s)?handAxis(s):noKick;
       camera.rotation.set(Math.min(1.54,p.pitch+k.pitch),-yaw-p.yaw-k.yaw,-.42*k.yaw,'YXZ');
       camera.clearViewOffset();camera.aspect=view.aspect;camera.fov=weaponFov(s.kit);
       camera.updateProjectionMatrix();
@@ -568,6 +570,7 @@ export function createWorld(canvas){
     scene.fog=s.range?haze:null;desert(s);
     surround(camera.position);tracks.draw(s);fx.update(s,dt);infantry(s,dt);
     renderer.autoClear=true;
+    mates(s,dt,camera);
     renderer.render(scene,camera);
   }
   return {resize,render,renderer,camera,shoot:fx.shoot,reset(){tracks.clear();fx.clear();body.bow.rotation.set(0,0,0);}};

@@ -54,6 +54,7 @@ export function hatchRoute(sim,walk,notify=()=>{},sound=()=>{}){
       end.yaw=side*.25;end.pitch=-.05;
     }
     sim.kit.cancel();sim.clear();walk.cancel();walk.body.reset();
+    s.outdoor.moveSpeed=0;
     s.climb={back,elapsed:0,cap,end,side,start:{...walk.view},
       wait:back?0:Math.max(0,.62-(s.time-s.hatchTime))};
     notify(back?'正从舱口返回':'正在爬出舱口',1);sound('clunk');
@@ -98,9 +99,10 @@ export function hatchRoute(sim,walk,notify=()=>{},sound=()=>{}){
     const p=s.outdoor,k=code=>+walk.keys.has(code),body=walk.body;
     body.begin(dt);
     const r=k('KeyD')-k('KeyA'),f=k('KeyW')-k('KeyS');
-    const d=dt*body.speed(2.7,4.75,1.48)/Math.max(1,Math.hypot(r,f));
-    const x=p.x+d*(r*Math.cos(p.yaw)+f*Math.sin(p.yaw));
-    const z=p.z+d*(r*Math.sin(p.yaw)-f*Math.cos(p.yaw));
+    const aim=s.kit.aim,pace=body.speed(2.7,4.75,1.48);
+    const braced=body.crouched?.91:1.42;
+    const d=body.advance(dt,r,f,p.yaw,pace+(braced-pace)*aim,true);
+    const x=p.x+d.x,z=p.z+d.z;
     // Loose shoes project out of the broken side. Keep the camera and
     // shoulders clear so the player can still look down onto the coupling.
     const clear=(x,z)=>{
@@ -111,7 +113,9 @@ export function hatchRoute(sim,walk,notify=()=>{},sound=()=>{}){
     const ox=p.x,oz=p.z;
     if(clear(x,p.z)&&footClear(s,x,p.z))p.x=x;
     if(clear(p.x,z)&&footClear(s,p.x,z))p.z=z;
+    body.blockedAxis(x!==p.x,z!==p.z);
     const prev=p.stride,travel=Math.hypot(ox-p.x,oz-p.z);
+    p.moveSpeed=dt>0?travel/dt:0;
     const moving=!body.airborne&&travel>.0001;
     body.finish(moving);
     if(moving)p.stride+=travel*4;
@@ -121,7 +125,7 @@ export function hatchRoute(sim,walk,notify=()=>{},sound=()=>{}){
     const ceiling=Math.abs(q.x)<.24&&along>0&&along<2.58+s.weapons.extension
       ?(2.17+along*Math.tan(s.pitch)-.23)*hullScale:2.25;
     const base=body.crouched?.92:1.59;
-    const y=base+body.rise(dt,Math.max(0,ceiling-base))+(moving?.017*Math.sin(p.stride*2):0);
+    const y=base+body.rise(dt,Math.max(0,ceiling-base))+(moving?.017*(1-.76*aim)*Math.sin(p.stride*2):0);
     p.y=Math.min(ceiling,p.y+(y-p.y)*(1-Math.exp(-dt*26)));
     p.airborne=body.airborne;
   }

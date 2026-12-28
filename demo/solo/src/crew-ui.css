@@ -148,3 +148,42 @@
 .practice #battleAlert{top:16%}
 @media(max-width:780px){#drillScore{font-size:.81em;top:5.4em}.practice #battleAlert{top:24%}}
 @media(max-height:480px){#drillScore{font-size:.8em;top:var(--edge)}.practice #battleAlert{top:20%}}
+
+/* Crew room • enamel panels and brass lettering */
+#entry #crewStart,#maps #crewFromHelp{height:3.2em;border:1px solid #e7ca86;color:#ffe39e;font-weight:850;background:linear-gradient(#314943,#182c28);pointer-events:auto;padding:0 1.32em}
+#crewPanel{position:fixed;inset:0;display:grid;place-items:center;z-index:95;background:radial-gradient(ellipse at 50% 35%,#1728226e,#071311cd);backdrop-filter:blur(5px);pointer-events:auto;overflow:auto;padding:1em}
+.crewBox{width:min(35.5em,95vw);padding:1.7em 1.85em;color:#fff6de;background:linear-gradient(150deg,#2a4038,#172623 70%);border:1px solid #99a18c;border-radius:1.1em;box-shadow:0 1.5em 6em #040a09aa,inset 0 0 0 4px #1225206b;letter-spacing:.015em;text-align:left}
+.crewBox small,.squadCount,.crewBox label{font:700 .9em/1.25 var(--mono);letter-spacing:.055em;color:#b9cbbd}
+.squadHeader,.squadFooter,.squadRow,.squadCount,#roomList>div{display:flex;align-items:center;justify-content:space-between;gap:.7em}
+.squadHeader{padding-bottom:1.15em;border-bottom:1px solid #b2c8ad45}
+.squadHeader h2{font-size:1.82em;letter-spacing:.035em;margin:.22em 0 0;color:var(--cream)}
+.squadHeader svg{width:6.8em;color:#e9b968;transform:rotate(-3deg)}
+.squadHeader span,#roomCount,#roomNumber{color:var(--sun)}
+.crewBox p{font-size:.93em;line-height:1.7;margin:1em 0 .65em;color:#c5d5c8}
+.squadRow{align-items:end}
+.crewBox label,.squadRow>div{display:block;margin:1.15em 0 0;flex:1;min-width:0}
+.crewBox input,.crewBox select,.crewBox button{font:inherit;letter-spacing:.015em;border:1px solid #c8deb54a;border-radius:.54em;height:3em;box-shadow:none}
+.crewBox input,.crewBox select{font:600 1.1em "Microsoft YaHei",sans-serif;color:#fff4db;background:#0f201dbf;width:100%;margin-top:.52em;padding:0 .95em;user-select:text}
+.crewBox input:focus,.crewBox select:focus,.crewBox button:focus-visible{outline:2px solid #f8cb79;outline-offset:2px}
+.crewBox button,#crewStrip button{color:#ecf3df;padding:0 1.1em;font-weight:750;background:#3b564d}
+.crewBox button:hover:not(:disabled),#crewStrip button:hover,#entry #crewStart:hover{background:#567367}
+.crewBox button:disabled{opacity:.53;cursor:default}
+.crewBox button.joinGold{color:#30230e;background:linear-gradient(#ffe09a,#eeb154);border-color:#ffda8d}
+.crewBox button.joinGold:hover{background:#ffe3a6}
+.squadFooter{margin-top:1em;padding-top:1em;border-top:1px solid #b2c8ad45}
+#crewBack{margin-right:auto;background:transparent;color:#ced9cc}
+#crewStatus{font-size:.94em;line-height:1.6;color:#9ee6ce}
+#roomNumber{display:block;font:900 1.75em/1.22 var(--mono);letter-spacing:.055em}
+.squadCount{margin:1.35em 0 .55em}
+#roomList{display:grid;grid-template-columns:1fr 1fr;gap:.5em}
+#roomList>div{padding:.95em .75em;border-radius:.44em;background:#0b1c1891;box-shadow:inset 3px 0 var(--c);min-width:0}
+#roomList strong{color:var(--c);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#roomList span{font-size:.84em;white-space:nowrap;color:#d4dfd5}
+#roomSeats{display:grid;grid-template-columns:repeat(4,1fr);gap:.5em;margin-top:1.05em}
+#roomSeats button{padding:0;font-size:.94em}
+#crewStrip{position:absolute;z-index:9;left:var(--edge);top:6.2em;pointer-events:none}
+#crewStrip button{background:#132722da;color:#f5d799;height:2.2em;font-size:.9em;pointer-events:auto}
+#game.inCrew[data-look=locked] #crewStrip button{pointer-events:none}
+#game.inCrew #reset{display:none}
+@media(max-height:590px){.crewBox{font-size:12px;padding:1.2em 1.5em}.squadHeader{padding-bottom:.7em}.crewBox p{margin:.6em 0}.squadFooter{margin-top:.7em;padding-top:.7em}}
+@media(max-width:490px){.crewBox{font-size:12px;padding:1.3em}#roomList{grid-template-columns:1fr}.squadHeader svg{width:5em}#roomSeats{grid-template-columns:1fr 1fr}}

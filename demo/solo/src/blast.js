@@ -57,9 +57,11 @@ export function drumWave(r,p,trace,feet){
     const q={x:pos.x,y,z:pos.z},n=falloff(distance(p,q),155);
     return n&&!path(q)&&!blocked(q,1)?n:0;
   }
-  if(s.external){
-    const amount=exposure(feet(s),Math.max(.38,s.outdoor.y-.55));
-    if(amount)owner.health.hurt(amount);
+  for(const actor of s.crewActors||[{s,health:owner.health}]){
+    const member=actor.s;
+    if(!member.external)continue;
+    const amount=exposure(feet(member),Math.max(.38,member.outdoor.y-.55));
+    if(amount)actor.health.hurt(amount);
   }
   function exposeAlly(e){
     if(e.hp===0)return;

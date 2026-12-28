@@ -3,7 +3,7 @@ export const tankCapacity=100,canCapacity=20;
 export const canSockets={canA:{x:.165,y:.54,z:1.08},canB:{x:-.115,y:.54,z:1.08}};
 export const fillPoint={x:.433,y:.735,z:.984};
 export const isCan=id=>id==='canA'||id==='canB';
-export const onRack=(s,id)=>isCan(id)&&s.holding!==id&&s.motion?.type!==id&&
+export const onRack=(s,id)=>isCan(id)&&!s.claimed?.includes(id)&&s.holding!==id&&s.motion?.type!==id&&
   !s.kit.slots.includes(id)&&!s.loose.some(o=>o.type===id);
 export const visibleFuel=s=>s.seat===1&&!s.external&&!s.climb?s.fuel:null;
 export const createFuel=()=>({fuel:60,cans:{canA:canCapacity,canB:canCapacity},drill:0});

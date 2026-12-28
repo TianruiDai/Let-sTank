@@ -29,3 +29,25 @@ test('bow aim survives dismount while driver and commander keep their own views'
   assert.deepEqual([s.lookX,s.lookY],[.84,-.37]);
   assert.equal(s.belt,99);
 });
+
+test('sustained fire carries fractional time across refresh rates, never across a release',()=>{
+  for(const hz of [30,60,90,120,144]){
+    for(const heavy of [false,true]){
+      const sim=createSim();
+      if(heavy)sim.fit('mg','plus');
+      sim.seat(2);sim.press('Space');
+      for(let i=1;i<5*hz;i++)sim.tick(1/hz);
+      assert.equal(100-sim.s.belt,heavy?60:48,'MG at '+hz);
+      sim.release('Space');
+      const n=sim.s.belt;
+      sim.tick(1);
+      assert.equal(sim.s.belt,n);
+      sim.press('Space');assert.equal(sim.s.belt,n-1);
+    }
+    const sim=createSim();sim.reset(true,true,true);
+    sim.kit.select(1);sim.kit.trigger();sim.s.automatic=true;
+    for(let i=1;i<2*hz;i++)sim.tick(1/hz);
+    assert.equal(sim.s.kit.ammo,10,'SMG at '+hz);
+    sim.s.automatic=false;sim.tick(.5);assert.equal(sim.s.kit.ammo,10);
+  }
+});

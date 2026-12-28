@@ -1,10 +1,10 @@
 # Let’s Tank · 雨燕号开发交接
 
-交接基线为 [单人试玩 v0.12.0](../demo/solo/package.json)，核对日期为 2026 年 12 月 28 日。后续开发在 [Let-sTank](https://github.com/TianruiDai/Let-sTank) 的 `main` 基础上继续。
+交接基线为 [车组试玩 v0.13.0](../demo/solo/package.json)，核对日期为 2026 年 12 月 28 日。后续开发在 [Let-sTank](https://github.com/TianruiDai/Let-sTank) 的 `main` 基础上继续。
 
-**单人沙盒有四个入口。** [空白沙地](https://tianruidai.github.io/lets-tank/) 验证车内操作，[北非试验场](https://tianruidai.github.io/lets-tank/?map=africa) 使用静态目标，[北非交战](https://tianruidai.github.io/lets-tank/?map=battle) 启用步兵、战车与战机，[练枪房](https://tianruidai.github.io/lets-tank/?map=practice) 可直接持枪练习。四者均无任务，联机开发暂缓。
+**单人沙盒有四个入口。** [空白沙地](https://tianruidai.github.io/lets-tank/) 验证车内操作，[北非试验场](https://tianruidai.github.io/lets-tank/?map=africa) 使用静态目标，[北非交战](https://tianruidai.github.io/lets-tank/?map=battle) 启用步兵、战车与战机，[练枪房](https://tianruidai.github.io/lets-tank/?map=practice) 可直接持枪练习。四者均无任务。另有[四人联机入口](https://tianruidai.github.io/lets-tank/?map=coop)，支持除练枪房以外的三个场景。
 
-[本地启动](#本地启动) · [功能与代码](#功能与代码) · [运行逻辑](#运行逻辑) · [第一项建议修复](#第一项建议修复) · [后续计划](#后续计划) · [回归与发布](#回归与发布)
+[本地启动](#本地启动) · [功能与代码](#功能与代码) · [运行逻辑](#运行逻辑) · [连射与移动手感](#连射与移动手感) · [后续计划](#后续计划) · [回归与发布](#回归与发布)
 
 ## 本地启动
 
@@ -86,51 +86,30 @@ npm run build
 
 **对准损坏件却不能修。** 从 `sim.repair.begin()` 进入 [repair.js](../demo/solo/src/repair.js) 的 `trackHit`，先看 `near`、`aimed` 和检修面的朝向，再看手里是否有扳手、角色是否落地、车是否停稳。`repair.step` 会持续校验同一个部件，连续满足 3 秒才调用 `restorePart`。改检修点时一起检查 `modules.js` 的安装位、`impacts.js` 的命中盒和 `damagePanels.js` 的提示位置。
 
-## 第一项建议修复
+## 连射与移动手感
 
-**机枪连射的实际射速随模拟步长变化。** 在 [sim.js](../demo/solo/src/sim.js) 中，`countdown` 把冷却时间截到零，下一发又从完整的 `s.weapons.interval` 开始。每轮多走的那一小段时间没有保留。标准机枪配置间隔为 0.105 秒，重管机枪为 0.084 秒。
+- `mg.test.mjs` 按 30、60、90、120、144 Hz 验证累计射速。持续射击保留跨过冷却终点的余量，5 秒内标准机枪 48 发，重管 60 发。停火与换带不积攒弹数。冲锋枪连续 2 秒为 20 发。
+- `weapons.js` 的 `handAxis` 为视角和射击射线提供同一脚步偏移。`movement.js` 积分平移、反向、急停和跳跃，`hatch.js` 在碰撞后记录实际步速。`pistol2` 是 7 发沙漠之鹰，保留旧物品编号，作为跨时代试验武器。回归看 `stride` 和 `eagle`。
 
-在 `demo/solo` 运行以下命令即可复现。每次从满弹带开始，首发计入，统计区间为 `[0, 5)` 秒，排除恰好第 5 秒的发射。
+## 四人联机
 
-```sh
-node --input-type=module -e "
-import {createSim} from './src/sim.js';
-for (const hz of [60, 120]) {
-  const sim = createSim();
-  sim.seat(2);
-  sim.press('Space');
-  for (let i = 1; i < 5 * hz; i++) sim.tick(1 / hz);
-  console.log(hz, 100 - sim.s.belt);
-}"
-```
-
-交接时标准机枪在 60 Hz 下打出 **43 发**，120 Hz 下打出 **47 发**。建议先在 [mg.test.mjs](../demo/solo/tests/mg.test.mjs) 加跨步长用例，再让持续扣扳机时的冷却保留超出的时间。按配置计算，上述区间标准机枪应为 48 发，重管机枪为 60 发。建议误差不超过 1 发，并验证单击立即出弹、松手不补射、换带和故障期间不积攒射击次数。
-
-```sh
-node --test tests/mg.test.mjs tests/weapons.test.mjs
-```
+- `crewSession.js` 连接房间 UI、原操作逻辑与本机渲染。点击和按键走有序输入，房主也经过同一入口。移动、转头、过舱动画保留在本机。工位、车辆与战场由房主裁定，角色位置依赖客户端报告，适用于好友局。
+- `crewHost.js` 用一个车辆时钟，加最多四套个人手部、健康与物品状态。驾驶、操炮、机枪和电台分开收输入。离座释放操作权，客机失联时清输入、释放工位并短暂保留物品。房主关页后无主机迁移。
+- `crewRange.js` 按原场景对象序号发送敌人、伤害、弹道、墙体缺口、增援和爆炸快照。`crewMates.js` 在两个渲染场景里复用乘员模型。每个客户端只显示自己的具体血量。
+- `crewLink.js` 默认走 WebRTC 和 PeerJS 公共信令，无 TURN。局域网脚本 `tools/crew-signal.py` 仅提供游戏页面和同源 WebSocket 消息转发，无需公网。见[启动说明](../demo/solo/README.md#局域网)。协议版本变动需同步调整 `protocol` 和房间前缀。
+- 四个独立浏览器先各选一个工位，同时驾驶、连射、开炮、换台。核对位置、弹带、炮膛、电台和敌人受损一致。第 5 人应被拒绝。断开一人，检查幽灵输入、工位回收和补位。测试时区分同机标签页、独立上下文的局域网连接、WebRTC 直连。
 
 ## 后续计划
 
-长期目标是 **2–5 人共用一辆坦克，分工随时可换**。先做两个人能稳定地开同一辆车，再扩到五人。下表是建议顺序，未排定版本号或交付日期。
-
-| 顺序 | 建议改动 | 验收方式 |
-| --- | --- | --- |
-| 1 · 稳定单人操作 | 先修上面的射速差异，补齐按住射击时失焦、开面板和离座的回归测试 | 低、高刷新率下弹药消耗一致。恢复焦点后不会自行开火或转向 |
-| 2 · 在本地模拟两名乘员 | 分开共享车辆、场景、每名玩家与本地输入。让工位和可拾取物记录持有者。先用两个玩家 ID 写测试 | 两人同时抢同一驾驶位或同一枚炮弹，只有一人成功。炮手离座不打断司机。玩家下车后坦克开走，玩家留在原地 |
-| 3 · 两台电脑共享一辆车 | 建议由房主确认工位、车辆、射击、损伤和库存，客户端发送操作。先打通驾驶与转炮塔，再接舱盖、装填和维修 | 一人开车、一人瞄准，换手后车况不丢。射击只扣一发，掉线释放工位，重连恢复车况和弹架 |
-| 4 · 扩充场景测试 | 同步墙体缺口、屋顶状态、敌车部件与油桶连爆。同步更新 `range.js` 的布置、碰撞盒和 `battlefield.js` 的模型索引 | 同一处缺口能看穿、打穿并按尺寸通行。两端残骸一致，复原后碰撞也恢复 |
-| 5 · 再讨论战斗与成长 | 在交战模式验证多人同步和一项短任务，再接共用奖励、补给、付费改装与支援 | 保留四个无任务入口。两人能换手完成一轮任务，一次结算只发一次奖励 |
-
-### 多人改造先检查离座逻辑
-
-当前 `sim.seat()` 会调用 `clear()`，离开驾驶位还会将车速清零。`main.js` 的 `releaseAll()` 在失焦或开面板时也清理操作。联机前要把这些动作限定到对应玩家。背包、视角、按键和拖拽分人保存，车况、弹架、炮膛与战场结果共享。车外玩家需要独立的世界位置，避免车开走时把地上的队友一起带走。
+1. 在真实跨运营商环境测加入成功率、延迟和抖动，评估 TURN 成本与短时凭据发放。
+2. 优化高延迟下的瞄准预览、队友动作插值和重连恢复。扩大出舱、修车、补给冲突的多人回归测试。
+3. 继续保留练枪房和三个无任务地图，战役与成长逻辑单独验证。
 
 ## 回归与发布
 
 ### 提交前
 
-从 `main` 新建分支，在 `demo/solo` 运行 `npm test`、`npm run build`。交接基线有 31 个测试文件、228 项通过。用 [Pull Requests](https://github.com/TianruiDai/Let-sTank/pulls) 提交时，写清修改前后的操作、实测结果和仍未验证的平台。按改动范围选做以下手动检查。
+从 `main` 新建分支，在 `demo/solo` 运行 `npm test`、`npm run build`。交接基线有 37 个测试文件、260 项通过。用 [Pull Requests](https://github.com/TianruiDai/Let-sTank/pulls) 提交时，写清修改前后的操作、实测结果和仍未验证的平台。按改动范围选做以下手动检查。
 
 | 场景 | 操作与预期 |
 | --- | --- |
@@ -148,7 +127,7 @@ node --test tests/mg.test.mjs tests/weapons.test.mjs
 
 #### Windows 独立版
 
-安装 Go 1.22 或以上版本，在 `demo/solo` 执行 `npm run build:win`。交接版本产物为 `dist/LetsTank-v0.12.0-win-x64.exe`。桌面宿主使用 WebView2，支持 **Ctrl + W** 蹲走。`dist/desktop.html` 用于嵌入 EXE，网页发布只取 `dist/index.html`。构建产物与依赖目录由 [.gitignore](../demo/solo/.gitignore) 排除。
+安装 Go 1.22 或以上版本，在 `demo/solo` 执行 `npm run build:win`。交接版本产物为 `dist/LetsTank-v0.13.0-win-x64.exe`。桌面宿主使用 WebView2，支持 **Ctrl + W** 蹲走。`dist/desktop.html` 用于嵌入 EXE，网页发布只取 `dist/index.html`。构建产物与依赖目录由 [.gitignore](../demo/solo/.gitignore) 排除。
 
 - [Windows 工作流](../.github/workflows/solo-windows.yml) 只在推送到 `main` 且改动 `demo/solo/windows/**` 或工作流本身时自动触发。纯 JS 改动要验证 Windows 时，在 [Actions](https://github.com/TianruiDai/Let-sTank/actions/workflows/solo-windows.yml) 手动选择 **Run workflow**。
 - 在工作流的 Artifacts 中下载 `LetsTank-win-x64` 测试程序，并查看 `Windows-game-frame` 里的车舱首帧。白屏时先对照网页版，再检查 WebView2、WebGL 2 和启动日志。正常顺序为 `cabin:page` → `cabin:frame`，消息两端在 `src/main.js` 和 [windows/main.go](../demo/solo/windows/main.go)。

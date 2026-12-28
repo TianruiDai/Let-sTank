@@ -1,5 +1,6 @@
 // Map reports and reinforcements use world coordinates. The camera on foot
 // uses coordinates relative to the tank, including after a turn.
+import {handAxis} from './weapons.js';
 import {scoreShot} from './drill.js';
 import {hullScale} from './scale.js';
 import {traceRange,strike} from './range.js';
@@ -21,7 +22,7 @@ function local(s,p){
 export function shootField(s,kind,onHit,sound){
   if(!s.field||s.climb||!s.external||!isGun(kind))return false;
   const p=s.outdoor,a={...world(s,p.x,p.z),y:p.y};
-  const lift=s.kick?.hand;
+  const lift=handAxis(s);
   const yaw=s.yaw+p.yaw+(lift?.yaw||0),x=Math.sin(yaw),z=-Math.cos(yaw);
   const slope=Math.tan(Math.min(1.54,p.pitch+(lift?.pitch||0)));
   const end=d=>({x:a.x+x*d,y:a.y+slope*d,z:a.z+z*d});

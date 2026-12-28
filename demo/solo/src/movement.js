@@ -11,7 +11,59 @@ const duckKey=code=>control(code)||code==='KeyC';
 export const gameKey=code=>/^(Key[WASDEQRFZC]|Space|Arrow(Up|Down|Left|Right)|(Shift|Control)(Left|Right))$/.test(code);
 export function movement(keys,sound){
   let latched=false,duckAt=null,height=0,velocity=0,blocked=0,low=false;
-  let crouched=false,running=false;
+  let crouched=false,running=false,landing=0;
+  // Velocity belongs to the person, never to an occupied vehicle station.
+  // Integrate each short push-off rather than taking a frame-sized impulse.
+  let vx=0,vz=0,fromX=0,fromZ=0,command=0,elapsed=0,period=0;
+  const delta={x:0,z:0};
+  function halt(){
+    vx=vz=fromX=fromZ=command=elapsed=period=0;
+    delta.x=delta.z=0;
+  }
+  function blockedAxis(x,z){
+    if(x)vx=fromX=0;
+    if(z)vz=fromZ=0;
+  }
+  function advance(dt,r,f,yaw,pace,outside=false){
+    const airborne=height>0||velocity>0;
+    const c=Math.cos(yaw),s=Math.sin(yaw),scale=pace/Math.max(1,Math.hypot(r,f));
+    const x=(r*c+f*s)*scale,z=(r*s-f*c)*scale;
+    if(airborne){
+      // The body carries its momentum through a jump. Steering in the air
+      // is limited and releasing a key doesn't stop a jump in mid-flight.
+      const rate=(r||f)?3.4:.68,decay=Math.exp(-rate*dt);
+      delta.x=x*dt+(vx-x)*(1-decay)/rate;
+      delta.z=z*dt+(vz-z)*(1-decay)/rate;
+      vx=x+(vx-x)*decay;vz=z+(vz-z)*decay;
+      command=-1;
+      return delta;
+    }
+    // A direction and stance form one stride command.
+    const direction=(f+1)*3+(r+1);
+    const next=r||f?1+direction+(crouched?18:running?9:0):0;
+    if(next!==command){
+      command=next;elapsed=0;fromX=vx;fromZ=vz;
+      // Walking stops precisely at a control or repair point. Sprinting
+      // needs a longer braking step. The cramped aisle limits the slide.
+      period=command ? (outside ? .226 : .178) : Math.hypot(vx,vz)>3.1 ? .104 : .043;
+    }
+    if(!command&&!period)return delta;
+    const a=Math.min(1,elapsed/period),b=Math.min(1,(elapsed+=dt)/period);
+    let lag,weight;
+    if(command){
+      // A short weight shift then push from the rear foot. The lag returns
+      // to zero after the first stride, preserving measured travel distances.
+      lag=.56*period*(b*(1-b)**3-a*(1-a)**3);
+      weight=.56*(1-b)**2*(1-4*b);
+    }else{
+      lag=period*((1-a)**3-(1-b)**3)/3;
+      weight=(1-b)**2;
+    }
+    delta.x=x*dt+(fromX-x)*lag;
+    delta.z=z*dt+(fromZ-z)*lag;
+    vx=x+(fromX-x)*weight;vz=z+(fromZ-z)*weight;
+    return delta;
+  }
   const held=()=>keys.has('KeyC')||keys.has('ControlLeft')||keys.has('ControlRight');
   const requested=()=>latched||held();
   function release(code,time){
@@ -27,13 +79,13 @@ export function movement(keys,sound){
     keys.add(code);
     if(code!=='Space'||height>0||velocity!==0)return;
     if(underRoof){blocked=.75;return;}
-    velocity=external?4.25:3.22;
+    landing=0;velocity=external?4.25:3.22;
   }
   function relax(){
-    keys.clear();duckAt=null;latched=running=false;blocked=0;
+    halt();keys.clear();duckAt=null;latched=running=false;blocked=0;
   }
   function reset(underRoof=false){
-    relax();velocity=height=0;crouched=low=underRoof;
+    relax();velocity=height=landing=0;crouched=low=underRoof;
   }
   function begin(dt,underRoof=false){
     low=underRoof;blocked=Math.max(0,blocked-dt);
@@ -47,11 +99,18 @@ export function movement(keys,sound){
     return running?jog:walk;
   }
   function rise(dt,limit){
-    if(!height&&!velocity)return 0;
+    // The feet are already grounded during landing compression. Keep jump
+    // eligibility separate from this short visual settling motion.
+    if(!height&&!velocity){
+      if(!landing)return 0;
+      landing=Math.max(0,landing-dt);
+      return -.034*Math.sin(Math.PI*landing/.146)**2;
+    }
     height+=velocity*dt-8*dt*dt;
     velocity-=16*dt;
     if(height>limit){height=limit;velocity=Math.min(velocity,0);}
     if(height<=0){
+      if(velocity< -2.2)landing=.146;
       height=velocity=0;
       sound('step');
     }
@@ -66,7 +125,7 @@ export function movement(keys,sound){
     if(crouched)return '蹲姿';
     return running?'跑步':'';
   }
-  return {press,release,relax,reset,begin,speed,rise,finish,status,
+  return {press,release,relax,reset,begin,speed,advance,halt,blockedAxis,rise,finish,status,
     obstruct(){if(!crouched)blocked=.65;},
     get crouched(){return crouched;},
     get airborne(){return height>0||velocity>0;},

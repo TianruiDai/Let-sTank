@@ -67,6 +67,9 @@ export function createAudio(){
       hiss(.095,.62,2700);pulse(214,64,.16,.42,800);pulse(1580,530,.12,.086,2300,.01);
     }else if(name==='pistol'){
       hiss(.16,.95,4800);pulse(247,46,.23,.6,720);hiss(.46,.22,1300,.07);
+    }else if(name==='pistol2'){
+      hiss(.106,1.25,5400);pulse(185,37,.35,.83,490);hiss(.62,.52,960,.037);
+      hiss(.085,.22,3400,.105);pulse(770,150,.07,.16,1800,.115);
     }else if(name==='smg'){
       hiss(.10,.66,3950);pulse(212,49,.136,.42,700);hiss(.075,.20,5300,.045);
     }else if(name==='rifle'){

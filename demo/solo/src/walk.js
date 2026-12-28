@@ -128,7 +128,10 @@ export function traveler(sim,sound=()=>{}){
   const {s}=sim,keys=new Set(),p=start(),view=start();
   const body=movement(keys,sound);
   let goal=null,bob=0,stride=0,hadStep=false,lastAngle=0,blocked=0;
-  function cancel(){goal=null;body.relax();}
+  function cancel(){
+    goal=null;body.relax();
+    if(s.external)s.outdoor.moveSpeed=0;
+  }
   function press(code,time=performance.now()){
     if(s.climb||s.seat)return;
     if(code==='Space'){
@@ -156,7 +159,7 @@ export function traveler(sim,sound=()=>{}){
     view.yaw=p.yaw;view.pitch=p.pitch;
   }
   function go(id,point){
-    clearHandling(s);
+    body.halt();clearHandling(s);
     const target=approachPoint(id,point,s.turret);
     goal={...target,station:station(id),path:route(p,target,s.turret)};blocked=0;
   }
@@ -191,18 +194,18 @@ export function traveler(sim,sound=()=>{}){
       if(!pushing&&(dx||dy))turn(dx*1.83*dt,dy*1.3*dt);
       const ox=p.x,oz=p.z;
       if(pushing){
-        goal=null;
+        goal=null;body.halt();
         const approach=approachPoint('breech',null,a);
         const t=1-Math.exp(-dt*12);
         for(const f of ['x','z','pitch'])p[f]+=(approach[f]-p[f])*t;
         p.yaw=wrap(p.yaw+wrap(approach.yaw-p.yaw)*t);
-      }else if(right||forward){
+      }else if(right||forward||body.airborne){
         goal=null;
-        const ds=body.speed(1.24,2.06,.84)*dt/(hullScale*Math.hypot(right,forward));
-        const x=ox+ds*(right*Math.cos(p.yaw)+forward*Math.sin(p.yaw));
-        const z=oz+ds*(right*Math.sin(p.yaw)-forward*Math.cos(p.yaw));
-        if(canStep({x,z:oz}))p.x=x;
-        if(canStep({x:p.x,z}))p.z=z;
+        const d=body.advance(dt,right,forward,p.yaw,body.speed(1.24,2.06,.84)/hullScale);
+        const x=ox+d.x,z=oz+d.z;
+        if(x!==ox&&canStep({x,z:oz}))p.x=x;
+        if(z!==oz&&canStep({x:p.x,z}))p.z=z;
+        body.blockedAxis(x!==p.x,z!==p.z);
       }else if(goal){
         let dist=dt*body.speed(1.64,2.06,1.34)/hullScale;
         while(dist>0&&goal.path.length){
@@ -229,6 +232,9 @@ export function traveler(sim,sound=()=>{}){
         }
         if(!goal.path.length&&(goal.yaw==null||Math.abs(wrap(goal.yaw-p.yaw))<.02&&Math.abs(aimPitch-p.pitch)<.02))goal=null;
       }
+      // Plant the feet promptly at a station. The camera eases the last
+      // few centimetres to rest without carrying us through an obstruction.
+      if(!right&&!forward&&!body.airborne)body.halt();
       const travel=Math.hypot(ox-p.x,oz-p.z);
       moved=travel>.0001&&!body.airborne;
       body.finish(moved);

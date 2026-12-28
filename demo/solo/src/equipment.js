@@ -303,8 +303,8 @@ export function buildEquipment(root,add){
   }
   mount('rifle','M1903A4',0,.204,.925,.188,.049,-.002,.65);
   mount('smg','M1A1',0,0,.925,.201,-.012,.042,.656);
-  mount('pistol','M1911  I',-.319,-.206,.286,.19,.072,.051,.87);
-  mount('pistol2','M1911  II',-.022,-.206,.286,.19,.072,.051,.87);
+  mount('pistol','M1911',-.319,-.206,.286,.19,.072,.051,.87);
+  mount('pistol2','D. EAGLE',-.022,-.206,.286,.19,.072,.051,.87);
   const mags=group(armory,.202,-.185,.043);mags.scale.setScalar(.78);add('mag',mags);
   box(mags,0x5d3421,0,0,.02,.132,.207,.053);
   for(const k of [-1,1]){
@@ -361,14 +361,14 @@ export function buildEquipment(root,add){
   batches.clear();
   for(const slot of slots){
     const {hook,id,offset,lift,scale}=slot;
-    const model=id==='smg'||id==='rifle'?makeLongArm(id):makePistol();
+    const model=id==='smg'||id==='rifle'?makeLongArm(id):makePistol(id);
     hook.add(model);model.scale.setScalar(scale);
     model.position.set(offset,lift,.076);model.rotation.y=Math.PI/2;
     slot.model=model;
   }
   let chan=null,last=null,lastMap='';
   return (s,dt)=>{
-    for(const slot of slots)slot.model.visible=!s.kit.slots.includes(slot.id);
+    for(const slot of slots)slot.model.visible=!s.kit.slots.includes(slot.id)&&!s.claimed?.includes(slot.id);
     const unit=s.intel.support;
     const version=[!!s.range,s.intel.known.join(':'),s.channel,s.radio,s.x.toFixed(0),s.z.toFixed(0),
       s.yaw.toFixed(1),unit?.id,unit?.x.toFixed(0),unit?.z.toFixed(0),unit?.arrived].join('/');

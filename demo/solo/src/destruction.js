@@ -1,7 +1,7 @@
 // Masonry is solid until breached. From the first structural hit onward
 // the same standing columns drive rays, ground contact and the broken mesh.
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
-function shell(house){
+export function shell(house){
   const boxes=[];
   const strip=(n,x,z,w,d,side=false)=>{
     for(let j=0;j<n;j++){

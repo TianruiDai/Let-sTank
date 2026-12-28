@@ -283,7 +283,12 @@ function projectiles(s,dt,{sound,hit,hurt}){
     v.y-=9.8*dt;b.age=(b.age||0)+dt;
     const obstacle=traceRange(r,p,q,r.objects[b.source]);
     const cover=obstacle?.t??Infinity;
-    const hull=traceVehicle(s,p,q),crew=exposed(s,p,q);
+    const hull=traceVehicle(s,p,q);
+    let crew=exposed(s,p,q),victim=hurt;
+    for(const actor of s.crewActors||[]){
+      const t=exposed(actor.s,p,q);
+      if(t<crew){crew=t;victim=actor.health.hurt;}
+    }
     const ground=q.y<=0?p.y/(p.y-q.y):Infinity;
     const t=Math.min(ground,cover,hull?.t??Infinity,crew);
     if(t>1&&b.age<3){b.p=q;continue;}
@@ -306,7 +311,7 @@ function projectiles(s,dt,{sound,hit,hurt}){
         r.hitFlash=1;
       }
     }else if(t===crew&&!state.grace){
-      hurt(crewDamage[type]);r.hitFlash=1;
+      victim(crewDamage[type]);r.hitFlash=1;
       state.grace=1.07;
     }
     effect(r,pos,shell?'blast':'spark',shell?.72:.24);

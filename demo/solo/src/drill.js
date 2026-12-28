@@ -18,9 +18,9 @@ export function practiceState(){
 export function resetShooter(s,slot=0){
   const r=s.range,d=r.drill;
   d.lives++;d.revive=d.marker=0;
-  d.weapon=slot>=0&&slot<=2?slot:0;
+  d.weapon=slot>=0&&slot<=3?slot:0;
   const kit=createKit();
-  kit.slots=['pistol','smg','rifle',null];kit.active=d.weapon;
+  kit.slots=['pistol','smg','rifle','pistol2'];kit.active=d.weapon;
   // Park the unused vehicle outside the playable rectangle. Ground
   // coordinates are relative to it just like any normal dismount.
   Object.assign(s,{kit,kick:createKick(),...createHealth(),z:16,x:0,yaw:0,

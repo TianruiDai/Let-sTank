@@ -55,7 +55,7 @@ export const mobilityFault=s=>structure.find(t=>t.id!=='armor'&&s.damage[t.id]);
 
 // Rebuild the transient read model only when a module changes. No tick or
 // renderer should have to reverse-engineer a module from the hull gauge.
-function refresh(s){
+export function refresh(s){
   let remaining=0;
   s.fault=false;
   for(const {id} of mounts){

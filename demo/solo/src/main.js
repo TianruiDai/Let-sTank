@@ -1,3 +1,4 @@
+import {crewSession} from './crewSession.js';
 import * as T from 'three';
 import {createWorld} from './world.js';
 import {interior} from './interior.js';
@@ -140,7 +141,7 @@ function startGame(){
     press:centerPress,
     release:button=>{
       if(button===2)s.kit.aiming=false;
-      if(button===0){sim.repair.cancel();automatic=false;}
+      if(button===0){sim.repair.cancel();s.automatic=automatic=false;}
       if(button!==0||!drag||drag.source==='key')return;
       if(drag.load)sim.hands.cancel();
       if(drag.pour)sim.fuel.cancel();
@@ -159,7 +160,7 @@ function startGame(){
   }
   resize();addEventListener('resize',resize);
   function releaseAll(){
-    guide(false);automatic=visitRack=false;
+    guide(false);s.automatic=automatic=visitRack=false;
     wheel.close(false);locker.releasePointer();
     physical.clear();sim.clear();walk.cancel();drag=null;room.highlight(null);ui.hint('');mouse.in=false;
   }
@@ -184,20 +185,22 @@ function startGame(){
   function leave(){
     releaseAll();walk.leave();ui.toast('自由走动',.85);
   }
+  const crew=crewSession({sim,walk,world,ui,audio,look,begin,release:releaseAll,closeMenus:()=>modal(null)});
   el('outside').onclick=()=>{if(s.hp&&!s.bandage)hatch.guide();};
   el('mapKey').onclick=()=>showChart(true);
   el('sound').onclick=()=>audio.toggle();
-  el('reset').onclick=()=>modal('reset');
-  function begin(africa,capture=true,combat=false,drill=false){
+  el('reset').onclick=()=>crew.ready?crew.open():modal('reset');
+  function begin(africa,capture=true,combat=false,drill=false,shared=false){
     modal(null);sim.reset(africa,combat,drill);world.reset();walk.reset();
-    if(africa&&!drill){
+    if(africa&&!drill&&!shared){
       walk.enter(3);
       // The parked tank starts sighted on the first target. Take one round
       // from the existing rack so manual unloading keeps its normal semantics.
       s.round=s.slots[0];s.slots[0]=null;s.loaded=true;
     }
     refreshWorld=true;
-    ui.toast(drill?'练枪房　1 手枪　2 冲锋枪　3 栓狙　O 停火':combat?'北非交战　　O 敌军停火　　H 暂停':africa?'北非 · 绿洲机场　　左键开火　P 复原场景':'雨燕号已复位',3);
+    if(shared){ui.toast('');return;}
+    ui.toast(drill?'练枪房　1 手枪　2 冲锋枪　3 栓狙　4 沙鹰　O 停火':combat?'北非交战　　O 敌军停火　　H 暂停':africa?'北非 · 绿洲机场　　左键开火　P 复原场景':'雨燕号已复位',3);
     if(capture){audio.wake();look.request();}
   }
   el('confirm').onclick=()=>begin(!!s.range,true,!!s.range?.combat,!!s.range?.drill);
@@ -205,14 +208,14 @@ function startGame(){
   el('combatMap').onclick=el('combat').onclick=()=>begin(true,true,true);
   el('desert').onclick=el('africa').onclick=()=>begin(true);
   el('empty').onclick=()=>begin(false);
-  el('help').onclick=()=>modal('help');
+  el('help').onclick=()=>crew.ready?crew.open():modal('help');
   el('close').onclick=()=>modal(null);
   el('overlay').onclick=e=>{if(e.target===el('overlay'))modal(null);};
   el('leave').onclick=leave;
   const unmount=()=>paused?modal(null):s.seat?leave():modal('help');
   addEventListener('keydown',e=>{
     const code=e.code;
-    if(!acceptsKey(e))return;
+    if(crew.key(e)||!acceptsKey(e))return;
     if(mapped){
       if(['KeyM','Escape'].includes(code)&&!e.repeat)showChart(false);
       if(code==='Space')e.preventDefault();
@@ -329,7 +332,7 @@ function startGame(){
     }
     if(code==='Space'&&drag)return;
     if(s.external&&code==='KeyE'){
-      if(nearGate(s)&&!s.work&&!s.holding&&!walk.body.airborne){toggleGate(s);audio.play('clunk');}
+      if(nearGate(s)&&!s.work&&!s.holding&&!walk.body.airborne){if(crew.ready)crew.command('gate');else toggleGate(s);audio.play('clunk');}
       else hatch.interact();
     }
     else if(!s.external&&code==='KeyF'&&hatch.under()&&s.hatch)hatch.interact(true);
@@ -343,6 +346,7 @@ function startGame(){
     else walk.press(code,e.timeStamp);
   });
   addEventListener('keyup',e=>{
+    if(crew.opened)return;
     if(e.code==='Tab')guide(false);
     if(e.code==='KeyQ')wheel.close(true);
     if(e.code==='KeyY')sim.health.stop();
@@ -449,7 +453,7 @@ function startGame(){
     if(locker.active){locker.press(button);return;}
     if(!s.hp||s.bandage||s.melee)return;
     if(mapped){showChart(false);return;}
-    if(paused||s.climb)return;
+    if(paused||crew.opened||s.climb)return;
     if(s.external&&!armed(s)&&!walk.body.airborne&&button===0){
       if(s.holding==='wrench'||trackHit(s)?.aimed){sim.repair.begin();return;}
       if(s.holding){ui.toast('按 1–4 收纳手中物品');return;}
@@ -594,8 +598,9 @@ function startGame(){
     // pointer lock, or the player has switched tabs to read the manual.
     s.combatLive=!!s.range?.combat&&look.active()&&document.hasFocus()&&!mapped&&!wheel.active&&!locker.active;
     let life=s.range?.drill?.lives;
+    s.automatic=automatic&&armed(s)&&s.kit.slots[s.kit.active]==='smg';
     for(let left=dt;left>0;left-=1/60){
-      const d=Math.min(left,1/60);sim.tick(d);
+      const d=Math.min(left,1/60);if(crew.ready)crew.advance(d);else sim.tick(d);
       if(!s.hp&&!s.downed){
         s.downed=true;
         releaseAll();walk.leave();sim.kit.cancel();locker.close();wheel.close(false);
@@ -605,9 +610,7 @@ function startGame(){
         life=s.range.drill.lives;walk.reset();sim.keys.clear();automatic=false;
       }
       if(!s.range?.drill||s.hp)hatch.step(d);
-      if(automatic&&armed(s)&&s.kit.slots[s.kit.active]==='smg'){
-        if(s.kit.ammo)sim.kit.trigger();else automatic=false;
-      }
+      if(automatic&&(!armed(s)||!s.kit.ammo))automatic=s.automatic=false;
     }
     audio.update(s,!document.hasFocus());
     if(mapped){chart.paint(s);requestAnimationFrame(frame);return;}
@@ -628,7 +631,10 @@ function startGame(){
       if(!port?.near||port.id!=='filler')sim.fuel.cancel();
     }
     el('blink').style.opacity=s.blink;
-    labelPositions();hover();ui.paint(look.state);drawCrew(el('crew'),s);wheel.paint();
+    labelPositions();hover();ui.paint(look.state);
+    el('crewStart').hidden=crew.ready||el('practice').hidden;
+    if(crew.ready)el('practice').hidden=el('combat').hidden=el('africa').hidden=true;
+    drawCrew(el('crew'),s);wheel.paint();
     if(__WINDOWS_APP__&&!el('boot').hidden){
       // Read the backing buffer before the browser composites and clears it.
       if(!rendered(canvas)){
@@ -647,6 +653,7 @@ function startGame(){
   const map=new URLSearchParams(location.search).get('map');
   if(map==='practice')begin(true,false,true,true);
   else if(map==='africa'||map==='battle')begin(true,false,map==='battle');
+  crew.start();
   ui.toast('');requestAnimationFrame(frame);
 }
 function boot(){

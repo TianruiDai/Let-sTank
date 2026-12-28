@@ -1,6 +1,6 @@
 import {resetShooter,stepShooter} from './drill.js';
 import {createHandling,clearHandling,aimTurret,alignTurret,centerTurret,steerHull,stepTurret} from './handling.js';
-import {createKick,settleKick,kick,shotDirection} from './weapons.js';
+import {createKick,settleKick,settleHand,kick,shotDirection} from './weapons.js';
 import {slash,stepMelee} from './melee.js';
 import {createFuel,fuelActions,isCan} from './fuel.js';
 import {healthActions,createHealth} from './health.js';
@@ -28,7 +28,7 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
   function reset(africa=false,combat=false,drill=false){
     keys.clear();views.forEach(v=>v.fill(0));
     Object.assign(s,{
-      combatLive:false,downed:false,range:drill?createRange(true,true):africa?createRange(combat):null,x:0,z:0,yaw:0,speed:0,rpm:0,steer:0,throttle:0,brake:false,engine:false,...createDamage(),...createFuel(),...createHealth(),emote:'idle',emoteTime:0,
+      combatLive:false,automatic:false,downed:false,range:drill?createRange(true,true):africa?createRange(combat):null,x:0,z:0,yaw:0,speed:0,rpm:0,steer:0,throttle:0,brake:false,engine:false,...createDamage(),...createFuel(),...createHealth(),emote:'idle',emoteTime:0,
       bowYaw:0,bowPitch:0,turret:0,pitch:-2*rad,seat:0,lights:true,hatch:false,lookX:0,lookY:0,zoom:false,external:false,
       climb:null,hatchTime:0,blink:0,outdoor:{x:0,y:1.59,z:0,yaw:0,pitch:0,stride:0},
       time:0,melee:null,...createHandling(),kick:createKick(),recoil:0,flash:0,gunDelay:0,
@@ -50,7 +50,7 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
   const health=healthActions(s,notify,sound);
   const fuel=fuelActions(s,keys,sound,notify);
   reset();
-  function clear(){clearHandling(s);s.melee=null;s.drill=0;fuel.cancel();health.stop();s.kit.aiming=false;repair.cancel();hands.cancel();keys.clear();s.throttle=s.steer=0;s.brake=true;}
+  function clear(){if(!s.crewMember)clearHandling(s);s.melee=null;s.drill=0;fuel.cancel();health.stop();s.kit.aiming=false;repair.cancel();hands.cancel();keys.clear();if(!s.crewMember||s.seat===1){s.throttle=s.steer=0;s.brake=true;}}
   function seat(n){
     if(s.external||s.climb||(n&&(s.holding||s.motion))||n===s.seat||!Number.isInteger(n)||n<0||n>4)return;
     clear();
@@ -100,8 +100,11 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
   function hit(id,amount,quiet=false){
     if(!Number.isFinite(amount)||!damagePart(s,id,amount))return false;
     if(id===s.repairId)repair.cancel();
-    if(id==='armor'&&s.damage.armor&&!s.external&&!s.climb)
-      health.hurt(parts.armor.kits[s.modules.armor.variant].crewLoss);
+    if(id==='armor'&&s.damage.armor){
+      const n=parts.armor.kits[s.modules.armor.variant].crewLoss;
+      if(s.woundCrew)s.woundCrew(n);
+      else if(!s.external&&!s.climb)health.hurt(n);
+    }
     else if(!quiet)sound('jam');
     return true;
   }
@@ -150,11 +153,11 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     launch(s,kind,sound,line);
     kick(s,type);sound(kind);
   }
-  function machineGun(){
+  function machineGun(carry=0){
     if(!s.hullHP||s.damage.mg)return;
     if(s.mgReload>0||s.mgDelay>0)return;
     if(s.belt<=0)return;
-    s.belt--;s.flash=1;s.mgDelay=s.weapons.interval;discharge('mg','mg');
+    s.belt--;s.flash=1;s.mgDelay=s.weapons.interval-Math.min(carry,s.weapons.interval*.5);discharge('mg','mg');
     if(!s.belt)notify('弹带用尽 · 按 R 换带');
   }
   function recenter(){
@@ -240,14 +243,49 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     }
     if(id==='tools')maintenance();
   }
-  function tick(dt){
-    const prev=s.range&&{x:s.x,z:s.z,yaw:s.yaw};
-    s.time+=dt;
+  function sightKeys(dt){
+    const k=code=>+keys.has(code),axis=(l,r)=>k(r)-k(l);
+    const turn=axis('KeyA','KeyD'),power=axis('KeyS','KeyW');
+    if(s.seat!==0){
+      const rate=(s.zoom && !s.external ? .25 : 1)*(s.seat===4?1.35:s.seat===2?1.1:.75);
+      const dx=clamp(axis('ArrowLeft','ArrowRight')+(s.seat===1?0:turn),-1,1);
+      const dy=clamp(axis('ArrowDown','ArrowUp')+(s.seat===1?0:power),-1,1);
+      aim(dx*dt*rate,dy*dt*rate*.57);
+    }
+  }
+  function stepBody(dt){
     health.step(dt);
     if(s.emoteTime>0){
       s.emoteTime=countdown(s.emoteTime,dt);
       if(!s.emoteTime)s.emote='idle';
     }
+  }
+  function workStep(dt){
+    hands.tick(dt);
+    repair.step(dt);fuel.step(dt);
+    if(s.work==='refill'){
+      s.progress+=dt/s.period;
+      if(finished(s.progress))workDone();
+    }
+  }
+  // A crew member owns hands, health and an inventory. Advance them without
+  // stepping the shared hull, range, radio or projectile clock a second time.
+  function crewStep(dt){
+    stepBody(dt);
+    if(s.hp&&!s.bandage){
+      sightKeys(dt);
+
+    }
+    settleHand(s.kick,dt);
+    kit.step(dt);stepMelee(s,dt,sound,notify);workStep(dt);
+  }
+  function repeatMG(carry){
+    if(s.seat===2&&s.hp&&keys.has('Space'))machineGun(carry);
+  }
+  function tick(dt,crew=null){
+    const prev=(s.range||crew)&&{x:s.x,z:s.z,yaw:s.yaw};
+    s.time+=dt;
+    stepBody(dt);
     const k=code=>+keys.has(code), axis=(l,r)=>k(r)-k(l);
     const turn=axis('KeyA','KeyD'),power=axis('KeyS','KeyW');
     s.steer=s.seat===1?turn:0;s.throttle=s.seat===1?power:0;
@@ -261,39 +299,32 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     steerHull(s,turn,dt);
     s.rpm=approach(s.rpm,s.engine?650+Math.abs(s.speed)*145+(s.throttle?230:0)+(s.steer?120:0):0,dt*2450);
     s.x+=Math.sin(s.yaw)*dt*s.speed;s.z-=Math.cos(s.yaw)*dt*s.speed;
-    if(prev)moveRange(s,prev,sound);
-    if(s.seat!==0){
-      const rate=(s.zoom && !s.external ? .25 : 1)*(s.seat===4?1.35:s.seat===2?1.1:.75);
-      const dx=clamp(axis('ArrowLeft','ArrowRight')+(s.seat===1?0:turn),-1,1);
-      const dy=clamp(axis('ArrowDown','ArrowUp')+(s.seat===1?0:power),-1,1);
-      aim(dx*dt*rate,dy*dt*rate*.57);
-    }
+    if(prev&&s.range)moveRange(s,prev,sound);
+    if(crew)crew.stations(dt,prev);else sightKeys(dt);
     stepTurret(s,dt);
     settleKick(s.kick,dt);
     s.recoil=Math.max(0,s.recoil-dt*2.6);
     s.flash=Math.max(0,s.flash-dt*12);
     s.gunDelay=countdown(s.gunDelay,dt);
+    // Carry only the fractional tick past a shot deadline. An idle trigger,
+    // an empty belt or a reload cannot bank past shots.
+    const carry=s.mgDelay>0&&!s.mgReload?Math.max(0,dt-s.mgDelay):0;
     s.mgDelay=countdown(s.mgDelay,dt);
     if(s.mgReload>0){
       s.mgReload=countdown(s.mgReload,dt);
       if(!s.mgReload){s.belt=100;sound('latch');}
     }
-    if(s.seat===2&&k('Space'))machineGun();
+    if(crew)crew.repeatMG(carry);else repeatMG(carry);
     advanceRange(s.range,dt,sound);
     if(s.range?.combat&&s.combatLive){
-      stepOpposition(s,dt,{hit,hurt:health.hurt,sound});
+      if(crew)crew.opposition(dt);else stepOpposition(s,dt,{hit,hurt:health.hurt,sound});
       if(s.range.drill)stepShooter(s,dt);
     }
     net.step(dt);
     kit.step(dt);
     stepMelee(s,dt,sound,notify);
     stepField(s,dt,notify,sound);
-    hands.tick(dt);
-    repair.step(dt);fuel.step(dt);
-    if(s.work==='refill'){
-      s.progress+=dt/s.period;
-      if(finished(s.progress))workDone();
-    }
+    workStep(dt);
   }
-  return {s,keys,hands,slash:()=>slash(s,sound,notify),kit,repair,health,fuel,press,release(code){if(code==='KeyF')s.drill=0;keys.delete(code);},clear,seat,use,select,breech,fit,hit,impact,maintenance,aim,tick,reset};
+  return {s,keys,hands,slash:()=>slash(s,sound,notify),kit,repair,health,fuel,press,release(code){if(code==='KeyF')s.drill=0;keys.delete(code);},clear,seat,use,select,breech,fit,hit,impact,maintenance,aim,tick,reset,crewStep,repeatMG};
 }

@@ -21,7 +21,7 @@ export function ejection(parent){
       boltBack=false;
       return;
     }
-    const rifle=type==='rifle',smg=type==='smg';
+    const rifle=type==='rifle',smg=type==='smg',heavy=type==='pistol2';
     const p=s.outdoor,k=s.kick.hand,scale=parent.scale.x;
     eye.set(p.x,p.y,p.z);
     frame.setFromEuler(rotation.set(Math.min(1.54,p.pitch+k.pitch),-p.yaw-k.yaw,-.42*k.yaw,'YXZ'));
@@ -32,11 +32,13 @@ export function ejection(parent){
     if(eject){
       const part=pool[next],phase=k.count*2.17;
       next=(next+1)%pool.length;
-      part.p.set(.033,rifle?.032:smg?.047:.030,rifle?-.065:smg?-.107:-.035)
+      part.p.set(.033,rifle?.032:smg?.047:heavy?.046:.030,rifle?-.065:smg?-.107:heavy?-.045:-.035)
         .applyQuaternion(gun.quaternion).add(gun.position).multiplyScalar(scale).applyQuaternion(frame).add(eye);
-      part.v.set(1.03+.15*Math.sin(phase),.84+.15*Math.cos(phase),.13).applyQuaternion(frame);
+      part.v.set(1.03+.15*Math.sin(phase),.84+.15*Math.cos(phase),.13).multiplyScalar(heavy?1.17:1).applyQuaternion(frame);
       part.at.copy(frame);part.start=s.time;part.spin=36+12*Math.sin(phase);
-      part.mesh.scale.y=rifle?1.95:1;part.mesh.visible=true;
+      const width=heavy?1.26:1;
+      part.mesh.scale.set(width,rifle?1.95:heavy?1.34:1,width);
+      part.mesh.visible=true;
     }
     for(const {mesh,p,v,start,spin,at} of pool){
       if(!mesh.visible)continue;

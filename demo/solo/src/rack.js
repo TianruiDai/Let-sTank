@@ -311,7 +311,7 @@ export function buildRack(tower,add){
     capAP.visible=s.round==='AP';capHE.visible=s.round==='HE';
     handle.rotation.z=-.62+closed*.84;
     ready.material.color.setHex(s.loaded?0x9ff089:0xffad30);
-    wrench.visible=s.holding!=='wrench'&&!s.kit.slots.includes('wrench')&&!s.loose?.some(x=>x.type==='wrench')&&target!==hook;
+    wrench.visible=!s.claimed?.includes('wrench')&&s.holding!=='wrench'&&!s.kit.slots.includes('wrench')&&!s.loose?.some(x=>x.type==='wrench')&&target!==hook;
     warning.material.color.setHex(!s.fault?0x9ff089:(Math.sin(12*s.time)>.1?0xff4b24:0x982613));
   };
 }
