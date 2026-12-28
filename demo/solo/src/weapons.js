@@ -27,21 +27,28 @@ export function directDamage(type,target){
 const deg=Math.PI/180;
 const tuning={
   // pitch impulse (peak degrees), lateral kick, spring frequency
-  pistol:[1.48,.31,23],smg:[.82,.25,18],rifle:[2.55,.43,15],
-  mg:[.39,.17,20],AP:[1.84,.24,12.5],HE:[1.6,.21,12.5]
+  pistol:[2.55,.49,16],smg:[1.25,.35,12.8],rifle:[4.25,.62,13.5],
+  mg:[.39,.17,20],AP:[4.75,1.34,5.25],HE:[4.10,1.13,5.25]
 };
+export const barrelStroke=.27;
 const spring=()=>({yaw:0,pitch:0,vy:0,vp:0,w:20,count:0});
-export const createKick=()=>({hand:spring(),main:spring(),mg:spring(),heat:0});
+export const createKick=()=>({hand:spring(),main:spring(),mg:spring(),heat:0,burst:0});
 const lane=type=>type==='mg'?'mg':type==='AP'||type==='HE'?'main':'hand';
 export function kick(s,type){
   const slot=lane(type),k=s.kick[slot];
   const [up,side,freq]=tuning[type==='pistol2'?'pistol':type];
-  const scale=slot==='main'?s.weapons.recoil:slot==='hand'?1-.36*s.kit.aim:1;
+  // Long bursts push the shoulder back. Bracing and aiming reduce the
+  // impulse. The first round still follows the current line of sight.
+  const braced=s.outdoor?.y<1.12&&!s.outdoor.airborne;
+  const scale=slot==='main'?s.weapons.recoil:slot==='hand'?
+    (1-.36*s.kit.aim)*(braced?.82:1):1;
+  const climb=type==='smg'?s.kick.burst:0;
+  if(type==='smg')s.kick.burst=Math.min(1,climb+.21);
   k.w=freq;k.count++;
   // A critically damped impulse peaks after 1/w seconds.
   const rate=Math.E*freq*deg*scale;
-  k.vp+=up*rate;
-  k.vy+=side*rate*Math.sin(k.count*2.17);
+  k.vp+=up*rate*(1+.85*climb);
+  k.vy+=side*rate*(Math.sin(k.count*2.17)+climb*1.6*Math.sin(k.count*.67));
   if(type==='mg')s.kick.heat=Math.min(1,s.kick.heat+.245);
 }
 export function settleKick(kick,dt){
@@ -50,16 +57,25 @@ export function settleKick(kick,dt){
     const a=k.vp+k.w*k.pitch,b=k.vy+k.w*k.yaw;
     k.pitch=(k.pitch+dt*a)*f;k.vp=(k.vp-dt*k.w*a)*f;
     k.yaw=(k.yaw+dt*b)*f;k.vy=(k.vy-dt*k.w*b)*f;
-    if(Math.abs(k.pitch)+Math.abs(k.yaw)+Math.abs(k.vp)+Math.abs(k.vy)<1e-6)
+    // End the slow carriage return below a hundredth of a degree.
+    if(Math.abs(k.pitch)+Math.abs(k.yaw)+Math.abs(k.vp)+Math.abs(k.vy)<(k===kick.main ? .00032 : 1e-6))
       k.pitch=k.yaw=k.vp=k.vy=0;
   }
+  kick.burst=Math.max(0,kick.burst-dt*1.14);
   kick.heat=Math.max(0,kick.heat-dt*1.05);
 }
+// Unstabilised optics move with the hull. The shooter sees exactly the
+// same motion as the shot, including in the magnified view.
+export function gunAxis(s){
+  const k=s.kick.main,motion=Math.min(1,Math.abs(s.speed||0)/10);
+  const t=s.time||0;
+  return {yaw:s.yaw+s.turret+k.yaw+motion*.007*Math.sin(5*t),
+    pitch:s.pitch+k.pitch+motion*(.013*Math.sin(7*t)+.004*Math.sin(15*t))};
+}
 export function shotDirection(s,kind){
-  const main=kind==='main',k=s.kick[main?'main':'mg'];
-  const yaw=s.yaw+(main?s.turret:s.bowYaw)+k.yaw;
-  const pitch=(main?s.pitch:s.bowPitch)+k.pitch;
-  if(main)return {yaw,pitch};
+  if(kind==='main')return gunAxis(s);
+  const k=s.kick.mg;
+  const yaw=s.yaw+s.bowYaw+k.yaw,pitch=s.bowPitch+k.pitch;
   // Reproducible low-discrepancy disk. Barrel climb moves the entire pattern;
   // sustained fire then broadens it. The renderer uses this very same ray.
   const cone=(.16+1.96*s.kick.heat)*deg;

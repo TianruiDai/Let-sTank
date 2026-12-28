@@ -1,16 +1,19 @@
 <p align="center">
-  <img src="assets/readme/hero.svg" width="100%" alt="Let’s Tank · 等我上车！M4A3 雨燕号：坐进炮塔，装填、开火、修车、发报。当前可玩单人试玩 v0.11.1，支持浏览器与 Windows；2–5 人合作仍是设计稿。">
+  <img src="assets/readme/hero.svg" width="100%" alt="Let’s Tank · 等我上车！M4A3 雨燕号：坐进炮塔，装填、开火、修车、发报。当前可玩单人试玩 v0.12.0，支持浏览器与 Windows；2–5 人合作仍是设计稿。">
 </p>
 
 <p align="center">
   <a href="https://tianruidai.github.io/lets-tank/"><b>▶ 在线试玩 · 空白沙地</b></a>
   　·　<a href="https://tianruidai.github.io/lets-tank/?map=battle"><b>北非交战</b></a>
+  　·　<a href="https://tianruidai.github.io/lets-tank/?map=practice"><b>练枪房</b></a>
   　·　<a href="https://tianruidai.github.io/lets-tank/?map=africa">北非试验场</a>
   　·　<a href="demo/solo/README.md">操作手册</a>
   　·　<a href="docs/HANDOFF.md">开发交接</a>
 </p>
 
-**单人坦克沙盒 · v0.11.1**　开进二战北非的绿洲机场。步枪兵在村口巡逻，狙击手守着远处的射界，机枪手打出一串短点射。你可以先打断敌车履带，再趁它转炮塔时倒车躲进土墙后。留意头顶俯冲的战机和附近的红油桶。
+**单人坦克沙盒 · v0.12.0**　开进二战北非的绿洲机场。步兵会找掩体、侧身开火再撤回。敌车发现炮口对准自己时会尝试换位。你可以先打断敌车履带，再趁它转炮塔时倒车躲进土墙后。留意头顶俯冲的战机和附近的红油桶。
+
+**[进练枪房](https://tianruidai.github.io/lets-tank/?map=practice)**　按 1 / 2 / 3 切换手枪、冲锋枪、栓狙。按 O 让敌人停火，对着两侧圆靶打完一个弹匣，看看连射时弹孔往哪边走。再按 O 恢复交火。按 P 重新练习。
 
 想从容练手，可以在空白沙地熟悉车舱，或进入目标静止的北非试验场。交战中按 **O** 让敌军停火或恢复射击，**H** 暂停并选择场景。
 
@@ -68,7 +71,7 @@
 
 ## 一起开发
 
-源码在 [`demo/solo/`](demo/solo/README.md)，当前版本 **v0.11.1**。第一次接手先看[开发交接](docs/HANDOFF.md)：本地启动、功能与源码索引、已知问题、后续计划和发布流程都在那里。
+源码在 [`demo/solo/`](demo/solo/README.md)，当前版本 **v0.12.0**。第一次接手先看[开发交接](docs/HANDOFF.md)：本地启动、功能与源码索引、已知问题、后续计划和发布流程都在那里。
 
 - [单人操作手册](demo/solo/README.md)　每个按键、武器伤害表、模块升级与 Windows 打包。
 - [雨燕号内部剖面与 17 处交互设计](docs/vehicles/m4a3-75w/README.md)　M4A3(75)W 的布局与乘员位置；[矢量原图](docs/vehicles/m4a3-75w/cutaway.svg)。
@@ -90,5 +93,5 @@ npm run build
 ---
 
 <p align="center">
-  <b>现在上车</b>　<a href="https://tianruidai.github.io/lets-tank/">空白沙地 · 3D 车舱</a>　·　<a href="https://tianruidai.github.io/lets-tank/?map=africa">北非试验场</a>　·　<a href="https://tianruidai.github.io/lets-tank/?map=battle">北非交战</a>
+  <b>现在上车</b>　<a href="https://tianruidai.github.io/lets-tank/">空白沙地 · 3D 车舱</a>　·　<a href="https://tianruidai.github.io/lets-tank/?map=africa">北非试验场</a>　·　<a href="https://tianruidai.github.io/lets-tank/?map=battle">北非交战</a>　·　<a href="https://tianruidai.github.io/lets-tank/?map=practice">练枪房</a>
 </p>

@@ -1,5 +1,8 @@
 // Live range only. Positions and velocities are in metres and seconds.
 // The axis models face +Z, while the player's hull faces -Z at yaw zero.
+import {coverMove} from './coverTactics.js';
+import {evade} from './evasive.js';
+import {strafe,respawn} from './drill.js';
 import {traceRange,footPosition,touches,strike} from './range.js';
 import {traceVehicle,clipBox} from './impacts.js';
 
@@ -136,16 +139,17 @@ function move(s,o,dt,yaw,speed,vehicle){
   o.x+=o.sn*d;o.z+=o.c*d;o.stride+=d;
 }
 
-// Specialists stay near their initial firing position. Losing sight breaks
-// a sniper's uninterrupted lock and ends a machine gun burst.
+const helpers={blocked,move,face,visible,heading,dist,traceRange,at};
+// Losing sight breaks a sniper's lock and ends a machine gun burst.
 function infantry(s,o,target,dt,sound){
   const a=o.ai,r=s.range,t=r.opposition.time;
   const sniper=o.role==='sniper',gunner=o.role==='gunner',posted=sniper||gunner;
   const windup=sniper?2.35:gunner?1.2:1.05;
+  const tactics=r.drill?null:coverMove(s,o,target,dt,helpers);
   const angle=heading(o,target),d=dist(o,target);
   const max=sniper?85:gunner?44:31;
   const see=d<max+8&&visible(s,o,{x:o.x,z:o.z,y:1.15},target);
-  const aim=!r.ceasefire&&see&&d<max&&a.delay<windup&&s.hp>0&&!s.climb;
+  const aim=tactics?.canAim!==false&&!r.ceasefire&&see&&d<max&&a.delay<windup&&s.hp>0&&!s.climb;
   const wave=t*(posted?.35:.53)+o.index*2.6;
   const radius=sniper?1.25:gunner?2.1:5;
   const post={x:a.homeX+radius*Math.sin(wave),z:a.homeZ+radius*.8*Math.cos(wave)};
@@ -162,7 +166,8 @@ function infantry(s,o,target,dt,sound){
     a.aim=a.burst=0;
   }
   const speed=aim||d<5?0:closing?1.75:posted?.69:1.18;
-  move(s,o,dt,aim||closing?angle:heading(o,post),speed,false);
+  if(r.drill)strafe(o,dt,aim,angle,p=>blocked(s,o,p,false));
+  else if(!tactics?.moved)move(s,o,dt,aim||closing?angle:heading(o,post),speed,false);
   o.aim=Math.max(0,Math.min(1,o.aim+dt*(aim?2.5:-4)));
   o.glint=sniper?Math.min(1,a.aim/windup):0;
   if(!aim||a.delay>0||o.aim<1||Math.abs(wrap(o.yaw-angle))>.18)return;
@@ -188,10 +193,11 @@ function tracked(s,o,target,dt,sound){
   const canDrive=intact('left')&&intact('right')&&intact('engine');
   const d=dist(o,target),bearing=heading(o,target);
   const desired=bearing+(d>30?0:1.19*Math.sin(t*.27+o.index));
-  if(canDrive&&(o.index!==0||t>6.2)){
+  const dodging=canDrive&&evade(s,o,target,dt,move,blocked);
+  if(!dodging&&canDrive&&(o.index!==0||t>6.2)){
     const mobility=Math.min(...['left','right','engine'].map(id=>o.modules[id].hp/o.modules[id].max));
     move(s,o,dt,desired,d<15||a.aim>.3?0:2.45*mobility,true);
-  }else o.speed=0;
+  }else if(!dodging)o.speed=0;
 
   const angle=heading(o,target),live=!s.range.ceasefire&&s.hp>0&&!s.climb&&d<64&&d>6;
   const sight={x:o.x,y:2.08,z:o.z};
@@ -329,6 +335,7 @@ export function stepOpposition(s,dt,actions){
     if(!o.hp){
       o.glint=o.aim=0;
       if(o.kind==='plane')crash(o,dt,r,actions.sound);
+      else if(r.drill&&o.kind==='soldier')respawn(o,dt,p=>blocked(s,o,p,false)||dist(p,target)<4);
       else o.speed=0;
       continue;
     }

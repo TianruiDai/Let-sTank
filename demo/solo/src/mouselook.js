@@ -4,6 +4,12 @@ export function mouseLook(canvas,{reset,move,press,release,notice}){
   const doc=canvas.ownerDocument;
   let state='ready', edgeX=0, edgeY=0;
   let unlockTime=-Infinity;
+  // Some hosts emit (0,0) instead of the frozen lock point on every warp.
+  // Remember the click even if it went to a menu button instead of the canvas.
+  let lockX,lockY;
+  doc.addEventListener('mousedown',e=>{
+    if(state==='ready'){lockX=e.clientX;lockY=e.clientY;}
+  },true);
   function set(next){
     if(next===state)return;
     state=next;edgeX=edgeY=0;
@@ -61,7 +67,10 @@ export function mouseLook(canvas,{reset,move,press,release,notice}){
     }
     // Some browser hosts warp to the origin after capture or a click, reporting
     // the negative frozen client coordinates as one large relative motion.
-    if(Math.hypot(dx,dy)>120&&dx===-e.clientX&&dy===-e.clientY)return;
+    if(Math.hypot(dx,dy)>120&&(
+      dx===-e.clientX&&dy===-e.clientY||
+      e.clientX===0&&e.clientY===0&&dx===-lockX&&dy===-lockY
+    ))return;
     move(dx,dy);
   });
   canvas.addEventListener('mousedown',e=>{

@@ -376,7 +376,7 @@ export function buildEquipment(root,add){
       drawMap(paper,s,true);paperTex.needsUpdate=true;lastMap=version;
     }
     leftWheel.rotation.z=s.pitch*7;rightWheel.rotation.z=-s.turret*1.7;
-    sight.position.z=.1+s.recoil*.065;fire.position.z=.23-s.recoil*.05;
+    sight.position.z=.1+s.recoil*.10;fire.position.z=.23-s.recoil*.08;
     const status=s.loaded?ammoName(s.round):s.work==='load'?'装填中':'空 膛';
     if(last!==status){last=status;gunDisplay.set(status);}
     gunState.color.setHex(s.loaded?0x94ff7f:0xff7551);

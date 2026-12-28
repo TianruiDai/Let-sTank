@@ -105,7 +105,7 @@ export function kitActions(s,notify,sound,fire){
   function reload(index=0){
     const k=s.kit;
     if(!armed(s)||k.reload||k.ammo>=magSize(active(k)))return;
-    if(!reserve(k))return notify('没有备弹 · 回到车内的枪架补给');
+    if(!s.range?.drill&&!reserve(k))return notify('没有备弹 · 回到车内的枪架补给');
     k.aiming=false;k.first=index;k.reload=reloadPeriod(k);sound('clunk');
   }
   function trigger(){
@@ -114,7 +114,7 @@ export function kitActions(s,notify,sound,fire){
     if(!k.ammo){
       // Debounce the click while an empty automatic is held down.
       k.cooldown[type]=.36;sound('switch');
-      return notify(reserve(k)?'弹匣已空 · R 换弹':'弹药用尽 · 回车补给',1.3);
+      return notify(s.range?.drill||reserve(k)?'弹匣已空 · R 换弹':'弹药用尽 · 回车补给',1.3);
     }
     k.loaded[type]--;k.cooldown[type]=guns[type].delay;k.kick=1;
     sound(isPistol(type)?'pistol':type);fire(type);
@@ -140,7 +140,8 @@ export function kitActions(s,notify,sound,fire){
     k.reload=Math.max(0,k.reload-dt);
     if(k.reload<1e-8){
       k.reload=0;
-      if(isPistol(type)){
+      if(s.range?.drill)k.loaded[type]=magSize(type);
+      else if(isPistol(type)){
         for(let i=0;i<4&&k.ammo<capacity;i++){
           const j=(k.first+i)%4;
           if(k.slots[j]!=='mag')continue;

@@ -117,3 +117,14 @@ test('without pointer lock, edge turning works until the cursor returns or leave
   look.step(.02);
   assert.equal(log.at(-1),'reset');
 });
+
+test('menu capture filters repeated jumps to zero without losing deliberate flicks',()=>{
+  const {doc,emit,look,log}=rig();
+  emit(doc,'mousedown',{clientX:555,clientY:481});
+  look.request();
+  const warp={clientX:0,clientY:0,movementX:-555,movementY:-481};
+  emit(doc,'mousemove',warp);emit(doc,'mousemove',warp);
+  assert.equal(log.at(-1),'reset');
+  emit(doc,'mousemove',{...warp,movementY:-480});
+  assert.deepEqual(log.at(-1),[-555,-480]);
+});

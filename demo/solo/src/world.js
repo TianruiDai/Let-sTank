@@ -1,7 +1,7 @@
 // Rain Swift • sky, sand, a single M4A3, and the marks it leaves.
 // +X is right, -Z is forward. Angles in the simulation increase clockwise.
 import * as T from 'three';
-import {weapons} from './weapons.js';
+import {weapons,gunAxis,barrelStroke} from './weapons.js';
 import {battlefield} from './battlefield.js';
 import {buildInfantry} from './infantry.js';
 import {buildModules,muzzleLength,mgLength} from './moduleMesh.js';
@@ -448,7 +448,7 @@ function effects(scene){
   function shoot(s,kind,line){
     const main=kind==='main',{yaw,pitch}=line;
     const dir=heading(yaw,pitch),origin=mount(V(),s,main?3:2);
-    if(main)origin.addScaledVector(heading(yaw),(.88-.146*(s.recoil||0))*hullScale);
+    if(main)origin.addScaledVector(heading(yaw),(.88-barrelStroke*(s.recoil||0))*hullScale);
     else origin.y=1.399*hullScale;
     const start=origin.addScaledVector(dir,(main?muzzleLength(s):mgLength)*hullScale);
     // The bow sight looks down the tracer path. Keep the muzzle glow and
@@ -528,10 +528,10 @@ export function createWorld(canvas){
     hull.position.set(x,0,z);hull.rotation.y=-yaw;
     body.tower.rotation.y=-turret;body.gun.rotation.x=s.pitch;
     body.bow.rotation.set(s.bowPitch??0,-(s.bowYaw??0),0,'YXZ');
-    body.gun.position.z=-.88+.146*(s.recoil||0);
+    body.gun.position.z=-.88+barrelStroke*(s.recoil||0);
     body.hood.visible=false;
     body.hood.position.copy(hull.position);body.hood.rotation.y=-yaw;
-    hull.visible=external;
+    hull.visible=external&&!s.range?.drill;
     if(hull.visible)body.roll(dt*speed,s);
     sun.target.position.set(x,0,z);
     sun.position.copy(sun.target.position).addScaledVector(lightDir,21);
@@ -547,8 +547,9 @@ export function createWorld(canvas){
       const station=gunner||commander||mg;
       const k=mg?s.kick.mg:s.kick.main;
       const factor=mg||gunner?1:.17;
-      const az=yaw+(station?(mg?0:turret)+(gunner?0:lookX):view.yaw)+k.yaw*factor;
-      const tilt=(station?(gunner?s.pitch:lookY):view.pitch)+k.pitch*factor;
+      const sight=gunner?gunAxis(s):null;
+      const az=gunner?sight.yaw:yaw+(station?(mg?0:turret)+lookX:view.yaw)+k.yaw*factor;
+      const tilt=gunner?sight.pitch:(station?lookY:view.pitch)+k.pitch*factor;
       if(station){
         mount(camera.position,s,seat);
       }else{

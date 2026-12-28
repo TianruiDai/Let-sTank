@@ -8,7 +8,7 @@ export function healthActions(s,notify,sound){
     s.hp=Math.max(0,s.hp-amount);
     s.hurt=1;s.bandage=0;
     sound('jam');
-    notify(s.hp?'负伤 · 按住 Y 包扎':'倒地 · 按住 Y 自救',1.5);
+    notify(s.hp?'负伤 · 按住 Y 包扎':s.range?.drill?'倒地 · 即将返回射击线':'倒地 · 按住 Y 自救',1.5);
   }
   function start(){
     if(s.hp===100)return notify('身体状况良好',1);

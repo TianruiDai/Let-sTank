@@ -27,6 +27,7 @@ export function hatchRoute(sim,walk,notify=()=>{},sound=()=>{}){
     notify('走到舱盖下，抬头点舱盖或按 E');
   }
   function interact(close=false){
+    if(s.range?.drill)return;
     if(s.melee||s.climb||walk.body.airborne||s.seat||s.motion||s.work||Math.abs(s.speed)>.01)return;
     if(s.holding)return notify('攀爬需要双手 · 按 1–4 把物品收进空格');
     if(!s.external){

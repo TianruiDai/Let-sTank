@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#162823">
-<title>雨燕号 · 北非交战 v0.11.1 | Let’s Tank</title>
+<title>雨燕号 · 北非交战 v0.12.0 | Let’s Tank</title>
 <style>/* STYLE */</style>
 </head>
 <body><main id="game">
@@ -47,6 +47,9 @@
 <div id="contact" hidden></div>
 <div id="toast" role="status"></div>
 <div id="dot"></div>
+<div id="drillMark" hidden><i></i><i></i><i></i><i></i></div>
+<div id="drillScore" hidden><span>命中 <b id="drillHits"></b></span><span>命中率 <b id="drillPercent"></b></span><span>击倒 <b id="drillKills"></b></span></div>
+<div id="drillLife" hidden><strong>倒地</strong><span id="drillClock"></span></div>
 <div id="work" hidden><span id="worktitle"></span><i></i></div>
 <footer>
  <div id="stance" hidden></div>
@@ -61,7 +64,7 @@
    </svg>
    <div><span id="fuelLabel"></span><b id="litres"></b></div>
   </div><span id="traverse" hidden></span><button id="leave">退出操作 <kbd>Esc</kbd></button></div>
- <div id="entry"><button id="capture" hidden>单击进入车舱</button><button id="africa" hidden>北非试验场</button><button id="combat" hidden>北非交战　→</button></div>
+ <div id="entry"><button id="capture" hidden>单击进入车舱</button><button id="africa" hidden>北非试验场</button><button id="practice" hidden>◎　练枪房</button><button id="combat" hidden>北非交战　→</button></div>
  <div id="belt" aria-label="随身物品栏"></div>
  <div id="cue" hidden></div>
  <aside id="keys" aria-label="当前可用操作"></aside>
@@ -77,13 +80,17 @@
 <section id="overlay" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="title">
   <div class="manualHeading"><i>★</i><h2 id="title"></h2><i>★</i></div>
   <div id="manual">
-  <section id="maps"><button id="combatMap">北非交战</button><button id="desert">北非试验场</button><button id="empty">空白沙地</button><span>选择场景会重置整局</span></section>
+  <section id="maps"><button id="combatMap">北非交战</button><button id="practiceMap">◎ 练枪房</button><button id="desert">北非试验场</button><button id="empty">空白沙地</button><span>选择场景会重置整局</span></section>
+  <details name="guide"><summary>练枪房 · 移动射击</summary>
+  <div><b>换枪</b>1 手枪、2 汤普森、3 栓狙，重复按收枪。右键瞄准，左键开火，R 换弹。备弹无限，换弹和拉栓仍需时间。</div>
+  <div><b>练习</b>打两侧圆靶查看弹孔和环数。连射会抬高弹着点，蹲下或开镜可减小后坐力。三条靶道的敌兵会还击，按 O 切换停火。</div>
+  <div><b>记分</b>命中率按枪械命中步兵或靶板的发数计算。按住 Y 包扎，倒地后自动返回射击线。P 重置分数并补满枪械。</div></details>
   <details name="guide"><summary>北非 · 绿洲机场</summary>
-  <div><b>北非交战</b>战机俯冲、坦克追击、步兵巡逻。看到狙击镜闪光先找掩体。按 O 切换敌军停火，H 暂停。按 P 复原战场，保留车况。</div>
+  <div><b>北非交战</b>敌车会躲炮，步兵会探身射击。看到狙击镜闪光先找掩体。按 O 切换敌军停火，H 暂停。按 P 复原战场，保留车况。</div>
   <div><b>敌军战车</b>击断任一履带或引擎可迫停，炮塔、主炮和机枪能分别打坏。车体装甲受击损失的总耐久更多。</div>
   <div><b>油桶危险</b>红油桶爆炸半径 5.6 米，可连环引爆。爆风会伤及你、援军和双方车辆。土墙和车体可以挡住爆风。</div>
   <div><b>实弹试验</b>进入时已装好一发穿甲弹。正前方是敌方坦克，右转约 33° 是机场，左边有油桶和木箱。选择试验场时，目标保持原位，不会还击。</div>
-  <div><b>主炮</b>左键发射。可离座手动装弹。为方便单人测试，在北非炮瞄内还可以按 R 从弹架装穿甲弹，按 F 装榴弹。用完后离座，点弹架底座补给。</div>
+  <div><b>主炮</b>左键发射。车身颠簸和开炮后的上跳都会影响弹道，停稳后等准星回落再补炮。可离座手动装弹。为方便单人测试，在北非炮瞄内还可以按 R 从弹架装穿甲弹，按 F 装榴弹。用完后离座，点弹架底座补给。</div>
   <div><b>破坏与互动</b>穿甲弹可打穿局部墙面，榴弹可炸塌屋顶。下车靠近右前方道闸的立柱，按 E 升降横杆。按 P 复原场景，保留车况、位置和物品。</div></details>
   <p>WASD 走动，移动鼠标环视。用准星对准设备，左键操作。按 Esc 释放鼠标，再点画面继续。</p>
   <details name="guide" open><summary>走动与操作</summary><div><b>车内导览</b>平时按住 Tab 显示当前按键和舱内设备位置，松开收起。在枪架和工具箱旁，Tab 直接打开对应面板。按 H 查看本指南。</div>

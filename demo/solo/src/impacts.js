@@ -1,3 +1,4 @@
+import {barrelStroke} from './weapons.js';
 import {mounts} from './modules.js';
 import {hullScale} from './scale.js';
 
@@ -25,6 +26,7 @@ function pitchLocal([x,y,z],pitch){
   return [x,c*y+d*z,c*z-d*y];
 }
 export function traceVehicle(s,a,b){
+  if(s.range?.drill)return null;
   if(![a,b].every(p=>p&&[p.x,p.y,p.z].every(Number.isFinite))||
     a.x===b.x&&a.y===b.y&&a.z===b.z)return null;
   const local=p=>yawLocal((p.x-s.x)/hullScale,p.y/hullScale,(p.z-s.z)/hullScale,s.yaw);
@@ -37,7 +39,7 @@ export function traceVehicle(s,a,b){
       hull:v=>v,
       turret:([x,y,z])=>{
         const v=yawLocal(x,y-2.17,z+.29,s.turret);
-        v[2]+=.88-.146*s.recoil;
+        v[2]+=.88-barrelStroke*s.recoil;
         return pitchLocal(v,s.pitch);
       },
       bow:([x,y,z])=>pitchLocal(yawLocal(x-.54,y-1.399,z+2.457,s.bowYaw),s.bowPitch)

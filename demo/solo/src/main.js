@@ -122,7 +122,7 @@ function startGame(){
   let paused=false,mapped=false,drag=null,prev=0,quality=1,slow=0;
   const chart=createChart(()=>showChart(false));
   function showChart(open){
-    if(paused||s.climb||open===mapped)return;
+    if(paused||s.range?.drill||s.climb||open===mapped)return;
     releaseAll();mapped=open;
     if(open)chart.open(s);else chart.close();
     audio.play('switch');
@@ -176,7 +176,8 @@ function startGame(){
     releaseAll();paused=!!mode;el('overlay').hidden=!mode;
     if(!mode){document.activeElement?.blur();return;}
     el('manual').hidden=mode!=='help';el('confirm').hidden=el('confirmText').hidden=mode!=='reset';
-    el('title').textContent=mode==='help'?'雨燕号 · 操作指南':'让雨燕号回到起点？';
+    el('title').textContent=mode==='help'?'雨燕号 · 操作指南':s.range?.drill?'重新开始练枪？':'让雨燕号回到起点？';
+    el('confirmText').textContent=s.range?.drill?'回到射击线，重新计分并补满弹药。':'坦克将回到原点，模块、设备、弹药和场景都会复位。';
     el('close').textContent=mode==='help'?'继续':'取消';
     el('close').focus({preventScroll:true});
   }
@@ -187,19 +188,20 @@ function startGame(){
   el('mapKey').onclick=()=>showChart(true);
   el('sound').onclick=()=>audio.toggle();
   el('reset').onclick=()=>modal('reset');
-  function begin(africa,capture=true,combat=false){
-    modal(null);sim.reset(africa,combat);world.reset();walk.reset();
-    if(africa){
+  function begin(africa,capture=true,combat=false,drill=false){
+    modal(null);sim.reset(africa,combat,drill);world.reset();walk.reset();
+    if(africa&&!drill){
       walk.enter(3);
       // The parked tank starts sighted on the first target. Take one round
       // from the existing rack so manual unloading keeps its normal semantics.
       s.round=s.slots[0];s.slots[0]=null;s.loaded=true;
     }
     refreshWorld=true;
-    ui.toast(combat?'北非交战　　O 敌军停火　　H 暂停':africa?'北非 · 绿洲机场　　左键开火　P 复原场景':'雨燕号已复位',3);
+    ui.toast(drill?'练枪房　1 手枪　2 冲锋枪　3 栓狙　O 停火':combat?'北非交战　　O 敌军停火　　H 暂停':africa?'北非 · 绿洲机场　　左键开火　P 复原场景':'雨燕号已复位',3);
     if(capture){audio.wake();look.request();}
   }
-  el('confirm').onclick=()=>begin(!!s.range,true,!!s.range?.combat);
+  el('confirm').onclick=()=>begin(!!s.range,true,!!s.range?.combat,!!s.range?.drill);
+  el('practiceMap').onclick=el('practice').onclick=()=>begin(true,true,true,true);
   el('combatMap').onclick=el('combat').onclick=()=>begin(true,true,true);
   el('desert').onclick=el('africa').onclick=()=>begin(true);
   el('empty').onclick=()=>begin(false);
@@ -226,6 +228,15 @@ function startGame(){
     if(code==='Escape'){if(!e.repeat&&!look.consumeEscape())unmount();return;}
     if(code==='KeyH'){if(!e.repeat)modal(paused?null:'help');return;}
     if(paused||s.climb)return;
+    if(s.range?.drill){
+      if(['KeyM','KeyV','KeyE','KeyU'].includes(code))return;
+      if(code==='KeyP'&&!e.repeat){
+        const weapon=s.kit.active>=0?s.kit.active:s.range.drill.weapon,hold=s.range.ceasefire;
+        begin(true,false,true,true);s.kit.active=s.range.drill.weapon=weapon;
+        s.range.ceasefire=hold;ui.toast('练枪房已重置',1);return;
+      }
+      if(!s.hp&&code==='KeyY')return;
+    }
     if(code==='KeyO'&&s.range?.combat&&!e.repeat){
       const r=s.range;
       r.ceasefire=!r.ceasefire;r.incoming.length=0;r.warning='';r.warningTime=0;
@@ -457,7 +468,7 @@ function startGame(){
       return;
     }
     if(button!==0||drag||s.motion||s.work||walk.body.airborne)return;
-    if(s.external){if(!s.fault&&bySide(s.outdoor)&&s.outdoor.x*Math.sin(s.outdoor.yaw)<0)hatch.interact();return;}
+    if(s.external){if(!s.range?.drill&&!s.fault&&bySide(s.outdoor)&&s.outdoor.x*Math.sin(s.outdoor.yaw)<0)hatch.interact();return;}
     const hit=centerHit();
     if(s.seat===3){sim.use('fire');return;}
     if(s.seat===4){sim.use('align');return;}
@@ -582,6 +593,7 @@ function startGame(){
     // Keep the opening shot fair even when the game is still waiting for
     // pointer lock, or the player has switched tabs to read the manual.
     s.combatLive=!!s.range?.combat&&look.active()&&document.hasFocus()&&!mapped&&!wheel.active&&!locker.active;
+    let life=s.range?.drill?.lives;
     for(let left=dt;left>0;left-=1/60){
       const d=Math.min(left,1/60);sim.tick(d);
       if(!s.hp&&!s.downed){
@@ -589,7 +601,10 @@ function startGame(){
         releaseAll();walk.leave();sim.kit.cancel();locker.close();wheel.close(false);
         if(mapped)showChart(false);
       }else if(s.hp)s.downed=false;
-      hatch.step(d);
+      if(life!==s.range?.drill?.lives){
+        life=s.range.drill.lives;walk.reset();sim.keys.clear();automatic=false;
+      }
+      if(!s.range?.drill||s.hp)hatch.step(d);
       if(automatic&&armed(s)&&s.kit.slots[s.kit.active]==='smg'){
         if(s.kit.ammo)sim.kit.trigger();else automatic=false;
       }
@@ -630,7 +645,8 @@ function startGame(){
     e.preventDefault();el('boot').hidden=false;el('boot').lastElementChild.textContent=__WINDOWS_APP__?'图形设备已暂停，请重新打开游戏。':'图形设备已暂停，请刷新页面重试。';
   });
   const map=new URLSearchParams(location.search).get('map');
-  if(map==='africa'||map==='battle')begin(true,false,map==='battle');
+  if(map==='practice')begin(true,false,true,true);
+  else if(map==='africa'||map==='battle')begin(true,false,map==='battle');
   ui.toast('');requestAnimationFrame(frame);
 }
 function boot(){

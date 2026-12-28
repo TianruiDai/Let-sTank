@@ -1,5 +1,6 @@
 // Map reports and reinforcements use world coordinates. The camera on foot
 // uses coordinates relative to the tank, including after a turn.
+import {scoreShot} from './drill.js';
 import {hullScale} from './scale.js';
 import {traceRange,strike} from './range.js';
 import {traceVehicle} from './impacts.js';
@@ -27,7 +28,9 @@ export function shootField(s,kind,onHit,sound){
   const range=Math.min(kind==='rifle'?220:kind==='smg'?85:65,slope<0?-a.y/slope:Infinity);
   const own=traceVehicle(s,a,end(range)),scenery=traceRange(s.range,a,end(range));
   const collision=scenery&&(!own||scenery.t<own.t)?scenery:own,stop=collision?.t??1;
+  const alive=collision?.object?.hp>0;
   if(collision?.object)strike(s.range,collision,end(range*stop),kind,sound);
+  if(s.range?.drill)scoreShot(s.range,collision?.object,alive);
   if(s.testFire&&collision===own&&own?.id)onHit?.(collision.id,drillDamage);
   const contact=end(range*stop),muzzle=end(Math.min(kind==='rifle'?.93:kind==='smg'?.74:.46,range*stop));
   const offset=1-(s.kit?.aim||0);

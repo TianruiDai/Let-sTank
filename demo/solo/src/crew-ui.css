@@ -128,3 +128,23 @@
 #game.browsing #battleAlert{display:none}
 @media(max-width:620px){#entry{gap:.5em}#entry button{padding:0 .87em!important}}
 @media(max-height:480px){#battleAlert{top:29%;font-size:.86em}}
+
+/* Three shooting lanes. Keep the centre clear for iron sights. */
+#entry #practice,#maps #practiceMap{height:3.2em;color:#d9ffdd;font-weight:800;border:1px solid #a6dbb0aa;background:linear-gradient(#35695a,#173d34);padding:0 1.35em}
+#entry #practice:hover,#maps #practiceMap:hover{background:#42735f}
+.practice :is(#bearing,#mapKey,#outside,#guideKey span:first-child),.aiming #drillScore,.guiding #drillScore{display:none}
+#drillScore{position:absolute;top:calc(var(--edge) + .35em);left:50%;transform:translateX(-50%);color:#e3e8d6;display:flex;align-items:center;white-space:nowrap;background:linear-gradient(90deg,transparent,#152825cf 10%,#152825cf 90%,transparent);padding:.62em 2em;pointer-events:none;font-size:.96em;text-shadow:0 1px 3px #15201c}
+#drillScore span{padding:0 .88em;line-height:1.1}
+#drillScore span+span{border-left:1px solid #f4efc540}
+#drillScore b{font:800 1.13em var(--mono);color:var(--sun);margin-left:.26em}
+#drillLife{position:absolute;inset:0;display:grid;justify-items:center;align-content:center;background:#32171173;text-shadow:0 3px 5px #251315;gap:.7em;pointer-events:none}
+#drillLife strong{font-size:2em;color:#ffcc8b}
+#drillMark{position:absolute;left:50%;top:50%;height:0;width:0;pointer-events:none;color:#fff8da}
+#drillMark.lethal{color:#fd7b54}
+#drillMark i{position:absolute;width:2px;height:8px;left:-1px;top:7px;background:currentColor;transform-origin:50% -7px;transform:rotate(45deg);box-shadow:0 0 2px #3d261a}
+#drillMark i:nth-child(2){transform:rotate(-45deg)}
+#drillMark i:nth-child(3){transform:rotate(135deg)}
+#drillMark i:nth-child(4){transform:rotate(-135deg)}
+.practice #battleAlert{top:16%}
+@media(max-width:780px){#drillScore{font-size:.81em;top:5.4em}.practice #battleAlert{top:24%}}
+@media(max-height:480px){#drillScore{font-size:.8em;top:var(--edge)}.practice #battleAlert{top:20%}}

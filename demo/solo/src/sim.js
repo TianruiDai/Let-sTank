@@ -1,3 +1,4 @@
+import {resetShooter,stepShooter} from './drill.js';
 import {createHandling,clearHandling,aimTurret,alignTurret,centerTurret,steerHull,stepTurret} from './handling.js';
 import {createKick,settleKick,kick,shotDirection} from './weapons.js';
 import {slash,stepMelee} from './melee.js';
@@ -24,16 +25,17 @@ const countdown=(remaining,dt)=>finished(dt,remaining)?0:remaining-dt;
 export const workNames={refuel:'正在加油',load:'推入炮膛',repair:'修复履带',refill:'补充弹架'};
 export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
   const s={}, keys=new Set(), views=Array.from({length:6},()=>[0,0,false]);
-  function reset(africa=false,combat=false){
+  function reset(africa=false,combat=false,drill=false){
     keys.clear();views.forEach(v=>v.fill(0));
     Object.assign(s,{
-      combatLive:false,downed:false,range:africa?createRange(combat):null,x:0,z:0,yaw:0,speed:0,rpm:0,steer:0,throttle:0,brake:false,engine:false,...createDamage(),...createFuel(),...createHealth(),emote:'idle',emoteTime:0,
+      combatLive:false,downed:false,range:drill?createRange(true,true):africa?createRange(combat):null,x:0,z:0,yaw:0,speed:0,rpm:0,steer:0,throttle:0,brake:false,engine:false,...createDamage(),...createFuel(),...createHealth(),emote:'idle',emoteTime:0,
       bowYaw:0,bowPitch:0,turret:0,pitch:-2*rad,seat:0,lights:true,hatch:false,lookX:0,lookY:0,zoom:false,external:false,
       climb:null,hatchTime:0,blink:0,outdoor:{x:0,y:1.59,z:0,yaw:0,pitch:0,stride:0},
       time:0,melee:null,...createHandling(),kick:createKick(),recoil:0,flash:0,gunDelay:0,
       ...inventory(),intel:createIntel(),kit:createKit(),field:createField(),work:'',progress:0,period:0,
       belt:100,mgDelay:0,mgReload:0,radio:false,channel:3,transmit:false,echo:0
     });
+    if(drill)resetShooter(s);
     if(s.range)bindCrew(s.range,s,hit,health,notify);
   }
   const hands=cargo(s,sound,notify);
@@ -138,8 +140,8 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     if(s.work==='load'||s.motion||s.holding)return notify('炮闩开启 · 等待操作完成');
     if(!s.loaded)return notify(s.range&&s.seat===3?'空膛 · R 穿甲弹 / F 榴弹，或离座手动装填':'空膛 · 到左侧拿弹，在炮尾按住左键');
     if(s.gunDelay>0)return;
-    s.recoil=1;s.gunDelay=.6;
     discharge('main',s.round);
+    s.recoil=1;s.gunDelay=.6;
     s.round=null;s.loaded=false;
   }
   function discharge(kind,type){
@@ -278,7 +280,10 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     }
     if(s.seat===2&&k('Space'))machineGun();
     advanceRange(s.range,dt,sound);
-    if(s.range?.combat&&s.combatLive)stepOpposition(s,dt,{hit,hurt:health.hurt,sound});
+    if(s.range?.combat&&s.combatLive){
+      stepOpposition(s,dt,{hit,hurt:health.hurt,sound});
+      if(s.range.drill)stepShooter(s,dt);
+    }
     net.step(dt);
     kit.step(dt);
     stepMelee(s,dt,sound,notify);

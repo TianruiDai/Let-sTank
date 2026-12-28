@@ -183,7 +183,19 @@ export function panel(s,walk,audio){
   function paint(look){
     fuelGauge();
     gauge('life',s.hp);gauge('hull',visibleHull(s));
-    el('med').hidden=!!s.hp||!!s.bandage;
+    const drill=s.range?.drill;
+    el('game').classList.toggle('practice',!!drill);
+    el('drillScore').hidden=!drill;
+    el('drillLife').hidden=!drill||!!s.hp;
+    el('drillMark').hidden=!drill?.marker||!s.hp;
+    if(drill){
+      set('drillHits',drill.hits+' / '+drill.shots);
+      set('drillPercent',drill.shots?Math.round(100*drill.hits/drill.shots)+'%':'—');
+      set('drillKills',String(drill.kills));
+      el('drillMark').classList.toggle('lethal',drill.lethal);
+      if(!s.hp)set('drillClock',Math.ceil(drill.revive||2.4)+' 秒后回到射击线');
+    }
+    el('med').hidden=!!drill||!!s.hp||!!s.bandage;
     el('hurt').style.opacity=Math.max(s.hurt,(s.range?.hitFlash||0)*.52,s.hp===0?.85:s.hp<=25?.36:0);
     el('scopeGlass').hidden=!(armed(s)&&s.kit.slots[s.kit.active]==='rifle'&&s.kit.aim>.75);
     el('moodKey').hidden=!!s.seat||!!s.climb||atDesk(walk,s)==='radio';
@@ -191,7 +203,7 @@ export function panel(s,walk,audio){
     const desk=atDesk(walk,s);
     paintKit();paintRadio(desk==='radio');
     const sidearm=armed(s);
-    const key=[desk,sidearm,!!s.melee,!!s.range,!!s.range?.combat,s.seat===1&&s.fuel===0,isCan(s.holding)&&s.cans[s.holding]===0,s.kit.active,s.hp,!!s.bandage,s.fault,...s.kit.slots,s.seat,s.external,s.holding,s.work,s.hatch,!!s.climb,audio.muted,look].join('|');
+    const key=[desk,sidearm,!!s.melee,!!s.range,!!s.range?.combat,!!drill,s.seat===1&&s.fuel===0,isCan(s.holding)&&s.cans[s.holding]===0,s.kit.active,s.hp,!!s.bandage,s.fault,...s.kit.slots,s.seat,s.external,s.holding,s.work,s.hatch,!!s.climb,audio.muted,look].join('|');
     if(last!==key){
       last=key;
       el('outside').innerHTML=icon('inside')+'<span>'+(s.external?'登车':'舱盖')+'</span><kbd>V</kbd>';
@@ -212,8 +224,8 @@ export function panel(s,walk,audio){
       el('leave').querySelector('kbd').textContent=locked?'右键':'Esc';
       started||=locked||s.external||s.seat||!!s.holding||s.loaded;
       el('capture').hidden=look!=='ready'||!!s.climb;
-      el('combat').hidden=el('africa').hidden=started||look!=='ready';
-      if(started)set('capture',s.range&&s.seat===3?'单击接管主炮':'点击恢复鼠标环视');
+      el('practice').hidden=el('combat').hidden=el('africa').hidden=started||look!=='ready';
+      if(started)set('capture',drill?'单击进入练枪房':s.range&&s.seat===3?'单击接管主炮':'点击恢复鼠标环视');
       let hints=shortcuts[s.external?5:s.seat];
       if(s.seat===1&&s.fuel===0)hints=[['右键','离开驾驶台'],['L','去油桶架']];
       if(s.range&&s.seat===3)hints=[['左键','开火'],['R','穿甲弹'],['F','榴弹'],['Z','变倍'],['C','归中']];
@@ -243,6 +255,7 @@ export function panel(s,walk,audio){
       if(s.work==='load')hints=[['鼠标前推','加快装填'],['松开左键','收回炮弹']];
       if(s.hp<100&&!s.climb&&!s.work&&!s.seat&&!s.holding)hints=s.hp?[['Y','包扎'],...hints]:[['长按 Y','自救']];
       if(s.bandage)hints=[['松开 Y','中断包扎']];
+      if(drill)hints=[['1','手枪'],['2','冲锋枪'],['3','栓狙'],['右键','瞄准'],['R','换弹'],[crouchKey,'蹲下'],['Y','包扎']];
       hints=hints.map(hint=>[...hint]);
       if(locked&&(!s.seat||look==='free'))hints=[...hints,['Esc','释放鼠标']];
       if(locked&&!s.external&&s.seat===2)hints[1]=['左键','连射'];
@@ -250,7 +263,7 @@ export function panel(s,walk,audio){
       if(!s.seat&&!s.external&&!s.holding&&!desk&&!s.work)hints.push(['Q','表情']);
       const canSlash=s.external&&!s.work&&!s.bandage&&s.hp&&(!s.holding||s.holding==='wrench');
       if(canSlash)hints.push(['F','匕首']);
-      if(s.range)hints.push(['P','复原场景']);
+      if(s.range)hints.push(['P',drill?'重新练习':'复原场景']);
       hints.push(['H','帮助']);
       const shortcutsHTML=rows=>rows.map(([cap,desc])=>'<span><kbd>'+cap+'</kbd>'+desc+'</span>').join('');
       el('keys').innerHTML=shortcutsHTML(hints);
@@ -266,6 +279,10 @@ export function panel(s,walk,audio){
         else if(sidearm)cue=[['R','换弹'],[s.kit.active+1,'收枪']];
       }
       if(canSlash&&!s.melee)cue.push(['F','挥刀']);
+      if(drill&&s.hp&&!s.bandage&&!s.melee){
+        cue=[['1','手枪'],['2','冲锋枪'],['3','栓狙']];
+        if(s.hp<100)cue.push(['Y','包扎']);
+      }
       el('cue').hidden=!cue.length;
       el('cue').innerHTML=shortcutsHTML(cue);
       set('mode',namesByMode[s.seat]);
@@ -274,7 +291,7 @@ export function panel(s,walk,audio){
     el('game').classList.toggle('outside',s.external);
     if(sidearm){
       el('dot').style.opacity=1-s.kit.aim;
-      el('belt').dataset.rounds=s.kit.ammo+' / '+reserve(s.kit);
+      el('belt').dataset.rounds=s.kit.ammo+' / '+(drill?'∞':reserve(s.kit));
     }else{el('dot').style.opacity=1;delete el('belt').dataset.rounds;}
     if(s.time>=until)el('toast').hidden=true;
     const alert=el('battleAlert'),r=s.range;
@@ -308,12 +325,12 @@ export function panel(s,walk,audio){
       el('beltmeter').style.setProperty('--remaining',s.belt+'%');
       el('beltmeter').classList.toggle('low',s.belt<20);
     }
-    const drill=s.seat===1&&s.drill>0;
-    const busy=drill||s.work||s.mgReload||s.kit.reload||s.bandage;
+    const fuelDrill=s.seat===1&&s.drill>0;
+    const busy=fuelDrill||s.work||s.mgReload||s.kit.reload||s.bandage;
     el('work').hidden=!busy;
     if(busy){
-      set('worktitle',drill?'缺油演练 · 松开取消':s.work==='refuel'?'正在加油　'+itemName(s.holding)+' 剩 '+canLabel(s.cans[s.holding]):s.bandage?'包扎中 · 按住 Y':s.work==='repair'?'修复'+trackName(s)+'　'+Math.floor(s.progress*100)+'%':s.work?workNames[s.work]:s.mgReload?'正在换带':kitNames[s.kit.slots[s.kit.active]]+'换弹');
-      el('work').lastElementChild.style.width=100*(drill?s.drill:s.bandage?s.bandage/2:s.work?s.progress:s.mgReload?1-s.mgReload/1.4:1-s.kit.reload/reloadPeriod(s.kit))+'%';
+      set('worktitle',fuelDrill?'缺油演练 · 松开取消':s.work==='refuel'?'正在加油　'+itemName(s.holding)+' 剩 '+canLabel(s.cans[s.holding]):s.bandage?'包扎中 · 按住 Y':s.work==='repair'?'修复'+trackName(s)+'　'+Math.floor(s.progress*100)+'%':s.work?workNames[s.work]:s.mgReload?'正在换带':kitNames[s.kit.slots[s.kit.active]]+'换弹');
+      el('work').lastElementChild.style.width=100*(fuelDrill?s.drill:s.bandage?s.bandage/2:s.work?s.progress:s.mgReload?1-s.mgReload/1.4:1-s.kit.reload/reloadPeriod(s.kit))+'%';
     }
   }
   function hint(msg,x,y){

@@ -306,7 +306,7 @@ export function buildRack(tower,add){
     }
     if(closed===undefined)closed=+s.loaded;
     closed=T.MathUtils.damp(closed,+s.loaded,23,dt);
-    carriage.position.z=.068*s.recoil;
+    carriage.position.z=.115*s.recoil;
     block.position.y=-.213*(1-closed);
     capAP.visible=s.round==='AP';capHE.visible=s.round==='HE';
     handle.rotation.z=-.62+closed*.84;

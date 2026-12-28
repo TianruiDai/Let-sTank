@@ -5,6 +5,8 @@ import {breachLayer} from './breachMesh.js';
 import {poseAxis} from './axisMotion.js';
 import {buildAxis} from './axis.js';
 import {buildProp} from './oasis.js';
+import {buildDrillGround} from './drillGround.js';
+import {paperTarget} from './paperTarget.js';
 import {buildSahara} from './sahara.js';
 
 function gate(){
@@ -34,10 +36,15 @@ function pieces(root,material,shape,n){
 }
 
 export function battlefield(scene){
+  const maps=new Map();
   let root,actors,pools,breach;
   function build(r){
-    root=buildSahara();scene.add(root);
+    root=r.drill?buildDrillGround():buildSahara();scene.add(root);
     actors=r.objects.map(o=>{
+      if(o.kind==='paper'){
+        const board=paperTarget();root.add(board.base);
+        board.base.position.set(o.x,0,o.z);board.base.rotation.y=o.yaw;return board;
+      }
       if(o.kind==='gate'){
         const g=gate();root.add(g.base);g.base.position.set(o.x,0,o.z);return g;
       }
@@ -56,12 +63,20 @@ export function battlefield(scene){
   return s=>{
     if(!s.range){if(root)root.visible=false;return;}
     const r=s.range;
-    if(!root)build(r);
+    const id=r.drill?'drill':'airfield';
+    if(root!==maps.get(id)?.root||!root){
+      if(root)root.visible=false;
+      if(!maps.has(id)){
+        build(r);
+        maps.set(id,{root,actors,pools,breach});
+      }else ({root,actors,pools,breach}=maps.get(id));
+    }
     root.visible=true;
     breach(r,actors);
     for(const {mesh} of pools)mesh.count=0;
     const [{add:block},{add:smoke},{add:spark}]=pools;
     for(const o of r.objects){
+      if(o.kind==='paper'){actors[o.index].paint(o);continue;}
       if(o.breakage)continue;
       const {base,pivot,body,material}=actors[o.index],{kind,x,z,fall,hit}=o;
       if(pivot){pivot.rotation.z=o.lift*1.46;base.visible=!!o.hp;continue;}

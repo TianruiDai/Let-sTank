@@ -1,5 +1,6 @@
 // First person gloves. Distances are metres, in the player's eye frame.
 import * as T from 'three';
+import {ejection} from './ejection.js';
 import {knifeRig} from './knifeMesh.js';
 import {makeMitt} from './mitt.js';
 import {carryCan} from './carry.js';
@@ -107,19 +108,20 @@ export function buildArms(camera,makeItem){
   const smg=makeLongArm('smg'),stick=smg.getObjectByName('smg.magazine');
   const rifle=makeLongArm('rifle'),bolt=rifle.getObjectByName('rifle.bolt');
   group.add(pistol,smg,rifle);
+  const brass=ejection(group);
   const flare=new T.Group();
   const muzzle=V();
   group.add(flare);
   for(let i=0;i<5;i++){
-    const ray=new T.Mesh(new T.ConeGeometry(i?.013:.029,i?.089:.146,6),
-      new T.MeshBasicMaterial({color:i?0xffb632:0xfff4b5,toneMapped:false}));
+    const ray=new T.Mesh(new T.ConeGeometry(i?.016:.034,i?.108:.152,6),
+      new T.MeshBasicMaterial({color:i?0xffad32:0xffffca,toneMapped:false,transparent:true,depthWrite:false}));
     ray.rotation.x=-Math.PI/2;
     if(i){ray.rotation.order='ZXY';ray.rotation.x+=.61;ray.rotation.z=i*Math.PI/2;}
-    ray.position.set(0,i?.038:.073,0).applyQuaternion(ray.quaternion);
+    ray.position.set(0,i?.046:.076,0).applyQuaternion(ray.quaternion);
     flare.add(ray);
   }
   const gunPose=Q(),gunLocal=Q();
-  let draw=0,carried=null;
+  let draw=0,carried=null,shotCount=0;
   const held=V(-.86,.118,-.497).normalize(),wrench=V(-.10,.965,-.23).normalize();
   const jaw=V(),torque=V();
   let repairReach=0,turn=0,lift=0;
@@ -130,10 +132,12 @@ export function buildArms(camera,makeItem){
   return function update(s,dt,v,pose={}){
     const yaw=v.yaw||0,pitch=v.pitch||0,t=s.time||0,phase=pose.stride||0;
     const smooth=1-Math.exp(-13*dt);
+    const count=s.kick?.hand.count??0,fresh=count>shotCount;
+    shotCount=count;
     group.visible=s.seat===0&&!s.climb;
     const dx=yaw-(lastYaw??yaw),dy=pitch-(lastPitch??pitch);
     lastYaw=yaw;lastPitch=pitch;
-    if(!group.visible){draw=swayX=swayY=repairReach=turn=lift=0;for(const hand of last)hand.ready=false;return;}
+    if(!group.visible){brass(s,null);draw=swayX=swayY=repairReach=turn=lift=0;for(const hand of last)hand.ready=false;return;}
     march+=((phase===oldStep?0:1)-march)*smooth;oldStep=phase;
     swayX=clamp(swayX*(1-smooth)-Math.sin(dx)*.036,-.021,.021);
     swayY=clamp(swayY*(1-smooth)-Math.sin(dy)*.027,-.014,.014);
@@ -197,19 +201,29 @@ export function buildArms(camera,makeItem){
     carried=weapon;
     draw=armed?Math.min(1,draw+dt*4.2):0;
     if(knife(s,hands,narrow,depth)){
+      brass(s,null);
       rifle.visible=smg.visible=pistol.visible=flare.visible=false;
       if(active)active.visible=false;
       for(const hand of last)hand.ready=false;
       return;
     }
-    const aim=armed?(kit.aim||0):0,kick=armed?(kit.kick||0):0;
+    const aim=armed?(kit.aim||0):0;
+    // Show an impulse even when a slow frame has outlasted the muzzle flash.
+    // The barrel rises about the grip, checks, then settles with a small dip.
+    const pulse=fresh&&!kit.reload&&kit.delay>(sniping?.86:0);
+    const kick=armed?Math.max(kit.kick||0,pulse?.84:0):0;
+    const age=1-kick;
+    const snap=(.22+.78*smoothstep(age,0,.18))*(1-smoothstep(age,.18,.79));
+    const climb=snap-.10*smoothstep(age,.60,.81)*(1-smoothstep(age,.81,1));
+    const shoulder=climb*(1-.55*aim),wrist=climb*(1-.85*aim);
+    const twist=Math.sin(2.17*count)*wrist;
     const cycle=armed&&kit.reload>0?clamp(1-kit.reload/reloadPeriod(kit),0,1):0;
     const exchange=smoothstep(cycle,.02,.31)*(1-smoothstep(cycle,.70,1));
     const pull=smoothstep(cycle,.13,.38)*(1-smoothstep(cycle,.55,.76));
     // The optic overlay takes over once the shooter's eye reaches the lens.
-    if(armed&&sniping&&aim>.75){group.visible=false;return;}
+    if(armed&&sniping&&aim>.75){brass(s,null);group.visible=false;return;}
     rifle.visible=armed&&sniping;smg.visible=armed&&automatic;pistol.visible=armed&&!long;
-    flare.visible=armed&&kick>.73;
+    flare.visible=armed&&age<.28;
     const action=armed&&sniping&&!cycle?1-kit.delay/1.10:1;
     const lever=smoothstep(action,.15,.32)*(1-smoothstep(action,.63,.75));
     const travel=smoothstep(action,.29,.45)*(1-smoothstep(action,.49,.65));
@@ -218,34 +232,40 @@ export function buildArms(camera,makeItem){
       const rise=1-smoothstep(draw,0,1);
       const rest=1-aim;
       if(long){
-        const easeKick=kick*(sniping?1:.48);
+        const stock=sniping?1:.62;
         gun.position.set(
-          (.165+swayX+.006*march*Math.sin(phase))*rest-.06*exchange,
-          (sniping?-.091:-.077)+(-.070+swayY+bob*.75)*rest-.251*rise+.016*easeKick+.027*exchange,
-          -.406+.047*easeKick-.05*exchange-depth*.65);
-        gunPose.setFromEuler(angles.set(.089*rest+.125*easeKick-.36*rise+.16*exchange,
-          .204*rest+.196*exchange,-.115*rest-.63*exchange+.025*easeKick,'YXZ'));
+          (.165+swayX+.006*march*Math.sin(phase))*rest-.06*exchange+.007*twist,
+          (sniping?-.091:-.077)+(-.070+swayY+bob*.75)*rest-.251*rise+.022*wrist*stock+.027*exchange,
+          -.406+.057*shoulder*stock-.05*exchange-depth*.65);
+        gunPose.setFromEuler(angles.set(.089*rest+.149*wrist*stock-.36*rise+.16*exchange,
+          .204*rest+.196*exchange-.012*twist,-.115*rest-.63*exchange+.042*twist,'YXZ'));
         stick.position.set(-.023*pull,-.205*pull,.025*pull);
         bolt.position.z=.093*(travel+exchange);
         bolt.rotation.z=.99*(lever+exchange);
       }else{
         gun.position.set(
-          (.155+swayX+.006*march*Math.sin(phase))*rest-.061*exchange,
-          -.044+(-.087+swayY+bob*.75)*rest-.235*rise+.024*kick+.041*exchange,
-          -.443-.046*aim+.055*kick+.058*exchange-depth*.6);
-        gunPose.setFromEuler(angles.set(.025*rest+.22*kick-.44*rise+.27*exchange,
-          .206*rest+.118*exchange,-.075*rest-.64*exchange+.042*kick,'YXZ'));
-        slide.position.z=.036*smoothstep(kick,.33,.86)+.028*smoothstep(cycle,.78,.85)*(1-smoothstep(cycle,.85,.94));
+          (.155+swayX+.006*march*Math.sin(phase))*rest-.061*exchange+.009*twist,
+          -.044+(-.087+swayY+bob*.75)*rest-.235*rise+.024*wrist+.041*exchange,
+          -.443-.046*aim+.068*shoulder+.058*exchange-depth*.6);
+        gunPose.setFromEuler(angles.set(.025*rest+.251*wrist-.44*rise+.27*exchange,
+          .206*rest+.118*exchange-.014*twist,-.075*rest-.64*exchange+.064*twist,'YXZ'));
+        // An empty pistol locks back until the new magazine seats.
+        const locked=kit.ammo===0?1-smoothstep(cycle,.77,.91):0;
+        slide.position.z=.036*Math.max(locked,smoothstep(kick,.39,.90));
         mag.position.set(-.023*pull,-.134*pull,.036*pull);
       }
       gun.quaternion.copy(gunPose);
       if(flare.visible){
         muzzle.set(0,sniping?.018:automatic?.030:.024,sniping?-.754:automatic?-.536:-.196);
         flare.position.copy(muzzle.applyQuaternion(gunPose).add(gun.position));
-        flare.quaternion.copy(gunPose);flare.rotateZ(t*105);
-        flare.scale.setScalar(sniping?1.9:automatic?1.26:1);
+        flare.quaternion.copy(gunPose);flare.rotateZ(count*2.4+age);
+        const light=1-smoothstep(age,.11,.28);
+        const size=(sniping?1.95:automatic?1.42:1.12)*(1-.44*aim)*(.8+.2*light);
+        flare.scale.setScalar(size);
+        for(const ray of flare.children)ray.material.opacity=light*(1-.43*aim);
       }
     }
+    brass(s,armed?weapon:null,gun,pulse,travel);
     for(let i=0;i<2;i++){
       const side=i?1:-1,extend=i?reach:reach*.18;
       const rhythm=side*march*Math.sin(phase);

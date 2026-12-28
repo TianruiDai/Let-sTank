@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createSim,rad} from '../src/sim.js';
 import {strike,traceRange} from '../src/range.js';
-import {directDamage,weapons,createKick,settleKick,kick} from '../src/weapons.js';
+import {directDamage,weapons,createKick,settleKick,kick,gunAxis,shotDirection} from '../src/weapons.js';
 
 function range(shot){
   const sim=createSim(undefined,undefined,shot);
@@ -127,4 +127,35 @@ test('weapon feel and stabilization survive different frame rates and barrel var
   near(peak('AP',0,s.weapons.recoil),peak('AP')*.65);
   hit('barrel',50);
   assert.ok(peak('AP',0,s.weapons.recoil)>peak('AP')*.65);
+});
+
+test('main gun lurches after discharge and takes time to settle, moving optics and ballistics agree',()=>{
+  const {s}=range();
+  const bore=gunAxis(s);
+  kick(s,'AP');
+  assert.deepEqual(shotDirection(s,'main'),bore);
+  settleKick(s.kick,1/5.25);
+  near(gunAxis(s).pitch-bore.pitch,4.75*rad);
+  assert.ok(Math.abs(gunAxis(s).yaw-bore.yaw)>rad);
+  settleKick(s.kick,.6-1/5.25);
+  assert.ok(gunAxis(s).pitch-bore.pitch>1.5*rad);
+  settleKick(s.kick,2);
+  assert.deepEqual(gunAxis(s),bore);
+  s.speed=8;s.time=.25;
+  assert.notDeepEqual(gunAxis(s),bore);
+  assert.deepEqual(shotDirection(s,'main'),gunAxis(s));
+});
+
+test('sustained SMG fire climbs, resting clears buildup, bracing helps',()=>{
+  const {s}=range();
+  s.outdoor.y=1.59;
+  kick(s,'smg');const first=s.kick.hand.vp;
+  for(let i=0;i<7;i++){settleKick(s.kick,.1);kick(s,'smg');}
+  settleKick(s.kick,.1);
+  const recovery=s.kick.hand.vp;
+  kick(s,'smg');
+  assert.ok(s.kick.hand.vp-recovery>first*1.5);
+  settleKick(s.kick,2);assert.equal(s.kick.burst,0);
+  s.outdoor.y=1.05;kick(s,'smg');
+  near(s.kick.hand.vp,first*.82);
 });

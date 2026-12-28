@@ -1,5 +1,6 @@
 // The desert sandbox owns scenery, contacts and short-lived effects. No
 // objective state, targeting AI, pathfinding or enemy weapon timers live here.
+import {targets,practiceState,punchPaper} from './drill.js';
 import {drumWave,rebindCrew} from './blast.js';
 import {hullScale} from './scale.js';
 import {weapons,directDamage,shotDirection} from './weapons.js';
@@ -10,6 +11,7 @@ import {breakCover,markGround,coverTouches} from './destruction.js';
 
 const spec={
   // name, hit points, width, height, length
+  paper:['固定靶',1,1.54,2.23,.12],
   tank:['敌军坦克',160,3,2.6,5.8],plane:['战斗机',100,10,2.8,9],soldier:['敌军步兵',100,.66,1.8,.58],
   palm:['椰枣树',48,.58,6,.58],wall:['土墙',65,3.2,1.6,.5],crate:['木箱',25,1.2,1.2,1.2],
   drum:['油桶',22,.78,1.12,.78],sandbags:['沙袋',65,3.2,1,.7],tower:['哨塔',95,3,7.3,3],
@@ -20,6 +22,7 @@ const spec={
 // All units are metres. The front of each authored prop points towards +Z.
 const box=(x,y,z,w,h,d,part='')=>[x-w/2,x+w/2,y,y+h,z-d/2,z+d/2,part];
 const shapes={
+  paper:[box(0,.69,0,1.54,1.54,.12)],
   truck:[box(0,.46,0,2.34,1.44,5.55),box(0,1.9,-.48,2.25,.7,4.05),
     ...[-1,1].flatMap(i=>[-1.6,1.7].map(j=>box(i*.92,0,j,.49,.84,1)))],
   flak:[box(0,.06,0,2.78,.52,2.92),box(0,.58,0,1.92,1.4,1.38)],
@@ -75,18 +78,19 @@ const layout=[
   ['truck',13,17,-.72],['wire',11,11,.28],['crate',14.9,13],
   ['flak',31,5,1.1],['sandbags',29,7,.8],['tent',39,23,2.7]
 ];
-export function createRange(combat=false){
-  const objects=layout.map(([kind,x,z,yaw=0,role=kind==='soldier'?'rifle':undefined],index)=>{
+export function createRange(combat=false,drill=false){
+  const objects=(drill?targets:layout).map(([kind,x,z,yaw=0,role=kind==='soldier'?'rifle':undefined],index)=>{
     const [label,max,w,h,d]=spec[kind];
     const name=role==='sniper'?'敌军狙击手':role==='gunner'?'敌军机枪手':label;
     const boxes=shapes[kind]||[box(0,0,0,w,h,d)];
     const radius=kind==='tank'?5:kind==='plane'?6:Math.max(...boxes.map(b=>Math.hypot(Math.max(-b[0],b[1]),Math.max(-b[4],b[5]))));
     const modules=kind==='tank'?enemyModules():undefined;
-    return {index,kind,role,name,x,z,y:0,yaw,pitch:0,roll:0,turret:0,elevation:0,stride:0,speed:0,
+    return {index,kind,role,name,...(kind==='paper'?{marks:[]}:{}),x,z,y:0,yaw,pitch:0,roll:0,turret:0,elevation:0,stride:0,speed:0,
       flash:0,mgFlash:0,modules,c:Math.cos(yaw),sn:Math.sin(yaw),w,h,d,max,hp:max,
       boxes,radius,open:false,lift:0,hit:0,fall:0,part:''};
   });
   const r={objects,combat,incoming:[],bullets:[],events:[],feedback:'',timeout:0,gate:objects.find(o=>o.kind==='gate')};
+  if(drill)r.drill=practiceState();
   if(combat)startOpposition(r);
   return r;
 }
@@ -178,6 +182,10 @@ export function strike(range,contact,p,type,sound=()=>{}){
   if(type!=='knife'||o?.kind!=='soldier')
     event(range,p,spec.blast?'blast':o?'spark':'dust',heavy?1.15:.4);
   if(spec.blast)sound('blast');
+  if(o?.kind==='paper'){
+    if(!['mg','knife','HE','AP'].includes(type))punchPaper(range,o,p);
+    return;
+  }
   if(o)damage(range,o,directDamage(type,o.kind),part,sound,p,type,contact.id);
   else if(heavy&&p.y<.1)markGround(range,p,type);
   if(spec.blast)splash(range,p,spec.radius,spec.blast,sound,o);
@@ -207,7 +215,7 @@ export function advanceRange(r,dt,sound){
     if(!o.hp)o.fall=Math.min(1,o.fall+dt*1.7);
   }
   const gate=r.gate;
-  gate.lift=Math.min(1,Math.max(0,gate.lift+(gate.open?1:-1)*dt*1.25));
+  if(gate)gate.lift=Math.min(1,Math.max(0,gate.lift+(gate.open?1:-1)*dt*1.25));
   for(let j=r.events.length-1;j>=0;j--)if((r.events[j].age+=dt)>1.55)r.events.splice(j,1);
   for(let j=r.bullets.length-1;j>=0;j--){
     const b=r.bullets[j],{p,v}=b;
@@ -260,10 +268,11 @@ export function footPosition(s,x=s.outdoor.x,z=s.outdoor.z){
 export function footClear(s,x,z){
   if(!s.range)return true;
   const p=footPosition(s,x,z);
+  if(s.range.drill&&(Math.abs(p.x)>16.65||p.z< -58.6||p.z>4.6))return false;
   return within(p)&&!s.range.objects.some(o=>touches(o,p,.25));
 }
 export function nearGate(s){
-  if(!s.range||!s.external||s.climb||!s.range.gate.hp)return false;
+  if(!s.range||!s.external||s.climb||!s.range.gate?.hp)return false;
   const g=s.range.gate,p=footPosition(s);
   return Math.hypot(p.x-g.x+2.92,p.z-g.z)<2;
 }
@@ -275,7 +284,7 @@ export function toggleGate(s){
   g.open=!g.open;feedback(r,g.open?'道闸升起':'道闸落下');
 }
 export function restoreScene(s){
-  if(!s.range)return false;
+  if(!s.range||s.range.drill)return false;
   const fresh=createRange(s.range.combat);
   if(fresh.combat)fresh.ceasefire=s.range.ceasefire;
   if(fresh.objects.some(o=>vehicleTouches(s,o)||s.external&&touches(o,footPosition(s),.27)))return false;
