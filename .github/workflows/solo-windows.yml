@@ -1,0 +1,62 @@
+name: Windows solo demo
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/solo-windows.yml'
+      - 'demo/solo/windows/**'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: demo/solo
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.7'
+          cache: false
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:win
+      - name: Start the native window and check WebView2 initialization
+        shell: pwsh
+        run: |
+          $file = Get-Item dist/LetsTank-*-win-x64.exe
+          $game = Start-Process -FilePath $file.FullName -PassThru
+          try {
+            $until = [DateTime]::UtcNow.AddSeconds(40)
+            do {
+              Start-Sleep -Milliseconds 500
+              $game.Refresh()
+              if ($game.HasExited) { throw "Game exited during startup" }
+            } while (!$game.MainWindowHandle -and [DateTime]::UtcNow -lt $until)
+            Start-Sleep -Seconds 4
+            $game.Refresh()
+            Write-Host $game.MainWindowTitle
+            if (!$game.Responding -or $game.MainWindowTitle -ne "雨燕号  ·  Let’s Tank") {
+              throw "The game window did not initialize"
+            }
+            if (!$game.CloseMainWindow() -or !$game.WaitForExit(10000) -or $game.ExitCode -ne 0) {
+              throw "Game did not shut down normally"
+            }
+          } finally {
+            if (!$game.HasExited) { $game.Kill() }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LetsTank-win-x64
+          path: demo/solo/dist/LetsTank-*-win-x64.exe
+          if-no-files-found: error

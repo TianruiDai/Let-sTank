@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createSim} from '../src/sim.js';
-import {gameKey} from '../src/movement.js';
+import {gameKey,acceptsKey} from '../src/movement.js';
 import {traveler,lowAt,eyeLimit,clearPath,rotate,approachPoint} from '../src/walk.js';
 import {hatchRoute} from '../src/hatch.js';
 
@@ -16,9 +16,37 @@ function setup(){
   return {sim,s,walk,hatch,step,tap,body:walk.body,p:walk.p,view:walk.view};
 }
 
-test('both Ctrl keys toggle on tap and release on hold, with C as a momentary alternative',()=>{
+test('web leaves modified shortcuts to the browser and the Windows game accepts Ctrl+W',()=>{
+  for(const code of ['ControlLeft','ControlRight','KeyW','KeyA','KeyS','KeyD','Space']){
+    const chord={code,ctrlKey:true};
+    assert.equal(acceptsKey(chord,false),false);
+    assert.equal(acceptsKey(chord,true),true);
+  }
+  for(const desktop of [false,true]){
+    assert.ok(acceptsKey({code:'KeyC'},desktop));
+    assert.ok(!acceptsKey({code:'KeyW',metaKey:true},desktop));
+    assert.ok(!acceptsKey({code:'KeyD',altKey:true},desktop));
+  }
+});
+
+test('crouch works with W held first or second, including overlapping crouch keys',()=>{
+  for(const key of ['ControlLeft','ControlRight','KeyC']){
+    for(const order of [['KeyW',key],[key,'KeyW']]){
+      const {walk,step,body,p}=setup();
+      const z=p.z;
+      for(const code of order)walk.press(code,100);
+      step(12);assert.ok(body.crouched&&p.z<z);
+      walk.press('KeyC',300);
+      if(key!=='KeyC'){walk.release(key,350);step();assert.ok(body.crouched);}
+      walk.release('KeyC',630);walk.release('KeyW',640);step();
+      assert.ok(!body.crouched);
+    }
+  }
+});
+
+test('both Ctrl keys and C toggle on tap and release on hold',()=>{
   const {walk,body,step,tap,view}=setup();
-  for(const key of ['ControlLeft','ControlRight']){
+  for(const key of ['ControlLeft','ControlRight','KeyC']){
     assert.ok(gameKey(key));
     tap(key);step(30);
     assert.ok(body.crouched&&view.y<.8);
@@ -29,8 +57,6 @@ test('both Ctrl keys toggle on tap and release on hold, with C as a momentary al
     walk.release(key,533);step(30);
     assert.ok(!body.crouched&&view.y>1.35);
   }
-  walk.press('KeyC');step(10);assert.ok(body.crouched);
-  walk.release('KeyC');step(10);assert.ok(!body.crouched);
 });
 
 test('both Shift keys speed up walking, ducking wins, and standing cannot cross the ring',()=>{

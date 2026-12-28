@@ -1,3 +1,4 @@
+import {crouchKey} from './movement.js';
 import {itemName,isRound} from './cargo.js';
 import {ammoName,rad,heading,workNames} from './sim.js';
 const el=id=>document.getElementById(id);
@@ -34,12 +35,12 @@ export function actionText(id,s,near){
 export function panel(s,walk,audio){
   let last='',until=0,started=false;
   const shortcuts=[
-    [['WASD','走动'],['Ctrl','蹲起'],['Shift','跑步'],['空格','跳跃'],['左键','操作']],
+    [['WASD','走动'],[crouchKey,'蹲起'],['Shift','跑步'],['空格','跳跃'],['左键','操作']],
     [['W S','前进 / 倒车'],['A D','转向'],['空格','制动'],['E','启停']],
     [['鼠标','瞄准'],['空格','连射'],['R','换带'],['Z','放大']],
     [['鼠标','瞄准'],['单击','试射'],['Z','变倍'],['C','回正']],
     [['鼠标','环视'],['F','对准炮塔'],['空格','试音'],['Q R','调频']],
-    [['WASD','走动'],['Ctrl','蹲起'],['Shift','跑步'],['空格','跳跃'],['E','车侧上车']]
+    [['WASD','走动'],[crouchKey,'蹲起'],['Shift','跑步'],['空格','跳跃'],['E','车侧上车']]
   ];
   function toast(msg,duration=2.25){
     until=msg?s.time+duration:0;el('toast').textContent=msg;el('toast').hidden=!msg;

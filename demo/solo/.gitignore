@@ -1,2 +1,4 @@
 node_modules/
 dist/
+windows/desktop.html
+windows/*.syso

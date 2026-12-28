@@ -4,7 +4,7 @@ import {interior} from './interior.js';
 import {createSim,clamp,wrap} from './sim.js';
 import {createAudio} from './audio.js';
 import {hatchRoute,bySide} from './hatch.js';
-import {gameKey} from './movement.js';
+import {gameKey,acceptsKey} from './movement.js';
 import {traveler,rigOf,maxReach,rotate,clearPath,lowAt} from './walk.js';
 import {panel,actionText} from './panel.js';
 import {mouseLook} from './mouselook.js';
@@ -118,8 +118,7 @@ function startGame(){
   const unmount=()=>paused?modal(null):s.seat?leave():modal('help');
   addEventListener('keydown',e=>{
     const code=e.code;
-    if(e.altKey||e.metaKey)return;
-    if(e.ctrlKey&&!code.startsWith('Control')&&(!look.active()||!/^(Key[WASD]|Space|Shift|Arrow)/.test(code)))return;
+    if(!acceptsKey(e))return;
     if(code==='Escape'){if(!e.repeat&&!look.consumeEscape())unmount();return;}
     if(code==='KeyH'){if(!e.repeat)modal(paused?null:'help');return;}
     if(paused||s.climb)return;
@@ -351,11 +350,11 @@ function startGame(){
     requestAnimationFrame(frame);
   }
   canvas.addEventListener('webglcontextlost',e=>{
-    e.preventDefault();el('boot').hidden=false;el('boot').lastElementChild.textContent='图形设备已暂停，请刷新页面重试。';
+    e.preventDefault();el('boot').hidden=false;el('boot').lastElementChild.textContent=__WINDOWS_APP__?'图形设备已暂停，请重新打开游戏。':'图形设备已暂停，请刷新页面重试。';
   });
   ui.toast('');requestAnimationFrame(frame);
 }
 try{startGame();}catch(err){
   console.error(err);
-  el('boot').lastElementChild.textContent='无法启动 3D 车舱。请在已启用 WebGL 2 和硬件加速的桌面浏览器中打开。';
+  el('boot').lastElementChild.textContent=__WINDOWS_APP__?'无法启动 3D 车舱。请检查显卡驱动和 WebView2 运行时是否支持 WebGL 2。':'无法启动 3D 车舱。请在已启用 WebGL 2 和硬件加速的桌面浏览器中打开。';
 }
