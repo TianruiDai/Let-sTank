@@ -17,7 +17,7 @@ function rig(fps = 60) {
 }
 
 // Motion is visual only. Count each item by its physical owner.
-const inventory = s => [...s.slots, s.round, s.holding, ...s.loose.map(x => x.type)]
+const inventory = s => [...s.slots, ...s.kit.slots, s.round, s.holding, ...s.loose.map(x => x.type)]
   .filter(t => t === 'AP' || t === 'HE').sort();
 const deck = { x: .2, y: .03, z: .4 };
 const fullRack = ['AP', 'HE', 'AP', 'HE'];
@@ -389,16 +389,28 @@ test('a dropped shell blocks a refill until recovered; a dropped wrench does not
   assert.equal(s.loose[0].type, 'wrench');
 });
 
+// These unit tests isolate the sim clock. repair.test.mjs exercises the actual hatch route.
+function atTrack(s, kit, repair) {
+  kit.select(0);
+  s.external = true;
+  Object.assign(s.outdoor, { x: 2.32, z: 0, yaw: -Math.PI/2, pitch: -Math.PI/4 });
+  kit.select(0);
+  repair.begin();
+  assert.equal(s.work, 'repair');
+}
+
 test('repairs and belt changes unlock on their final frame at 120 Hz', () => {
-  const { s, seat, tap, use, advance } = rig(120);
+  const { s, seat, tap, use, advance, kit, repair } = rig(120);
   use('tools');
   use('wrench');
   advance(.4);
-  use('tools');
-  advance(2);
+  atTrack(s, kit, repair);
+  advance(3 - 1/120);
+  assert.deepEqual([s.fault, s.work], [true, 'repair']);
+  advance(1/120);
   assert.deepEqual([s.fault, s.work], [false, '']);
-  use('tools');
-  advance(.4);
+  kit.select(0);
+  s.external = false;
   seat(2);
   tap('Space');
   tap('KeyR');
@@ -509,7 +521,7 @@ test('radio switches and commander keys share a channel and cancel pending trans
 });
 
 test('repair requires the unique wrench and the driver must put it away before driving', () => {
-  const { s, use, press, seat, advance, hands } = rig();
+  const { s, use, press, seat, advance, hands, kit, repair } = rig();
   use('tools');
   assert.equal(s.fault, true);
   seat(1);
@@ -533,13 +545,24 @@ test('repair requires the unique wrench and the driver must put it away before d
   use(s.loose[0].id);
   advance(.4);
   use('tools');
+  assert.ok(s.motion.reverse && !s.holding);
+  advance(3.2);
+  assert.ok(s.fault && !s.work);
+  use('wrench');
+  advance(.4);
+  atTrack(s, kit, repair);
   advance(1);
   assert.equal(s.work, 'repair');
   hands.drop(deck);
   seat(1);
-  advance(1.2);
+  advance(2);
   assert.deepEqual([s.fault, s.work, s.holding, s.seat, s.loose.length],
     [false, '', 'wrench', 0, 0]);
+  kit.select(0);
+  s.external = false;
+  kit.select(0);
+  seat(1);
+  assert.equal(s.seat, 0);
   use('tools');
   assert.ok(s.motion.reverse && !s.holding);
   advance(.4);

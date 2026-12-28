@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createSim } from '../src/sim.js';
 import { traveler, rotate } from '../src/walk.js';
 import { hatchRoute, cupola, bySide } from '../src/hatch.js';
+import { hullScale } from '../src/scale.js';
 
 const distance = (a, b) => Math.hypot(a.x-b.x, a.z-b.z);
 
@@ -126,13 +127,14 @@ test('the player can walk around the hull and return from the opposite side, nev
   const { sim, s, walk, hatch, exit, advance, move } = cabin();
   exit();
   const p = s.outdoor;
+  assert.ok(Math.abs(p.x-2.83)<1e-6&&Math.abs(p.z-.94)<1e-6&&Math.abs(p.y-1.59)<1e-6);
   p.yaw = 0;
   move('KeyA', 2);
-  assert.ok(p.x > 1.6 && p.x < 1.7);
+  assert.ok(p.x>1.61*hullScale&&p.x<1.61*hullScale+.05);
   move('KeyS', 1);
-  assert.ok(p.z > 3.05);
+  assert.ok(p.z>3.05*hullScale&&Math.abs(p.z-.94-2.7)<1e-6);
   move('KeyA', 1.6);
-  assert.ok(p.x < -1.6);
+  assert.ok(p.x < -1.61*hullScale);
   move('KeyW', 1);
   assert.ok(bySide(p));
   move('KeyA', 1);
@@ -153,6 +155,33 @@ test('the player can walk around the hull and return from the opposite side, nev
   assert.ok(!s.external && !s.climb && s.hatch && hatch.under());
   hatch.interact(true);
   assert.equal(s.hatch, false);
+});
+
+test('the boarding zone, cupola height and a broadside barrel follow the scaled hull',()=>{
+  const {s,walk,hatch,approach,advance}=cabin();
+  assert.ok(bySide({x:3.15*hullScale,z:1.6*hullScale}));
+  assert.ok(!bySide({x:1.49*hullScale,z:0}));
+  approach();
+  hatch.interact();
+  hatch.interact();
+  let peak=0;
+  for(let i=0;i<180;i++){
+    advance(1/60);
+    if(s.external)peak=Math.max(peak,s.outdoor.y);
+  }
+  assert.ok(Math.abs(peak-3.63*hullScale)<.01);
+  s.turret=Math.PI/2;
+  s.pitch=-Math.PI/18;
+  const along=2.49;
+  Object.assign(s.outdoor,{x:(along+.88)*hullScale,z:-.29*hullScale});
+  const limit=(2.17+along*Math.tan(s.pitch)-.23)*hullScale;
+  walk.press('Space');
+  peak=0;
+  for(let i=0;i<45;i++){
+    advance(1/60);
+    peak=Math.max(peak,s.outdoor.y);
+  }
+  assert.ok(peak>1.59&&peak<=limit+1e-6);
 });
 
 test('a rotated cupola is the crossing point in both directions', () => {

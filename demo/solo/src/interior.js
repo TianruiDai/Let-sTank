@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {buildFront} from './front.js';
+import {buildFront,buildBowSight} from './front.js';
 import {buildHull} from './hull.js';
 import {buildArms} from './arms.js';
 import {mouth} from './cargo.js';
@@ -25,6 +25,13 @@ export function interior(){
   const rear=new T.PointLight(0xffcd8b,1,3.8,1.4);rear.position.set(-.48,1.74,.58);
   const roof=new T.PointLight(0xc0e4ff,0,3,1.7);roof.position.set(.46,2.18,.43);
   scene.add(fill,sun);tower.add(key,rear,roof);
+  // Look through the bow sight using the same gun, trigger, hand and belt
+  // meshes. Exclude the hull's narrow walking-view slit from this optical pass.
+  const sightLayer=1,updateSight=buildBowSight(camera,sightLayer);
+  for(const name of ['front.mg','crew.gloves']){
+    front.getObjectByName(name).traverse(o=>o.layers.enable(sightLayer));
+  }
+  for(const light of [sun,fill,key])light.layers.enable(sightLayer);
   // Keep one mesh per loose item, recycling it on the next drop of that type.
   const free={AP:[],HE:[],wrench:[]},loose=new Map();
   function deckItems(s){
@@ -104,6 +111,9 @@ export function interior(){
     return null;
   }
   function render(renderer,s,dt,v,stride){
+    const mg=s.seat===2&&!s.external;
+    camera.layers.set(mg?sightLayer:0);
+    ray.layers.mask=camera.layers.mask;
     root.visible=!s.external;
     if(s.external){
       camera.position.set(0,0,0);camera.rotation.set(0,0,0);camera.aspect=v.aspect;
@@ -122,6 +132,15 @@ export function interior(){
     roof.intensity=s.hatch?1.46:0;fill.intensity=s.lights?1.38:.72;
     camera.aspect=v.aspect;camera.fov=v.fov;
     camera.position.set(v.x,v.y,v.z);camera.rotation.set(v.pitch,-v.yaw,0,'YXZ');
+    if(mg){
+      // The world camera tracks the hull-relative barrel. This camera stays
+      // coaxial with the local ring and front post as the shooter leans in.
+      camera.position.set(.6248,1.105,-1.255-(s.zoom?.112:0));
+      camera.rotation.set(0,0,.037*s.lookX);
+      camera.fov=s.zoom?62:76;
+      updateSight(s);
+      fill.intensity=1.75;
+    }
     camera.updateProjectionMatrix();
     handPose(s,dt,v,stride);
     renderer.autoClear=false;renderer.clearDepth();renderer.render(scene,camera);

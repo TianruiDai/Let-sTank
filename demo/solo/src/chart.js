@@ -1,7 +1,7 @@
 // Same grid, fog and reports on the paper beside the radio and the expanded chart.
 import {stations} from './intel.js';
 
-const ink='#283d39', navy='#135564', paper='#f8e9bd', red='#ac402a';
+const ink='#233933', navy='#125161', paper='#fff0c5', red='#ad4029', gold='#ffce64';
 const pi=Math.PI, full=pi*2, mono='Consolas, "Liberation Mono", monospace';
 const clamp=(n,a,b)=>Math.max(a,Math.min(n,b));
 const channel=n=>String(n).padStart(2,'0');
@@ -54,11 +54,14 @@ function clouds(){
     const a=x/58,b=y/58,t=f(a*1.7,b*1.7),u=a+t,v=b+f(b,a);
     const mass=.48*f(u,v)+.29*f(u*2.3,v*2.3)+.14*f(u*5,v*5)+.09*f(u*12,v*12);
     const c=clamp((mass-.21)*1.5,0,1),grain=(rng()-.5)*15;
-    img.data[i]=32+74*c+grain;img.data[i+1]=51+72*c+grain;
-    img.data[i+2]=54+61*c+grain;img.data[i+3]=255;
+    img.data[i]=23+70*c+grain;img.data[i+1]=44+75*c+grain;
+    img.data[i+2]=46+65*c+grain;img.data[i+3]=255;
   }
   g.putImageData(img,0,0);
-  for(let i=-512;i<512;i+=4)line(g,'#ebd8a014',.6,i,512,i+512,0);
+  for(let i=-512;i<512;i+=4)line(g,'#ebd8a01a',.6,i,512,i+512,0);
+  const shade=g.createRadialGradient(256,256,92,256,256,358);
+  shade.addColorStop(0,'#0c242100');shade.addColorStop(1,'#081d20a8');
+  g.fillStyle=shade;g.fillRect(0,0,n,n);
   return g.canvas;
 }
 
@@ -121,6 +124,14 @@ function terrain(){
 }
 function patina(){
   const n=1000,g=surface(n),rng=random(456);
+  // Deckled edges, thin cross-grain fibres and raised ridges along each fold.
+  const edge=g.createLinearGradient(0,0,0,n);
+  for(const [at,c] of [[0,'#86572c4a'],[.052,'#a37a3000'],[.948,'#a37a3000'],[1,'#86572c4a']])edge.addColorStop(at,c);
+  g.fillStyle=edge;g.fillRect(0,0,n,n);
+  for(let i=0;i<13000;i++){
+    const x=rng()*n,y=rng()*n,d=rng()*10;
+    line(g,i%2?'#3e341918':'#fffada24',.9,x,y,x+(i%3?d:.23),y+(i%3?.3:d));
+  }
   for(let i=0;i<31000;i++){
     g.fillStyle=i%3?'#422e1631':'#fff7ce49';
     g.fillRect(rng()*n,rng()*n,.6+rng()*2,.6+rng());
@@ -144,19 +155,25 @@ function reveal(g,x,y,r){
   dot(g,x,y,r,grad);
 }
 function compass(g){
-  g.save();g.translate(885,139);
-  dot(g,0,0,40,'#26372fce');
-  g.strokeStyle=paper;g.lineWidth=1.6;g.stroke();
-  for(let i=0;i<16;i++){g.rotate(pi/8);line(g,paper,1.5,0,34,0,i%4?38:46);}
-  g.fillStyle='#e97e4d';g.fill(new Path2D('M0 -34 L12 8 L0 2 L-12 8Z'));
-  g.fillStyle=paper;g.fill(new Path2D('M0 32 L10 11 L0 6 L-10 11Z'));
-  type(g,'N',0,-50,24,paper);g.restore();
+  g.save();g.translate(866,148);
+  dot(g,2,4,54,'#0d1d2175');
+  dot(g,0,0,54,'#1b322e');g.strokeStyle='#d8b97c';g.lineWidth=2;g.stroke();
+  dot(g,0,0,42,'#2e4842');g.lineWidth=1;g.stroke();
+  for(let i=0;i<40;i++){g.rotate(pi/20);line(g,paper,i%5?1.3:2,0,50,0,i%5?47:43);}
+  for(let i=0;i<8;i++){
+    const r=i%2?27:41,w=i%2?5:8;
+    g.fillStyle=!i?'#ff9365':paper;g.beginPath();g.moveTo(-w,-7);g.lineTo(0,-r);g.lineTo(0,0);g.fill();
+    g.fillStyle=!i?'#cc492b':'#ba9a65';g.beginPath();g.moveTo(w,-7);g.lineTo(0,-r);g.lineTo(0,0);g.fill();
+    g.rotate(pi/4);
+  }
+  dot(g,0,0,8,ink);dot(g,0,0,4,paper);
+  type(g,'N',0,-60,24,paper);g.restore();
 }
 function paintGrid(g,span){
   for(let i=0;i<=8;i++){
     const k=60+i*110;
-    line(g,'#273c344c',3,k,60,k,940);line(g,'#273c344c',3,60,k,940,k);
-    line(g,'#efe4b141',1,k,60,k,940);line(g,'#efe4b141',1,60,k,940,k);
+    line(g,'#1e322c73',3,k,60,k,940);line(g,'#1e322c73',3,60,k,940,k);
+    line(g,'#efe4b15c',1.3,k,60,k,940);line(g,'#efe4b15c',1.3,60,k,940,k);
     if(i===8)break;
     type(g,'ABCDEFGH'[i],k+55,45,23,ink);
     type(g,''+(i+1),32,k+63,23,ink);
@@ -174,6 +191,16 @@ function paintGrid(g,span){
   type(g,'M4A3   /   1944',937,976,23,ink,'right');
   g.lineWidth=3;g.strokeRect(59,59,882,882);
   g.lineWidth=1.5;g.strokeRect(53,53,894,894);
+  for(let i=0;i<4;i++){
+    g.save();g.translate(500,500);g.rotate(i*pi/2);g.translate(-500,-500);
+    for(let j=0;j<=32;j++){
+      const x=60+j*27.5;
+      line(g,ink,j%4?1.6:3,x,59,x,j%4?53:43);
+    }
+    for(let j=0;j<8;j++)line(g,ink,4,60+j*110,56,115+j*110,56);
+    dot(g,32,32,7,ink);dot(g,32,32,3,paper);
+    g.restore();
+  }
   compass(g);
 }
 
@@ -181,13 +208,16 @@ function friendly(g,x,y,id,active,compact){
   g.save();g.translate(x,y);
   if(compact)g.scale(1.38,1.38);
   if(active){
-    g.strokeStyle=navy;g.lineWidth=3;g.setLineDash([7,5]);
-    g.beginPath();g.arc(0,0,40,0,full);g.stroke();g.setLineDash([]);
+    // Double pencil ellipse matches the circled channel in the radio log.
+    g.strokeStyle='#943718';g.lineWidth=3;
+    g.beginPath();g.ellipse(0,0,47,34,-.28,0,full);g.stroke();
+    g.lineWidth=1.7;g.beginPath();g.ellipse(0,-1,49,32,-.19,1.81,7.11);g.stroke();
   }
-  g.fillStyle='#19291e4d';g.fillRect(-30,-17,64,45);
-  g.fillStyle=active?'#ffcb63':paper;g.fillRect(-32,-21,64,42);
-  g.fillStyle=navy;g.fillRect(-28,-17,56,34);
-  type(g,channel(id),0,10,29,active?'#ffcf66':paper);g.restore();
+  g.fillStyle='#1b282a59';g.fillRect(-31,-17,67,46);
+  g.fillStyle=ink;g.fillRect(-34,-23,68,46);
+  g.fillStyle=active?gold:paper;g.fillRect(-32,-21,64,42);
+  g.fillStyle=active?'#76351c':navy;g.fillRect(-28,-17,56,34);
+  type(g,channel(id),0,11,31,active?gold:paper);g.restore();
 }
 function own(g,x,y,yaw,dismounted=false){
   g.save();g.translate(x,y);g.rotate(yaw);
@@ -206,10 +236,10 @@ function own(g,x,y,yaw,dismounted=false){
 // Keep tactical symbols legible if the player drives to a reporting unit,
 // or if reinforcements arrive right next to the hull.
 function markers(g,s,px,player,compact){
-  const occupied=[[px(s.x),px(s.z),24],[885,139,43]];
+  const occupied=[[px(s.x),px(s.z),24],[866,148,56]];
   if(s.external)occupied.push([px(player.x),px(player.z),24]);
   return (u,backup=false)=>{
-    const x=px(u.x),y=px(u.z),r=backup?27:compact?45:34;
+    const x=px(u.x),y=px(u.z),r=backup?27:compact?49:36;
     const overlap=(a,b)=>occupied.find(([p,q,w])=>Math.hypot(a-p,b-q)<r+w+2);
     const free=(a,b)=>a>60+r&&b>60+r&&a<940-r&&b<940-r&&!overlap(a,b);
     let a=x,b=y;
@@ -226,7 +256,6 @@ function markers(g,s,px,player,compact){
       }
     }
     occupied.push([a,b,r]);
-    if(!backup)friendly(g,a,b,u.id,s.radio&&s.channel===u.id,compact);
     return [a,b];
   };
 }
@@ -268,9 +297,12 @@ export function drawMap(canvas,s,compact=false){
       g.setLineDash([]);
     }
   }
-  for(const u of units)mark(u);
+  // Draw all the leader lines first, so none can strike through a channel number.
+  const labels=units.map(u=>mark(u));
+  const backup=support&&mark(support,true);
+  units.forEach((u,j)=>friendly(g,...labels[j],u.id,s.radio&&s.channel===u.id,compact));
   if(support){
-    g.save();g.translate(...mark(support,true));g.rotate(pi/4);
+    g.save();g.translate(...backup);g.rotate(pi/4);
     g.fillStyle=ink;g.fillRect(-20,-20,40,40);g.fillStyle='#ffca5b';g.fillRect(-17,-17,34,34);
     g.rotate(-pi/4);g.fillStyle=ink;
     g.fill(new Path2D('M-12 -3 L0 -12 L12 -3 L12 3 L0 -6 L-12 3 Z M-12 7 L0 -2 L12 7 L12 13 L0 4 L-12 13 Z'));
@@ -289,79 +321,205 @@ export function drawMap(canvas,s,compact=false){
 }
 
 const styles=`
-#fieldChart{--size:min(88vh,64vw,940px);--blue:#145665;--wine:#9b3927;position:fixed;inset:0;z-index:15;display:grid;place-content:center;justify-items:center;gap:.86em;background:radial-gradient(ellipse,#16221bb8,#091915e8);font-size:calc(var(--size)/46);cursor:pointer}
-#fieldChart .plot{position:relative;display:flex;color:#273d36;background:#e6d6a6;box-shadow:0 .8em 2.5em #050b0b9e,.1em .32em 0 #8c744e;outline:.15em solid #6c5737;outline-offset:-.18em}
-#fieldChart .plot:before,#fieldChart .plot:after{position:absolute;content:"";width:6.5em;height:1.75em;background:repeating-linear-gradient(90deg,#e4c68b05 0 1px,#f4e6ba40 1px 2px),#b89e62ba;border-inline:1px dashed #ad985d;box-shadow:0 .08em .16em #3f342431}
+#fieldChart{
+  --size:min(86vh,61vw,1080px);--blue:#0d5261;--wine:#9b3824;--olive:#253e34;
+  --serif:"Noto Serif CJK SC","Songti SC",SimSun,serif;
+  position:fixed;inset:0;z-index:15;display:grid;place-content:center;justify-items:stretch;gap:.85em;
+  font-size:calc(var(--size)/46);line-height:1.2;cursor:pointer;color:var(--olive);
+  background:repeating-linear-gradient(125deg,#fbedc303 0 1px,transparent 1px 4px),radial-gradient(ellipse,#20352bc9,#071714f5 86%);
+  backdrop-filter:blur(4px)
+}
+#fieldChart .plot{
+  position:relative;display:flex;background:#ecdcab;
+  box-shadow:0 .08em .12em #44321480,0 .21em #ac935e,.07em .28em #dcc798,-.06em .37em #8e754a,0 1.3em 3em #010b0abe;
+  outline:1px solid #6c57377a;outline-offset:-1px
+}
+#fieldChart .plot:before,#fieldChart .plot:after{
+  position:absolute;content:"";width:6.5em;height:1.78em;z-index:1;
+  background:repeating-linear-gradient(90deg,#e4c68b05 0 1px,#f4e6ba4d 1px 2px),#c5a465b5;
+  border-inline:1px dashed #ad985d;box-shadow:0 .08em .16em #3f342431
+}
 #fieldChart .plot:before{left:-1.65em;top:.4em;transform:rotate(-34deg)}
-#fieldChart .plot:after{right:-1.65em;bottom:.46em;transform:rotate(-30deg)}
+#fieldChart .plot:after{right:-1.65em;bottom:.7em;transform:rotate(-32deg)}
 #fieldChart canvas{width:var(--size);height:var(--size);display:block}
-#fieldChart .report{width:20em;display:flex;flex-direction:column;justify-content:space-between;gap:.45em;padding:1.5em 1.45em 2em;background:linear-gradient(90deg,#755e42a1 0,#8c754b45 2%,transparent 7%),repeating-linear-gradient(176deg,#9c8c5e05 0 1px,transparent 1px 5px),linear-gradient(99deg,#ccb883,#e3d2a5 72%,#d6c593);box-shadow:inset 0 0 1em #5c432821}
-#fieldChart .label,#fieldChart .fig{font:bold .95em ${mono};letter-spacing:.08em}
-#fieldChart .label,#fieldChart .receive,#fieldChart .fig{display:flex;align-items:center;justify-content:space-between}
-#fieldChart .label i{font-style:normal;color:var(--wine);font-size:.99em;border:2px solid currentColor;padding:.14em .34em;transform:rotate(5deg)}
-#fieldChart .name{font:900 2em/1.15 "SimSun","Noto Serif CJK SC",serif;letter-spacing:.08em;border-bottom:.09em double currentColor;padding-bottom:.3em}
-#fieldChart .fig{font-size:1.04em}
-#fieldChart .fig strong{color:var(--wine)}
-#fieldChart .receive{font-size:.98em}
-#fieldChart .receive i{font:700 1.1em ${mono}}
-#fieldChart .log{display:grid;border-top:1px solid #534a3d76;margin:.15em 0}
-#fieldChart .log div{display:grid;grid-template-columns:2.5em 1fr 5.8em;gap:.4em;align-items:center;height:2.16em;padding:0 .15em;border-bottom:1px solid #534a3d55;color:#756b50}
-#fieldChart .log span:first-child{font:bold 1.08em ${mono};text-align:center;letter-spacing:.05em}
-#fieldChart .log span:last-child{text-align:right;font-size:.91em}
+#fieldChart .report{
+  position:relative;width:22.6em;height:var(--size);display:flex;flex-direction:column;
+  justify-content:space-between;padding:1.55em 1.57em 1.8em 1.8em;
+  background:linear-gradient(90deg,#60402290,#7c5a3048 2%,transparent 7%),
+    repeating-linear-gradient(179deg,#725a2b08 0 1px,transparent 1px 4px),
+    repeating-linear-gradient(94deg,#fff9d40e 0 1px,transparent 1px 3px),
+    radial-gradient(ellipse at 52% 31%,#f8ebc4,#e9d6a6 74%,#c8ae78);
+  box-shadow:inset -.15em .1em 1.25em #5c43282e
+}
+#fieldChart .report:before{
+  content:"";position:absolute;inset:0 auto 0 .18em;width:.21em;opacity:.54;
+  background:repeating-linear-gradient(177deg,transparent 0 .28em,#f8e7b2 .32em .82em,transparent .94em 1.23em);
+  filter:drop-shadow(.07em .08em .04em #473416)
+}
+#fieldChart .heading{position:relative}
+#fieldChart .label,#fieldChart .fig,#fieldChart .receive,#fieldChart .keys,#fieldChart .keys span{display:flex;align-items:center}
+#fieldChart .label{gap:.65em;font:bold 1.02em/1.55 ${mono};letter-spacing:.11em}
+#fieldChart .label svg{width:3.25em;height:1.44em;fill:currentColor}
+#fieldChart .label i{
+  position:absolute;right:.15em;top:.6em;font:900 1.23em/1.32 var(--serif);font-style:normal;
+  padding:.12em .23em .12em .5em;letter-spacing:.3em;color:var(--wine);
+  border:.14em solid;outline:.06em solid;outline-offset:-.31em;transform:rotate(8deg);opacity:.88
+}
+#fieldChart .name{
+  font:900 2.28em/1.42 var(--serif);letter-spacing:.12em;border-bottom:.12em double currentColor;
+  padding:0 0 .18em;text-shadow:.02em .035em #70522626
+}
+#fieldChart .fig{
+  justify-content:space-between;padding:.48em .67em;background:var(--olive);color:#f9e9c3;
+  box-shadow:inset 0 0 .48em #13271973;letter-spacing:.08em;font-weight:700;font-size:1.1em
+}
+#fieldChart .fig span{display:flex;align-items:center;gap:.47em}
+#fieldChart .fig svg{display:block;width:1.55em;height:1.55em;stroke:currentColor;stroke-width:1.75;fill:none;stroke-linecap:round}
+#fieldChart .fig strong{color:#ffd276;font:bold 1.12em/1 ${mono}}
+#fieldChart .fig.off{background:#37493e}
+#fieldChart .fig.off strong{color:#f6e9c9;opacity:.8}
+#fieldChart .fig.off svg{opacity:.67}
+#fieldChart .receive{justify-content:space-between;gap:.82em;letter-spacing:.08em;font-weight:700;font-size:1.02em}
+#fieldChart .receive i{font:bold 1.13em ${mono};letter-spacing:.025em}
+#fieldChart .strips{display:flex;flex:1;gap:.15em;height:.62em}
+#fieldChart .strips span{flex:1;background:#8a754c45;box-shadow:inset 0 .06em #62441f4d}
+#fieldChart .strips .on{background:var(--blue)}
+#fieldChart .strips .listening{background:transparent;box-shadow:inset 0 0 0 .11em var(--wine)}
+#fieldChart .log{display:grid;border-block:.12em solid #535846bd;position:relative}
+#fieldChart .log div{
+  display:flex;align-items:center;gap:.6em;position:relative;height:2.22em;padding:0 .28em;
+  border-bottom:1px solid #66543361;color:#776c4f;font-size:1.077em;letter-spacing:.05em
+}
+#fieldChart .log div:last-child{border:0}
+#fieldChart .log div:after{content:"";order:2;flex:1;border-bottom:1px dotted currentColor;opacity:.58;transform:translateY(.2em)}
+#fieldChart .log span:first-child{font:bold 1.07em/1.19 ${mono};text-align:center;width:2.28em;letter-spacing:.03em;position:relative}
+#fieldChart .log span:last-child{order:3;text-align:right;font-size:.95em;letter-spacing:.055em}
+#fieldChart .log span:nth-child(2):empty{display:none}
 #fieldChart .log .known{color:var(--blue)}
-#fieldChart .known span:first-child{background:var(--blue);color:#f5e9be}
-#fieldChart .log .tuned{color:#762e23;background:#e6ae53a6;box-shadow:inset .2em 0 0 var(--wine)}
-#fieldChart .tuned span:first-child{color:#f8e5ac;background:var(--wine)}
-#fieldChart .order{color:var(--wine);font-size:.98em;line-height:1.55;min-height:3em}
-#fieldChart .keys{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.58em .85em;font-size:clamp(11px,1em,20px);letter-spacing:.035em;text-shadow:0 .08em .2em #000}
-#fieldChart .keys span{display:inline-flex;align-items:center;gap:.4em}
-#fieldChart .keys i{width:.89em;height:.89em;display:inline-block;border:.12em solid #f8e9bd}
-#fieldChart .keys .our{background:#bd4c31}
-#fieldChart .keys .ally{width:1.35em;background:#145665}
-#fieldChart .keys .cover{width:.75em;height:.75em;background:#ffd16b;transform:rotate(45deg)}
-#fieldChart .keys .fog{background:repeating-linear-gradient(135deg,#354e49 0 .13em,#b3c7b9 .13em .2em)}
-#fieldChart .keys kbd{text-shadow:none}
-@media(max-aspect-ratio: 1/1){
- #fieldChart{--size:min(91vw,58vh)}
+#fieldChart .known span:first-child{background:var(--blue);color:#fff1cc}
+#fieldChart .log .tuned{
+  color:#80311d;
+  background:linear-gradient(92deg,#eac062b0,#f2b4417d 58%,#e5ac3b75 97%,transparent 100%);
+  box-shadow:inset .18em 0 0 var(--wine)
+}
+#fieldChart .tuned span:first-child{color:#ffe49e;background:#76351c}
+#fieldChart .tuned span:first-child:before{
+  content:"";position:absolute;inset:-.22em -.28em;border:.12em solid #a53720;
+  border-radius:50% 48% 53% 44%;transform:rotate(-11deg);opacity:.88
+}
+#fieldChart .order{
+  display:flex;align-items:center;gap:.72em;color:#813421;font-size:1.02em;line-height:1.48;
+  min-height:3.3em;letter-spacing:.035em;padding-right:.3em
+}
+#fieldChart .order svg{flex:0 0 1.84em;width:1.84em;fill:currentColor}
+#fieldChart .order span{white-space:pre-line}
+#fieldChart .keys{
+  position:relative;justify-content:space-between;gap:1em;
+  font-weight:700;letter-spacing:.07em;color:#f9e7bc;padding:.69em 1.15em;
+  border-block:1px solid #dbc38d65;background:linear-gradient(90deg,#1d342eff,#1d312ae8 66%,#172c27ff)
+}
+#fieldChart .keys span{gap:.5em;white-space:nowrap;font-size:1.08em}
+#fieldChart .keys svg{width:1.64em;height:1.64em}
+#fieldChart .keys .return{margin-left:1.5em;border-left:1px solid #cbb68c75;padding-left:1.6em;color:#ffdb8d}
+#fieldChart .keys kbd{background:#ffdc85;color:#273629;box-shadow:0 .14em #ab874d;font:bold 1em/1 ${mono};border-radius:.19em;padding:.17em .5em}
+@media(max-width:940px),(max-height:580px){
+ #fieldChart{--size:min(85vh,61.5vw)}
+ #fieldChart .keys span{font-size:1.22em}
+ #fieldChart .report{padding:1.3em 1.42em 1.55em 1.58em}
+ #fieldChart .log div{font-size:1.17em;height:2.14em}
+ #fieldChart .order{font-size:1.1em}
+}
+@media(max-height:510px) and (min-aspect-ratio:3/2){
+ #fieldChart{--size:min(83vh,59vw)}
+ #fieldChart .report{width:min(29.8em,94vw - var(--size));padding:1.2em 1.6em}
+ #fieldChart .label{position:absolute;right:0;top:.3em;font-size:1.11em;justify-content:flex-end}
+ #fieldChart .label i{display:none}
+ #fieldChart .name{font-size:2em}
+ #fieldChart .fig,#fieldChart .receive,#fieldChart .order{font-size:1.32em}
+ #fieldChart .log div{font-size:1.47em;height:1.81em}
+ #fieldChart .keys span{font-size:1.54em}
+}
+@media(max-aspect-ratio:1/1){
+ #fieldChart{--size:min(91vw,55vh)}
  #fieldChart .plot{display:block}
- #fieldChart .report{width:var(--size);height:20em;padding:1.1em 1.7em 1.4em;gap:.45em;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto 1fr auto;align-items:center;background:linear-gradient(#bca574,#e3d2a5 12%,#d6c593)}
+ #fieldChart .report{
+  width:var(--size);height:25em;padding:1.55em 1.77em 1.72em;gap:.63em;
+  display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto 1fr auto;
+  align-items:center;background:linear-gradient(#bca574,#f4e5b8 11%,#e2cb96)
+ }
+ #fieldChart .report:before{display:none}
  #fieldChart .label{display:none}
- #fieldChart .name{border:0;padding:0;font-size:1.8em;grid-area:1/1}
- #fieldChart .fig{grid-area:1/2;justify-content:end;gap:1em;font-size:1.27em}
- #fieldChart .receive{grid-area:2/1/auto/3;font-size:1.2em}
- #fieldChart .log{grid-area:3/1/auto/3;grid-template-rows:repeat(5,1fr);grid-auto-flow:column;grid-template-columns:1fr 1fr;column-gap:1.5em;font-size:1.18em}
- #fieldChart .log div{height:1.85em}
- #fieldChart .order{grid-area:4/1/auto/3;min-height:0;font-size:1.12em}
- #fieldChart .keys{max-width:95vw}
-}`;
+ #fieldChart .heading{grid-area:1/1}
+ #fieldChart .name{border:0;padding:0;font-size:2.11em}
+ #fieldChart .fig{grid-area:1/2;font-size:1.22em;padding:.41em .77em}
+ #fieldChart .receive{grid-area:2/1/auto/3;font-size:1.32em}
+ #fieldChart .log{grid-area:3/1/auto/3;grid-template-rows:repeat(5,1fr);grid-auto-flow:column;grid-template-columns:1fr 1fr;column-gap:1.25em;font-size:1.24em}
+ #fieldChart .log div{height:1.86em;gap:.42em;font-size:1.05em}
+ #fieldChart .log div:nth-child(5){border-bottom:0}
+ #fieldChart .order{grid-area:4/1/auto/3;min-height:0;font-size:1.22em}
+ #fieldChart .order span{white-space:normal}
+ #fieldChart .keys{font-size:.98em;gap:.6em}
+ #fieldChart .keys .return{padding-left:.84em;margin-left:0}
+ #fieldChart .keys span{font-size:1.18em;gap:.34em}
+}
+@media(max-aspect-ratio:3/5){
+ #fieldChart .report{height:30em}
+ #fieldChart .log div{font-size:1.18em;height:2.08em}
+ #fieldChart .fig,#fieldChart .receive,#fieldChart .order{font-size:1.36em}
+ #fieldChart .keys span{font-size:1.32em}
+}
+`;
+
+// Reuse the field symbols in the legend so the page reads before the first report.
+const icon=(path,view='0 0 24 24')=>'<svg viewBox="'+view+'" aria-hidden="true">'+path+'</svg>';
+const insignia=icon('<path d="M24 0l2.65 7.5H35L28.3 12l2.5 8L24 15.3 17.2 20l2.5-8L13 7.5h8.35zM0 4h18l1.4 2H2zm48 0H30l-1.4 2H46zM3 8h8l3 2H5zm42 0h-8l-3 2h9zM7 12h9l1 2H9zm34 0h-9l-1 2h8z"/>','0 0 48 21');
+const receiver=icon('<path d="M13 13v8m-3 0h6M7.5 4a9 9 0 0 0 0 13m11-13a9 9 0 0 1 0 13M10 7a5 5 0 0 0 0 7m6-7a5 5 0 0 1 0 7"/><circle cx="13" cy="10.5" r="1.4"/>');
+const note=icon('<path d="M4 1h12l5 5v16H4zM6 3v17h13V8h-5V3zm10 .8V6h2.2zM8 7h4v1.7H8zm0 4h9v1.7H8zm0 4h7v1.7H8z" fill-rule="evenodd"/>');
+const legend=`
+  <span>${icon('<circle cx="12" cy="12" r="11" fill="#fbedbe"/><path d="M5 5h5V1h4v4h5v14H5z" fill="#b34329"/><path d="M8 8h8v8H8z" fill="#fbedbe"/><circle cx="12" cy="12" r="2.5" fill="#b34329"/>')}我车</span>
+  <span>${icon('<rect x="1" y="5" width="22" height="14" stroke="#fff0c5" stroke-width="2" fill="#15596a"/><path d="M10 8.5H6v7h4m3-8v9m5-9v9m-5-4.5h5" fill="none" stroke="#fff0c5" stroke-width="1.6"/>')}友军频道</span>
+  <span>${icon('<path d="M12 0 24 12 12 24 0 12Z" fill="#ffcd67"/><path d="m7 12 5-4 5 4m-10 4 5-4 5 4" stroke="#24352e" stroke-width="2" fill="none"/>')}增援</span>
+  <span>${icon('<circle cx="12" cy="12" r="10" stroke="#c7d1b9" stroke-width="1.5" fill="#52675f"/><path d="M3 15 15 3M5 18 18 5M8 20 20 8M12 22 22 12" stroke="#c7d1b9" stroke-width="1.4"/>')}未侦明</span>
+  <span class="return"><kbd>M</kbd>返回</span>`;
 
 function logText(s){
-  const {support,known,listen}=s.intel;
+  const {support,known,listen,pending}=s.intel;
   if(support){
     const name=stations[support.id].name+'班';
-    return support.arrived?name+'已到位，正在掩护。':name+'增援途中，约 '+Math.ceil(support.eta)+' 秒抵达。';
+    return support.arrived?name+'已到位，正在掩护。':name+'正在赶来，\n预计 '+Math.ceil(support.eta)+' 秒后抵达。';
   }
-  if(!s.radio)return known.length?'电台已关闭，保留上次抄收的情报。':'到炮塔后方打开电台，接收各班位置。';
-  if(listen>0||s.intel.pending==='report')return '正在收听当前频道。收到通报后，地图会自动更新。';
-  if(s.intel.pending==='backup')return '增援请求已发出，等待回音。';
-  return '在电台上切换频道，或用话筒呼叫当前频道的援军。';
+  if(!s.radio)return known.length?'电台已关闭，\n已收情报仍保留在图上。':'打开炮塔后方的电台，\n收听友军位置通报。';
+  if(listen>0||pending==='report')return '正在收听友军通报，\n收报后地图将自动更新。';
+  if(pending==='backup')return '增援请求已发出，\n等待回音。';
+  return '切换频道收听更多情报，\n或用话筒呼叫增援。';
 }
 
 export function createChart(closeCallback){
   const el=document.createElement('section');
   el.id='fieldChart';el.hidden=true;el.role='dialog';
   el.setAttribute('aria-label','战地态势图，按 M 返回');
-  el.innerHTML='<style>'+styles+'</style>'+
-    '<div class="plot"><canvas width="1152" height="1152" role="img" aria-label="电台情报地图"></canvas>'+
-    '<div class="report"><div class="label">1944 / M4A3 <i>机 密</i></div><div class="name">战地态势图</div>'+
-    '<div class="fig"><span>雨燕号</span><strong></strong></div><div class="receive">已收报 <i></i></div>'+
-    '<div class="log"></div><div class="order"></div></div></div>'+
-    '<div class="keys"><span><i class="our"></i>我车</span><span><i class="ally"></i>友军频道</span><span><i class="cover"></i>增援</span><span><i class="fog"></i>未侦明</span><span><kbd>M</kbd>返回</span></div>';
-  const find=q=>el.querySelector(q),canvas=find('canvas'),log=find('.log');
+  el.innerHTML=`
+    <style>${styles}</style>
+    <div class="plot">
+      <canvas width="1152" height="1152" role="img" aria-label="电台情报地图"></canvas>
+      <div class="report">
+        <div class="heading">
+          <div class="label">${insignia} M4A3 / 雨燕号 <i>机密</i></div>
+          <div class="name">战地态势图</div>
+        </div>
+        <div class="fig"><span>${receiver} 车载电台</span><strong></strong></div>
+        <div class="receive">已收报<div class="strips" aria-hidden="true"></div><i></i></div>
+        <div class="log"></div>
+        <div class="order">${note}<span></span></div>
+      </div>
+    </div>
+    <div class="keys">${legend}</div>`;
+  const find=q=>el.querySelector(q),canvas=find('canvas'),log=find('.log'),strips=find('.strips');
   const rows=stations.map(u=>{
     const row=document.createElement('div');
     row.innerHTML='<span>'+channel(u.id)+'</span><span></span><span></span>';
-    log.append(row);return row;
+    log.append(row);strips.append(document.createElement('span'));
+    return row;
   });
   document.body.append(el);
   el.onclick=()=>closeCallback();
@@ -374,15 +532,17 @@ export function createChart(closeCallback){
     if(last===key)return;
     last=key;
     drawMap(canvas,s);
-    find('.fig strong').textContent=s.radio?'CH '+channel(s.channel):'电台关闭';
+    find('.fig').classList.toggle('off',!s.radio);
+    find('.fig strong').textContent=s.radio?'CH '+channel(s.channel):'已关闭';
     find('.receive i').textContent=channel(i.known.length)+' / '+stations.length;
     for(const u of stations){
       const row=rows[u.id],known=i.known.includes(u.id),active=s.radio&&s.channel===u.id;
       row.className=(known?'known':'')+(active?' tuned':'');
-      row.children[1].textContent=known?u.name+'班':active?'收听中':'······';
+      strips.children[u.id].className=known?'on':active?'listening':'';
+      row.children[1].textContent=known?u.name+'班':active?'收听中':'';
       row.children[2].textContent=known?u.sector:'—';
     }
-    find('.order').textContent=logText(s);
+    find('.order span').textContent=logText(s);
   }
   return {open(s){el.hidden=false;last='';paint(s);},close(){el.hidden=true;},paint};
 }

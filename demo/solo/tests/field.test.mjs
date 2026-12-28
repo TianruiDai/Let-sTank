@@ -4,6 +4,7 @@ import * as T from 'three';
 import {createField,stepField,shootField} from '../src/field.js';
 import {buildInfantry} from '../src/infantry.js';
 import {stations} from '../src/intel.js';
+import {hullScale} from '../src/scale.js';
 
 function sceneState(){
   return {field:createField(),x:23,z:-17,yaw:0,external:true,time:0,
@@ -30,7 +31,7 @@ test('the pair moves with the radio report and then guards a fixed rendezvous',(
   team.arrived=true;elapse(s,1);
   const held=s.field.escort.map(e=>[e.x,e.z]);
   assert.ok(s.field.escort.every(actor=>!actor.moving&&Math.abs(actor.z-team.tz)<.01));
-  assert.ok(Math.abs(held[0][0]-held[1][0])>2);
+  assert.ok(Math.abs(Math.abs(held[0][0]-held[1][0])-2*1.36*hullScale)<1e-6);
   s.x+=50;s.yaw=2.41;elapse(s,2);
   assert.deepEqual(s.field.escort.map(e=>[e.x,e.z]),held);
   s.intel.support=null;elapse(s,1);assert.deepEqual(s.field.escort,[]);
@@ -42,7 +43,7 @@ test('pistol sparks stop on a rotated hull; ground dust and sky tracers expire',
   assert.equal(shootField(s,'pistol'),true);
   const fx=s.field.effects[0];
   assert.equal(fx.impact,'metal');
-  assert.ok(Math.abs(fx.b.z-s.z-1.41)<1e-6);
+  assert.ok(Math.abs(fx.b.z-s.z-1.41*hullScale)<1e-6);
   s.outdoor.yaw=Math.PI/2;s.outdoor.pitch=-.55;
   shootField(s,'pistol');assert.equal(s.field.effects[1].impact,'dust');
   assert.ok(Math.abs(s.field.effects[1].b.y)<1e-6);
@@ -50,6 +51,17 @@ test('pistol sparks stop on a rotated hull; ground dust and sky tracers expire',
   elapse(s,.6);assert.deepEqual(s.field.effects,[]);
   s.climb={};shootField(s,'pistol');assert.deepEqual(s.field.effects,[]);
   s.external=false;s.climb=null;shootField(s,'pistol');assert.deepEqual(s.field.effects,[]);
+});
+
+test('a rotated hull pushes nearby reinforcements outside the enlarged tracks',()=>{
+  const s=sceneState();
+  s.yaw=Math.PI/2;
+  s.intel.support={id:3,x:s.x,z:s.z,tx:s.x+10,tz:s.z,arrived:false};
+  stepField(s,1/60);
+  assert.equal(s.field.escort.length,2);
+  for(const soldier of s.field.escort){
+    assert.ok(Math.abs(soldier.z-s.z)>=1.9*hullScale-1e-6);
+  }
 });
 
 test('known stations, walking reinforcements and ambient effects share bounded meshes',()=>{

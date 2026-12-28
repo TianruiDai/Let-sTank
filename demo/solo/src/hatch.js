@@ -1,12 +1,14 @@
 // Coordinates on the ground are hull-relative. Only the two legs of this
 // path meet at the cupola. A station, a view change or a key cannot eject us.
+import {trackName,wrenchHint} from './repair.js';
 import {clamp,wrap} from './sim.js';
 import {rotate,approachPoint} from './walk.js';
+import {hullScale} from './scale.js';
 export const cupola={x:.46,y:2.02,z:.43};
 const smooth=x=>(x=clamp(x,0,1),x*x*(3-2*x));
 const mix=(a,b,t)=>a+(b-a)*t;
 const opening=a=>rotate(cupola,a);
-export const bySide=p=>Math.abs(p.x)<=3.2&&Math.abs(p.x)>=1.5&&Math.abs(p.z)<1.7;
+export const bySide=p=>Math.abs(p.x)<=3.2*hullScale&&Math.abs(p.x)>=1.5*hullScale&&Math.abs(p.z)<1.7*hullScale;
 export function hatchRoute(sim,walk,notify=()=>{},sound=()=>{}){
   const {s}=sim;
   function under(){
@@ -15,6 +17,7 @@ export function hatchRoute(sim,walk,notify=()=>{},sound=()=>{}){
   }
   function guide(){
     if(s.climb||walk.body.airborne)return;
+    if(s.holding)return notify('攀爬需要双手 · 按 1–4 把物品收进空格');
     if(s.external)return notify(bySide(s.outdoor)?'按 E 攀上车身，从舱口回车':'靠近车身左侧或右侧中段，按 E 上车');
     if(s.seat)return notify('先右键离开操作位');
     if(s.holding||s.motion||s.work)return notify('攀爬需要双手 · 请先放下物品并完成操作');
@@ -22,7 +25,8 @@ export function hatchRoute(sim,walk,notify=()=>{},sound=()=>{}){
     notify('走到舱盖下，抬头点舱盖或按 E');
   }
   function interact(close=false){
-    if(s.climb||walk.body.airborne||s.seat||s.holding||s.motion||s.work||Math.abs(s.speed)>.01)return;
+    if(s.climb||walk.body.airborne||s.seat||s.motion||s.work||Math.abs(s.speed)>.01)return;
+    if(s.holding)return notify('攀爬需要双手 · 按 1–4 把物品收进空格');
     if(!s.external){
       if(!under())return guide();
       if(!s.hatch||close){
@@ -34,7 +38,11 @@ export function hatchRoute(sim,walk,notify=()=>{},sound=()=>{}){
     const cap=opening(s.turret),back=s.external;
     const side=back?Math.sign(s.outdoor.x):Math.sign(cap.x)||1;
     const end=back?{...s.outdoor}:{x:side*2.83,y:1.59,z:.94,yaw:-side*1.22,pitch:.146};
-    if(!back&&s.kit.slots.includes('pistol')){
+    if(!back&&s.fault&&s.kit.slots.includes('wrench')){
+      s.kit.active=-1;
+      // Face the hull on landing. The player must still approach the break.
+      end.yaw=-side*.9;end.pitch=-.41;
+    }else if(!back&&s.kit.slots.includes('pistol')){
       s.kit.active=s.kit.slots.indexOf('pistol');
       end.yaw=side*.25;end.pitch=-.05;
     }
@@ -62,9 +70,9 @@ export function hatchRoute(sim,walk,notify=()=>{},sound=()=>{}){
     }else{
       const q=(phase-cross)/(1-cross),toEdge=smooth(q/.69),down=smooth((q-.48)/.52);
       Object.assign(s.outdoor,{
-        x:mix(mix(.93*cap.x,side*1.91,toEdge),end.x,down),
-        y:mix(3.11+Math.sin(Math.PI*toEdge)*.52,end.y,down),
-        z:mix(.86*cap.z-.29,end.z,smooth(q)),pitch:mix(-.63,end.pitch,down),
+        x:mix(mix(.93*cap.x,side*1.91,toEdge)*hullScale,end.x,down),
+        y:mix((3.11+Math.sin(Math.PI*toEdge)*.52)*hullScale,end.y,down),
+        z:mix((.86*cap.z-.29)*hullScale,end.z,smooth(q)),pitch:mix(-.63,end.pitch,down),
         yaw:wrap(side*1.32+wrap(end.yaw-side*1.32)*smooth(q))
       });
     }
@@ -73,7 +81,8 @@ export function hatchRoute(sim,walk,notify=()=>{},sound=()=>{}){
     if(back){
       Object.assign(walk.p,approachPoint('hatch',null,s.turret),{pitch:.1,y:1.36});
       Object.assign(walk.view,walk.p);notify('已回到车内 · F 关闭舱盖');
-    }else notify('车外步行 · 靠近车身侧面按 E 爬回舱口');
+    }else if(s.fault)notify(s.kit.slots.includes('wrench')?'':trackName(s)+'损坏 · '+wrenchHint(s),2.5);
+    else notify('车外步行 · 靠近车身侧面按 E 爬回舱口');
     sound('step');
   }
   function step(dt){
@@ -85,7 +94,12 @@ export function hatchRoute(sim,walk,notify=()=>{},sound=()=>{}){
     const d=dt*body.speed(2.7,4.75,1.48)/Math.max(1,Math.hypot(r,f));
     const x=p.x+d*(r*Math.cos(p.yaw)+f*Math.sin(p.yaw));
     const z=p.z+d*(r*Math.sin(p.yaw)-f*Math.cos(p.yaw));
-    const clear=(x,z)=>Math.abs(x)>1.61||Math.abs(z)>3.05;
+    // Loose shoes project out of the broken side. Keep the camera and
+    // shoulders clear so the player can still look down onto the coupling.
+    const clear=(x,z)=>{
+      const broken=s.fault&&x*s.faultSide>0;
+      return Math.abs(x)>(broken?1.83:1.61)*hullScale||Math.abs(z)>3.05*hullScale;
+    };
     const ox=p.x,oz=p.z;
     if(clear(x,p.z))p.x=x;
     if(clear(p.x,z))p.z=z;
@@ -95,12 +109,13 @@ export function hatchRoute(sim,walk,notify=()=>{},sound=()=>{}){
     if(moving)p.stride+=travel*4;
     if((Math.sin(prev)>0)!==(Math.sin(p.stride)>0))sound('step');
     // The gun projects beyond the tracks, even when the turret is broadside.
-    const q=rotate({x:p.x,z:p.z+.29},-s.turret),along=-q.z-.88;
+    const q=rotate({x:p.x/hullScale,z:p.z/hullScale+.29},-s.turret),along=-q.z-.88;
     const ceiling=Math.abs(q.x)<.24&&along>0&&along<2.58
-      ?2.17+along*Math.tan(s.pitch)-.23:2.25;
+      ?(2.17+along*Math.tan(s.pitch)-.23)*hullScale:2.25;
     const base=body.crouched?.92:1.59;
     const y=base+body.rise(dt,Math.max(0,ceiling-base))+(moving?.017*Math.sin(p.stride*2):0);
     p.y=Math.min(ceiling,p.y+(y-p.y)*(1-Math.exp(-dt*26)));
+    p.airborne=body.airborne;
   }
   return {step,under,guide,interact};
 }

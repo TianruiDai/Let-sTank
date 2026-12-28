@@ -277,7 +277,7 @@ export function buildRack(tower,add){
     tool.bolt(side*.173,.838,.02,.011);
   }
   plate(tool,0,.269,.18,.243,.071);
-  mark(tools,'履带检修',0,.269,.191,.159,.047);
+  mark(tools,'履带测试',0,.269,.191,.159,.047);
   tool.box(-.106,.605,.053,.036,.303,.029,0xc88242);
   tool.box(-.106,.729,.06,.087,.067,.056,steel);
   tool.box(-.106,.529,.066,.041,.131,.034,0x68391c);
@@ -290,8 +290,6 @@ export function buildRack(tower,add){
   // Catch a click in the spanner's open jaw, also from an oblique view.
   const target=new T.Mesh(new T.BoxGeometry(.093,.346,.036),clear);
   target.position.y=.17;wrench.add(target);
-  const bar=batch(tools,ink);bar.box(.135,0,0,.27,.012,.011,0x98ee7f);
-  const progress=bar.flush();progress.position.set(-.135,.193,.181);
   let closed;
   return function update(s,dt=1/60){
     const target=s.motion?.reverse?s.motion.anchor:null;
@@ -310,9 +308,7 @@ export function buildRack(tower,add){
     capAP.visible=s.round==='AP';capHE.visible=s.round==='HE';
     handle.rotation.z=-.62+closed*.84;
     ready.material.color.setHex(s.loaded?0x9ff089:0xffad30);
-    wrench.visible=s.holding!=='wrench'&&!s.loose?.some(x=>x.type==='wrench')&&target!==hook;
-    const repair=s.work==='repair';
+    wrench.visible=s.holding!=='wrench'&&!s.kit.slots.includes('wrench')&&!s.loose?.some(x=>x.type==='wrench')&&target!==hook;
     warning.material.color.setHex(!s.fault?0x9ff089:(Math.sin(12*s.time)>.1?0xff4b24:0x982613));
-    progress.visible=repair;progress.scale.x=Math.max(.001,s.progress);
   };
 }

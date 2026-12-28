@@ -1,11 +1,12 @@
-// Pockets are separate from two-handed, vehicle-bound cargo such as shells.
-export const kitNames={pistol:'手枪',mag:'备用弹匣'};
+import {isRound,itemName} from './cargo.js';
+export const kitNames={pistol:'手枪',mag:'备用弹匣',wrench:'扳手',AP:'穿甲弹',HE:'榴弹'};
+const cargo=t=>t==='wrench'||isRound(t);
 export const capacity=7;
 export function createKit(){
   return {slots:[null,null,null,null],rounds:[0,0,0,0],active:-1,ammo:capacity,
     kick:0,delay:0,reload:0,aim:0,aiming:false};
 }
-export const armed=s=>s.external&&!s.climb&&s.kit.slots[s.kit.active]==='pistol';
+export const armed=s=>s.external&&!s.climb&&!s.holding&&!s.work&&s.kit.slots[s.kit.active]==='pistol';
 export const reserve=k=>k.rounds.reduce((sum,n)=>sum+n,0);
 
 export function kitActions(s,notify,sound,fire){
@@ -14,7 +15,7 @@ export function kitActions(s,notify,sound,fire){
     k.aiming=false;k.aim=0;k.reload=0;
   }
   function take(type){
-    if(s.external||s.climb||s.seat||s.holding||s.work||s.motion||!kitNames[type])return;
+    if(s.external||s.climb||s.seat||s.holding||s.work||s.motion||!['pistol','mag'].includes(type))return;
     const k=s.kit;
     if(type==='pistol'&&k.slots.includes('pistol')){
       k.active=k.slots.indexOf('pistol');return notify('手枪已在身上 · 按 X 放回枪架');
@@ -28,14 +29,37 @@ export function kitActions(s,notify,sound,fire){
   }
   function putAway(){
     const k=s.kit,index=k.active,item=k.slots[index];
-    if(!item||s.external||s.climb||s.seat||s.holding||s.motion||s.work)return;
+    if(!item||cargo(item)||s.external||s.climb||s.seat||s.holding||s.motion||s.work)return;
     k.slots[index]=null;k.rounds[index]=0;k.active=k.slots.indexOf('pistol');
     cancel();sound('latch');notify('已归还'+kitNames[item]);
   }
   function select(index){
     const k=s.kit;
-    if(s.seat||s.climb||index<0||index>=4||!Number.isInteger(index))return;
+    if(s.seat||s.climb||s.work||index<0||index>=4||!Number.isInteger(index))return;
+    // A grab already owns the object. A quick keystroke may finish the
+    // transfer, but a return animation can never create a second copy.
+    if(s.motion&&(s.motion.reverse||!s.holding))return;
     const item=k.slots[index];
+    if(s.holding){
+      if(item)return notify(k.slots.includes(null)?'第 '+(index+1)+' 格已有'+kitNames[item]+' · 请选择空格':'四格已满 · 请先放下手中物品，腾出一格',1.7);
+      if(!cargo(s.holding))return;
+      cancel();
+      const held=s.holding;
+      k.slots[index]=held;k.rounds[index]=0;k.active=-1;
+      s.holding=s.motion=null;s.extension=0;
+      sound('latch');
+      const guide=held==='wrench'?(s.external?' · 车侧按 E 回舱':' · V 找舱盖'):'';
+      return notify(itemName(held)+'已收进第 '+(index+1)+' 格'+guide);
+    }
+    if(cargo(item)){
+      cancel();k.active=-1;k.slots[index]=null;k.rounds[index]=0;
+      s.holding=item;s.extension=0;sound('clunk');
+      if(s.external&&item==='wrench'&&s.fault)return notify('对准损坏的履带接头，按住左键维修',1.7);
+      return notify('拿出'+itemName(item)+' · 再按 '+(index+1)+' 收回',1.3);
+    }
+    if(armed(s)&&item==='pistol'){
+      cancel();k.active=-1;sound('latch');return notify('手枪已入套',1);
+    }
     if(!item){notify(s.external?'空物品格 · 回车补给':'空物品格 · G 走到枪架',1);return;}
     if(s.external&&item==='mag'){
       if(!k.slots.includes('pistol'))return notify('还没有手枪');

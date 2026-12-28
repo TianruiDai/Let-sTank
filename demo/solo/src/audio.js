@@ -34,7 +34,12 @@ export function createAudio(){
     if(muted||!ctx)return;
     const hiss=(len,vol,cutoff,delay)=>pulse(0,0,len,vol,cutoff,delay);
     if(name==='step'){hiss(.16,.14,780);pulse(145,50,.13,.064,220);}
-    else if(name==='main'){
+    else if(name==='ratchet'){
+      for(const t of [0,.051,.103]){
+        hiss(.047,.10,4200,t);pulse(1040,520,.036,.04,2100,t);
+      }
+      pulse(285,97,.11,.095,900,.15);
+    }else if(name==='main'){
       hiss(.34,2,3900);pulse(168,27,.82,1.1,350);hiss(1.8,1.15,450,.04);hiss(.43,.25,1600,.28);
     }else if(name==='pistol'){
       hiss(.16,.95,4800);pulse(247,46,.23,.6,720);hiss(.46,.22,1300,.07);

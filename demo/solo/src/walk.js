@@ -1,3 +1,4 @@
+import {hullScale} from './scale.js';
 import {movement} from './movement.js';
 import {clamp,wrap} from './sim.js';
 
@@ -8,7 +9,7 @@ export const mountViews=[
   {x:.56,y:1.36,z:-.26,yaw:0,pitch:0,fov:48},
   {x:.46,y:1.72,z:.43,yaw:0,pitch:0,fov:62}
 ];
-const start=()=>({x:-.41,y:1.36,z:.74,yaw:0,pitch:-.32,fov:81});
+const start=()=>({x:-.41,y:1.36,z:.74,yaw:0,pitch:-.29,fov:88});
 export const maxReach=1.26;
 export function rigOf(id){
   if(['drive','forward','brake','left','right','ignition'].includes(id))return 1;
@@ -25,7 +26,7 @@ export const poses={
   drive:[-.625,-1.4,0,-.19],mg:[.625,-1.4,0,.14],
   scope:[.56,.10,0,-.18],observe:[.43,.24,Math.PI,.55],
   radio:[.015,.37,Math.PI,.135],armory:[.42,.38,1.13,.06],rack:[-.39,.38,-1.08,-.8],
-  breech:[-.31,.80,.41,-.17],tools:[-.27,.44,-1.83,-.85],
+  breech:[-.31,.80,.41,-.17],tools:[-.27,.44,-1.802,-.944],
   hatch:[.46,.39,Math.PI,Math.atan2(2.02-1.36,.43-.39)]
 };
 function station(id){
@@ -44,6 +45,9 @@ export function approachPoint(id,point,a=0){
 // The short cab sits below the turret shoulder. Duck under the mantlet at
 // the outer edge of the platform and follow the gun around its rear.
 export function clearPath({x,z},a=0,pad=0){
+  // Stations stay in model coordinates. Scale the capsule margin and
+  // walking distances in that frame so the same crew fits the larger hull.
+  pad-=.15*(1-1/hullScale);
   const d=Math.hypot(x,z);
   const cab=z<-.62-pad&&z>=-1.755+pad&&Math.abs(x)<.893-pad;
   if(d>1.05-pad&&!cab)return false;
@@ -143,7 +147,7 @@ export function traveler(sim,sound=()=>{}){
   }
   function go(id,point){
     const target=approachPoint(id,point,s.turret);
-    goal={...target,path:route(p,target,s.turret)};blocked=0;
+    goal={...target,station:station(id),path:route(p,target,s.turret)};blocked=0;
   }
   function enter(n){
     if(s.external||s.climb||s.seat||body.airborne||!mountViews[n]||s.holding||s.motion||s.work)return false;
@@ -183,13 +187,13 @@ export function traveler(sim,sound=()=>{}){
         p.yaw=wrap(p.yaw+wrap(approach.yaw-p.yaw)*t);
       }else if(right||forward){
         goal=null;
-        const ds=body.speed(1.24,2.06,.84)*dt/Math.hypot(right,forward);
+        const ds=body.speed(1.24,2.06,.84)*dt/(hullScale*Math.hypot(right,forward));
         const x=ox+ds*(right*Math.cos(p.yaw)+forward*Math.sin(p.yaw));
         const z=oz+ds*(right*Math.sin(p.yaw)-forward*Math.cos(p.yaw));
         if(canStep({x,z:oz}))p.x=x;
         if(canStep({x:p.x,z}))p.z=z;
       }else if(goal){
-        let dist=dt*body.speed(1.64,2.06,1.22);
+        let dist=dt*body.speed(1.64,2.06,1.34)/hullScale;
         while(dist>0&&goal.path.length){
           const q=goal.path.at(-1),mx=q.x-p.x,mz=q.z-p.z,d=Math.hypot(mx,mz);
           const r=Math.min(1,dist/Math.max(1e-6,d)),pos={x:p.x+mx*r,z:p.z+mz*r};
@@ -203,17 +207,20 @@ export function traveler(sim,sound=()=>{}){
           Object.assign(p,pos);dist-=d;
           if(r===1)goal.path.pop();
         }
+        // Keep the same point under the crosshair at either eye height.
+        const crouchPitch={tools:-.304,radio:.77,armory:.742}[goal.station];
+        const aimPitch=(body.crouched&&crouchPitch!=null)?crouchPitch:goal.pitch;
         if(goal.yaw!=null){
           const rate=1-Math.exp(-dt*8.5);
           p.yaw=wrap(p.yaw+wrap(goal.yaw-p.yaw)*rate);
-          p.pitch+=(goal.pitch-p.pitch)*rate;
+          p.pitch+=(aimPitch-p.pitch)*rate;
         }
-        if(!goal.path.length&&(goal.yaw==null||Math.abs(wrap(goal.yaw-p.yaw))<.02&&Math.abs(goal.pitch-p.pitch)<.02))goal=null;
+        if(!goal.path.length&&(goal.yaw==null||Math.abs(wrap(goal.yaw-p.yaw))<.02&&Math.abs(aimPitch-p.pitch)<.02))goal=null;
       }
       const travel=Math.hypot(ox-p.x,oz-p.z);
       moved=travel>.0001&&!body.airborne;
       body.finish(moved);
-      if(moved)stride+=travel*7.5;
+      if(moved)stride+=travel*7.5*hullScale;
       if(moved&&(Math.sin(stride)>0)!==hadStep){hadStep=!hadStep;sound('step');}
       const base=body.crouched&&!pushing?.79:1.36;
       p.y=base+body.rise(dt,eyeLimit(p,a)-base);

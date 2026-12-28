@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {stations} from './intel.js';
+import {hullScale} from './scale.js';
 
 const pi=Math.PI, vec=(...xyz)=>new T.Vector3(...xyz);
 
@@ -172,12 +173,12 @@ export function buildInfantry(scene){
     if(s.field){
       for(const id of s.intel?.known??[]){
         const u=stations[id];
-        if(!u||Math.hypot(u.x-s.x,u.z-s.z)<3.6)continue;
+        if(!u||Math.hypot(u.x-s.x,u.z-s.z)<3.6*hullScale)continue;
         pose(u.x,0,u.z,1);part.rotation.y=-Math.atan2(s.x-u.x,u.z-s.z)+Math.sin(s.time*2+id)*.1;
         part.updateMatrix();banner(part.matrix);
         for(const side of [-1,1]){
           const x=u.x+side*1.35,z=u.z+.48*side;
-          if(Math.hypot(x-s.x,z-s.z)>3.6) soldier({x,z,yaw:Math.atan2(s.x-x,z-s.z)},s.time,true);
+          if(Math.hypot(x-s.x,z-s.z)>3.6*hullScale) soldier({x,z,yaw:Math.atan2(s.x-x,z-s.z)},s.time,true);
         }
       }
       for(const e of s.field.escort)soldier(e,s.time);

@@ -1,7 +1,8 @@
+import {repairActions,trackName} from './repair.js';
 import {createIntel,radioNet} from './intel.js';
 import {createField,shootField,stepField} from './field.js';
 import {createKit,kitActions} from './kit.js';
-import {cargo,inventory,readyRack,finished} from './cargo.js';
+import {cargo,inventory,readyRack,finished,isRound} from './cargo.js';
 // Shared vehicle state. Times and limits are tuned for an input sandbox, not a simulator.
 export const rad=Math.PI/180, clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 export const wrap=x=>Math.atan2(Math.sin(x),Math.cos(x));
@@ -16,7 +17,7 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
   function reset(){
     keys.clear();views.forEach(v=>v.fill(0));
     Object.assign(s,{
-      x:0,z:0,yaw:0,speed:0,rpm:0,steer:0,throttle:0,brake:false,engine:false,fault:false,
+      x:0,z:0,yaw:0,speed:0,rpm:0,steer:0,throttle:0,brake:false,engine:false,fault:false,faultSide:-1,
       turret:0,pitch:-2*rad,seat:0,lights:true,hatch:false,lookX:0,lookY:0,zoom:false,external:false,
       climb:null,hatchTime:0,blink:0,outdoor:{x:0,y:1.59,z:0,yaw:0,pitch:0,stride:0},
       time:0,recoil:0,flash:0,gunDelay:0,
@@ -28,7 +29,8 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
   const hands=cargo(s,sound,notify);
   const net=radioNet(s,notify,sound);
   const kit=kitActions(s,notify,sound,()=>shootField(s,'pistol',notify,sound));
-  function clear(){s.kit.aiming=false;hands.cancel();keys.clear();s.throttle=s.steer=0;s.brake=true;}
+  const repair=repairActions(s,notify,sound);
+  function clear(){s.kit.aiming=false;repair.cancel();hands.cancel();keys.clear();s.throttle=s.steer=0;s.brake=true;}
   function seat(n){
     if(s.external||s.climb||(n&&(s.holding||s.motion))||n===s.seat||!Number.isInteger(n)||n<0||n>4)return;
     clear();
@@ -43,14 +45,19 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     s.engine=!s.engine;
     if(!s.engine){s.brake=true;keys.clear();}
     sound(s.engine?'start':'clunk');
-    if(s.engine&&s.fault)notify('履带故障 · 用左舷工具箱检修');
+    if(s.engine&&s.fault)notify(trackName(s)+'损坏 · 携带扳手出舱检修');
   }
   function aim(dx,dy){
     if(s.seat===3){
       s.turret=wrap(s.turret+dx);
       s.pitch=clamp(s.pitch+dy,-10*rad,24*rad);
+    }else if(s.seat===2){
+      // Bow mount traverse is relative to the hull, independent of the turret.
+      // The sight and the barrel always stop together at the travel limits.
+      s.lookX=clamp(s.lookX+dx,-65*rad,65*rad);
+      s.lookY=clamp(s.lookY+dy,-28*rad,36*rad);
     }else if(s.seat!==0){
-      const mx=(s.seat===2?28:63)*rad, my=(s.seat===2?17:24)*rad;
+      const mx=63*rad, my=24*rad;
       s.lookX=s.seat===4?wrap(s.lookX+dx):clamp(s.lookX+dx,-mx,mx);
       s.lookY=clamp(s.lookY+dy,s.seat===1?-58*rad:-my,my);
     }
@@ -61,16 +68,17 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
   }
   const {slot:select,breech}=hands;
   function maintenance(){
-    if(s.work)return;
-    if(s.holding==='wrench'&&!s.fault)return hands.pick('tools');
+    if(s.work||s.external||s.climb||s.motion||s.seat)return;
+    if(s.holding==='wrench')return hands.pick('tools');
+    if(s.holding)return;
     if(!s.fault){
-      s.fault=true;s.speed=0;sound('jam');notify('已模拟断履带 · 拿起扳手后点工具箱');
-    }else if(s.holding==='wrench')operate('repair',2.0);
-    else notify('先拿起工具箱上的扳手');
+      s.faultSide*=-1;s.fault=true;s.speed=0;s.brake=true;sound('jam');
+    }
+    notify(trackName(s)+'损坏 · '+(s.kit.slots.includes('wrench')?'扳手已收好，V 找舱盖':
+      s.loose.some(o=>o.type==='wrench')?'从地板捡起扳手':'点箱上扳手，再按 1–4 收纳'),3);
   }
   function workDone(){
     const {work}=s;
-    if(work==='repair'){s.fault=false;notify(s.seat===1?'履带已修复':'履带已修复 · 可以开车了');}
     if(work==='refill'){s.slots=s.slots.map((round,i)=>round??readyRack()[i]);notify('弹架已补满');}
     s.work='';s.progress=0;sound('latch');
   }
@@ -101,7 +109,7 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     if(s.seat===1){
       if(code==='KeyE'){start();return;}
       if(['KeyW','KeyA','KeyS','KeyD'].includes(code)){
-        if(s.fault)return notify('履带故障 · 左舷工具箱可修复');
+        if(s.fault)return notify(trackName(s)+'损坏 · 携带扳手出舱检修');
         if(!s.engine)start();
         s.brake=false;
       }
@@ -156,7 +164,8 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     if(/^slot[0-3]$/.test(id))select(Number(id[4]));
     if(id==='breech')breech();
     if(id==='rack'&&!s.work){
-      if(s.loose.some(o=>o.type!=='wrench'))notify('请先收好地上的炮弹');
+      if(s.kit.slots.some(isRound))notify('请先取出随身炮弹，装填或放回弹架');
+      else if(s.loose.some(o=>o.type!=='wrench'))notify('请先收好地上的炮弹');
       else if(s.slots.every(Boolean))notify('弹架已满');
       else operate('refill',1.2);
     }
@@ -177,7 +186,7 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     s.rpm=approach(s.rpm,s.engine?650+Math.abs(s.speed)*145+(s.throttle?230:0)+(s.steer?120:0):0,dt*2450);
     s.x+=Math.sin(s.yaw)*dt*s.speed;s.z-=Math.cos(s.yaw)*dt*s.speed;
     if(s.seat!==0){
-      const rate=(s.zoom && !s.external ? .25 : 1)*(s.seat===4?1.35:s.seat===2?.55:.75);
+      const rate=(s.zoom && !s.external ? .25 : 1)*(s.seat===4?1.35:s.seat===2?1.1:.75);
       const dx=clamp(axis('ArrowLeft','ArrowRight')+(s.seat===1?0:turn),-1,1);
       const dy=clamp(axis('ArrowDown','ArrowUp')+(s.seat===1?0:power),-1,1);
       aim(dx*dt*rate,dy*dt*rate*.57);
@@ -195,10 +204,11 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     kit.step(dt);
     stepField(s,dt,notify,sound);
     hands.tick(dt);
-    if(s.work&&s.work!=='load'){
+    repair.step(dt);
+    if(s.work==='refill'){
       s.progress+=dt/s.period;
       if(finished(s.progress))workDone();
     }
   }
-  return {s,keys,hands,kit,press,release:code=>keys.delete(code),clear,seat,use,select,breech,maintenance,aim,tick,reset};
+  return {s,keys,hands,kit,repair,press,release:code=>keys.delete(code),clear,seat,use,select,breech,maintenance,aim,tick,reset};
 }

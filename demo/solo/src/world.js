@@ -2,6 +2,8 @@
 // +X is right, -Z is forward. Angles in the simulation increase clockwise.
 import * as T from 'three';
 import {buildInfantry} from './infantry.js';
+import {trackDamage} from './trackmesh.js';
+import {hullScale} from './scale.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const V = (x=0,y=0,z=0)=>new T.Vector3(x,y,z);
@@ -185,6 +187,7 @@ function batch(parent){
 function vehicle(scene){
   const make=(parent)=>{const g=new T.Group();parent.add(g);return g;};
   const hull=make(scene),tower=make(hull),gun=make(tower),hood=make(scene),bow=make(hull);
+  hull.scale.setScalar(hullScale);hood.scale.setScalar(hullScale);
   bow.position.set(.54,1.399,-2.457);
   const contact=tex((c,w,h)=>{
     const g=c.createLinearGradient(0,0,w,0);
@@ -221,7 +224,14 @@ function vehicle(scene){
   const segments=path.map(([z,y],i)=>{const q=path[(i+1)%path.length];return new T.LineCurve3(V(0,y,z),V(0,q[1],q[0]));});
   const belt=new T.CurvePath();segments.forEach(q=>belt.add(q));
   const len=belt.getLength(),k=84,spacing=len/k;
+  const damage=trackDamage(hull,batch,spacing,{dark,metal,light});
   for(let i=0;i<path.length;i++){
+    // Keep the centre of the upper run separate so it can part at a pin.
+    if(i===2){
+      for(const side of [-1,1])for(const [a,b] of [[path[i][0],damage.start],[damage.end,path[i+1][0]]])
+        box(dark,side*1.115,1.10,(a+b)/2,.408,.068,b-a+.015);
+      continue;
+    }
     const seg=segments[i],pos=seg.getPoint(.5),tan=seg.getTangent(.5);
     for(let sign of [-1,1])box(dark,sign*1.115,pos.y,pos.z,.408,.068,seg.getLength()+.015,Math.atan2(-tan.y,tan.z));
   }
@@ -335,20 +345,25 @@ function vehicle(scene){
   const pads=new T.InstancedMesh(new T.BoxGeometry(.445,.093,spacing*.712),metal,k*2);
   pads.frustumCulled=false;hull.add(pads);
   const dummy=new T.Object3D();
-  let travel=0;
-  function roll(ds){
-    travel=(travel-ds)%spacing;
+  let travel=0,previousSide;
+  function roll(ds,s){
+    const broken=s.fault?s.faultSide:0;
+    damage.update(s,broken);
+    if(!ds&&broken===previousSide)return;
+    previousSide=broken;
+    travel=(travel-ds/hullScale)%spacing;
+    pads.count=0;
     for(let i=0;i<k;i++){
       const p=((i+.5)*spacing+travel+len)%len/len,a=belt.getPoint(p),b=belt.getPoint((p+.001)%1);
       dummy.rotation.x=Math.atan2(a.y-b.y,b.z-a.z);
-      for(let j=0;j<2;j++){
-        dummy.position.set(j?1.115:-1.115,a.y,a.z);
-        dummy.updateMatrix();pads.setMatrixAt(i*2+j,dummy.matrix);
+      for(let side=-1;side<=1;side+=2){
+        if(side===broken&&a.y>1.09&&a.z>=damage.start&&a.z<damage.end)continue;
+        dummy.position.set(side*1.115,a.y,a.z);
+        dummy.updateMatrix();pads.setMatrixAt(pads.count++,dummy.matrix);
       }
     }
     pads.instanceMatrix.needsUpdate=true;
   }
-  roll(0);
   // A separate near-field mesh keeps the driver's prism clear of the turret.
   const h=batch(hood);
   h.box(green,0,1.72,-1.89,2.49,.051,.624);
@@ -369,7 +384,8 @@ function trails(scene){
     c.fillStyle='#fff';c.fillRect(6,4,w-12,h*.51);
     c.fillRect(0,1,10,h*.79);c.fillRect(w-10,1,10,h*.79);
   },96,32);
-  const marks=new T.InstancedMesh(new T.PlaneGeometry(.465,.163),new T.MeshBasicMaterial({
+  const pitch=.156*hullScale;
+  const marks=new T.InstancedMesh(new T.PlaneGeometry(.465*hullScale,.163*hullScale),new T.MeshBasicMaterial({
     color:0x39291a,transparent:true,opacity:.23,map,depthWrite:false
   }),1200);
   marks.frustumCulled=false;marks.count=0;scene.add(marks);
@@ -378,12 +394,13 @@ function trails(scene){
   function draw(s){
     if(!last){last={x:s.x,z:s.z,yaw:s.yaw};return;}
     const d=Math.hypot(s.x-last.x,s.z-last.z);
-    if(d<.156 && Math.abs(Math.sin(s.yaw-last.yaw))<.135)return;
-    const steps=Math.max(1,Math.min(6,Math.floor(d/.156)));
+    if(d<pitch && Math.abs(Math.sin(s.yaw-last.yaw))<.135)return;
+    const steps=Math.max(1,Math.min(6,Math.floor(d/pitch)));
     for(let j=1;j<=steps;j++){
       const x=last.x+(s.x-last.x)*j/steps,z=last.z+(s.z-last.z)*j/steps;
       for(const sign of [-1,1]){
-        m.position.set(x+1.116*sign*Math.cos(s.yaw),.008,z+1.116*sign*Math.sin(s.yaw));
+        const lateral=1.116*sign*hullScale;
+        m.position.set(x+lateral*Math.cos(s.yaw),.008,z+lateral*Math.sin(s.yaw));
         m.rotation.set(-PI*.5,-s.yaw,0,'YXZ');m.updateMatrix();marks.setMatrixAt(offset,m.matrix);
         offset=(offset+1)%1200;if(marks.count<1200)marks.count++;
       }
@@ -392,6 +409,17 @@ function trails(scene){
     last={x:s.x,z:s.z,yaw:s.yaw};
   }
   return {draw,clear(){offset=0;marks.count=0;last=null;}};
+}
+
+// The optical axis and outgoing tracer share a mount. Only the mount's
+// offset from the vehicle centre scales; the world position is in metres.
+function mount(position,s,seat){
+  const mg=seat===2;
+  const height=mg?1.417:seat===3?2.17:3.12;
+  position.set(s.x,height*hullScale,s.z);
+  position.addScaledVector(heading(s.yaw),(mg?2.457:.29)*hullScale);
+  if(mg)position.addScaledVector(heading(s.yaw+PI*.5),.54*hullScale);
+  return position;
 }
 
 function effects(scene){
@@ -417,17 +445,18 @@ function effects(scene){
   }
   function shoot(s,kind){
     const main=kind==='main',yaw=main?s.yaw+s.turret:s.yaw+s.lookX,pitch=main?s.pitch:s.lookY;
-    const dir=heading(yaw,pitch),origin=V(s.x,main?2.17:1.417,s.z);
-    if(main)origin.addScaledVector(heading(s.yaw),.29);
-    else origin.addScaledVector(heading(s.yaw),2.457).addScaledVector(heading(s.yaw+PI*.5),.54);
-    const start=origin.addScaledVector(dir,main?3.375:.79);
-    puff(start,V(),main?2.5:.62,0xffc264,.99,.138);
+    const dir=heading(yaw,pitch),origin=mount(V(),s,main?3:2);
+    const start=origin.addScaledVector(dir,(main?3.375:.79)*hullScale);
+    // The bow sight looks down the tracer path. Keep the muzzle glow and
+    // smoke just beneath it so a burst doesn't cover the sight picture.
+    const glow=main?start:start.clone().addScaledVector(heading(yaw,pitch+PI/2),-.19*hullScale);
+    puff(glow,V(),(main?2.5:.21)*hullScale,0xffc264,.99,main?.138:.063);
     for(let i=0;i<(main?11:2);i++){
       const v=V(Math.random()-.5,Math.random()*.76,Math.random()-.5).multiplyScalar(2).addScaledVector(dir,1.6);
-      puff(start,v,main?.625:.192,0xccc3b0,.34,main?1.05:.36);
+      puff(glow,v,(main?.625:.115)*hullScale,0xccc3b0,.34,main?1.05:.26);
     }
     const r=shells[roundId++%shells.length];r.ray.visible=true;r.ray.position.copy(start);
-    r.ray.scale.set(main?.062:.046,main?.062:.046,main?1.65:.86);
+    r.ray.scale.set(main?.062:.011,main?.062:.011,main?1.65:.34).multiplyScalar(hullScale);
     r.ray.quaternion.setFromUnitVectors(front,dir);
     Object.assign(r,{main,he:main&&s.round==='HE',v:dir.multiplyScalar(main?145:104),t:0});
   }
@@ -436,7 +465,8 @@ function effects(scene){
     if(Math.abs(s.speed)>.7 && cadence>.048){
       cadence=0;
       for(const sign of [-1,1]){
-        const pt=V(s.x,.13,s.z).addScaledVector(heading(s.yaw),-1.9*Math.sign(s.speed)).addScaledVector(heading(s.yaw+PI*.5),sign*1.17);
+        const pt=V(s.x,.13*hullScale,s.z).addScaledVector(heading(s.yaw),-1.9*Math.sign(s.speed)*hullScale)
+          .addScaledVector(heading(s.yaw+PI*.5),sign*1.17*hullScale);
         puff(pt,V(.12,Math.random()*.63,.017),.59,0xe5cfa1,Math.min(.34,Math.abs(s.speed)*.037),1.5);
       }
     }
@@ -474,13 +504,13 @@ export function createWorld(canvas){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(64,16/9,.035,635);
   camera.rotation.order='YXZ';
   const sun=new T.DirectionalLight(0xffedcf,2.43);sun.castShadow=true;
-  Object.assign(sun.shadow.camera,{left:-5,right:5,bottom:-5,top:5,near:1,far:50});
+  const radius=5*hullScale;
+  Object.assign(sun.shadow.camera,{left:-radius,right:radius,bottom:-radius,top:radius,near:1,far:50});
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.00023;sun.shadow.normalBias=.019;
   scene.add(new T.HemisphereLight(0xe2f1ff,0xffe7da,1.51),sun,sun.target);
   const infantry=buildInfantry(scene);
   const surround=plain(scene),body=vehicle(scene),tracks=trails(scene),fx=effects(scene);
-  let bodyReady=false;
   function resize(w,h,dpr=1){
     renderer.setPixelRatio(dpr);renderer.setSize(w,h,false);
   }
@@ -496,7 +526,7 @@ export function createWorld(canvas){
     body.hood.visible=false;
     body.hood.position.copy(hull.position);body.hood.rotation.y=-yaw;
     hull.visible=external;
-    if(hull.visible && (speed||!bodyReady)){body.roll(dt*speed);bodyReady=true;}
+    if(hull.visible)body.roll(dt*speed,s);
     sun.target.position.set(x,0,z);
     sun.position.copy(sun.target.position).addScaledVector(lightDir,21);
     if(external){
@@ -510,18 +540,17 @@ export function createWorld(canvas){
       const station=gunner||commander||mg;
       const az=yaw+(station?(mg?0:turret)+(gunner?0:lookX):view.yaw);
       const tilt=station?(gunner?s.pitch+.014*s.recoil:lookY):view.pitch;
-      camera.position.set(x,gunner?2.17:mg?1.417:commander?3.12:view.y+.46,z);
       if(station){
-        camera.position.addScaledVector(heading(yaw),mg?2.457:.29);
-        if(mg)camera.position.addScaledVector(heading(yaw+PI*.5),.54);
+        mount(camera.position,s,seat);
       }else{
-        camera.position.addScaledVector(heading(yaw),-view.z*.78);
-        camera.position.addScaledVector(heading(yaw+PI*.5),view.x*.78);
+        camera.position.set(x,(view.y+.46)*hullScale,z);
+        camera.position.addScaledVector(heading(yaw),-view.z*.78*hullScale);
+        camera.position.addScaledVector(heading(yaw+PI*.5),view.x*.78*hullScale);
       }
       camera.rotation.set(tilt,-az,0,'YXZ');
       camera.clearViewOffset();
       camera.aspect=view.aspect;
-      camera.fov=gunner?(s.zoom?13:34):station&&s.zoom?28:view.fov;
+      camera.fov=gunner?(s.zoom?13:34):mg?(s.zoom?30:76):station&&s.zoom?28:view.fov;
       camera.updateProjectionMatrix();
     }
     renderer.shadowMap.enabled=!!hull.visible;
@@ -530,5 +559,5 @@ export function createWorld(canvas){
     renderer.autoClear=true;
     renderer.render(scene,camera);
   }
-  return {resize,render,renderer,shoot:fx.shoot,reset(){tracks.clear();fx.clear();body.bow.rotation.set(0,0,0);bodyReady=false;}};
+  return {resize,render,renderer,camera,shoot:fx.shoot,reset(){tracks.clear();fx.clear();body.bow.rotation.set(0,0,0);}};
 }

@@ -140,13 +140,18 @@ test('jump does not steal any mounted action and cannot interrupt loading, repai
   tap('Space');step(5);
   assert.equal(s.work,'load');assert.ok(!body.airborne);
   step(80);assert.ok(s.loaded);
-  sim.use('tools');sim.use('wrench');step(30);sim.use('tools');
-  tap('Space');step(5);
-  assert.ok(s.work==='repair'&&!body.airborne);
-  step(120);sim.use('tools');step(30);
+  sim.use('tools');sim.use('wrench');step(30);sim.kit.select(0);
   hatch.guide();step(120);hatch.interact();hatch.interact();
   tap('Space');step(30);
   assert.ok(s.climb&&!body.airborne);
+  step(150);
+  assert.ok(s.external&&!s.climb);
+  Object.assign(s.outdoor,{x:2.32,z:0,yaw:-Math.PI/2,pitch:-Math.PI/4});
+  sim.kit.select(0);sim.repair.begin();
+  tap('Space');step(5);
+  assert.ok(s.work==='repair'&&!body.airborne);
+  step(175);
+  assert.ok(!s.fault&&!s.work);
 });
 
 test('outside has independent ground height, sprinting, crouching and landing before reboarding',()=>{

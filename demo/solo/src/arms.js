@@ -116,23 +116,23 @@ function makeHand(parent,side,geometry,material){
   const thumb=mesh(geometry.thumb,palm),tip=mesh(geometry.end,thumb);
   thumb.position.set(-.015,.033,.020);tip.position.z=-.049;
   const origin=V(),end=V(),elbow=V(side*.37,-.47,-.064);
-  function place(pos,rot,grip,radius,point,gun=0,trigger=0,flex=0){
+  function place(pos,rot,grip,radius,point,gun=0,trigger=0,flex=0,brace=0){
     joint.position.copy(pos);joint.quaternion.copy(rot);
     const tight=grip*clamp((.068-radius)/.05,0,1);
     const offset=lerp(.049,radius+.019,grip);
     palm.position.x=offset;
     fingers.forEach(([a,b,c],i)=>{
-      const idle=.21+i*.103+flex*(.68+i*.12)-(i===0?point*.24:0);
+      const idle=lerp(.21+i*.103+flex*(.68+i*.12)-(i===0?point*.24:0),.06+i*.016,brace);
       const index=gun>0&&side>0&&i===0;
       a.rotation.y=index?.30+trigger*.11:lerp(idle,.64,grip)+tight*.30;
-      a.rotation.x=(1.5-i)*.080*(1-grip)+(index?.095:0);
+      a.rotation.x=(1.5-i)*(.080+.052*brace)*(1-grip)+(index?.095:0);
       b.rotation.y=index?1.39+trigger*.38:lerp(idle*1.32,.49,grip)+tight*.98;
       c.rotation.y=index?1.11:lerp(idle*.88,.43,grip)+tight*.64;
       a.position.z=lerp([-.044,-.047,-.044,-.036][i],index?-.012:-.003,tight);
     });
     thumb.rotation.set(lerp(.53+.08*point,.22,grip),lerp(.77+.24*flex,2.39,grip)-tight*.87,.13);
     tip.rotation.y=lerp(-.58,-.62,grip)-tight*.41;
-    tip.rotation.x=.045-.27*point;
+    tip.rotation.x=.045-.27*point-.085*brace;
     if(gun){
       // Both thumbs follow the slide, with the support thumb farther forward.
       thumb.rotation.set(side>0?.09:.24,side>0?1.78:.48,0);
@@ -175,7 +175,9 @@ export function buildArms(camera,makeItem){
   }
   const gunPose=Q(),gunLocal=Q();
   let draw=0;
-  const held=V(-.86,.118,-.497).normalize(),wrench=V(.19,.962,-.2).normalize();
+  const held=V(-.86,.118,-.497).normalize(),wrench=V(-.10,.965,-.23).normalize();
+  const jaw=V(),torque=V();
+  let repairReach=0,turn=0,lift=0;
   const base=V(),axis=V(),p=V(),target=V(),z=V(),x=V(),y=V();
   const rot=Q(),grasp=Q(),swing=Q(),identity=Q(),pushRot=Q(),basis=new T.Matrix4(),angles=new T.Euler();
   const last=hands.map(()=>({point:V(),rotation:Q(),grip:0,radius:.069,ready:false}));
@@ -186,7 +188,7 @@ export function buildArms(camera,makeItem){
     group.visible=s.seat===0&&!s.climb;
     const dx=yaw-(lastYaw??yaw),dy=pitch-(lastPitch??pitch);
     lastYaw=yaw;lastPitch=pitch;
-    if(!group.visible){draw=swayX=swayY=0;for(const hand of last)hand.ready=false;return;}
+    if(!group.visible){draw=swayX=swayY=repairReach=turn=lift=0;for(const hand of last)hand.ready=false;return;}
     march+=((phase===oldStep?0:1)-march)*smooth;oldStep=phase;
     swayX=clamp(swayX*(1-smooth)-Math.sin(dx)*.036,-.021,.021);
     swayY=clamp(swayY*(1-smooth)-Math.sin(dy)*.027,-.014,.014);
@@ -194,6 +196,19 @@ export function buildArms(camera,makeItem){
     const bob=.005*Math.sin(t*2.6)+.012*march*Math.sin(phase*2);
     const type=pose.item||s.holding,tool=type==='wrench',active=items[type];
     const blend=clamp(pose.blend||0,0,1),push=clamp(pose.push||0,0,1);
+    // Retain the last stroke during release, even when the sim clears progress.
+    if(!tool||!s.external)repairReach=turn=lift=0;
+    else if(s.work==='repair'&&s.holding==='wrench'){
+      // Four strokes, allowing time to extend the arms before the first pull.
+      const stroke=(clamp((s.progress-.07)/.90,0,1)*4)%1;
+      const pull=smoothstep(stroke,0,.56)-smoothstep(stroke,.61,.96);
+      const reset=smoothstep(stroke,.52,.70)-smoothstep(stroke,.85,1);
+      // Limit wrist speed when the player releases and immediately clicks again.
+      turn+=clamp(pull-turn,-7*dt,7*dt);
+      lift+=clamp(reset-lift,-15*dt,15*dt);
+      repairReach=Math.min(1,repairReach+dt*5);
+    }else repairReach=Math.max(0,repairReach-dt*4);
+    const contact=smoothstep(repairReach,0,1);
     // Shorten the first-person view model about the eye when carrying close
     // to the body. Keep its on-screen scale and restore real-world units at contact.
     group.scale.setScalar(lerp(.52,1,blend));
@@ -204,6 +219,21 @@ export function buildArms(camera,makeItem){
       base.x+=swayX+.008*march*Math.cos(phase);base.y+=swayY+bob;base.z-=depth+(s.extension||0);
       if(blend&&pose.base)base.lerp(pose.base,blend);
       axis.copy(tool?wrench:held);
+      if(tool){
+        axis.x+=.025*Math.sin(t*2.3)+.045*march*Math.cos(phase);
+        axis.normalize();
+        if(contact){
+          // Rotate about the open jaw. Lift it clear on the return stroke,
+          // then settle back onto the same pin at the crosshair.
+          const angle=.14+.81*turn;
+          torque.set(-Math.sin(angle),Math.cos(angle),-.23-.11*lift).normalize();
+          jaw.copy(base).addScaledVector(axis,.316);
+          target.set(0,0,-.59-depth+.045*lift).addScaledVector(torque,-.04*lift);
+          jaw.lerp(target,contact);
+          axis.lerp(torque,contact).normalize();
+          base.copy(jaw).addScaledVector(axis,-.316);
+        }
+      }
       if(blend&&pose.dir){
         swing.setFromUnitVectors(axis,pose.dir);
         swing.slerp(identity,1-blend);
@@ -213,7 +243,7 @@ export function buildArms(camera,makeItem){
       active.quaternion.setFromUnitVectors(up,axis);
     }
     const kit=s.kit;
-    const armed=s.external&&kit?.slots[kit.active]==='pistol';
+    const armed=!active&&s.external&&kit?.slots[kit.active]==='pistol';
     draw=armed?Math.min(1,draw+dt*4.2):0;
     const aim=armed?(kit.aim||0):0,kick=armed?(kit.kick||0):0;
     const cycle=armed&&kit.reload>0?clamp(1-kit.reload/1.25,0,1):0;
@@ -256,6 +286,11 @@ export function buildArms(camera,makeItem){
         }
         p.applyQuaternion(gunPose).add(gun.position);
         rot.copy(gunPose).multiply(gunLocal);
+      }else if(contact&&i===0){
+        // Brace just left of the repair point, palm turned against the track.
+        target.set(-.135-.005*turn,-.123-.008*turn,-.552-depth);
+        grasp.setFromEuler(angles.set(1.19,1.24,-.14+.055*turn,'YXZ'));
+        p.lerp(target,contact);rot.slerp(grasp,contact);
       }else if(active&&(!tool||i===1)){
         grip=i?1:1-smoothstep(push,0,.26);
         const along=tool ? .116 : i ? .105 : .411;
@@ -293,7 +328,7 @@ export function buildArms(camera,makeItem){
       prior.point.copy(p);prior.rotation.copy(rot);
       prior.grip=grip;prior.ready=true;
       if(active||armed)prior.radius=radius;
-      hands[i](p,rot,grip,prior.radius,extend,armed,kick,.026*breath+.044*rhythm);
+      hands[i](p,rot,grip,prior.radius,extend,armed,kick,.026*breath+.044*rhythm,i?0:contact);
     }
   };
 }

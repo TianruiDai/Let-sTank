@@ -1,4 +1,4 @@
-// One owner per item: a rack slot, a deck position, the chamber, or the hands.
+// One owner per item: a rack slot, a deck position, a pocket, the chamber, or the hands.
 // Grabbing transfers ownership immediately. Insertion commits at the end of the stroke.
 // A sum of frame deltas can land just below the exact end of an action.
 export const finished=(value,limit=1)=>value>=limit-1e-9;
@@ -19,7 +19,7 @@ export function cargo(s,sound,notify){
   function take(type,anchor){
     s.holding=type;s.extension=0;
     motion(type,anchor);sound('clunk');
-    notify(itemName(type)+(type==='wrench'?' · 对准工具箱使用':' · 对准中央炮尾，按住左键推入'),2.0);
+    notify(itemName(type)+(type==='wrench'?' · 按 1–4 收进空格，V 找舱盖':' · 对准中央炮尾，按住左键推入'),2.0);
   }
   function put(anchor){
     motion(s.holding,anchor,true);s.holding=null;s.extension=0;sound('latch');
@@ -80,8 +80,8 @@ export function cargo(s,sound,notify){
   }
   function pick(id){
     if(s.work||s.motion||s.seat||s.climb||s.external)return;
-    if(id==='wrench'&&!s.holding&&!s.loose.some(a=>a.type==='wrench'))return take('wrench',hook);
-    if(id==='tools'&&s.holding==='wrench'&&!s.fault){put(hook);return;}
+    if(id==='wrench'&&!s.holding&&!s.kit.slots.includes('wrench')&&!s.loose.some(a=>a.type==='wrench'))return take('wrench',hook);
+    if(id==='tools'&&s.holding==='wrench'){put(hook);notify('已挂回扳手');return;}
     if(s.holding)return;
     const i=s.loose.findIndex(a=>a.id===id);
     if(i>=0){const [a]=s.loose.splice(i,1);take(a.type,a);}

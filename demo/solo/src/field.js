@@ -1,5 +1,6 @@
 // Map reports and reinforcements use world coordinates. The camera on foot
 // uses coordinates relative to the tank, including after a turn.
+import {hullScale} from './scale.js';
 export const createField=()=>({escort:[],effects:[],call:null});
 
 function world(s,x,z){
@@ -17,7 +18,8 @@ function armour(s,a,b){
   const dx=q.x-p.x,dz=q.z-p.z,dy=b.y-a.y;
   function clip(w,d,y0,y1,offset){
     let lo=0,hi=1;
-    for(const [v,dv,min,max] of [[p.x,dx,-w,w],[p.z,dz,offset-d,offset+d],[a.y,dy,y0,y1]]){
+    for(const [v,dv,lower,upper] of [[p.x,dx,-w,w],[p.z,dz,offset-d,offset+d],[a.y,dy,y0,y1]]){
+      const min=lower*hullScale,max=upper*hullScale;
       if(Math.abs(dv)<1e-8){
         if(v<min||v>max)return 1;
       }else{
@@ -54,12 +56,13 @@ function formation(s,team,side){
   const dist=Math.hypot(x,z);
   // Preserve the final approach direction once the team reaches the rally point.
   const yaw=dist>.01?Math.atan2(x,-z):s.field.call.yaw;
-  const spread=side*(team.arrived?1.36:.86);
+  const spread=side*(team.arrived?1.36*hullScale:.86);
   const pos={x:team.x+spread*Math.cos(yaw),z:team.z+spread*Math.sin(yaw)};
   const p=local(s,pos);
-  if(Math.abs(p.x)<1.9&&Math.abs(p.z)<3.3){
-    if(1.9-Math.abs(p.x)<3.3-Math.abs(p.z))p.x=1.9*Math.sign(p.x||side);
-    else p.z=3.3*Math.sign(p.z||side);
+  const width=1.9*hullScale,length=3.3*hullScale;
+  if(Math.abs(p.x)<width&&Math.abs(p.z)<length){
+    if(width-Math.abs(p.x)<length-Math.abs(p.z))p.x=width*Math.sign(p.x||side);
+    else p.z=length*Math.sign(p.z||side);
     Object.assign(pos,world(s,p.x,p.z));
   }
   return {pos,yaw};

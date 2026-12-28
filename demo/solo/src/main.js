@@ -6,11 +6,11 @@ import {createAudio} from './audio.js';
 import {hatchRoute,bySide} from './hatch.js';
 import {gameKey,acceptsKey} from './movement.js';
 import {traveler,rigOf,maxReach,rotate,clearPath,lowAt} from './walk.js';
-import {panel,actionText} from './panel.js';
+import {panel,actionText,atDesk} from './panel.js';
 import {mouseLook} from './mouselook.js';
 import {armed} from './kit.js';
 import {createChart} from './chart.js';
-import {atDesk} from './panel.js';
+import {trackHit,trackName,wrenchHint,shoeX,shoeY} from './repair.js';
 import {drawCrew} from './crew.js';
 
 const el=id=>document.getElementById(id);
@@ -39,9 +39,9 @@ function startGame(){
   // Keyboard and mouse may hold the same pedal or trigger simultaneously.
   const physical=new Set();
   const tags=[
-    ['drive','驾驶台',-.625,.99,-2.34],['mg','车首机枪',.625,1.035,-2.12],
+    ['drive','驾驶台',-.625,.99,-2.34],['mg','车首机枪 · J',.625,1.035,-2.12],
     ['breech','炮尾',0,1.44,.09],['rack','待用弹架',-.96,.90,.05],
-    ['tools','工具箱',-.78,.86,.56],['scope','主炮瞄具',.56,1.55,-.74],
+    ['tools','工具箱 · K',-.78,.86,.56],['scope','主炮瞄具',.56,1.55,-.74],
     ['radio','电台 · T',0,1.49,1.10],['armory','枪架 · G',1.115,1.432,.118],['hatch','舱盖',.46,1.94,.43]
   ].map(([id,title,x,y,z])=>{
     const tag=document.createElement('div');tag.textContent=title;tag.className='tag';el('tags').append(tag);
@@ -54,7 +54,19 @@ function startGame(){
   });
   const project=new T.Vector3();
   let tagTarget=null;
+  function showRepairPoint(){
+    const marker=el('coupling');
+    marker.hidden=true;
+    if(!s.fault||!s.external||s.climb||s.outdoor.x*s.faultSide<=shoeX||s.work||armed(s))return;
+    project.set(shoeX*s.faultSide,shoeY,0).applyAxisAngle(up,-s.yaw);
+    project.x+=s.x;project.z+=s.z;project.project(world.camera);
+    if(Math.abs(project.z)>1||Math.abs(project.x)>.95||Math.abs(project.y)>.88)return;
+    marker.hidden=false;
+    marker.style.left=(50+50*project.x)+'%';marker.style.top=(50-50*project.y)+'%';
+    marker.classList.toggle('reachable',trackHit(s).near);
+  }
   function labelPositions(){
+    showRepairPoint();
     tagTarget=null;
     const active=!s.seat&&!s.external&&!s.climb&&!s.work&&!paused;
     el('tags').hidden=!active;
@@ -104,6 +116,7 @@ function startGame(){
     press:centerPress,
     release:button=>{
       if(button===2)s.kit.aiming=false;
+      if(button===0)sim.repair.cancel();
       if(button!==0||!drag||drag.source==='key')return;
       if(drag.load)sim.hands.cancel();
       if(drag.hold&&!physical.has(drag.hold))sim.release(drag.hold);
@@ -162,12 +175,14 @@ function startGame(){
       const slot=/^(Digit|Numpad)([1-4])$/.exec(code);
       if(slot){sim.kit.select(+slot[2]-1);return;}
       if(!s.external&&!s.holding&&!s.motion&&!s.work&&!walk.body.airborne){
-        if(code==='KeyT'||code==='KeyG'){
-          const station=code==='KeyG'?'armory':'radio';
+        const station={KeyT:'radio',KeyG:'armory',KeyK:'tools',KeyJ:'mg'}[code];
+        if(station){
           walk.go(station);
+          if(station==='mg')ui.toast('前舱低矮 · 先蹲下，再点机枪',1.85);
           return;
         }
         const desk=atDesk(walk,s);
+        if(desk==='tools'&&code==='KeyF'){sim.use('tools');return;}
         if(desk==='armory'&&code==='KeyX'){sim.kit.putAway();return;}
         if(desk==='radio'){
           if(code==='KeyQ'||code==='KeyR'){sim.use('channel',code==='KeyQ'?-1:1);return;}
@@ -279,7 +294,7 @@ function startGame(){
       const gain=.003*(1-s.kit.aim*.45);
       p.yaw=wrap(p.yaw+dx*gain);p.pitch=clamp(p.pitch-dy*gain,-1.46,1.46);
     }else if(s.seat){
-      const rate=(s.seat===3?.00175:s.seat===2?.0014:.003)*(s.zoom?.39:1);
+      const rate=(s.seat===3?.00175:s.seat===2?.0023:.003)*(s.zoom?.39:1);
       sim.aim(dx*rate,-dy*rate);
     }else if(look.active())walk.look(dx*.003,-dy*.003);
     else walk.turn(dx*3.85/innerWidth,-dy*2.3/innerHeight);
@@ -287,6 +302,10 @@ function startGame(){
   function centerPress(button){
     if(mapped){showChart(false);return;}
     if(paused||s.climb)return;
+    if(s.external&&!armed(s)&&!walk.body.airborne&&button===0){
+      if(s.holding==='wrench'||trackHit(s)?.aimed){sim.repair.begin();return;}
+      if(s.holding){ui.toast('按 1–4 收纳手中物品');return;}
+    }
     if(armed(s)){
       if(button===2&&!s.kit.reload)s.kit.aiming=true;
       if(button===0)sim.kit.trigger();
@@ -295,12 +314,12 @@ function startGame(){
     if(button===2){
       if(s.seat)leave();
       else if(s.work==='load'){sim.hands.cancel();drag=null;}
-      else if(s.holding&&!s.motion&&!s.work)drop();
+      else if(s.holding&&!s.motion&&!s.work&&!s.external)drop();
       else {releaseAll();ui.toast('');}
       return;
     }
     if(button!==0||drag||s.motion||s.work||walk.body.airborne)return;
-    if(s.external){if(bySide(s.outdoor)&&s.outdoor.x*Math.sin(s.outdoor.yaw)<0)hatch.interact();return;}
+    if(s.external){if(!s.fault&&bySide(s.outdoor)&&s.outdoor.x*Math.sin(s.outdoor.yaw)<0)hatch.interact();return;}
     const hit=centerHit();
     if(s.seat===3){sim.use('fire');return;}
     if(s.seat===4){sim.use('align');return;}
@@ -336,6 +355,9 @@ function startGame(){
     const hit=pick(mouse.x,mouse.y);
     drag={id:e.pointerId,x:mouse.x,y:mouse.y,dist:0,button:e.button,hit};
     if(!s.seat&&!s.external)walk.cancel();
+    if(s.external&&e.button===0&&!armed(s)&&!walk.body.airborne&&(s.holding==='wrench'||trackHit(s)?.aimed)){
+      sim.repair.begin();drag.used=true;return;
+    }
     if(e.button===0&&hit?.near&&(held[hit.id]||hit.id==='breech'&&s.holding)){use(hit,'touch');drag.used=true;}
   });
   canvas.addEventListener('pointermove',e=>{
@@ -359,6 +381,7 @@ function startGame(){
     if(!drag||e.pointerId!==drag.id)return;
     const point=drag;
     if(point.load)sim.hands.cancel();
+    sim.repair.cancel();
     if(point.hold&&!physical.has(point.hold))sim.release(point.hold);
     drag=null;
     if(e.type!=='pointerup'||point.dist>=4||point.used||paused)return;
@@ -388,7 +411,16 @@ function startGame(){
     if(mapped){room.highlight(null);ui.hint('');return;}
     if(s.external||s.climb||s.motion||s.work||walk.body.airborne||walk.body.waiting){
       room.highlight(null);
-      ui.hint(s.external&&!s.climb&&!walk.body.airborne&&bySide(s.outdoor)&&(!armed(s)||s.outdoor.x*Math.sin(s.outdoor.yaw)<-.75)?'E · 爬上车身，返回舱口':'',innerWidth/2,innerHeight/2);
+      let hint='';
+      if(s.external&&!s.climb&&!s.work&&!walk.body.airborne){
+        const hit=trackHit(s);
+        if(hit?.aimed&&!armed(s)){
+          hint=!hit.near?'':s.holding==='wrench'?'按住左键 · 修复'+trackName(s):wrenchHint(s);
+        }else if(!s.holding&&bySide(s.outdoor)&&(!armed(s)||s.outdoor.x*Math.sin(s.outdoor.yaw)<-.75)){
+          hint='E · 爬上车身，返回舱口';
+        }
+      }
+      ui.hint(hint,innerWidth/2,innerHeight/2);
       return;
     }
     if(!locked&&!mouse.in){canvas.style.cursor='pointer';return;}

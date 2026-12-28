@@ -272,13 +272,14 @@ function machineGun(root,P){
   bolt(slide,0,1.023,.385,.022);
   // Ring, front post tip, bow slit and seated eye share a horizontal axis.
   box(m,gun,0,1.276,0,.037,.088,.042);
-  push(m,new T.TorusGeometry(.071,.006,6,28),black,0,1.37,0);
+  push(m,new T.TorusGeometry(.071,.0037,6,36),black,0,1.37,0);
   for(const side of [-1,1]){
     box(m,black,.043*side,1.37,0,.056,.003,.004);
     box(m,black,0,1.37+.043*side,0,.003,.056,.004);
   }
-  box(m,black,0,1.298,-.44,.011,.129,.014);
-  cyl(m,red,0,1.362,-.44,.008,.013,8);
+  box(m,black,0,1.298,-.44,.009,.135,.014);
+  cyl(m,black,0,1.37,-.44,.010,.013,12);
+  cyl(m,red,0,1.37,-.43,.007,.008,12);
   box(m,black,0,1.218,-.44,.032,.067,.04);
   const trigger=group(m,.248,1.158,.156,'trigger');
   box(trigger,gun,-.043,0,0,.241,.093,.134);
@@ -325,4 +326,59 @@ export function buildFront(root,add){
   const gun=machineGun(root,P);
   P.finish();
   return (s,dt=1/60)=>{drive(s,dt);gun(s);};
+}
+
+// A wide, bevelled armour surround for the gunner's observation port. It
+// sits behind the actual receiver. All dimensions below use half the height
+// of the image as a unit, so leaning in never clips the top or the sill.
+export function buildBowSight(camera,layer){
+  const P=assembly(()=>{}),{group,box,cyl,push}=P;
+  const rim=group(camera),azimuth=group(rim),elevation=group(rim);
+  const half=16/9;
+  function edge(inset,z,color){
+    const w=half-inset,h=.979-inset,b=-.740+inset,cut=.195;
+    const shape=new T.Shape();
+    shape.moveTo(-2,-1.2);shape.lineTo(-2,1.2);shape.lineTo(2,1.2);shape.lineTo(2,-1.2);
+    const port=new T.Path();
+    port.moveTo(-w+cut,b);port.lineTo(w-cut,b);port.lineTo(w,b+cut);
+    port.lineTo(w,h-cut);port.lineTo(w-cut,h);port.lineTo(-w+cut,h);
+    port.lineTo(-w,h-cut);port.lineTo(-w,b+cut);port.closePath();
+    shape.holes.push(port);
+    push(rim,new T.ShapeGeometry(shape),color,0,0,z);
+  }
+  edge(.176,0,black);
+  edge(.162,.004,iron);
+  edge(.144,.008,gun);
+  edge(.119,.012,light);
+  edge(.107,.016,forest);
+  edge(.086,.020,green);
+  // Heavy sill with a gasket and a row of fasteners. Engraved travel
+  // scales show how far the mount can still move relative to the hull.
+  box(rim,olive,0,-.87,.026,3.7,.369,.011);
+  box(rim,forest,0,-.692,.033,3.7,.016,.008);
+  box(rim,light,0,-.715,.034,3.7,.013,.008);
+  for(const side of [-1,1]){
+    for(const [x,y] of [[1.58,.812],[1.59,-.574],[1.39,-.815],[.96,.925]]){
+      cyl(rim,black,side*x,y,.038,.045,.012,12);
+      cyl(rim,steel,side*x,y,.051,.034,.014,6);
+      cyl(rim,iron,side*x,y,.061,.019,.009,8);
+    }
+    box(rim,gun,side*1.679,.099,.046,.096,1.17,.028);
+    for(let i=-7;i<=9;i++)
+      box(rim,i?steel:gold,side*1.665,.043+i*.058,.063,i%4?.026:.052,.006,.006);
+    box(elevation,gold,side*1.642,.043,.074,.072,.018,.009);
+  }
+  box(rim,gun,-1.216,-.606,.027,.600,.062,.021);
+  for(let i=-13;i<=13;i++)
+    box(rim,i?steel:gold,-1.207+i*.0205,-.600,.041,.005,i%3?.018:.037,.006);
+  box(azimuth,gold,-1.201,-.591,.051,.012,.047,.008);
+  label(rim,1.216,-.606,.041,.536,.069,'M1919   •   CAL .30','#26312c','#c4c59b');
+  P.finish();rim.traverse(o=>o.layers.set(layer));
+  rim.position.z=-1.95;
+  return s=>{
+    const unit=1.95*Math.tan(camera.fov*pi/360);
+    rim.scale.set(unit*camera.aspect/half,unit,1);
+    azimuth.position.x=.265*s.lookX/(65*pi/180);
+    elevation.position.y=.522*s.lookY/(36*pi/180);
+  };
 }
