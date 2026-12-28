@@ -2,26 +2,27 @@
 // Use relative mousemove deltas: clientX/Y freeze during pointer lock.
 export function mouseLook(canvas,{reset,move,press,release,notice}){
   const doc=canvas.ownerDocument;
-  let state=canvas.requestPointerLock?'ready':'fallback';
+  let state='ready', edgeX=0, edgeY=0;
   let unlockTime=-Infinity;
   function set(next){
     if(next===state)return;
-    state=next;
+    state=next;edgeX=edgeY=0;
     reset();
   }
   function failed(){
     // Browsers can report both an event and a rejected promise.
     if(state!=='pending')return;
-    set('fallback');
-    notice('鼠标未锁定 · 可拖动环视或点击下方重试');
+    set('free');
+    notice('移动鼠标环视 · 靠近画面边缘可持续转向');
   }
   function request(){
-    if(!canvas.requestPointerLock||state==='pending'||state==='locked')return;
+    if(state!=='ready')return;
     set('pending');
+    if(!canvas.requestPointerLock){failed();return;}
     try{canvas.requestPointerLock()?.catch(failed);}catch{failed();}
   }
   function exit(){
-    if(state==='pending')set('ready');
+    if(state==='pending'||state==='free')set('ready');
     if(doc.pointerLockElement===canvas)doc.exitPointerLock();
   }
   doc.addEventListener('pointerlockerror',failed);
@@ -34,25 +35,44 @@ export function mouseLook(canvas,{reset,move,press,release,notice}){
       set('ready');
     }
   });
-  const locked=()=>state==='locked'&&doc.pointerLockElement===canvas;
+  const active=()=>state==='free'||(state==='locked'&&doc.pointerLockElement===canvas);
+  // With a bounded cursor, let the last 3% of the viewport sustain a turn.
+  function edge(value,size){
+    const band=Math.min(36,size*.03);
+    return Math.max(0,1-(size-value)/band)-Math.max(0,1-value/band);
+  }
+  function step(dt){
+    if(state==='free'&&(edgeX||edgeY)){
+      const t=Math.min(.065,dt);
+      move(edgeX*820*t,edgeY*530*t);
+    }
+  }
+  canvas.addEventListener('mouseleave',()=>{
+    edgeX=edgeY=0;
+    if(state==='free')reset();
+  });
   doc.addEventListener('mousemove',e=>{
     const {movementX:dx,movementY:dy}=e;
-    if(!locked()||(!dx&&!dy))return;
+    if(!active()||(!dx&&!dy))return;
+    if(state==='free'){
+      edgeX=edge(e.clientX,canvas.clientWidth);
+      edgeY=edge(e.clientY,canvas.clientHeight);
+      move(dx,dy);return;
+    }
     // Some browser hosts warp to the origin after capture or a click, reporting
     // the negative frozen client coordinates as one large relative motion.
     if(Math.hypot(dx,dy)>120&&dx===-e.clientX&&dy===-e.clientY)return;
     move(dx,dy);
   });
   canvas.addEventListener('mousedown',e=>{
-    if(state==='fallback')return;
-    if(locked())press(e.button);
+    if(active())press(e.button);
     else if(e.button===0)request();
   });
-  doc.addEventListener('mouseup',e=>{if(locked())release(e.button);});
-  return {get state(){return state;},locked,request,exit,
+  doc.addEventListener('mouseup',e=>{if(active())release(e.button);});
+  return {get state(){return state;},active,request,exit,step,
     // An Esc handled by the browser may arrive just after pointerlockchange.
     consumeEscape(){
-      if(state!=='locked'&&state!=='pending')return performance.now()-unlockTime<180;
+      if(state==='ready')return performance.now()-unlockTime<180;
       exit();return true;
     }
   };

@@ -45,7 +45,7 @@ function startGame(){
       tag.hidden=!show;
       if(!show)continue;
       tag.style.left=Math.round(x)+'px';tag.style.top=Math.round(y)+'px';boxes.push({x,y});
-      if(look.locked()&&Math.abs(x-innerWidth/2)<68&&Math.abs(y-innerHeight/2)<74){
+      if(look.active()&&Math.abs(x-innerWidth/2)<68&&Math.abs(y-innerHeight/2)<74){
         const rect=tag.getBoundingClientRect();
         if(rect.left<=innerWidth/2&&rect.right>=innerWidth/2&&rect.top<=innerHeight/2&&rect.bottom>=innerHeight/2)
           tagTarget={id,point,near:false};
@@ -60,7 +60,7 @@ function startGame(){
       if(drag?.wheel)rotateWheel(dx,dy);
       else if(!drag?.hold)aim(dx,dy);
     },
-    press:lockedPress,
+    press:centerPress,
     release:button=>{
       if(button!==0||!drag)return;
       if(drag.hold)sim.release(drag.hold);
@@ -136,7 +136,7 @@ function startGame(){
     const {id,near,point}=hit;
     if(id==='floor'||!near){if(!s.seat)walk.go(id,point);return;}
     if(held[id]||['drive','mg','gun','scope','observe'].includes(id)){
-      if(!s.seat){walk.enter(rigOf(id));ui.toast(look.locked()?'右键退出操作':'右键或 Esc 退出操作',1.65);}
+      if(!s.seat){walk.enter(rigOf(id));ui.toast(look.active()?'右键退出操作':'右键或 Esc 退出操作',1.65);}
       if(held[id]){
         sim.press(held[id]);
         if(drag)drag.hold=held[id];else sim.release(held[id]);
@@ -159,10 +159,10 @@ function startGame(){
     }else if(s.seat){
       const rate=(s.seat===3?.00175:s.seat===2?.0014:.003)*(s.zoom?.39:1);
       sim.aim(dx*rate,-dy*rate);
-    }else if(look.locked())walk.look(dx*.003,-dy*.003);
+    }else if(look.active())walk.look(dx*.003,-dy*.003);
     else walk.turn(dx*3.85/innerWidth,-dy*2.3/innerHeight);
   }
-  function lockedPress(button){
+  function centerPress(button){
     if(paused)return;
     if(button===2){
       if(s.seat||s.external)unmount();
@@ -199,7 +199,7 @@ function startGame(){
   canvas.addEventListener('pointerdown',e=>{
     if(paused||drag||e.button>2)return;
     audio.wake();
-    if(e.pointerType==='mouse'&&look.state!=='fallback')return;
+    if(e.pointerType==='mouse')return;
     if(e.pointerType!=='mouse')e.preventDefault();
     remember(e);canvas.setPointerCapture(e.pointerId);
     const hit=pick(mouse.x,mouse.y);
@@ -208,7 +208,7 @@ function startGame(){
     if(e.button===0&&hit?.near&&held[hit.id]){use(hit);drag.used=true;}
   });
   canvas.addEventListener('pointermove',e=>{
-    if(e.pointerType==='mouse'&&look.state!=='fallback')return;
+    if(e.pointerType==='mouse')return;
     remember(e);
     if(!drag||e.pointerId!==drag.id||paused)return;
     const dx=mouse.x-drag.x,dy=mouse.y-drag.y;
@@ -244,14 +244,14 @@ function startGame(){
     if(s.external)s.distance=clamp(s.distance+e.deltaY*.009,6.6,18);
     else if(s.seat>1)s.zoom=e.deltaY<0;
     else if(!s.seat){
-      const id=look.locked()?centerHit():pick(e.clientX,e.clientY);
+      const id=look.active()?centerHit():pick(e.clientX,e.clientY);
       if(id?.near&&['elevate','traverse','channel'].includes(id.id))sim.use(id.id,e.deltaY<0?1:-1);
       else walk.turn(0,-e.deltaY*.0017);
     }
   },{passive:false});
   function hover(){
-    const locked=look.locked();
-    if(!locked&&look.state!=='fallback'){canvas.style.cursor='pointer';return;}
+    const locked=look.active();
+    if(!locked&&!mouse.in){canvas.style.cursor='pointer';return;}
     const hit=drag?null:locked?centerHit():mouse.in?pick(mouse.x,mouse.y):null;
     const device=hit&&hit.id!=='floor'&&!(locked&&s.seat&&(hit.id==='drive'||hit.id==='mg'));
     room.highlight(device&&hit.near?hit.obj:null);
@@ -264,6 +264,7 @@ function startGame(){
     if(paused||document.hidden){audio.update(s,true);requestAnimationFrame(frame);return;}
     if(dt>.066)slow++;else slow=Math.max(0,slow-1);
     if(slow>9&&quality>.6){quality*=.82;slow=0;resize();}
+    look.step(dt);
     for(let left=dt;left>0;left-=1/60){
       const d=Math.min(left,1/60);sim.tick(d);walk.step(d);
     }

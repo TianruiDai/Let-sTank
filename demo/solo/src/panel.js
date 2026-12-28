@@ -26,12 +26,12 @@ export function actionText(id,s,near){
 export function panel(s,walk,audio){
   let last='',until=0;
   const shortcuts=[
-    [['WASD','走动'],['拖动','环视'],['左键','走近 / 操作'],['C','蹲下']],
+    [['WASD','走动'],['鼠标','环视'],['左键','走近 / 操作'],['C','蹲下']],
     [['W S','前进 / 倒车'],['A D','转向'],['空格','制动'],['E','启停']],
-    [['拖动','瞄准'],['空格','连射'],['R','换带'],['Z','放大']],
-    [['拖动','瞄准'],['单击','试射'],['Z','变倍'],['C','回正']],
-    [['拖动','环视'],['F','对准炮塔'],['空格','试音'],['Q R','调频']],
-    [['拖动','环绕'],['滚轮','缩放'],['V','返回车内']]
+    [['鼠标','瞄准'],['空格','连射'],['R','换带'],['Z','放大']],
+    [['鼠标','瞄准'],['单击','试射'],['Z','变倍'],['C','回正']],
+    [['鼠标','环视'],['F','对准炮塔'],['空格','试音'],['Q R','调频']],
+    [['鼠标','环绕'],['滚轮','缩放'],['V','返回车内']]
   ];
   function toast(msg,duration=2.25){
     until=msg?s.time+duration:0;el('toast').textContent=msg;el('toast').hidden=!msg;
@@ -45,15 +45,14 @@ export function panel(s,walk,audio){
       el('sound').innerHTML=icon(audio.muted?'mute':'sound');el('reset').innerHTML=icon('reset');
       el('instruments').hidden=!s.seat;
       el('leave').hidden=s.external;
-      const locked=look==='locked',fallback=look==='fallback';
+      const locked=look==='locked'||look==='free';
       el('game').dataset.look=look;
       el('dot').hidden=s.external||(s.seat!==0&&(!locked||s.seat===2||s.seat===3));
       el('leave').querySelector('kbd').textContent=locked?'右键':'Esc';
-      el('capture').hidden=locked||look==='pending'||(fallback&&!el('world').requestPointerLock);
-      set('capture',fallback?'重试鼠标锁定':'点击画面进入第一人称');
+      el('capture').hidden=look!=='ready';
       let hints=shortcuts[s.external?5:s.seat];
-      if(!fallback)hints=hints.map(([cap,desc])=>[cap==='拖动'?'鼠标':cap,desc]);
-      if(locked&&!s.seat&&!s.external)hints=[...hints,['Esc','释放鼠标']];
+      hints=hints.map(hint=>[...hint]);
+      if(locked&&(!s.seat||look==='free'))hints=[...hints,['Esc','释放鼠标']];
       if(locked&&!s.external&&s.seat===2)hints[1]=['左键','连射'];
       el('keys').innerHTML=hints.map(([cap,desc])=>'<span><kbd>'+cap+'</kbd>'+desc+'</span>').join('');
       set('mode',namesByMode[s.seat]);

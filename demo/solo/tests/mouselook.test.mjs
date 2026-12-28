@@ -28,10 +28,10 @@ test('locking click is consumed, subsequent relative motion needs no held button
   click(2);
   assert.equal(look.state,'ready');
   click();
-  assert.equal(look.locked(),true);
+  assert.equal(look.active(),true);
   move(0,0);move(15,-9);click();emit(doc,'mouseup',{button:0});click(2);
   assert.deepEqual(log.filter(v=>v!=='reset'),[[15,-9],'press 0','release 0','press 2']);
-  assert.equal(look.locked(),true);
+  assert.equal(look.active(),true);
 });
 
 test('Escape and browser unlock clear held inputs and eat the recapture click',()=>{
@@ -43,7 +43,7 @@ test('Escape and browser unlock clear held inputs and eat the recapture click',(
   assert.equal(log.at(-1),'reset');
   click();
   doc.exitPointerLock();
-  assert.equal(look.locked(),false);
+  assert.equal(look.active(),false);
   assert.equal(log.at(-1),'reset');
   assert.equal(log.filter(x=>x==='press 0').length,1);
 });
@@ -57,15 +57,19 @@ test('a late lock after opening a menu is relinquished',()=>{
   assert.equal(look.state,'ready');
 });
 
-test('a denied lock keeps the old controls available, with a manual retry',async()=>{
+test('a denied lock still offers hands-free look, Esc and recapture',async()=>{
   const {look,canvas,doc,emit,log,click,lock}=rig();
   canvas.requestPointerLock=()=>Promise.reject(new Error('not available'));
   click();await Promise.resolve();emit(doc,'pointerlockerror');
-  assert.equal(look.state,'fallback');
+  assert.equal(look.state,'free');
   assert.equal(log.filter(x=>x==='notice').length,1);
+  emit(doc,'mousemove',{movementX:41,movementY:-2,clientX:400,clientY:250});
+  assert.deepEqual(log.at(-1),[41,-2]);
+  assert.equal(look.consumeEscape(),true);
+  assert.equal(look.state,'ready');
   canvas.requestPointerLock=()=>lock(canvas);
   look.request();
-  assert.ok(look.locked());
+  assert.ok(look.active());
 });
 
 test('turning the head preserves an approach, manual movement takes over',()=>{
@@ -92,4 +96,22 @@ test('an origin warp after lock does not swing the aim, fast real movement still
   assert.equal(log.at(-1),'reset');
   emit(doc,'mousemove',{...motion,movementY:15});
   assert.deepEqual(log.at(-1),[-319,15]);
+});
+
+test('without pointer lock, edge turning works until the cursor returns or leaves',()=>{
+  const {look,canvas,doc,click,emit,log}=rig();
+  canvas.requestPointerLock=undefined;
+  canvas.clientWidth=800;canvas.clientHeight=500;
+  click();
+  assert.equal(look.state,'free');
+  emit(doc,'mousemove',{movementX:15,movementY:0,clientX:799,clientY:250});
+  look.step(.02);
+  assert.ok(log.at(-1)[0]>15);
+  emit(doc,'mousemove',{movementX:-65,movementY:0,clientX:734,clientY:250});
+  look.step(.02);
+  assert.deepEqual(log.at(-1),[-65,0]);
+  emit(doc,'mousemove',{movementX:-730,movementY:0,clientX:4,clientY:250});
+  emit(canvas,'mouseleave');
+  look.step(.02);
+  assert.equal(log.at(-1),'reset');
 });
