@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSim, wrap } from '../src/sim.js';
-import { traveler, maxReach, rigOf, mountViews } from '../src/walk.js';
+import { traveler, maxReach, rigOf, mountViews, approachPoint, clearPath, rotate } from '../src/walk.js';
+import { mouth, hook, socket } from '../src/cargo.js';
 
 function cabin() {
   const sim = createSim(), walk = traveler(sim);
@@ -26,32 +27,58 @@ test('walking follows the view, normalizes diagonals and leaves the tank parked'
   assert.ok(p.x > start.x);
   close(p.z, start.z);
   const corner = { ...p };
-  walk.keys.add('KeyD');
+  walk.keys.add('KeyA');
   advance(.25);
   close(distance(corner, p), forward);
-  assert.ok(p.x > corner.x && p.z > corner.z);
+  assert.ok(p.x > corner.x && p.z < corner.z);
   assert.deepEqual([s.x, s.z, s.yaw, s.engine, s.seat], [0, 0, 0, false, 0]);
 });
 
-test('walking and floor clicks respect the same four workbench boundaries', () => {
-  const { walk, p, advance } = cabin();
-  for (const [keys, sign] of [[['KeyA', 'KeyW'], -1], [['KeyD', 'KeyS'], 1]]) {
-    for (const key of keys) walk.keys.add(key);
-    advance(5);
-    const corner = { ...p };
-    assert.ok(sign * p.x > .5 && sign * p.x < 1.1);
-    assert.ok(sign * p.z > 1.5 && sign * p.z < 2.5);
+test('walking and floor clicks stop at the breech, tool box and rear bulkhead', () => {
+  for (const [key, target] of [
+    ['KeyW', {x:0,z:.2}], ['KeyA', {x:-1,z:.74}], ['KeyS', {x:0,z:1.8}]
+  ]) {
+    const { walk, p, advance } = cabin();
+    walk.go('floor', {x:0,z:.74});
     advance(1);
-    assert.deepEqual(p, corner);
+    const start = { ...p };
+    assert.equal(clearPath(target), false);
+    walk.keys.add(key);
+    advance(1);
+    const edge = { ...p };
+    assert.ok(clearPath(edge) && distance(edge, start) > .1);
+    advance(1);
+    assert.deepEqual(p, edge);
     walk.cancel();
-    walk.go('floor', { x: 0, z: 0 });
-    advance(2);
-    close(distance(p, { x: 0, z: 0 }), 0);
-    walk.go('floor', { x: 50 * sign, z: 50 * sign });
+    walk.go('floor', start);
+    advance(1);
+    close(distance(p, start), 0);
+    walk.go('floor', target);
     advance(2);
     assert.equal(walk.walking, false);
-    close(distance(p, corner), 0);
+    assert.ok(clearPath(p) && distance(p, edge) < .1);
   }
+});
+
+test('a floor route from the loader to the gunner walks around the rear of the breech', () => {
+  const { walk, p, advance } = cabin();
+  const from = {x:-.51,z:-.24}, to = {x:.57,z:-.24};
+  walk.go('floor', from);
+  advance(2);
+  close(distance(from, p), 0);
+  walk.go('floor', to);
+  let crossed = false;
+  for (let i=0; i<180 && walk.walking; i++) {
+    const before = { ...p };
+    advance(1/60);
+    assert.ok(clearPath(p) && distance(p, before) < .03);
+    if (Math.abs(p.x) < .34) {
+      assert.ok(p.z >= .31);
+      crossed = true;
+    }
+  }
+  assert.ok(crossed);
+  close(distance(to, p), 0);
 });
 
 test('looking wraps yaw and clamps pitch, crouching lowers the camera only while held', () => {
@@ -74,17 +101,80 @@ test('approaching each marker reaches arm’s length without engaging its contro
   const { walk, view, s, advance } = cabin();
   advance(.1);
   const initial = structuredClone(s);
-  for (const [id, x, y, z] of [
-    ['drive', -.88, 1.25, -2.94], ['mg', .88, 1.50, -2.64],
-    ['breech', -1.40, 1.64, -.73], ['rack', -1.49, 1.86, .62],
-    ['tools', -1.56, 1.66, 1.62], ['scope', 1.49, 1.92, -.4],
-    ['radio', 0, 1.37, 2.76], ['hatch', 0, 2.38, 0]
-  ]) {
+  const markers = {
+    drive:{x:-.625,y:.86,z:-2.25}, mg:{x:.625,y:1.1,z:-2.18},
+    breech:mouth, rack:{x:-1,y:.52,z:.04}, wrench:hook,
+    scope:{x:.55,y:1.36,z:-.70}, radio:{x:0,y:1.44,z:1.06},
+    hatch:{x:.46,y:2.02,z:.43}
+  };
+  // The socket is the foot of the round. Aim at the body exposed above it.
+  for (let i=0; i<4; i++) markers['slot'+i] = {...socket(i),y:.59};
+  for (const [id, {x,y,z}] of Object.entries(markers)) {
     walk.go(id, { x, y, z });
     advance(3);
     assert.equal(walk.walking, false, id);
+    close(distance(view, approachPoint(id)), 0);
     assert.ok(Math.hypot(view.x - x, view.y - y, view.z - z) < maxReach, id);
     assert.deepEqual({ ...s, time: initial.time }, initial, id);
+  }
+});
+
+test('the rotating platform carries the player and turret equipment, leaving the bow fixed', () => {
+  const { sim, s, walk, p, view, advance } = cabin();
+  const start = { ...p };
+  for (let i=0; i<36; i++) {
+    sim.use('traverse');
+    advance(1/60);
+    close(distance(p, rotate(start, s.turret)), 0);
+    close(wrap(p.yaw - start.yaw - s.turret), 0);
+  }
+  for (const id of ['slot0', 'breech', 'scope', 'radio', 'hatch']) {
+    const original = approachPoint(id), target = approachPoint(id, null, s.turret);
+    close(distance(target, rotate(original, s.turret)), 0);
+    close(wrap(target.yaw - original.yaw - s.turret), 0);
+  }
+  for (const id of ['drive', 'mg']) {
+    assert.deepEqual(approachPoint(id, null, s.turret), approachPoint(id));
+  }
+  walk.go('drive');
+  advance(3);
+  const parked = { ...p };
+  sim.use('traverse');
+  advance(1);
+  assert.deepEqual(p, parked);
+  assert.ok(view.y < 1.1);
+});
+
+test('while aiming, mounted views and the exit point follow turret rotation', () => {
+  const { walk, sim, view, p, s, advance } = cabin();
+  walk.enter(rigOf('scope'));
+  sim.aim(Math.PI/2, 0);
+  advance(2);
+  close(distance(view, rotate(mountViews[3], s.turret)), 0);
+  close(view.yaw, s.turret);
+  walk.leave();
+  close(distance(p, approachPoint('scope', null, s.turret)), 0);
+  assert.ok(clearPath(p, s.turret));
+});
+
+test('the bow and turret stay connected through a full turn, including oblique angles', () => {
+  for (let degrees=0; degrees<360; degrees+=15) {
+    const { walk, p, view, s, advance } = cabin();
+    s.turret = wrap(degrees * Math.PI / 180);
+    advance(1/60);
+    for (const id of ['drive','mg','breech','rack','scope','radio','hatch','drive']) {
+      const target = approachPoint(id, null, s.turret);
+      walk.go(id);
+      advance(3);
+      assert.ok(!walk.walking && clearPath(p, s.turret) && distance(p, target) < .001,
+        id + ' unreachable at ' + degrees + '°');
+      if (id === 'hatch') {
+        const depth = (2.02 - view.y) / Math.tan(view.pitch);
+        const aim = {x:view.x+Math.sin(view.yaw)*depth,z:view.z-Math.cos(view.yaw)*depth};
+        const center = rotate({x:.46,z:.43}, s.turret);
+        assert.ok(distance(view, center) < .10 && distance(aim, center) < .05);
+      }
+    }
   }
 });
 

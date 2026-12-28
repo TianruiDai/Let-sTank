@@ -1,15 +1,14 @@
 import {clamp,wrap} from './sim.js';
 
-const pi=Math.PI;
 export const mountViews=[
   null,
-  {x:-.88,y:1.51,z:-1.75,yaw:0,pitch:-.17,fov:68},
-  {x:.88,y:1.51,z:-1.75,yaw:0,pitch:Math.atan2(-.14,.93),fov:55},
-  {x:.79,y:1.534,z:-.40,yaw:pi*.5,pitch:0,fov:49},
-  {x:0,y:1.675,z:2.22,yaw:pi,pitch:-.034,fov:54}
+  {x:-.625,y:1.115,z:-1.573,yaw:0,pitch:-.065,fov:69},
+  {x:.6248,y:1.105,z:-1.573,yaw:0,pitch:0,fov:54},
+  {x:.56,y:1.36,z:-.26,yaw:0,pitch:0,fov:48},
+  {x:.46,y:1.72,z:.43,yaw:0,pitch:0,fov:62}
 ];
-const start=()=>({x:-.09,y:1.47,z:.74,yaw:0,pitch:-.155,fov:74});
-export const maxReach=1.86;
+const start=()=>({x:-.32,y:1.36,z:.74,yaw:0,pitch:-.32,fov:81});
+export const maxReach=1.26;
 export function rigOf(id){
   if(['drive','forward','brake','left','right','ignition'].includes(id))return 1;
   if(['mg','trigger','belt'].includes(id))return 2;
@@ -17,81 +16,159 @@ export function rigOf(id){
   if(['observe','radio','power','channel','mic'].includes(id))return 4;
   return 0;
 }
-export function approachPoint(id,point){
-  const n=rigOf(id);
-  if(n===1||n===2)return {x:mountViews[n].x,z:-1.6,yaw:0,pitch:-.24};
-  if(n===3)return {x:.06,z:-.40,yaw:pi/2,pitch:-.18};
-  if(n===4)return {x:0,z:1.65,yaw:pi,pitch:-.20};
-  if(id==='hatch')return {x:0,z:.62,yaw:0,pitch:1.1};
-  if(id==='lamp')return {x:0,z:point.z*.6,yaw:point.z<0?.8:-2.35,pitch:.65};
-  if(id==='floor')return {x:point.x,z:point.z};
-  return {x:-.14,z:id==='tools'?1.24:.22,yaw:-pi/2,pitch:-.22};
+export function rotate({x,z},angle){
+  const c=Math.cos(angle),s=Math.sin(angle);
+  return {x:x*c-z*s,z:z*c+x*s};
 }
-// The inside edges of the four workbenches inset by the player's collision radius.
-export const bound=({x,z})=>({x:clamp(x,-.945,.964),z:clamp(z,-1.835,2.31)});
+export const poses={
+  drive:[-.625,-1.4,0,-.31],mg:[.625,-1.4,0,-.23],
+  scope:[.56,.10,0,-.18],observe:[.43,.24,Math.PI,.55],
+  radio:[.06,.43,Math.PI,.14],rack:[-.39,.38,-1.08,-.8],
+  breech:[-.31,.80,.41,-.17],tools:[-.27,.44,-1.83,-.85],
+  hatch:[.46,.39,Math.PI,Math.atan2(2.02-1.36,.43-.39)]
+};
+function station(id){
+  const n=rigOf(id);
+  return n===1?'drive':n===2?'mg':n===3?'scope':n===4?(id==='observe'?id:'radio'):
+    id==='wrench'?'tools':id.startsWith('slot')?'rack':id;
+}
+export function approachPoint(id,point,a=0){
+  const name=station(id),pose=poses[name];
+  if(!pose)return {x:point.x,z:point.z};
+  const [x,z,yaw,pitch]=pose,angle=['drive','mg'].includes(name)?0:a;
+  return {...rotate({x,z},angle),yaw:wrap(angle+yaw),pitch};
+}
+// The short cab sits below the turret shoulder. Duck under the mantlet at
+// the outer edge of the platform and follow the gun around its rear.
+export function clearPath({x,z},a=0,pad=0){
+  const d=Math.hypot(x,z);
+  const cab=z<-.62-pad&&z>=-1.755+pad&&Math.abs(x)<.893-pad;
+  if(d>1.05-pad&&!cab)return false;
+  // Once clear of the rotating platform the bow seats stay accessible
+  // even with the rack or bustle facing the driver.
+  if(d>=1.05+pad)return true;
+  const q=rotate({x,z},-a);
+  if(Math.abs(q.x)<.34+pad&&q.z<.31+pad)return false;
+  if(q.x>.25-pad&&q.z<-.405+pad)return false;
+  if(q.x<-.715+pad&&q.z>-.48-pad&&q.z<.48+pad)return false;
+  if(q.x<-.65+pad&&q.z>=.48-pad)return false;
+  if(q.z>.92-pad&&Math.abs(q.x)<.64+pad)return false;
+  return true;
+}
+// Shortest paths on a fine local grid for optional click-to-walk. No route
+// crosses the breech or changes the player's position instantaneously.
+function route(p,target,a){
+  const res=.056,queue=[{x:p.x,z:p.z,i:0,j:0}],seen=new Set([0]);
+  // Check the entire step. Two clear endpoints can still cut a corner,
+  // especially when the turret is oblique to the grid.
+  function connected(n,q){
+    const margin=Math.hypot(q.x-n.x,q.z-n.z)/8;
+    for(let i=1;i<4;i++){
+      if(!clearPath({x:n.x+(q.x-n.x)*i/4,z:n.z+(q.z-n.z)*i/4},a,margin))return false;
+    }
+    return true;
+  }
+  let best=queue[0],cost=Infinity;
+  for(let h=0;h<queue.length;h++){
+    const n=queue[h],d=Math.hypot(n.x-target.x,n.z-target.z);
+    if(d<cost){best=n;cost=d;}
+    if(d<res*.75&&connected(n,target))break;
+    for(const [di,dj] of [[1,0],[0,1],[-1,0],[0,-1],[-1,-1],[1,1],[-1,1],[1,-1]]){
+      const i=n.i+di,j=n.j+dj,k=i*200+j;
+      if(seen.has(k))continue;
+      const q={x:p.x+res*i,z:p.z+res*j,i,j,parent:n};
+      if(!clearPath(q,a,.01)){seen.add(k);continue;}
+      if(!connected(n,q))continue;
+      seen.add(k);queue.push(q);
+    }
+  }
+  const path=[];
+  if(cost<res*1.3&&clearPath(target,a)&&connected(best,target))path.push(target);
+  for(let n=best;n.parent;n=n.parent)path.push(n);
+  return path;
+}
 export function traveler(sim,sound=()=>{}){
   const {s}=sim,keys=new Set(),p=start(),view=start();
-  let goal=null,bob=0,stride=0,hadStep=false;
+  let goal=null,bob=0,stride=0,hadStep=false,lastAngle=0,blocked=0;
   function cancel(){goal=null;keys.clear();}
-  function reset(){cancel();Object.assign(p,start());Object.assign(view,start());bob=0;stride=0;hadStep=false;}
+  function reset(){cancel();Object.assign(p,start());Object.assign(view,start());bob=stride=lastAngle=0;hadStep=false;}
   function turn(dx,dy){
     goal=null;
     p.yaw=wrap(p.yaw+dx);p.pitch=clamp(p.pitch+dy,-1.41,1.54);
   }
-  // Looking around while approaching a marker only releases auto-facing.
   function look(dx,dy){
     if(goal)delete goal.yaw;
     p.yaw=wrap(p.yaw+dx);p.pitch=clamp(p.pitch+dy,-1.41,1.54);
     view.yaw=p.yaw;view.pitch=p.pitch;
   }
   function go(id,point){
-    const dest=approachPoint(id,point);
-    goal={...dest,...bound(dest)};
+    const target=approachPoint(id,point,s.turret);
+    goal={...target,path:route(p,target,s.turret)};blocked=0;
   }
   function enter(n){
-    if(s.seat||!mountViews[n])return;
+    if(s.external||s.climb||s.seat||!mountViews[n]||s.holding||s.motion)return;
     cancel();sim.seat(n);
     if(n===1)s.lookX=s.lookY=0;
   }
   function leave(){
     if(!s.seat)return;
-    const {yaw,x,z}=mountViews[s.seat];
-    Object.assign(p,bound({x:x-Math.sin(yaw)*.56,z:z+Math.cos(yaw)*.56}),{yaw,pitch:-.18});
-    cancel();sim.seat(0);s.external=false;
+    const spot=approachPoint(['','drive','mg','scope','radio'][s.seat],null,s.turret);
+    Object.assign(p,spot,{y:s.seat<3?1.02:1.36});
+    lastAngle=s.turret;cancel();sim.seat(0);
   }
   function step(dt){
-    const k=code=>+keys.has(code);
+    const k=code=>+keys.has(code),a=s.turret,da=wrap(a-lastAngle);
+    lastAngle=a;
     let moved=false;
     if(!s.external&&!s.seat){
+      if(da&&Math.hypot(p.x,p.z)<1.05){
+        Object.assign(p,rotate(p,da));p.yaw=wrap(p.yaw+da);goal=null;
+      }
+      const pushing=s.work==='load';
       const right=k('KeyD')-k('KeyA'),forward=k('KeyW')-k('KeyS');
       const dx=k('ArrowRight')-k('ArrowLeft'),dy=k('ArrowUp')-k('ArrowDown');
-      if(dx||dy)turn(dx*1.83*dt,dy*1.3*dt);
+      if(!pushing&&(dx||dy))turn(dx*1.83*dt,dy*1.3*dt);
       const ox=p.x,oz=p.z;
-      if(right||forward){
+      if(pushing){
         goal=null;
-        const ds=(k('ShiftLeft')?2.24:1.54)*dt/Math.hypot(right,forward);
-        p.x+=ds*(right*Math.cos(p.yaw)+forward*Math.sin(p.yaw));
-        p.z+=ds*(right*Math.sin(p.yaw)-forward*Math.cos(p.yaw));
+        const approach=approachPoint('breech',null,a);
+        const t=1-Math.exp(-dt*12);
+        for(const f of ['x','z','pitch'])p[f]+=(approach[f]-p[f])*t;
+        p.yaw=wrap(p.yaw+wrap(approach.yaw-p.yaw)*t);
+      }else if(right||forward){
+        goal=null;
+        const ds=(k('ShiftLeft')?1.86:1.24)*dt/Math.hypot(right,forward);
+        const x=ox+ds*(right*Math.cos(p.yaw)+forward*Math.sin(p.yaw));
+        const z=oz+ds*(right*Math.sin(p.yaw)-forward*Math.cos(p.yaw));
+        if(clearPath({x,z:oz},a))p.x=x;
+        if(clearPath({x:p.x,z},a))p.z=z;
       }else if(goal){
-        const a=goal.x-p.x,b=goal.z-p.z,d=Math.hypot(a,b);
-        const ratio=Math.min(1,dt*1.9/Math.max(.001,d));
-        p.x+=a*ratio;p.z+=b*ratio;
-        if(goal.yaw!=null){
-          const speed=1-Math.exp(-dt*8.5);
-          p.yaw=wrap(p.yaw+wrap(goal.yaw-p.yaw)*speed);
-          p.pitch+=(goal.pitch-p.pitch)*speed;
+        let dist=dt*1.64;
+        while(dist>0&&goal.path.length){
+          const q=goal.path.at(-1),mx=q.x-p.x,mz=q.z-p.z,d=Math.hypot(mx,mz);
+          const r=Math.min(1,dist/Math.max(1e-6,d)),pos={x:p.x+mx*r,z:p.z+mz*r};
+          if(!clearPath(pos,a)){if((blocked+=dt)>.2)goal.path.length=0;break;}
+          Object.assign(p,pos);dist-=d;
+          if(r===1)goal.path.pop();
         }
-        if(d<.014&&(goal.yaw==null||Math.abs(wrap(goal.yaw-p.yaw))<.025))goal=null;
+        if(goal.yaw!=null){
+          const rate=1-Math.exp(-dt*8.5);
+          p.yaw=wrap(p.yaw+wrap(goal.yaw-p.yaw)*rate);
+          p.pitch+=(goal.pitch-p.pitch)*rate;
+        }
+        if(!goal.path.length&&(goal.yaw==null||Math.abs(wrap(goal.yaw-p.yaw))<.02&&Math.abs(goal.pitch-p.pitch)<.02))goal=null;
       }
-      Object.assign(p,bound(p));
       const travel=Math.hypot(ox-p.x,oz-p.z);
       moved=travel>.0001;
-      stride+=travel*6.55;
+      stride+=travel*7.5;
       if(moved&&(Math.sin(stride)>0)!==hadStep){hadStep=!hadStep;sound('step');}
-      p.y=k('KeyC')?1.04:1.47;
+      const radius=Math.hypot(p.x,p.z);
+      p.y=k('KeyC')&&!pushing?.78:1.36-.38*clamp((radius-.84)/.18,0,1);
     }
-    bob+=((moved?.026:0)-bob)*(1-Math.exp(-dt*15));
-    const pose=s.seat?mountViews[s.seat]:p,rate=1-Math.exp(-dt*(s.seat?13:23));
+    bob+=((moved?.016:0)-bob)*(1-Math.exp(-dt*15));
+    let pose=s.seat?mountViews[s.seat]:p;
+    if(s.seat>=3)pose={...pose,...rotate(pose,a),yaw:wrap(a+pose.yaw)};
+    const rate=1-Math.exp(-dt*(s.seat?16:24));
     for(const f of ['x','y','z','pitch','fov']){
       let n=pose[f];
       if(f==='y')n+=bob*Math.sin(stride*2)+Math.min(.008,.0009*Math.abs(s.speed))*Math.sin(s.time*16);
@@ -100,5 +177,5 @@ export function traveler(sim,sound=()=>{}){
     }
     view.yaw=wrap(view.yaw+wrap(pose.yaw+(s.seat===1?s.lookX:0)-view.yaw)*rate);
   }
-  return {p,view,keys,reset,cancel,turn,look,enter,leave,go,step,get walking(){return !!goal;}};
+  return {p,view,keys,reset,cancel,turn,look,enter,leave,go,step,get walking(){return !!goal;},get stride(){return stride;}};
 }

@@ -2,7 +2,6 @@ import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
-const V=(x,y,z)=>new T.Vector3(x,y,z);
 const leather=0xd58142,honey=0xf4a852,dark=0x723a25,ochre=0xb95f31;
 const drab=0x687944,shadow=0x354431,thread=0xffc665;
 const brass=0xe7a23e;
@@ -113,30 +112,28 @@ export function buildGloves(root){
     sleeve.rotation.order='YXZ';
     sleeve.rotation.set(.45,-.27,.08);
     const control=root.getObjectByName('front.'+(mg?'trigger':side<0?'left':'right'));
-    const pivot=mg?V(1.109,1.073,-2.419):V(-.88+.471*side,.266,-2.576);
     const gripHeight=mg?-.131:.787;
-    let angle=0;
-    return (s,dt)=>{
-      const shown=s.seat===(mg?2:1)&&!s.external;
+    return s=>{
+      const shown=control&&s.seat===(mg?2:1)&&!s.external;
       joint.visible=shown;
-      if(control)angle=control.rotation.x;
-      else if(mg)angle=-.09*s.flash;
-      else{
-        const tilt=(s.brake?.028:-s.throttle*.043)-side*s.steer*.101;
-        angle+=(tilt-angle)*(1-Math.exp(-16*dt));
-      }
       if(!shown)return;
-      joint.position.copy(pivot);
-      joint.position.y+=gripHeight*Math.cos(angle);
-      joint.position.z+=gripHeight*Math.sin(angle)+(mg?.027*s.flash:0);
-      joint.rotation.x=angle;
+      // Follow the real pivot, including the raised cradle and recoil.
+      // Stop before the shared front transform to avoid applying it twice.
+      joint.position.set(0,gripHeight,0);
+      joint.quaternion.identity();
+      for(let node=control;node!==root;node=node.parent){
+        node.updateMatrix();
+        joint.position.applyMatrix4(node.matrix);
+        joint.quaternion.premultiply(node.quaternion);
+      }
+      const angle=control.rotation.x;
       sleeve.rotation.x=.45-angle*.8+.014*Math.sin(s.time*2.4+side*.5);
       if(mg)finger.rotation.x=.25-.39*s.flash;
     };
   }
   const update=[hand(-1,false),hand(1,false),hand(1,true)];
-  return (s,dt=1/60)=>{
+  return s=>{
     group.visible=!s.external&&(s.seat===1||s.seat===2);
-    for(const pose of update)pose(s,dt);
+    for(const pose of update)pose(s);
   };
 }

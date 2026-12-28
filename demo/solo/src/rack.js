@@ -1,64 +1,105 @@
 import * as T from 'three';
+import {mouth,socket,hook} from './cargo.js';
 
-// The workbench is built in wall space. Local x is to the loader's right,
-// y is height above the floor and +z faces out from the port wall.
-export function buildRack(root,add){
-  const PI=Math.PI, tau=2*PI, V=T.Vector3;
-  const dark=0x263338,black=0x131c22,blue=0x455c63,light=0xb3c6bc,steel=0x839798;
-  const drab=0x6a834d,green=0x91a555,deep=0x40533a,gold=0xffb63a,ivory=0xffefbd;
-  const red=0xd44d2c,rust=0x843323,orange=0xff8041;
-  const mount=new T.Group();
-  mount.rotation.y=PI/2;mount.position.x=-1.92;root.add(mount);
-  const group=(parent,x=0,y=0,z=0)=>{
-    const node=new T.Group();node.position.set(x,y,z);parent.add(node);return node;
-  };
-  const surface=new T.MeshStandardMaterial({vertexColors:true,roughness:.73,metalness:.1,flatShading:true});
-  const ink=new T.MeshBasicMaterial({vertexColors:true});
-  const cube=new T.BoxGeometry(1,1,1);
-  const facets=new Map();
-  // A whole collection of painted metal pieces is baked to one mesh per
-  // interactive part, with flat face normals and per-vertex paint colors.
-  function batch(parent,material=surface){
-    const pos=[],rgb=[],normal=[];
-    const m=new T.Matrix4(),q=new T.Quaternion(),e=new T.Euler(),nmat=new T.Matrix3(),v=new V(),color=new T.Color();
-    function paint(g,x,y,z,sx,sy,sz,hex,rx=0,ry=0,rz=0){
-      m.compose(new V(x,y,z),q.setFromEuler(e.set(rx,ry,rz)),new V(sx,sy,sz));
-      nmat.getNormalMatrix(m);color.setHex(hex);
-      const {position:p,normal:n}=g.attributes,ix=g.index;
-      for(let i=0,len=ix?ix.count:p.count;i<len;i++){
-        const j=ix?ix.getX(i):i;
-        v.fromBufferAttribute(p,j).applyMatrix4(m);pos.push(v.x,v.y,v.z);
-        v.fromBufferAttribute(n,j).applyNormalMatrix(nmat);normal.push(v.x,v.y,v.z);
-        rgb.push(color.r,color.g,color.b);
-      }
+const PI=Math.PI, tau=2*PI, V=T.Vector3;
+const dark=0x263338,black=0x131c22,blue=0x455c63,light=0xb3c6bc,steel=0x839798;
+const drab=0x6a834d,green=0x91a555,deep=0x40533a,gold=0xffb63a,ivory=0xffefbd;
+const red=0xd44d2c,rust=0x843323,orange=0xff8041;
+const group=(parent,x=0,y=0,z=0)=>{
+  const node=new T.Group();node.position.set(x,y,z);parent.add(node);return node;
+};
+const surface=new T.MeshStandardMaterial({vertexColors:true,roughness:.73,metalness:.1,flatShading:true});
+const ink=new T.MeshBasicMaterial({vertexColors:true});
+const cube=new T.BoxGeometry(1,1,1);
+const facets=new Map();
+// A whole collection of painted metal pieces is baked to one mesh per
+// interactive part, with flat face normals and per-vertex paint colors.
+function batch(parent,material=surface){
+  const pos=[],rgb=[],normal=[];
+  const m=new T.Matrix4(),q=new T.Quaternion(),e=new T.Euler(),nmat=new T.Matrix3(),v=new V(),color=new T.Color();
+  function paint(g,x,y,z,sx,sy,sz,hex,rx=0,ry=0,rz=0){
+    m.compose(new V(x,y,z),q.setFromEuler(e.set(rx,ry,rz)),new V(sx,sy,sz));
+    nmat.getNormalMatrix(m);color.setHex(hex);
+    const {position:p,normal:n}=g.attributes,ix=g.index;
+    for(let i=0,len=ix?ix.count:p.count;i<len;i++){
+      const j=ix?ix.getX(i):i;
+      v.fromBufferAttribute(p,j).applyMatrix4(m);pos.push(v.x,v.y,v.z);
+      v.fromBufferAttribute(n,j).applyNormalMatrix(nmat);normal.push(v.x,v.y,v.z);
+      rgb.push(color.r,color.g,color.b);
     }
-    function box(x,y,z,w,h,d,col,rz=0,ry=0,rx=0){paint(cube,x,y,z,w,h,d,col,rx,ry,rz)}
-    function tube(x,y,z,r,h,col,n=12,rx=PI/2,ry=0,rz=0,ratio=1){
-      const key=n+':'+ratio;
-      if(!facets.has(key))facets.set(key,new T.CylinderGeometry(ratio,1,1,n));
-      paint(facets.get(key),x,y,z,r,h,r,col,rx,ry,rz);
-    }
-    function ring(x,y,z,r,inner,h,col,n=24,angle=0){
-      const d=tau/n;
-      for(let i=0;i<n;i++){
-        const a=i*d,dx=Math.cos(a),dy=Math.sin(a),rr=(r+inner)/2;
-        box(x+dx*rr*Math.cos(angle),y+dy*rr,z-dx*rr*Math.sin(angle),
-          r-inner,2*r*Math.tan(d/2),h,col,a,angle);
-      }
-    }
-    function bolt(x,y,z,r=.018){
-      tube(x,y,z,r*1.32,.013,dark,10);tube(x,y,z+.011,r,.019,steel,6);
-    }
-    function flush(){
-      const g=new T.BufferGeometry();
-      g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
-      g.setAttribute('normal',new T.Float32BufferAttribute(normal,3));
-      g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
-      g.computeBoundingSphere();
-      const mesh=new T.Mesh(g,material);parent.add(mesh);return mesh;
-    }
-    return {box,tube,ring,bolt,flush};
   }
+  function box(x,y,z,w,h,d,col,rz=0,ry=0,rx=0){paint(cube,x,y,z,w,h,d,col,rx,ry,rz)}
+  function tube(x,y,z,r,h,col,n=12,rx=PI/2,ry=0,rz=0,ratio=1){
+    const key=n+':'+ratio;
+    if(!facets.has(key))facets.set(key,new T.CylinderGeometry(ratio,1,1,n));
+    paint(facets.get(key),x,y,z,r,h,r,col,rx,ry,rz);
+  }
+  function ring(x,y,z,r,inner,h,col,n=24,angle=0){
+    const d=tau/n;
+    for(let i=0;i<n;i++){
+      const a=i*d,dx=Math.cos(a),dy=Math.sin(a),rr=(r+inner)/2;
+      box(x+dx*rr*Math.cos(angle),y+dy*rr,z-dx*rr*Math.sin(angle),
+        r-inner,2*r*Math.tan(d/2),h,col,a,angle);
+    }
+  }
+  function bolt(x,y,z,r=.018){
+    tube(x,y,z,r*1.32,.013,dark,10);tube(x,y,z+.011,r,.019,steel,6);
+  }
+  function flush(){
+    const g=new T.BufferGeometry();
+    g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+    g.setAttribute('normal',new T.Float32BufferAttribute(normal,3));
+    g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+    g.computeBoundingSphere();
+    const mesh=new T.Mesh(g,material);parent.add(mesh);return mesh;
+  }
+  return {box,tube,ring,bolt,paint,flush};
+}
+
+// Every item uses a foot pivot on the local Y axis. World and first-person
+// versions are identical, including all markings and the two brass bands.
+const prototypes=new Map();
+export function makeItem(type){
+  if(!prototypes.has(type)){
+    const part=new T.Group(),b=batch(part);
+    if(type==='wrench'){
+      b.ring(0,.039,0,.039,.018,.026,steel,12);
+      b.ring(0,.042,.012,.037,.021,.007,light,12);
+      b.box(0,.159,0,.043,.204,.022,steel);
+      b.box(0,.161,.01,.037,.177,.008,light);
+      b.box(0,.161,.015,.017,.151,.005,blue);
+      for(const y of [.135,.152,.169])b.box(0,y,.018,.035,.009,.004,red,-.2);
+      b.box(0,.27,0,.088,.043,.028,light);
+      for(const k of [-1,1]){
+        b.box(k*.04,.302,0,.026,.072,.03,light,-k*.19);
+        b.box(k*.034,.31,.016,.012,.039,.004,steel,-k*.19);
+      }
+    }else{
+      const ap=type==='AP',caseColor=0xe39a40,shine=0xffda70,body=ap?0x385366:0x719437;
+      const band=(bottom,top,r,color,end=r)=>b.tube(0,(bottom+top)/2,0,r,top-bottom,color,18,0,0,0,end/r);
+      band(.002,.015,.069,gold);band(.015,.026,.061,0xa55728);band(.026,.032,.066,shine);
+      band(.032,.348,.066,caseColor,.061);
+      band(.047,.055,.0664,shine);band(.331,.347,.0617,shine);
+      band(.348,.36,.061,0xa45b29);band(.36,.372,.061,0xe37c32);
+      band(.372,.443,.059,body);band(.443,.451,.060,ivory);
+      band(.451,.47,.060,ap?0xff5737:0xffca25);
+      band(.47,.514,.059,body,.051);band(.514,.565,.051,ap?ivory:body,.03);
+      band(.565,.596,.03,ap?ivory:steel,.012);band(.596,.6,.012,ap?ivory:light,.004);
+      // Primer and contrasting headstamp are visible when looking along the shell.
+      band(.001,.004,.051,0xaa6530);band(0,.004,.021,steel);
+      for(const s of [-1,1]){
+        for(let i=0;i<(ap?1:2);i++)b.box(0,.234+i*.023,s*.063,.039,.010,.003,0x784922);
+        b.box(0,.198,s*.064,.036,.004,.002,0x8c5923);
+      }
+    }
+    const mesh=b.flush();mesh.name='item.'+type;
+    mesh.material=surface.clone();mesh.material.metalness=.23;mesh.material.roughness=.47;
+    prototypes.set(type,mesh);
+  }
+  return prototypes.get(type).clone();
+}
+
+export function buildRack(tower,add){
   // Paint all stencils to one small atlas. Each label is a separate patch
   // so it belongs to the same pick target as the hardware behind it.
   const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=512;
@@ -86,238 +127,191 @@ export function buildRack(root,add){
     const b=batch(parent,ink);b.tube(0,0,0,r,.018,0xffffff);const l=b.flush();
     l.material=new T.MeshBasicMaterial({color:0xf99527});l.position.set(x,y,z);return l;
   };
-  const bench=group(mount),b=batch(bench);
-  const xs=[-1.057,-.765,-.473,-.181];
-  // Removable tray, retention rails, foot bolts and the reserve-ammo drawer.
-  for(const x of [-1.14,-.10]){
-    b.box(x,.27,.16,.11,.54,.21,deep);b.box(x,.043,.19,.175,.082,.327,blue);
-    b.bolt(x,.06,.359,.026);
-  }
-  b.box(-.619,1.15,.063,1.252,1.37,.126,deep);
-  b.box(-.619,1.76,.182,1.254,.157,.335,drab);
-  b.box(-.619,1.836,.19,1.26,.026,.36,green);
-  for(const x of [-1.225,-.013]){
-    b.box(x,1.197,.203,.053,1.16,.205,drab);
-    b.box(x,1.197,.307,.028,1.12,.012,green);
-    for(const y of [.792,1.622,1.755])b.bolt(x,y,.317,.014);
-  }
-  b.box(-.619,.61,.21,1.25,.227,.406,drab);
-  b.box(-.619,.613,.415,1.19,.175,.027,deep);
-  b.box(-.619,.717,.239,1.265,.035,.445,steel);
-  b.box(-.619,.508,.242,1.233,.044,.403,blue);
-  for(const x of [-1.139,-.099]){
-    b.box(x,.603,.448,.089,.182,.039,blue);
-    b.box(x,.603,.478,.061,.151,.022,steel);
-    b.bolt(x,.587,.494,.016);
-  }
-  plate(b,-.619,.612,.439,.76,.13);
-  plate(b,-.619,1.758,.36,.805,.122);
-  mark(bench,'补充弹药',-.619,.609,.45,.49,.10,'#ffdb63');
-  mark(bench,'75 MM   ·   待用弹架',-.619,1.755,.371,.68,.092);
-  b.flush();add('rack',bench);
-
-  // The base plane of a cartridge is y=0. The same mesh is used in its
-  // cradle and on its way into the chamber.
-  function cartridge(parent,ap){
-    const b=batch(parent),brass=0xe59c35,shine=0xffda63;
-    const band=(y,r,h,col,ratio=1)=>b.tube(0,y,0,r,h,col,14,0,0,0,ratio);
-    band(.014,.111,.028,gold);band(.037,.097,.021,0xa85c26);
-    band(.246,.106,.40,brass,.93);
-    band(.064,.1065,.013,shine);band(.428,.101,.023,shine);
-    band(.451,.099,.018,0xa35a25);band(.468,.094,.015,0xd98539);
-    const body=ap?0x344e63:0x6e943f;
-    band(.535,.093,.12,body);band(.585,.094,.012,ivory);
-    band(.603,.094,.024,ap?0xf45132:0xffcf27);
-    band(.651,.092,.076,body,.72);
-    band(.731,.066,.088,ap?ivory:body,.37);
-    band(.783,.024,.018,ap?ivory:steel,.58);
-    // Two short identification bars on the cartridge case.
-    for(let i=0;i<(ap?1:2);i++)b.box(0,.293+i*.038,.102,.075,.018,.005,0x824622);
-    return b.flush();
-  }
   const slots=[];
-  let plateAP,plateHE;
+  const rack=group(tower,-1,0,.04),base=batch(rack);
+  rack.rotation.y=PI/2;
+  // The narrow ready rack sits on the port edge of the rotating floor.
+  base.box(0,.127,0,.82,.167,.264,deep);
+  base.box(0,.138,.133,.80,.132,.021,drab);
+  base.box(0,.22,0,.829,.020,.285,steel);
+  base.box(0,.053,0,.844,.042,.283,blue);
+  base.box(0,.51,-.105,.821,.612,.037,deep);
+  for(const side of [-1,1]){
+    base.box(side*.403,.548,-.063,.023,.661,.121,drab);
+    base.box(side*.36,.148,.143,.059,.14,.024,blue);
+    base.bolt(side*.36,.152,.161,.015);
+    base.box(side*.33,.495,-.137,.045,.958,.039,blue);
+  }
+  base.box(0,.876,-.081,.825,.098,.092,drab);
+  plate(base,0,.881,-.03,.629,.083);
+  mark(rack,'75 MM    ·    待用弹架',0,.881,-.019,.517,.065);
+  plate(base,0,.139,.148,.455,.084);
+  mark(rack,'补充弹药',0,.139,.159,.325,.064,'#ffdb63');
+  base.flush();add('rack',rack);
   for(let i=0;i<4;i++){
-    const slot=group(mount,xs[i],0,0),b=batch(slot);
-    b.box(0,1.22,.13,.283,.945,.04,blue);
-    b.box(0,1.224,.16,.24,.885,.033,dark);
-    for(const y of [1.068,1.401]){
-      b.box(0,y,.202,.264,.061,.061,steel);
-      for(const side of [-1,1]){
-        b.box(.118*side,y,.275,.031,.079,.16,blue);
-        b.box(.114*side,y,.348,.042,.058,.043,light);
-        b.bolt(.115*side,y,.368,.012);
+    const slot=group(rack,(i-1.5)*.2,0,0),b=batch(slot);
+    add('slot'+i,slot);
+    b.box(0,.539,-.081,.189,.599,.021,dark);
+    b.box(0,.532,-.068,.155,.551,.009,black);
+    for(const y of [.364,.615]){
+      b.box(0,y,-.063,.187,.041,.021,blue);
+      for(const k of [-1,1]){
+        b.box(k*.079,y,-.012,.016,.043,.115,steel);
+        b.box(k*.072,y,.046,.027,.036,.021,blue);
+        b.bolt(k*.072,y,.058,.009);
       }
     }
-    b.tube(0,.837,.283,.131,.047,blue,12,0);
-    b.tube(0,.851,.283,.118,.036,black,12,0);
-    b.box(0,.785,.316,.281,.105,.175,dark);
-    b.tube(-.094,.783,.408,.027,.01,black);
+    b.tube(0,.229,0,.082,.013,black,18,0);
+    b.box(0,.257,.103,.186,.055,.051,blue);
+    b.box(0,.257,.132,.177,.045,.012,dark);
     b.flush();
-    mark(slot,'0'+(i+1),-.026,.783,.411,.067,.061);
-    if(i===0){
-      plateAP=mark(slot,'AP',.067,.783,.411,.08,.061,'#ff9764');
-      plateHE=mark(slot,'HE',.067,.783,.411,.08,.061,'#c9f27b');
-    }else{
-      plateAP=plateAP.clone();plateHE=plateHE.clone();slot.add(plateAP,plateHE);
+    mark(slot,'0'+(i+1),-.026,.259,.14,.066,.043);
+    const ap=makeItem('AP'),he=makeItem('HE');
+    slot.add(ap,he);
+    slots.push({ap,he,light:lamp(slot,.043,.257,.14,.011)});
+  }
+
+  // A cast cradle and a pair of recoil cylinders run into the front wall.
+  // Only the carriage moves under recoil. The bore is modelled all the way
+  // back to its dark end so it can receive an actual three-dimensional round.
+  const mount=group(tower,mouth.x,mouth.y,mouth.z),frame=batch(mount);
+  frame.box(0,.101,-1.277,.822,.51,.16,deep);
+  frame.box(0,.129,-1.181,.68,.371,.048,drab);
+  frame.tube(0,0,-1.096,.246,.259,blue,20);
+  for(const k of [-1,1]){
+    frame.box(k*.238,.052,-.97,.07,.36,.476,deep);
+    frame.box(k*.228,.033,-.755,.081,.333,.082,drab);
+    for(const v of [-1,1])frame.bolt(k*.235,.034+v*.119,-.708,.021);
+    frame.tube(k*.278,.034,-.886,.13,.06,steel,16,0,0,PI/2);
+    frame.tube(k*.308,.034,-.886,.097,.041,blue,14,0,0,PI/2);
+    frame.tube(k*.171,.15,-.82,.073,.641,deep,14);
+    frame.tube(k*.171,.15,-.76,.069,.465,drab,14);
+    for(const z of [-.973,-.862,-.54]){
+      frame.tube(k*.171,.15,z,.082,.047,blue);
+      frame.tube(k*.171,.15,z+.016,.083,.015,steel);
     }
-    const ap=cartridge(slot,true),he=cartridge(slot,false);
-    for(const shell of [ap,he])shell.position.set(0,.87,.282);
-    slots.push({ap,he,plateAP,plateHE,lamp:lamp(slot,-.094,.783,.42,.017)});
-    add('slot'+i,slot);
+    frame.tube(k*.171,.15,-.428,.041,.27,light);
+    frame.box(k*.193,-.144,-.672,.066,.045,.694,blue);
+    frame.box(k*.194,-.139,-.656,.075,.011,.643,light);
   }
-  const select=group(mount),sel=batch(select,ink);
-  for(const a of [-1,1])for(const side of [-1,1]){
-    sel.box(side*.126,1.261+a*.358,.416,.013,.087,.011,0xffdb5a);
-    sel.box(side*.101,1.261+a*.401,.416,.064,.013,.011,0xffdb5a);
+  frame.flush();
+  const carriage=group(mount),gun=batch(carriage);
+  add('breech',carriage);
+  // Reach is measured to the lip, not the dark back wall of the chamber.
+  const clear=new T.MeshBasicMaterial({colorWrite:false,depthWrite:false});
+  carriage.add(new T.Mesh(new T.CircleGeometry(.091,28),clear));
+  const bore=(radius,outer,z1,z2,paint,n=28)=>{
+    const points=[[radius,z1],[outer,z1],[outer,z2],[radius,z2],[radius,z1]].map(([x,y])=>new T.Vector2(x,y));
+    const g=new T.LatheGeometry(points,n);
+    gun.paint(g,0,0,0,1,1,1,paint,PI/2);g.dispose();
+  };
+  bore(.08,.178,-1.07,-.335,steel);
+  for(const z of [-.927,-.521,-.406])bore(.081,.198,z-.028,z+.028,blue);
+  gun.tube(0,0,-.765,.101,.013,black,24);
+  // The octagonal casting has a real negative space at its centre.
+  const casting=new T.Shape();
+  const outline=[[-.229,-.155],[-.229,.155],[-.173,.211],[.173,.211],[.229,.155],[.229,-.155],[.154,-.193],[-.154,-.193]];
+  for(const [i,[x,y]] of outline.entries())i?casting.lineTo(x,y):casting.moveTo(x,y);
+  casting.closePath();
+  const hole=new T.Path();hole.absarc(0,0,.118,0,tau,false);casting.holes.push(hole);
+  const cast=new T.ExtrudeGeometry(casting,{depth:.298,bevelEnabled:true,bevelThickness:.01,bevelSize:.012,bevelSegments:1,curveSegments:12});
+  gun.paint(cast,0,0,-.366,1,1,1,0x596f69);cast.dispose();
+  for(const k of [-1,1]){
+    gun.box(k*.218,.015,-.19,.066,.277,.204,blue);
+    gun.box(k*.244,.015,-.199,.022,.207,.169,steel);
+    for(const z of [-.245,-.149])gun.tube(k*.258,.018,z,.024,.026,dark,6,0,0,PI/2);
+    gun.box(k*.169,.158,-.318,.139,.122,.09,deep);
+    gun.bolt(k*.164,.165,-.268,.024);
+    gun.bolt(k*.181,-.119,-.057,.017);
+    gun.bolt(k*.188,.109,-.058,.015);
+    gun.box(k*.151,-.186,-.13,.048,.264,.132,blue);
+    gun.box(k*.151,-.189,-.06,.032,.238,.026,steel);
   }
-  sel.flush();
-  const breech=group(mount),gun=batch(breech);
-  const mouth=group(breech,.80,1.255,.322);
-  mouth.rotation.y=-.55;
-  const rim=batch(mouth);
-  // Angled bore. The ring is made of separate facets so the opening is
-  // truly hollow. The two collar faces fall behind the moving lever.
-  gun.box(.865,1.12,.061,1.536,1.349,.122,deep);
-  for(const x of [.191,1.54]){
-    gun.box(x,.97,.141,.112,1.828,.213,drab);
-    gun.box(x,.101,.175,.19,.191,.31,blue);
-    gun.box(x,1.207,.247,.07,1.19,.058,steel);
-    for(const y of [.55,.64,1.651,1.761]){
-      gun.box(x,y,.229,.18,.082,.169,blue);gun.bolt(x,y,.316,.025);
-    }
+  bore(.084,.111,-.368,-.041,0x162329);
+  bore(.087,.162,-.055,-.024,blue);
+  bore(.087,.142,-.025,-.012,light);
+  bore(.087,.113,-.014,-.003,steel);
+  bore(.088,.097,-.004,0,0xeeb34d);
+  for(let i=0;i<8;i++){
+    const a=(i+.5)*tau/8;
+    gun.tube(.127*Math.cos(a),.127*Math.sin(a),-.009,.009,.01,dark,6);
   }
-  gun.box(.862,1.242,.122,1.11,.973,.016,blue);
-  gun.box(.856,1.245,.138,1.035,.91,.018,drab);
-  gun.box(.863,1.761,.206,1.11,.117,.318,green);
-  gun.box(.863,1.819,.205,1.115,.021,.333,drab);
-  for(const x of [.415,1.29])for(const y of [.887,1.613])gun.bolt(x,y,.152,.04);
-  // The near half of the slanted collar sits proud of the casting.
-  rim.tube(0,0,-.02,.355,.086,blue,24);
-  rim.ring(0,0,.045,.34,.252,.072,steel);
-  rim.ring(0,0,.070,.29,.203,.10,blue);
-  rim.ring(0,0,.123,.242,.177,.045,light);
-  rim.ring(0,0,.105,.178,.135,.075,dark);
-  rim.tube(0,0,.024,.175,.011,black,24);
-  for(let i=0;i<10;i++){
-    const a=i*tau/10;
-    rim.bolt(.313*Math.cos(a),.313*Math.sin(a),.088,.018);
+  gun.box(0,-.29,-.12,.351,.049,.19,deep);
+  gun.box(0,-.30,-.012,.355,.033,.036,blue);
+  for(let i=-3;i<=3;i++)gun.box(i*.045,-.30,.007,.023,.03,.004,gold,-.36);
+  plate(gun,0,.176,-.045,.281,.063);
+  mark(carriage,'M3  ·  75 MM',0,.176,-.033,.209,.044);
+  gun.tube(-.173,.021,-.03,.029,.072,dark);
+  const ready=lamp(carriage,-.173,.021,.014,.019);
+  gun.flush();
+  const handle=group(carriage,.193,-.096,.022),h=batch(handle);
+  h.tube(0,0,-.039,.041,.106,blue);
+  h.box(0,.112,0,.032,.224,.028,light);
+  h.tube(0,.218,0,.026,.12,rust,12,0);
+  for(let i=0;i<5;i++)h.tube(0,.171+.021*i,0,.03,.018,i%2?red:orange,12,0);
+  h.bolt(0,0,.022,.019);
+  h.flush();
+  const block=group(carriage,0,0,.02),gate=batch(block);
+  gate.box(0,0,0,.249,.211,.031,blue);
+  gate.box(0,0,.018,.226,.178,.015,steel);
+  gate.tube(0,0,.032,.081,.017,dark,14);
+  gate.tube(0,0,.046,.067,.014,0xc78836,14);
+  gate.tube(0,0,.056,.055,.007,gold,14);
+  for(const side of [-1,1])gate.bolt(side*.091,0,.028,.014);
+  gate.flush();
+  const capAP=mark(block,'AP',0,0,.061,.08,.045,'#402017');
+  const capHE=mark(block,'HE',0,0,.061,.08,.045,'#402017');
+
+  // A spanner clips to an inclined tool locker on the left rear of the basket.
+  const tools=group(tower,-.86,0,.62),tool=batch(tools);
+  tools.rotation.y=Math.atan2(.8,-.6);add('tools',tools);
+  tool.box(0,.515,-.062,.408,.704,.106,rust);
+  tool.box(0,.627,-.004,.377,.506,.04,red);
+  tool.box(0,.617,.022,.313,.421,.03,0x653b2d);
+  tool.box(0,.269,.039,.439,.237,.253,red);
+  tool.box(0,.362,.051,.453,.041,.267,orange);
+  for(const side of [-1,1]){
+    tool.box(side*.174,.082,-.025,.074,.16,.093,blue);
+    tool.box(side*.172,.269,.172,.037,.153,.027,steel);
+    tool.bolt(side*.172,.281,.189,.012);
+    tool.bolt(side*.173,.838,.02,.011);
   }
-  rim.flush();
-  plate(gun,.86,1.758,.37,.77,.123);
-  mark(breech,'M3   ·   炮 闩',.86,1.756,.382,.618,.088);
-  gun.box(.854,.772,.286,1.116,.123,.31,dark);
-  for(let i=0;i<11;i++)gun.box(.411+i*.088,.77,.45,.045,.105,.019,gold,-.43);
-  gun.box(.841,.605,.213,1.082,.164,.272,drab);
-  gun.box(.845,.611,.365,.589,.101,.107,deep);
-  gun.box(.845,.611,.429,.518,.035,.035,light);
-  for(const x of [.4,1.29])gun.bolt(x,.614,.356,.024);
-  gun.tube(.346,1.34,.232,.068,.204,dark);
-  const ready=lamp(breech,.346,1.34,.34,.043);
-  const handle=group(breech,1.297,1.04,.362),h=batch(handle);
-  h.tube(0,0,0,.087,.213,blue);
-  h.tube(0,0,.11,.058,.06,steel,8);
-  h.box(0,.184,.084,.057,.368,.055,light);
-  h.tube(0,.36,.084,.051,.23,red,10,0);
-  for(const y of [.25,.465])h.tube(0,y,.084,.062,.035,rust,10,0);
-  for(let i=0;i<4;i++)h.tube(0,.28+i*.047,.084,.054,.013,orange,10,0);
-  h.flush();gun.flush();
-  const inGun=group(mouth,0,0,.136);
-  const cap=batch(inGun);
-  cap.tube(0,0,-.026,.115,.07,0xd38c2e,14);
-  cap.tube(0,0,.017,.125,.023,gold,14);
-  cap.tube(0,0,.03,.104,.008,0xecac42,14);
-  cap.tube(0,0,.04,.028,.016,steel,10);
-  cap.flush();
-  const capAP=mark(inGun,'AP',0,.066,.036,.09,.045,'#402017');
-  const capHE=mark(inGun,'HE',0,.066,.036,.09,.045,'#402017');
-  add('breech',breech);
-  const tools=group(mount,-1.588,0,0),tool=batch(tools);
-  tool.box(0,1.15,.124,.615,1.18,.23,rust);
-  tool.box(0,1.29,.249,.584,.86,.089,red);
-  tool.box(0,1.27,.30,.509,.594,.064,0x673732);
-  tool.box(0,.797,.24,.61,.297,.454,red);
-  tool.box(0,.913,.258,.64,.069,.481,orange);
-  tool.box(0,.68,.255,.62,.046,.46,rust);
-  for(const x of [-.25,.25]){
-    tool.box(x,.829,.492,.069,.172,.055,steel);
-    tool.bolt(x,.82,.525,.017);
-    tool.bolt(x,1.657,.298,.019);
-  }
-  plate(tool,0,1.663,.305,.47,.115);
-  mark(tools,'履带检修',0,1.663,.317,.35,.079);
-  tool.tube(0,.799,.485,.053,.047,dark);
-  const warning=lamp(tools,0,.799,.514,.034);
-  // Wooden mallet and a spanner hung in the lid.
-  tool.box(-.111,1.232,.372,.052,.422,.058,0xeaa446,-.06);
-  tool.box(-.10,1.436,.37,.206,.10,.119,steel,-.06);
-  tool.box(-.204,1.444,.37,.034,.118,.13,blue,-.06);
-  tool.box(-.116,1.095,.373,.062,.164,.073,0x774223,-.06);
-  tool.box(-.119,1.17,.425,.155,.054,.042,0xb16d37);
-  tool.bolt(-.183,1.17,.451,.011);
-  const wrench=group(tools,.117,1.418,.407),sp=batch(wrench);
-  sp.box(0,-.196,0,.052,.35,.051,light);
-  sp.box(0,-.187,.028,.022,.213,.008,blue);
-  sp.box(0,-.046,0,.131,.056,.055,light);
-  for(const a of [-1,1])sp.box(a*.059,.004,0,.04,.096,.057,light,-.19*a);
-  sp.ring(0,-.367,0,.067,.035,.054,light,10);sp.flush();
-  tool.bolt(.117,1.427,.336,.033);
-  tool.box(0,.602,.286,.544,.05,.147,dark);
+  plate(tool,0,.269,.18,.243,.071);
+  mark(tools,'履带检修',0,.269,.191,.159,.047);
+  tool.box(-.106,.605,.053,.036,.303,.029,0xc88242);
+  tool.box(-.106,.729,.06,.087,.067,.056,steel);
+  tool.box(-.106,.529,.066,.041,.131,.034,0x68391c);
+  for(const y of [.518,.708])tool.box(0,y,.057,.106,.034,.037,steel);
+  tool.tube(.114,.565,.051,.028,.054,dark);
   tool.flush();
-  const bar=batch(tools,ink);bar.box(.237,0,0,.474,.022,.016,0x98ee7f);
-  const progress=bar.flush();progress.position.set(-.237,.602,.367);
-  add('tools',tools);
-  const transit=group(mount),ap=cartridge(transit,true),he=cartridge(transit,false);
-  const Y=new V(0,1,0),dir=new V(),end=new V(.714,1.255,.46);
-  const sat=x=>Math.min(1,Math.max(0,x));
-  const ease=x=>{x=sat(x);return x*x*(3-2*x)};
-  const lerp=T.MathUtils.lerp;
-  // The shell leaves its latch, rotates into the port, then slides out of
-  // view behind the collar. Unloading plays exactly the same path backwards.
-  function transfer(i,t,type){
-    ap.visible=type==='AP';he.visible=type==='HE';
-    const lift=ease(t/.18),swing=ease((t-.15)/.50),push=ease((t-.64)/.34);
-    const remaining=1-push,length=.792*remaining;
-    const inward=Math.min(Math.cos(.55),.142/Math.max(.001,length));
-    const tilt=swing*PI/2;
-    dir.set(Math.sin(tilt)*Math.sqrt(1-inward*inward),Math.cos(tilt),-inward*Math.sin(tilt));
-    transit.quaternion.setFromUnitVectors(Y,dir);
-    transit.position.set(
-      lerp(xs[i],end.x-dir.x*length,swing),
-      lerp(.87+.136*lift*lift,end.y,swing)+.11*Math.sin(swing*PI),
-      lerp(.282+.276*lift,end.z-dir.z*length,swing)
-    );
-    // Trim the mesh at the rim instead of squashing the projectile. This
-    // keeps the identification bands and shoulder rigid during insertion.
-    const shell=type==='AP'?ap:he;
-    const vertices=shell.geometry.attributes.position;
-    const original=shell.userData.profile??=vertices.array.slice();
-    for(let n=1;n<original.length;n+=3)vertices.array[n]=Math.min(original[n],length);
-    vertices.needsUpdate=true;
-  }
-  for(const geo of facets.values())geo.dispose();
-  cube.dispose();
-  return function update(s,dt){
-    const moving=s.work==='load'||s.work==='unload',i=s.slot;
-    const t=moving?(s.work==='load'?s.progress:1-s.progress):s.loaded?1:0;
-    const type=s.work==='load'?s.slots[i]:s.round;
-    select.position.x=xs[i];select.visible=!moving;
+  const warning=lamp(tools,.114,.565,.085,.018);
+  const wrench=makeItem('wrench');tools.add(wrench);wrench.position.set(0,.45,.10);
+  add('wrench',wrench);
+  // Catch a click in the spanner's open jaw, also from an oblique view.
+  const target=new T.Mesh(new T.BoxGeometry(.093,.346,.036),clear);
+  target.position.y=.17;wrench.add(target);
+  const bar=batch(tools,ink);bar.box(.135,0,0,.27,.012,.011,0x98ee7f);
+  const progress=bar.flush();progress.position.set(-.135,.193,.181);
+  let closed;
+  return function update(s,dt=1/60){
+    const target=s.motion?.reverse?s.motion.anchor:null;
     for(let j=0;j<4;j++){
       const a=slots[j],refilling=s.work==='refill'&&!s.slots[j];
-      const filled=refilling?ease(s.progress*1.6-j*.19):1;
-      const type=refilling?(j%2?'HE':'AP'):s.slots[j],show=!(j===i&&moving)&&filled>.001;
-      a.plateAP.visible=a.ap.visible=show&&type==='AP';a.plateHE.visible=a.he.visible=show&&type==='HE';
-      a.ap.position.y=a.he.position.y=.87-.63*(1-filled);
-      a.lamp.material.color.setHex(j===i?0xffdb5a:0x443f30);
+      const filled=refilling?T.MathUtils.smoothstep(s.progress*1.6-j*.19,0,1):1;
+      const type=refilling?(j%2?'HE':'AP'):s.slots[j],show=filled>.001&&(!target||target.x!==-1||Math.abs(target.z-socket(j).z)>.001);
+      a.ap.visible=show&&type==='AP';a.he.visible=show&&type==='HE';
+      a.ap.position.y=a.he.position.y=.23-.62*(1-filled);
+      a.light.material.color.setHex(!type?0xf5be50:type==='AP'?0xff7855:0x9ee669);
     }
-    transit.visible=moving&&t<.979;
-    if(transit.visible)transfer(i,t,type);
-    inGun.visible=t>=.951;capAP.visible=type==='AP';capHE.visible=type==='HE';
-    handle.rotation.z=.17-.665*ease((t-.85)/.15);
-    ready.material.color.setHex(inGun.visible?0x95eb70:0x442d23);
-    const repair=s.work==='repair',r=repair?ease(Math.min(s.progress,1-s.progress)*7):0;
-    wrench.rotation.z=-.15+r*(.26+.25*Math.sin(8*PI*s.progress));
-    wrench.position.z=.407+.108*r;
+    if(closed===undefined)closed=+s.loaded;
+    closed=T.MathUtils.damp(closed,+s.loaded,23,dt);
+    carriage.position.z=.068*s.recoil;
+    block.position.y=-.213*(1-closed);
+    capAP.visible=s.round==='AP';capHE.visible=s.round==='HE';
+    handle.rotation.z=-.62+closed*.84;
+    ready.material.color.setHex(s.loaded?0x9ff089:0xffad30);
+    wrench.visible=s.holding!=='wrench'&&!s.loose?.some(x=>x.type==='wrench')&&target!==hook;
+    const repair=s.work==='repair';
     warning.material.color.setHex(!s.fault?0x9ff089:(Math.sin(12*s.time)>.1?0xff4b24:0x982613));
     progress.visible=repair;progress.scale.x=Math.max(.001,s.progress);
   };

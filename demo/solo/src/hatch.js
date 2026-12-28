@@ -1,0 +1,93 @@
+// Coordinates on the ground are hull-relative. Only the two legs of this
+// path meet at the cupola. A station, a view change or a key cannot eject us.
+import {clamp,wrap} from './sim.js';
+import {rotate,approachPoint} from './walk.js';
+export const cupola={x:.46,y:2.02,z:.43};
+const smooth=x=>(x=clamp(x,0,1),x*x*(3-2*x));
+const mix=(a,b,t)=>a+(b-a)*t;
+const opening=a=>rotate(cupola,a);
+export const bySide=p=>Math.abs(p.x)<=3.2&&Math.abs(p.x)>=1.5&&Math.abs(p.z)<1.7;
+export function hatchRoute(sim,walk,notify=()=>{},sound=()=>{}){
+  const {s}=sim;
+  function under(){
+    const q=opening(s.turret);
+    return Math.hypot(walk.p.x-q.x,walk.p.z-q.z)<.29;
+  }
+  function guide(){
+    if(s.climb)return;
+    if(s.external)return notify(bySide(s.outdoor)?'按 E 攀上车身，从舱口回车':'靠近车身左侧或右侧中段，按 E 上车');
+    if(s.seat)return notify('先右键离开操作位');
+    if(s.holding||s.motion||s.work)return notify('攀爬需要双手 · 请先放下物品并完成操作');
+    walk.go('hatch',cupola);
+    notify('走到舱盖下，抬头点舱盖或按 E');
+  }
+  function interact(close=false){
+    if(s.climb||s.seat||s.holding||s.motion||s.work||Math.abs(s.speed)>.01)return;
+    if(!s.external){
+      if(!under())return guide();
+      if(!s.hatch||close){
+        sim.use('hatch');s.hatchTime=s.time;
+        notify(s.hatch?'舱盖已打开 · 再点舱口或按 E 爬出':'舱盖已关闭');return;
+      }
+    }else if(!bySide(s.outdoor))return guide();
+    if(!s.hatch)return;
+    const cap=opening(s.turret),back=s.external;
+    const side=back?Math.sign(s.outdoor.x):Math.sign(cap.x)||1;
+    const end=back?{...s.outdoor}:{x:side*2.83,y:1.59,z:.94,yaw:-side*1.22,pitch:.146};
+    sim.clear();walk.cancel();
+    s.climb={back,elapsed:0,cap,end,side,start:{...walk.view},
+      wait:back?0:Math.max(0,.62-(s.time-s.hatchTime))};
+    notify(back?'正从舱口返回':'正在爬出舱口',1);sound('clunk');
+  }
+  function climb(dt){
+    const c=s.climb,{back,cap,end,side,start}=c;
+    c.elapsed+=dt;
+    const t=clamp((c.elapsed-c.wait)/2,0,1),phase=back?1-t:t;
+    // The inside and outside use slightly different scales. Cross at the
+    // hatch rim, masking the lens only for the instant the head passes it.
+    const cross=.36;
+    s.blink=1-smooth(Math.abs(phase-cross)/.078);
+    s.external=phase>=cross;
+    if(!s.external){
+      const q=phase/cross,ease=smooth(q*1.75);
+      const pose=back?{...approachPoint('hatch',null,s.turret),pitch:.08,y:1.36}:start;
+      Object.assign(walk.view,{
+        x:mix(pose.x,cap.x,ease),z:mix(pose.z,cap.z,ease),
+        y:mix(pose.y,2.23,smooth(q)),pitch:mix(pose.pitch,1.14,ease),yaw:pose.yaw
+      });
+    }else{
+      const q=(phase-cross)/(1-cross),toEdge=smooth(q/.69),down=smooth((q-.48)/.52);
+      Object.assign(s.outdoor,{
+        x:mix(mix(.93*cap.x,side*1.91,toEdge),end.x,down),
+        y:mix(3.11+Math.sin(Math.PI*toEdge)*.52,end.y,down),
+        z:mix(.86*cap.z-.29,end.z,smooth(q)),pitch:mix(-.63,end.pitch,down),
+        yaw:wrap(side*1.32+wrap(end.yaw-side*1.32)*smooth(q))
+      });
+    }
+    if(t<1)return;
+    s.blink=0;s.climb=null;
+    if(back){
+      Object.assign(walk.p,approachPoint('hatch',null,s.turret),{pitch:.1,y:1.36});
+      Object.assign(walk.view,walk.p);notify('已回到车内 · F 关闭舱盖');
+    }else notify('车外步行 · 靠近车身侧面按 E 爬回舱口');
+    sound('step');
+  }
+  function step(dt){
+    if(s.climb)return climb(dt);
+    if(!s.external)return walk.step(dt);
+    const p=s.outdoor,k=code=>+walk.keys.has(code);
+    const r=k('KeyD')-k('KeyA'),f=k('KeyW')-k('KeyS');
+    const d=dt*(k('ShiftLeft')?4.75:2.7)/Math.max(1,Math.hypot(r,f));
+    const x=p.x+d*(r*Math.cos(p.yaw)+f*Math.sin(p.yaw));
+    const z=p.z+d*(r*Math.sin(p.yaw)-f*Math.cos(p.yaw));
+    const clear=(x,z)=>Math.abs(x)>1.61||Math.abs(z)>3.05;
+    const ox=p.x,oz=p.z;
+    if(clear(x,p.z))p.x=x;
+    if(clear(p.x,z))p.z=z;
+    const prev=p.stride;
+    p.stride+=Math.hypot(ox-p.x,oz-p.z)*4;
+    if((Math.sin(prev)>0)!==(Math.sin(p.stride)>0))sound('step');
+    p.y=(k('KeyC')?.92:1.59)+.017*Math.sin(p.stride*2);
+  }
+  return {step,under,guide,interact};
+}

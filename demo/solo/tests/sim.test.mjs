@@ -16,7 +16,11 @@ function rig() {
   return { ...sim, tap, advance, shots, sounds };
 }
 
-const inventory = s => [...s.slots, s.round].filter(Boolean).sort();
+// Motion is visual only. Count each item by its physical owner.
+const inventory = s => [...s.slots, s.round, s.holding, ...s.loose.map(x => x.type)]
+  .filter(t => t === 'AP' || t === 'HE').sort();
+const deck = { x: .2, y: .03, z: .4 };
+const fullRack = ['AP', 'HE', 'AP', 'HE'];
 const pose = s => [s.x, s.z, s.yaw];
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, a + ' differs from ' + b);
 
@@ -168,112 +172,208 @@ test('MG stops on dismount, consumes one round per shot and reloads when unatten
   tap('Space');
   assert.equal(s.belt, 99);
   assert.equal(shots.length, 101);
-  assert.equal(s.round, 'AP');
+  assert.equal(s.round, null);
+  assert.deepEqual(s.slots, fullRack);
 });
 
-test('initial rack has space to unload and reload without firing or taking a seat', () => {
-  const { s, use, advance, shots } = rig();
-  const initial = inventory(s);
-  use('slot2');
+test('the empty chamber needs a hand-carried round; occupied slots and other controls stay safe', () => {
+  const { s, use, seat, advance, hands, shots } = rig();
+  assert.deepEqual(s.slots, fullRack);
+  assert.deepEqual([s.loaded, s.round, s.holding], [false, null, null]);
   use('breech');
-  assert.equal(s.work, 'unload');
-  assert.equal(s.slot, 0); // Occupied selection falls back to the only vacancy.
-  advance(1);
-  assert.equal(s.loaded, false);
-  assert.deepEqual(s.slots, ['AP', 'HE', 'AP', 'HE']);
+  use('fire');
+  use('rack');
+  assert.equal(s.work, '');
+  use('slot1');
+  assert.deepEqual([s.holding, s.slots[1], s.motion.reverse], ['HE', null, false]);
+  use('slot1');
   use('breech');
-  advance(1.3);
-  assert.deepEqual([s.seat, s.loaded, s.round], [0, true, 'AP']);
-  assert.deepEqual(inventory(s), initial);
+  hands.drop(deck);
+  advance(.4);
+  assert.deepEqual([s.holding, s.motion, s.work, s.loose.length], ['HE', null, '', 0]);
+  for (const id of ['slot2', 'rack', 'tools', 'wrench', 'ignition', 'mic', 'fire']) use(id);
+  for (const station of [1, 2, 3, 4]) seat(station);
+  assert.deepEqual([s.seat, s.fault, s.engine, s.radio, s.work], [0, false, false, false, '']);
+  assert.deepEqual([s.holding, ...s.slots], ['HE', 'AP', null, 'AP', 'HE']);
+  use('slot1');
+  assert.ok(!s.holding && s.motion.reverse);
+  use('slot1');
+  seat(3);
+  advance(.4);
+  assert.deepEqual([s.holding, s.seat, s.motion], [null, 0, null]);
+  assert.deepEqual(s.slots, fullRack);
   assert.deepEqual(shots, []);
 });
 
-test('loading locks shell choice and blocks firing until the transfer finishes', () => {
-  const { s, tap, seat, use, advance, shots, press } = rig();
-  use('rack');
-  advance(1.4);
-  const rack = [...s.slots];
-  use('breech'); // A full rack cannot accept the chambered shell.
-  assert.equal(s.work, '');
-  seat(3);
-  tap('Space');
-  advance(1);
-  tap('Space');
-  assert.deepEqual(shots, ['AP']);
-  assert.deepEqual([s.loaded, s.round], [false, null]);
-  tap('KeyR');
-  assert.equal(s.seat, 3);
-  assert.equal(s.work, '');
-  seat(0);
+test('a steady push commits once, extraction returns the same round even if focus is lost', () => {
+  const { s, use, advance, clear, shots } = rig();
+  const initial = inventory(s);
   use('slot1');
-  use('breech');
-  assert.equal(s.work, 'load');
-  for (const id of ['slot2', 'rack', 'tools', 'breech']) use(id);
-  press('KeyW');
   advance(.4);
-  assert.ok(s.work === 'load' && s.progress > 0 && s.progress < 1);
-  assert.deepEqual([s.slot, s.fault, s.engine], [1, false, false]);
-  assert.deepEqual(inventory(s), [...rack].sort());
-  seat(3);
-  tap('Space');
-  assert.equal(shots.length, 1);
-  advance(1);
-  assert.equal(s.round, 'HE');
-  assert.equal(s.slots[1], null);
-  assert.deepEqual(inventory(s), [...rack].sort());
-  seat(0);
-  use('slot2');
   use('breech');
-  assert.equal(s.work, 'unload');
-  seat(3);
-  tap('Space');
-  advance(1);
-  assert.deepEqual(s.slots, rack);
-  assert.deepEqual(shots, ['AP']);
-  seat(0);
+  advance(.6);
+  assert.equal(s.work, 'load');
+  assert.ok(s.progress > 0 && s.progress < 1);
+  assert.deepEqual([s.loaded, s.round, s.holding], [false, null, 'HE']);
+  use('breech');
   use('slot1');
+  use('fire');
+  advance(.6);
+  assert.deepEqual([s.work, s.loaded, s.round, s.holding], ['', true, 'HE', null]);
+  use('slot0');
+  advance(.4);
   use('breech');
-  advance(1.3);
-  seat(3);
-  tap('Space');
-  assert.deepEqual(shots, ['AP', 'HE']);
-  assert.deepEqual(inventory(s), ['AP', 'AP', 'HE']);
+  use('fire');
+  assert.deepEqual([s.loaded, s.round, s.holding], [true, 'HE', 'AP']);
+  use('slot0');
+  advance(.4);
+  use('breech');
+  assert.ok(s.motion.anchor.bore);
+  assert.deepEqual([s.loaded, s.round, s.holding], [false, null, 'HE']);
+  clear();
+  use('breech');
+  advance(.4);
+  assert.deepEqual([s.work, s.motion, s.holding], ['', null, 'HE']);
+  assert.deepEqual(inventory(s), initial);
+  use('slot1');
+  advance(.4);
+  assert.deepEqual(s.slots, fullRack);
+  assert.deepEqual(shots, []);
 });
 
-test('empty rack stays empty until the reserve drawer is used', () => {
+for (const interrupt of ['release', 'blur']) {
+  test(interrupt + ' mid-push withdraws the shell, resets progress and allows an accelerated retry', () => {
+    const { s, use, press, advance, clear, hands, keys, shots } = rig();
+    const initial = inventory(s);
+    use('slot2');
+    advance(.4);
+    use('breech');
+    hands.shove(-120);
+    advance(.35);
+    const partial = s.progress;
+    assert.ok(partial > .35 / 1.12 && partial < 1);
+    hands.drop(deck);
+    use('fire');
+    if (interrupt === 'blur') {
+      press('KeyA');
+      clear();
+      assert.equal(keys.size, 0);
+    } else {
+      hands.cancel();
+    }
+    assert.equal(s.motion.anchor.withdraw, partial);
+    assert.deepEqual([s.work, s.progress, s.loadingTime, s.loadBoost], ['', 0, 0, 0]);
+    assert.deepEqual([s.loaded, s.round, s.holding], [false, null, 'AP']);
+    use('breech');
+    hands.cancel();
+    advance(1.5);
+    assert.deepEqual([s.work, s.motion, s.holding, s.loose.length], ['', null, 'AP', 0]);
+    assert.deepEqual(shots, []);
+    use('breech');
+    hands.shove(-120);
+    advance(.55);
+    hands.cancel(); // Releasing after the latch must not undo a completed load.
+    assert.deepEqual([s.loaded, s.round, s.holding, s.motion], [true, 'AP', null, null]);
+    assert.deepEqual(inventory(s), initial);
+    use('fire');
+    use('fire');
+    assert.deepEqual(shots, ['AP']);
+    assert.deepEqual(inventory(s), ['AP', 'HE', 'HE']);
+  });
+}
+
+test('deck items have distinct positions and IDs; stale clicks cannot duplicate a recovered round', () => {
+  const { s, use, hands, advance, clear, seat, tap } = rig();
+  const initial = inventory(s);
+  const other = { ...deck, z: .7 };
+  for (const [index, point] of [deck, other].entries()) {
+    use('slot' + index);
+    advance(.4);
+    hands.drop(point);
+    hands.drop(point);
+    clear();
+    use(s.loose[index].id);
+    advance(.4);
+    assert.equal(s.holding, null);
+    assert.equal(s.loose.length, index + 1);
+    assert.deepEqual(inventory(s), initial);
+  }
+  const [a, b] = s.loose.map(x => x.id);
+  assert.notEqual(a, b);
+  assert.deepEqual(s.loose, [{ ...deck, type: 'AP', id: a }, { ...other, type: 'HE', id: b }]);
+  seat(3);
+  use(a);
+  use('slot2');
+  seat(0);
+  tap('KeyV');
+  assert.equal(s.external, false);
+  s.external = true;
+  use(a);
+  use('slot2');
+  s.external = false;
+  assert.equal(s.holding, null);
+  use(b);
+  advance(.4);
+  use(a);
+  assert.deepEqual([s.holding, s.loose.length], ['HE', 1]);
+  use('slot0');
+  advance(.4);
+  use(b);
+  assert.equal(s.holding, null);
+  use(a);
+  advance(.4);
+  use('slot1');
+  advance(.4);
+  assert.deepEqual(s.slots, ['HE', 'AP', 'AP', 'HE']);
+  assert.deepEqual(s.loose, []);
+  assert.deepEqual(inventory(s), initial);
+});
+
+test('each manual load yields one shot; the exhausted rack needs a refill', () => {
   const { s, tap, seat, use, advance, shots } = rig();
-  const expected = [s.round, ...s.slots].filter(Boolean);
-  for (let i = 0; i < expected.length; i++) {
+  for (let i = 0; i < fullRack.length; i++) {
+    use('slot' + i);
+    advance(.4);
+    use('breech');
+    advance(1.2);
     seat(3);
     tap('Space');
+    tap('KeyR');
+    assert.deepEqual([s.loaded, s.round, s.work], [false, null, '']);
     seat(0);
-    use('breech');
-    advance(1.3);
+    advance(.7);
   }
-  assert.deepEqual(shots, expected);
+  assert.deepEqual(shots, fullRack);
+  use('breech');
+  use('slot0');
   advance(5);
   assert.deepEqual(inventory(s), []);
   use('rack');
   assert.equal(s.work, 'refill');
+  use('wrench');
+  use('slot2');
   advance(1.4);
-  assert.deepEqual(inventory(s), ['AP', 'AP', 'HE', 'HE']);
-  assert.equal(s.loaded, false);
+  assert.deepEqual(s.slots, fullRack);
+  assert.deepEqual([s.loaded, s.holding, s.work], [false, null, '']);
 });
 
 test('restocking fills vacancies without changing an intentionally relocated HE shell', () => {
   const { s, use, advance } = rig();
+  use('slot0');
+  advance(.4);
+  use('breech');
+  advance(1.2);
   use('fire');
   use('slot1');
-  use('breech');
-  advance(1.3);
+  advance(.4);
   use('slot0');
-  use('breech');
-  advance(1);
+  advance(.4);
   assert.deepEqual(s.slots, ['HE', null, 'AP', 'HE']);
   use('rack');
+  use('slot0');
   advance(1.4);
   assert.deepEqual(s.slots, ['HE', 'HE', 'AP', 'HE']);
-  assert.equal(s.round, null);
+  assert.deepEqual([s.round, s.holding], [null, null]);
 });
 
 test('handwheels and gunner optics share turret angles and elevation limits', () => {
@@ -329,8 +429,8 @@ test('radio switches and commander keys share a channel and cancel pending trans
   close(s.pitch, .16);
 });
 
-test('a deliberate track fault blocks driving until the toolbox repair completes', () => {
-  const { s, use, press, seat, advance } = rig();
+test('repair requires the unique wrench and the driver must put it away before driving', () => {
+  const { s, use, press, seat, advance, hands } = rig();
   use('tools');
   assert.equal(s.fault, true);
   seat(1);
@@ -339,18 +439,39 @@ test('a deliberate track fault blocks driving until the toolbox repair completes
   assert.equal(s.speed, 0);
   seat(0);
   use('tools');
+  advance(2.2);
+  assert.ok(s.fault && !s.work);
+  use('wrench');
+  advance(.4);
+  use('breech');
+  use('slot0');
+  assert.deepEqual([s.holding, s.work], ['wrench', '']);
+  hands.drop(deck);
+  advance(.4);
+  use('wrench');
+  assert.equal(s.holding, null);
+  assert.equal(s.loose[0].type, 'wrench');
+  use(s.loose[0].id);
+  advance(.4);
+  use('tools');
   advance(1);
   assert.equal(s.work, 'repair');
+  hands.drop(deck);
   seat(1);
-  advance(1.7);
-  assert.ok(!s.fault && !s.work);
+  advance(1.2);
+  assert.deepEqual([s.fault, s.work, s.holding, s.seat, s.loose.length],
+    [false, '', 'wrench', 0, 0]);
+  use('tools');
+  assert.ok(s.motion.reverse && !s.holding);
+  advance(.4);
+  seat(1);
   press('KeyW');
   advance(.5);
   assert.ok(s.speed > 0);
 });
 
-test('reset cancels input, work, echoes and saved views, and restores room switches', () => {
-  const { s, use, press, tap, seat, advance, aim, reset, keys, sounds } = rig();
+test('reset clears a partial push, deck items, input, echoes and saved views', () => {
+  const { s, use, press, tap, seat, advance, aim, reset, keys, sounds, hands } = rig();
   const initial = structuredClone(s);
   use('lamp');
   use('hatch');
@@ -361,15 +482,20 @@ test('reset cancels input, work, echoes and saved views, and restores room switc
   seat(3);
   aim(.5, .1);
   tap('KeyZ');
-  tap('Space');
   seat(0);
+  use('wrench');
+  advance(.4);
+  hands.drop(deck);
+  advance(.4);
   use('mic');
   use('slot1');
+  advance(.4);
   use('breech');
+  hands.shove(-20);
   press('KeyA');
-  advance(.3);
-  assert.equal(s.work, 'load');
-  assert.ok(keys.size > 0 && s.transmit);
+  advance(.12);
+  assert.deepEqual([s.work, s.holding, s.loose.length], ['load', 'HE', 1]);
+  assert.ok(keys.size > 0 && s.transmit && s.progress && s.loadBoost);
   reset();
   assert.deepEqual(s, initial);
   assert.equal(keys.size, 0);

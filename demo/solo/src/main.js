@@ -3,7 +3,8 @@ import {createWorld} from './world.js';
 import {interior} from './interior.js';
 import {createSim,clamp,wrap} from './sim.js';
 import {createAudio} from './audio.js';
-import {traveler,rigOf,maxReach} from './walk.js';
+import {hatchRoute,bySide} from './hatch.js';
+import {traveler,rigOf,maxReach,rotate,clearPath} from './walk.js';
 import {panel,actionText} from './panel.js';
 import {mouseLook} from './mouselook.js';
 import {drawCrew} from './crew.js';
@@ -13,30 +14,41 @@ function startGame(){
   const canvas=el('world'),audio=createAudio(),world=createWorld(canvas),room=interior();
   const sim=createSim((...m)=>ui.toast(...m),audio.play,world.shoot),s=sim.s;
   const walk=traveler(sim,audio.play),ui=panel(s,walk,audio);
+  const hatch=hatchRoute(sim,walk,ui.toast,audio.play);
+  const up=new T.Vector3(0,1,0);
   const mouse={x:0,y:0,in:false};
   const tags=[
-    ['drive','驾驶台',-.88,1.25,-2.94],['mg','车首机枪',.88,1.50,-2.64],
-    ['breech','炮闩',-1.40,1.64,-.73],['rack','弹架',-1.49,1.86,.62],
-    ['tools','工具箱',-1.56,1.66,1.62],['scope','主炮瞄具',1.49,1.92,-.4],
-    ['radio','电台',0,1.37,2.76],['hatch','舱盖',0,2.38,0]
+    ['drive','驾驶台',-.625,.99,-2.34],['mg','车首机枪',.625,1.035,-2.12],
+    ['breech','炮尾',0,1.44,.09],['rack','待用弹架',-.96,.90,.05],
+    ['tools','工具箱',-.78,.86,.56],['scope','主炮瞄具',.56,1.55,-.74],
+    ['radio','电台',0,1.62,1.12],['hatch','舱盖',.46,1.94,.43]
   ].map(([id,title,x,y,z])=>{
     const tag=document.createElement('div');tag.textContent=title;tag.className='tag';el('tags').append(tag);
     const point=new T.Vector3(x,y,z);
     tag.addEventListener('click',()=>{
-      if(paused||s.seat||s.external)return;
+      if(paused||s.seat||s.external||s.climb||s.work)return;
       audio.wake();walk.go(id,point);
     });
-    return {tag,id,point};
+    return {tag,id,point,local:point.clone()};
   });
   const project=new T.Vector3();
   let tagTarget=null;
   function labelPositions(){
     tagTarget=null;
-    const active=!s.seat&&!s.external&&!paused;
+    const active=!s.seat&&!s.external&&!s.climb&&!s.work&&!paused;
     el('tags').hidden=!active;
     if(!active)return;
     const boxes=[];
-    for(const {id,tag,point} of tags){
+    // Bow markers behind the breech must not cover the chamber or steal clicks.
+    const eye=rotate(room.camera.position,-s.turret);
+    for(const {id,tag,point,local} of tags){
+      if(id!=='drive'&&id!=='mg')point.copy(local).applyAxisAngle(up,-s.turret);
+      if((id==='drive'||id==='mg')&&eye.z>.12){
+        const end=rotate(point,-s.turret);
+        const t=(eye.z-.09)/(eye.z-end.z);
+        if(t>0&&t<1&&Math.abs(eye.x+t*(end.x-eye.x))<.32){tag.hidden=true;continue;}
+      }
+      if(s.holding&&(s.holding==='wrench'?id!=='tools':id!=='rack'&&id!=='breech')){tag.hidden=true;continue;}
       const d=point.distanceTo(room.camera.position);
       project.copy(point).project(room.camera);
       let x=innerWidth*(.5+.5*project.x),y=innerHeight*(.5-.5*project.y);
@@ -56,13 +68,15 @@ function startGame(){
   const look=mouseLook(canvas,{
     reset:releaseAll,notice:ui.toast,
     move:(dx,dy)=>{
-      if(paused)return;
-      if(drag?.wheel)rotateWheel(dx,dy);
+      if(paused||s.climb)return;
+      if(drag?.load||s.work==='load')sim.hands.shove(dy);
+      else if(drag?.wheel)rotateWheel(dx,dy);
       else if(!drag?.hold)aim(dx,dy);
     },
     press:centerPress,
     release:button=>{
-      if(button!==0||!drag)return;
+      if(button!==0||!drag||drag.source==='key')return;
+      if(drag.load)sim.hands.cancel();
       if(drag.hold)sim.release(drag.hold);
       if(drag.wheel&&drag.dist<4)use(drag.hit);
       drag=null;
@@ -90,10 +104,7 @@ function startGame(){
   function leave(){
     releaseAll();walk.leave();ui.toast('自由走动',.85);
   }
-  function outside(){
-    releaseAll();sim.press('KeyV');ui.toast('');
-  }
-  el('outside').onclick=outside;
+  el('outside').onclick=()=>hatch.guide();
   el('sound').onclick=()=>audio.toggle();
   el('reset').onclick=()=>modal('reset');
   el('confirm').onclick=()=>{sim.reset();world.reset();walk.reset();modal(null);ui.toast('雨燕号已复位');};
@@ -101,7 +112,7 @@ function startGame(){
   el('close').onclick=()=>modal(null);
   el('overlay').onclick=e=>{if(e.target===el('overlay'))modal(null);};
   el('leave').onclick=leave;
-  const unmount=()=>paused?modal(null):s.external?outside():s.seat?leave():modal('help');
+  const unmount=()=>paused?modal(null):s.seat?leave():modal('help');
   const inputCodes=/^(Key[WASDEQRFZC]|Space|Arrow(Up|Down|Left|Right)|ShiftLeft)$/;
   addEventListener('keydown',e=>{
     if(e.ctrlKey||e.altKey||e.metaKey||e.repeat)return;
@@ -109,32 +120,68 @@ function startGame(){
     if(code==='Escape'){if(!look.consumeEscape())unmount();return;}
     if(code==='KeyH'){modal(paused?null:'help');return;}
     if(paused)return;
-    if(code==='KeyV'){outside();return;}
+    if(s.climb)return;
+    if(code==='KeyV'){hatch.guide();return;}
     if(code==='KeyM'){audio.toggle();return;}
     if(!inputCodes.test(code))return;
     e.preventDefault();audio.wake();document.activeElement?.blur();
-    if(s.seat||s.external)sim.press(code);
-    else if(code==='KeyE')use(centerHit());
+    if(s.seat)sim.press(code);
+    else if(s.external){if(code==='KeyE')hatch.interact();else walk.keys.add(code);}
+    else if(code==='KeyF'&&hatch.under()&&s.hatch)hatch.interact(true);
+    else if(code==='KeyE'&&hatch.under()&&!s.holding&&!s.motion)hatch.interact();
+    else if(code==='KeyE')use(centerHit(),'key');
     else walk.keys.add(code);
   });
-  addEventListener('keyup',e=>{sim.release(e.code);walk.keys.delete(e.code);});
+  addEventListener('keyup',e=>{
+    sim.release(e.code);walk.keys.delete(e.code);
+    if(e.code==='KeyE'&&drag?.source==='key'){sim.hands.cancel();drag=null;}
+  });
   addEventListener('blur',()=>{look.exit();releaseAll();audio.update(s,true);});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)look.exit();releaseAll();prev=0;audio.update(s,true);});
   function pick(x,y){
-    if(s.external||s.seat===3||s.seat===4)return null;
+    if(s.external||s.climb||s.seat===3||s.seat===4)return null;
     const hit=room.pick(x/innerWidth*2-1,1-y/innerHeight*2);
     if(s.seat&&hit&&rigOf(hit.id)!==s.seat)return null;
     return hit;
   }
   function centerHit(){
-    if(!s.seat&&!s.external&&tagTarget)return tagTarget;
-    return pick(innerWidth*.5,innerHeight*.5);
+    const hit=pick(innerWidth*.5,innerHeight*.5);
+    if(tagTarget&&!s.seat&&!s.external&&(!hit?.near||hit.id==='floor'))return tagTarget;
+    return hit;
   }
   const held={left:'KeyA',right:'KeyD',forward:'KeyW',brake:'Space',trigger:'Space'};
-  function use(hit){
-    if(!hit)return;
+  function drop(point){
+    const {p}=walk;
+    // Keep a dropped item reachable, including from the low front seats.
+    const fixed=Math.hypot(p.x,p.z)>1.05;
+    const origin=fixed?p:rotate(p,-s.turret),yaw=p.yaw-(fixed?0:s.turret);
+    const target=point?(fixed?point:rotate(point,-s.turret)):null;
+    const prefer=target&&Math.hypot(target.x-origin.x,target.z-origin.z)<.9;
+    for(const r of [...(prefer?[0]:[]),.43,.26,.57,.12,.73]){
+      for(const a of [0,.52,-.52,1,-1,1.6,-1.6,2.4,-2.4,Math.PI]){
+        const x=r?origin.x+r*Math.sin(yaw+a):target.x,z=r?origin.z-r*Math.cos(yaw+a):target.z;
+        if(fixed?(z> -1.12||z< -1.86||Math.abs(x)>.85||Math.abs(x)<.24):
+          (Math.hypot(x,z)>.88||!clearPath({x,z})||Math.hypot(x-.625,z+.197)<.29||Math.hypot(x-.74,z-.552)<.29||Math.hypot(x+.71,z-.505)<.23))continue;
+        if(s.loose.some(i=>!!i.fixed===fixed&&Math.hypot(i.x-x,i.z-z)<.17))continue;
+        const seat=fixed&&Math.abs(Math.abs(x)-.625)<.21&&Math.abs(z+1.57)<.16;
+        sim.hands.drop({x,z,y:seat?.402:fixed?.008:.052,fixed});
+        ui.toast('已放下 · 低头对准物品可再拿起',1.45);return;
+      }
+    }
+    ui.toast('脚边没有空位 · 换个位置试试');
+  }
+  function use(hit,source='mouse'){
+    if(!hit||s.motion||s.work||s.climb||s.external)return;
     const {id,near,point}=hit;
+    if(id==='hatch')return near&&!s.holding?hatch.interact():hatch.guide();
+    if(id==='floor'&&s.holding)return drop(point);
     if(id==='floor'||!near){if(!s.seat)walk.go(id,point);return;}
+    if(id==='breech'&&rotate(walk.p,-s.turret).z<.31){
+      walk.go(id,point);ui.toast('正在绕到炮尾');return;
+    }
+    if(s.holding&&id!=='breech'&&!id.startsWith('slot')&&id!=='tools'){
+      ui.toast('双手正忙 · 右键放下物品',1);return;
+    }
     if(held[id]||['drive','mg','gun','scope','observe'].includes(id)){
       if(!s.seat){walk.enter(rigOf(id));ui.toast(look.active()?'右键退出操作':'右键或 Esc 退出操作',1.65);}
       if(held[id]){
@@ -145,9 +192,10 @@ function startGame(){
       if(id==='radio'){sim.use('power');ui.toast(s.radio?'电台已开启':'电台已关闭');}
       else{
         sim.use(id);
-        if(id.startsWith('slot')&&!s.work){
-          const slot=s.slots[+id[4]];
-          ui.toast(!slot?'这是空弹位':s.loaded?'先点击炮闩退弹':(slot==='HE'?'榴弹':'穿甲弹')+'已选中 · 点击炮闩装填',1.35);
+        if(s.work==='load'){
+          ui.toast('');
+          if(!drag)drag={};
+          drag.load=true;drag.source=source;
         }
         if(id==='channel')ui.toast('电台频道　0'+s.channel,1);
       }
@@ -155,7 +203,8 @@ function startGame(){
   }
   function aim(dx,dy){
     if(s.external){
-      s.orbit=wrap(s.orbit-dx*.006);s.elevation=clamp(s.elevation+dy*.004,-.06,1.38);
+      const p=s.outdoor;
+      p.yaw=wrap(p.yaw+dx*.003);p.pitch=clamp(p.pitch-dy*.003,-1.46,1.46);
     }else if(s.seat){
       const rate=(s.seat===3?.00175:s.seat===2?.0014:.003)*(s.zoom?.39:1);
       sim.aim(dx*rate,-dy*rate);
@@ -163,13 +212,16 @@ function startGame(){
     else walk.turn(dx*3.85/innerWidth,-dy*2.3/innerHeight);
   }
   function centerPress(button){
-    if(paused)return;
+    if(paused||s.climb)return;
     if(button===2){
-      if(s.seat||s.external)unmount();
+      if(s.seat)leave();
+      else if(s.work==='load'){sim.hands.cancel();drag=null;}
+      else if(s.holding&&!s.motion&&!s.work)drop();
       else {releaseAll();ui.toast('');}
       return;
     }
-    if(button!==0||s.external||drag)return;
+    if(button!==0||drag||s.motion||s.work)return;
+    if(s.external){if(bySide(s.outdoor)&&s.outdoor.x*Math.sin(s.outdoor.yaw)<0)hatch.interact();return;}
     const hit=centerHit();
     if(s.seat===3){sim.use('fire');return;}
     if(s.seat===4){sim.use('align');return;}
@@ -177,6 +229,7 @@ function startGame(){
       if(!sim.keys.has('Space')){sim.press('Space');drag={hold:'Space'};}
       return;
     }
+    if(s.holding){use(hit);return;}
     if(hit?.near&&(hit.id==='elevate'||hit.id==='traverse')){
       drag={wheel:true,hit,dist:0};return;
     }
@@ -197,7 +250,7 @@ function startGame(){
   function remember(e){mouse.in=true;mouse.x=e.clientX;mouse.y=e.clientY;}
   canvas.addEventListener('contextmenu',e=>e.preventDefault());
   canvas.addEventListener('pointerdown',e=>{
-    if(paused||drag||e.button>2)return;
+    if(paused||s.climb||drag||e.button>2)return;
     audio.wake();
     if(e.pointerType==='mouse')return;
     if(e.pointerType!=='mouse')e.preventDefault();
@@ -205,7 +258,7 @@ function startGame(){
     const hit=pick(mouse.x,mouse.y);
     drag={id:e.pointerId,x:mouse.x,y:mouse.y,dist:0,button:e.button,hit};
     if(!s.seat&&!s.external)walk.cancel();
-    if(e.button===0&&hit?.near&&held[hit.id]){use(hit);drag.used=true;}
+    if(e.button===0&&hit?.near&&(held[hit.id]||hit.id==='breech'&&s.holding)){use(hit,'touch');drag.used=true;}
   });
   canvas.addEventListener('pointermove',e=>{
     if(e.pointerType==='mouse')return;
@@ -213,6 +266,7 @@ function startGame(){
     if(!drag||e.pointerId!==drag.id||paused)return;
     const dx=mouse.x-drag.x,dy=mouse.y-drag.y;
     drag.x=mouse.x;drag.y=mouse.y;
+    if(drag.load){sim.hands.shove(dy);return;}
     if(drag.used)return;
     const id=drag.hit?.id;
     if(drag.button===0&&drag.hit?.near&&(id==='elevate'||id==='traverse')){
@@ -226,12 +280,13 @@ function startGame(){
   function end(e){
     if(!drag||e.pointerId!==drag.id)return;
     const point=drag;
+    if(point.load)sim.hands.cancel();
     if(point.hold)sim.release(point.hold);
     drag=null;
     if(e.type!=='pointerup'||point.dist>=4||point.used||paused)return;
     if(point.button===2){
-      if(s.external||s.seat)unmount();else walk.cancel();
-    }else if(!s.external){
+      if(s.seat)unmount();else walk.cancel();
+    }else if(s.external)hatch.interact();else{
       if(s.seat===3)sim.use('fire');
       else if(s.seat===2&&(!point.hit||point.hit.id==='mg')){sim.press('Space');sim.release('Space');}
       else if(s.seat===4)sim.use('align');
@@ -241,7 +296,8 @@ function startGame(){
   for(const ev of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(ev,end);
   canvas.addEventListener('wheel',e=>{
     e.preventDefault();if(paused)return;
-    if(s.external)s.distance=clamp(s.distance+e.deltaY*.009,6.6,18);
+    if(s.climb||s.external||s.work||s.motion)return;
+    if(s.holding)s.extension=clamp(s.extension-e.deltaY*.00055,-.085,.135);
     else if(s.seat>1)s.zoom=e.deltaY<0;
     else if(!s.seat){
       const id=look.active()?centerHit():pick(e.clientX,e.clientY);
@@ -251,6 +307,11 @@ function startGame(){
   },{passive:false});
   function hover(){
     const locked=look.active();
+    if(s.external||s.climb||s.motion||s.work){
+      room.highlight(null);
+      ui.hint(s.external&&!s.climb&&bySide(s.outdoor)?'E · 爬上车身，返回舱口':'',innerWidth/2,innerHeight/2);
+      return;
+    }
     if(!locked&&!mouse.in){canvas.style.cursor='pointer';return;}
     const hit=drag?null:locked?centerHit():mouse.in?pick(mouse.x,mouse.y):null;
     const device=hit&&hit.id!=='floor'&&!(locked&&s.seat&&(hit.id==='drive'||hit.id==='mg'));
@@ -266,11 +327,12 @@ function startGame(){
     if(slow>9&&quality>.6){quality*=.82;slow=0;resize();}
     look.step(dt);
     for(let left=dt;left>0;left-=1/60){
-      const d=Math.min(left,1/60);sim.tick(d);walk.step(d);
+      const d=Math.min(left,1/60);sim.tick(d);hatch.step(d);
     }
     audio.update(s,!document.hasFocus());
     world.render(s,dt,walk.view);
-    if(!s.external)room.render(world.renderer,s,dt,walk.view);
+    room.render(world.renderer,s,dt,walk.view,walk.stride);
+    el('blink').style.opacity=s.blink;
     labelPositions();hover();ui.paint(look.state);drawCrew(el('crew'),s);
     el('boot').hidden=true;
     requestAnimationFrame(frame);

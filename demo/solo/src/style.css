@@ -60,3 +60,12 @@ b{color:var(--sun)}
 @media(max-width:700px){#keys span:nth-child(4){display:none}}
 #game[data-look="free"] #world{cursor:none!important}
 #game[data-look="free"] :is(header,footer) button{pointer-events:none}
+#blink,#optic{position:fixed;inset:0;pointer-events:none}
+#blink{background:#101b18;opacity:0}
+#optic{background:radial-gradient(circle,transparent 0 42vmin,#38443766 45vmin,#202922 45.2vmin,#505848 45.7vmin,#111918 46.1vmin)}
+#optic::before,#optic::after{content:'';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+#optic.gun::after{width:70vmin;height:65vmin;background:linear-gradient(#202620,#202620) center/100% 1px no-repeat,linear-gradient(#202620,#202620) center/1px 100% no-repeat,repeating-linear-gradient(90deg,transparent 0 calc(5vmin - 1px),#202620 calc(5vmin - 1px) 5vmin) center/100% 2vmin no-repeat}
+#optic.gun::before{width:5vmin;height:5vmin;border:2px solid #30271f;border-radius:50%}
+#optic.commander{background:radial-gradient(ellipse at center,transparent 0 53%,#122022e8 64%,#0d1614 67%)}
+#game[data-look=locked] #outside{pointer-events:none}
+@media(max-width:520px){#keys span:nth-child(n+4){display:none}#keys{gap:.5em}}

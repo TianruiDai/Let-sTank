@@ -1,23 +1,79 @@
 import * as T from 'three';
 import {buildFront} from './front.js';
 import {buildHull} from './hull.js';
-import {buildRack} from './rack.js';
+import {buildArms} from './arms.js';
+import {mouth} from './cargo.js';
+import {buildRack,makeItem} from './rack.js';
 import {buildEquipment} from './equipment.js';
 import {buildGloves} from './gloves.js';
 import {maxReach} from './walk.js';
 
 export function interior(){
   const scene=new T.Scene(),root=new T.Group();
-  scene.add(root);
+
   const camera=new T.PerspectiveCamera(71,1,.021,18);
   const add=(id,obj)=>{obj.userData.interact=id;};
-  const updates=[buildHull,buildFront,buildRack,buildEquipment,buildGloves].map(fn=>fn(root,add));
-  const sun=new T.DirectionalLight(0xfff0cd,1.50);sun.position.set(1,3,-1);
+  const tower=new T.Group(),front=new T.Group();
+  front.scale.setScalar(.71);front.position.z=-.33;
+  scene.add(root,camera);root.add(tower,front);
+  const updates=[buildHull(root,add,tower),buildFront(front,add),buildRack(tower,add),
+    buildEquipment(tower,add),buildGloves(front)];
+  const arms=buildArms(camera,makeItem);
+  const sun=new T.DirectionalLight(0xfff0cd,1.25);sun.position.set(1,3,-1);
   const fill=new T.HemisphereLight(0xfff4e1,0xa5bfce,1.47);
-  const key=new T.PointLight(0xffd087,2,5,1.4);key.position.set(.68,2.05,-1.67);
-  const rear=new T.PointLight(0xffcd8b,1.8,5,1.4);rear.position.set(-.68,2.05,1.67);
-  const roof=new T.PointLight(0xc0e4ff,0,4,1.7);roof.position.set(0,2.38,0);
-  scene.add(fill,sun,key,rear,roof);
+  const key=new T.PointLight(0xffd087,1,3.8,1.4);key.position.set(.52,1.70,-.58);
+  const rear=new T.PointLight(0xffcd8b,1,3.8,1.4);rear.position.set(-.48,1.74,.58);
+  const roof=new T.PointLight(0xc0e4ff,0,3,1.7);roof.position.set(.46,2.18,.43);
+  scene.add(fill,sun);tower.add(key,rear,roof);
+  // Keep one mesh per loose item, recycling it on the next drop of that type.
+  const free={AP:[],HE:[],wrench:[]},loose=new Map();
+  function deckItems(s){
+    for(const [item,mesh] of loose){
+      if(s.loose.includes(item))continue;
+      if(highlighted===mesh)highlight(null);
+      mesh.removeFromParent();loose.delete(item);free[item.type].push(mesh);
+    }
+    for(const item of s.loose){
+      if(!loose.has(item)){
+        const mesh=free[item.type].pop()||makeItem(item.type);
+        (item.fixed?root:tower).add(mesh);
+        mesh.position.copy(item);add(item.id,mesh);loose.set(item,mesh);
+      }
+      loose.get(item).visible=s.motion?.anchor!==item;
+    }
+  }
+  const Y=new T.Vector3(0,1,0),inverse=new T.Quaternion();
+  const base=new T.Vector3(),dir=new T.Vector3(),ease=t=>T.MathUtils.smoothstep(t,0,1);
+  function handPose(s,dt,v,stride){
+    const motion=s.motion,item=motion?.type||s.holding;
+    const anchor=s.work==='load'?mouth:motion?.anchor;
+    let blend=0,push=0;
+    if(anchor){
+      const t=motion?motion.elapsed/motion.duration:0;
+      base.copy(anchor);dir.copy(Y);
+      if(s.work==='load'||anchor.bore){
+        const progress=s.work==='load'?s.progress:(anchor.withdraw??1)*(1-t);
+        blend=ease(progress/.32);push=ease((progress-.32)/.68);
+        base.z+=.60*(1-push);dir.set(0,0,-1);
+      }else{
+        blend=motion.reverse?ease(t):1-ease(t);
+        base.y+=.20*Math.sin(t*Math.PI);
+      }
+      if(!anchor.fixed){
+        base.applyAxisAngle(Y,-s.turret);dir.applyAxisAngle(Y,-s.turret);
+      }
+      inverse.copy(camera.quaternion).invert();
+      base.sub(camera.position).applyQuaternion(inverse);
+      dir.applyQuaternion(inverse);
+    }
+    arms(s,dt,v,{item,base,dir,blend,stride,reach:highlighted?1:0,push});
+  }
+  // Retain a target in the opening when both metal leaves have swung away.
+  const aperture=new T.Mesh(new T.CircleGeometry(.301,36),new T.MeshBasicMaterial({
+    colorWrite:false,depthWrite:false,side:T.DoubleSide
+  }));
+  aperture.position.set(.46,2.02,.43);aperture.rotation.x=Math.PI/2;
+  tower.add(aperture);add('hatch',aperture);
   const ray=new T.Raycaster();
   const intersects=[];
   let highlighted=null,restore=[];
@@ -47,13 +103,27 @@ export function interior(){
     }
     return null;
   }
-  function render(renderer,s,dt,v){
+  function render(renderer,s,dt,v,stride){
+    root.visible=!s.external;
+    if(s.external){
+      camera.position.set(0,0,0);camera.rotation.set(0,0,0);camera.aspect=v.aspect;
+      camera.fov=76;camera.updateProjectionMatrix();
+      fill.intensity=1.95;
+      arms(s,dt,s.outdoor,{stride:s.outdoor.stride});
+      renderer.autoClear=false;renderer.clearDepth();renderer.render(scene,camera);renderer.autoClear=true;
+      return;
+    }
+    aperture.visible=s.hatch;
+    tower.rotation.y=-s.turret;
+    deckItems(s);
     for(const update of updates)update(s,dt);
-    key.intensity=s.lights?2.40:0;rear.intensity=s.lights?2.15:0;
-    roof.intensity=s.hatch?2.7:0;fill.intensity=s.lights?1.38:.72;
+    if(s.seat>=3)return;
+    key.intensity=s.lights?1.25:0;rear.intensity=s.lights?1.12:0;
+    roof.intensity=s.hatch?1.46:0;fill.intensity=s.lights?1.38:.72;
     camera.aspect=v.aspect;camera.fov=v.fov;
     camera.position.set(v.x,v.y,v.z);camera.rotation.set(v.pitch,-v.yaw,0,'YXZ');
     camera.updateProjectionMatrix();
+    handPose(s,dt,v,stride);
     renderer.autoClear=false;renderer.clearDepth();renderer.render(scene,camera);
     renderer.autoClear=true;
   }

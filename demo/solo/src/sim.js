@@ -1,11 +1,12 @@
+import {cargo,inventory,readyRack} from './cargo.js';
 // Shared vehicle state. Times and limits are tuned for an input sandbox, not a simulator.
 export const rad=Math.PI/180, clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 export const wrap=x=>Math.atan2(Math.sin(x),Math.cos(x));
 export const heading=x=>String((Math.round(x/rad)%360+360)%360).padStart(3,'0');
 export const ammoName=x=>x==='AP'?'穿甲弹':x==='HE'?'榴弹':'空膛';
 const approach=(x,y,d)=>x+clamp(y-x,-d,d);
-const fresh=()=>['AP','HE','AP','HE'];
-export const workNames={load:'装填',unload:'退弹',repair:'修复履带',refill:'补充弹架'};
+
+export const workNames={load:'推入炮膛',repair:'修复履带',refill:'补充弹架'};
 export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
   const s={}, keys=new Set(), views=Array.from({length:6},()=>[0,0,false]);
   function reset(){
@@ -13,15 +14,17 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     Object.assign(s,{
       x:0,z:0,yaw:0,speed:0,rpm:0,steer:0,throttle:0,brake:false,engine:false,fault:false,
       turret:0,pitch:-2*rad,seat:0,lights:true,hatch:false,lookX:0,lookY:0,zoom:false,external:false,
-      orbit:-2.22,elevation:.18,distance:10.35,time:0,recoil:0,flash:0,gunDelay:0,
-      slots:[null,'HE','AP','HE'],slot:0,loaded:true,round:'AP',work:'',progress:0,period:0,
+      climb:null,hatchTime:0,blink:0,outdoor:{x:0,y:1.59,z:0,yaw:0,pitch:0,stride:0},
+      time:0,recoil:0,flash:0,gunDelay:0,
+      ...inventory(),work:'',progress:0,period:0,
       belt:100,mgDelay:0,mgReload:0,radio:false,channel:3,transmit:false,echo:0
     });
   }
   reset();
-  function clear(){keys.clear();s.throttle=s.steer=0;s.brake=true;}
+  const hands=cargo(s,sound,notify);
+  function clear(){hands.cancel();keys.clear();s.throttle=s.steer=0;s.brake=true;}
   function seat(n){
-    if(n===s.seat||!Number.isInteger(n)||n<0||n>4)return;
+    if(s.external||s.climb||(n&&(s.holding||s.motion))||n===s.seat||!Number.isInteger(n)||n<0||n>4)return;
     clear();
     views[s.seat]=[s.lookX,s.lookY,s.zoom];
     if(s.seat===1){s.speed=0;}
@@ -50,44 +53,28 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     if(s.work)return;
     s.work=work;s.period=period;s.progress=0;sound('clunk');
   }
-  function select(n){
-    if(s.work||n<0||n>3)return;
-    s.slot=n;sound('switch');
-  }
-  function breech(){
-    if(s.work)return;
-    if(s.loaded){
-      if(s.slots.every(Boolean))return notify('弹架已满 · 先去右舷试射');
-      if(s.slots[s.slot])s.slot=s.slots.indexOf(null);
-      operate('unload',.85);
-    }else if(s.slots[s.slot]){
-      operate('load',1.15);
-    }else notify(s.slots.some(Boolean)?'先点选一枚炮弹':'弹架已空 · 点击弹架底座补满');
-  }
+  const {slot:select,breech}=hands;
   function maintenance(){
     if(s.work)return;
+    if(s.holding==='wrench'&&!s.fault)return hands.pick('tools');
     if(!s.fault){
-      s.fault=true;s.speed=0;sound('jam');notify('已模拟断履带 · 再点工具箱修复');
-    }else operate('repair',2.5);
+      s.fault=true;s.speed=0;sound('jam');notify('已模拟断履带 · 拿起扳手后点工具箱');
+    }else if(s.holding==='wrench')operate('repair',2.0);
+    else notify('先拿起工具箱上的扳手');
   }
   function workDone(){
-    const {work,slot,slots}=s;
-    if(work==='load'){
-      s.loaded=true;s.round=slots[slot];slots[slot]=null;
-      notify(ammoName(s.round)+'已入膛'+(s.seat===3?'':' · 右舷可试射'));
-    }
-    if(work==='unload'){slots[slot]=s.round;s.round=null;s.loaded=false;notify('已退弹');}
+    const {work}=s;
     if(work==='repair'){s.fault=false;notify(s.seat===1?'履带已修复':'履带已修复 · 可以开车了');}
-    if(work==='refill'){s.slots=s.slots.map((round,i)=>round??fresh()[i]);notify('弹架已补满');}
+    if(work==='refill'){s.slots=s.slots.map((round,i)=>round??readyRack()[i]);notify('弹架已补满');}
     s.work='';s.progress=0;sound('latch');
   }
   function fire(){
-    if(s.work==='load'||s.work==='unload')return notify('炮闩开启 · 等待操作完成');
-    if(!s.loaded)return notify('空膛 · 到左舷选弹，点击炮闩装填');
+    if(s.work==='load'||s.motion||s.holding)return notify('炮闩开启 · 等待操作完成');
+    if(!s.loaded)return notify('空膛 · 到左侧拿弹，在炮尾按住左键');
     if(s.gunDelay>0)return;
     s.recoil=1;s.gunDelay=.6;
     shot(s,'main');sound('main');s.round=null;s.loaded=false;
-    if(!s.slots[s.slot]&&s.slots.some(Boolean))s.slot=s.slots.findIndex(Boolean);
+
   }
   function machineGun(){
     if(s.mgReload>0||s.mgDelay>0)return;
@@ -100,14 +87,13 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     s.transmit=true;s.echo=1.55;sound('radio');
   }
   function recenter(){
-    if(s.external){s.orbit=-2.22;s.elevation=.18;s.distance=10.35;}
-    else if(s.seat===3){s.turret=0;s.pitch=-2*rad;}
+    if(s.seat===3){s.turret=0;s.pitch=-2*rad;}
     else{s.lookX=s.lookY=0;}
   }
   function press(code){
     if(keys.has(code))return;
     if(code.startsWith('Digit')||code.startsWith('Numpad'))return;
-    if(code==='KeyV'){s.external=!s.external;sound('switch');return;}
+    if(s.external||s.climb||code==='KeyV')return;
     if(code==='KeyC'){recenter();return;}
     if(code==='KeyZ'&&s.seat>1&&!s.external){s.zoom=!s.zoom;sound('switch');return;}
     if(s.seat===1){
@@ -136,6 +122,11 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
   }
   // Only callers that have resolved a nearby mesh may start these actions.
   function use(id,direction=1){
+    if(s.external||s.climb)return;
+    if(id.startsWith('loose')||id==='wrench')return hands.pick(id);
+    if(s.holding&&!(id==='breech'||id.startsWith('slot')||(s.holding==='wrench'&&id==='tools')))
+      return notify('双手正忙 · 右键将物品放在脚边');
+    if(s.motion)return;
     if(id==='ignition')start();
     if(id==='power'){s.radio=!s.radio;s.echo=0;s.transmit=false;sound('switch');}
     if(id==='channel'){
@@ -148,7 +139,7 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
       sound('clunk');notify('炮塔已对准观察方向');
     }
     if(id==='lamp'){s.lights=!s.lights;sound('switch');}
-    if(id==='hatch'){s.hatch=!s.hatch;sound('clunk');}
+    if(id==='hatch'&&!s.seat){s.hatch=!s.hatch;sound('clunk');}
     if(id==='fire')fire();
     if(id==='traverse'){s.turret=wrap(s.turret+.10*direction);sound('switch');}
     if(id==='elevate'){s.pitch=clamp(s.pitch+.025*direction,-10*rad,24*rad);sound('switch');}
@@ -158,7 +149,8 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     if(/^slot[0-3]$/.test(id))select(Number(id[4]));
     if(id==='breech')breech();
     if(id==='rack'&&!s.work){
-      if(s.slots.every(Boolean))notify('弹架已满');
+      if(s.loose.some(o=>o.type!=='wrench'))notify('请先收好地上的炮弹');
+      else if(s.slots.every(Boolean))notify('弹架已满');
       else operate('refill',1.2);
     }
     if(id==='tools')maintenance();
@@ -196,10 +188,11 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
       s.echo=Math.max(0,s.echo-dt);
       if(s.transmit&&s.echo<.9){s.transmit=false;if(s.radio)sound('reply');}
     }
-    if(s.work){
+    hands.tick(dt);
+    if(s.work&&s.work!=='load'){
       s.progress+=dt/s.period;
       if(s.progress>=1)workDone();
     }
   }
-  return {s,keys,press,release:code=>keys.delete(code),clear,seat,use,select,breech,maintenance,aim,tick,reset};
+  return {s,keys,hands,press,release:code=>keys.delete(code),clear,seat,use,select,breech,maintenance,aim,tick,reset};
 }

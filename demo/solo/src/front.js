@@ -1,6 +1,7 @@
-// Front bulkhead equipment. All positions in metres, local to the vehicle.
+// Bow controls share a local frame with the seated gloves (0.71 m/unit).
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 const pi=Math.PI, tau=pi*2;
 const green=0x788957, light=0x9dad6d, olive=0x53633f, forest=0x394933;
 const gun=0x394d4b, iron=0x62736a, steel=0x9caa94, black=0x212e2c, rubber=0x302d26;
@@ -121,9 +122,37 @@ function lamp(g,x,y,z,r,colorOn,colorOff){
   };
 }
 
+// Low, backless cushions leave the crossover and the sight lines clear.
+// Parent them to the station so they can also be clicked to sit down.
+function cushion(P,station,side){
+  const {group,box,cyl,bolt,push}=P;
+  const chair=group(station,0,0,-1.75-station.position.z);
+  for(const s of [-1,1]){
+    box(chair,forest,.136*s,.047,0,.079,.043,.521);
+    box(chair,iron,.136*s,.073,0,.061,.019,.463);
+    for(const k of [-1,1])cyl(chair,steel,.136*s,.088,.203*k,.021,.019,6,'y');
+  }
+  cyl(chair,forest,0,.107,0,.183,.068,12,'y');
+  cyl(chair,olive,0,.206,0,.084,.172,12,'y',.113);
+  cyl(chair,steel,0,.313,0,.069,.142,12,'y');
+  cyl(chair,gun,0,.27,0,.104,.037,12,'y');
+  cyl(chair,iron,-side*.142,.27,0,.023,.145,10,'x');
+  cyl(chair,leather,-side*.238,.27,0,.039,.105,10,'x');
+  cyl(chair,olive,0,.381,0,.177,.059,12,'y');
+  const pad=(color,y,w,h,d,r)=>push(chair,new RoundedBoxGeometry(w,h,d,2,r),color,0,y,0);
+  pad(forest,.422,.557,.057,.44,.025);
+  pad(0x532d20,.466,.587,.076,.473,.037);
+  pad(0xd38a51,.495,.581,.026,.467,.013);
+  pad(0x99532e,.523,.571,.086,.452,.041);
+  for(const s of [-1,1]){
+    bolt(chair,s*.211,.42,.222);
+    for(const k of [-1,1])cyl(chair,brown,.133*s,.566,k*.105,.017,.004,10,'y');
+  }
+}
 function driving(root,P){
   const {group,box,cyl,pipe,bolt,plate}=P;
   const d=group(root,-.88,0,-3.04,'drive');
+  cushion(P,d,-1);
   // Two thick welded brackets, electrical conduit, and toe board.
   box(d,olive,0,.074,.402,1.49,.086,.94);
   box(d,gun,0,.13,.401,1.43,.035,.90);
@@ -200,12 +229,15 @@ function driving(root,P){
 
 function machineGun(root,P){
   const {group,push,box,cyl,pipe,bolt,plate}=P;
-  const m=group(root,.88,0,-2.68,'mg');
+  const base=group(root,.88,0,-2.68,'mg');
+  cushion(P,base,1);
+  const lift=1.105/.71-1.37;
+  const m=group(base,0,lift,0);
   // A pedestal socket and a broad ammunition locker support the gun cradle.
-  box(m,forest,0,.058,-.056,1.482,.111,.973);
-  box(m,green,0,.198,-.092,1.411,.19,.77);
-  plate(m,0,.204,.309,1.395,.192,.037,olive);
-  for(const x of [-.54,-.28,.28,.54])box(m,iron,x,.204,.342,.112,.073,.038);
+  box(base,forest,0,.058,-.056,1.482,.111,.973);
+  box(base,green,0,.198+lift/2,-.092,1.411,.19+lift,.77);
+  plate(base,0,.204+lift/2,.309,1.395,.192+lift,.037,olive);
+  for(const x of [-.54,-.28,.28,.54])box(base,iron,x,.204+lift/2,.342,.112,.073,.038);
   cyl(m,forest,0,.317,-.064,.231,.087,12,'y');
   cyl(m,olive,0,.573,-.064,.106,.478,12,'y',.157);
   cyl(m,light,0,.654,-.064,.13,.056,12,'y');
@@ -238,18 +270,17 @@ function machineGun(root,P){
   plate(slide,0,1.09,.365,.232,.239,.037,gun);
   label(slide,0,1.123,.386,.181,.075,'机枪');
   bolt(slide,0,1.023,.385,.022);
-  // Centre is aligned with the seated camera's -.16 rad view.
+  // Ring, front post tip, bow slit and seated eye share a horizontal axis.
   box(m,gun,0,1.276,0,.037,.088,.042);
   push(m,new T.TorusGeometry(.071,.006,6,28),black,0,1.37,0);
   for(const side of [-1,1]){
     box(m,black,.043*side,1.37,0,.056,.003,.004);
     box(m,black,0,1.37+.043*side,0,.003,.056,.004);
   }
-  // Project the post through the ring from the seated eye at (1.51, -1.75).
-  box(m,black,0,1.262,-.44,.011,.082,.014);
-  cyl(m,red,0,1.304,-.44,.008,.013,8);
-  box(m,black,0,1.224,-.44,.032,.045,.04);
-  const trigger=group(m,.229,1.073,.261,'trigger');
+  box(m,black,0,1.298,-.44,.011,.129,.014);
+  cyl(m,red,0,1.362,-.44,.008,.013,8);
+  box(m,black,0,1.218,-.44,.032,.067,.04);
+  const trigger=group(m,.248,1.158,.156,'trigger');
   box(trigger,gun,-.043,0,0,.241,.093,.134);
   cyl(trigger,brass,0,-.03,0,.072,.034,12,'y');
   cyl(trigger,brown,0,-.131,0,.075,.203,12,'y',.063);
@@ -280,7 +311,7 @@ function machineGun(root,P){
   }
   return s=>{
     slide.position.z=s.flash*.037;
-    trigger.position.z=.261+s.flash*.027;
+    trigger.position.z=.156+s.flash*.027;
     trigger.rotation.x=-.09*s.flash;
     const swap=Math.sin(pi*s.mgReload/1.4);
     strand.position.set(.012*s.flash-.08*swap,.012*s.flash-.279*swap,.018*swap);

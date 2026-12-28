@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mouseLook} from '../src/mouselook.js';
-import {traveler} from '../src/walk.js';
+import {traveler,approachPoint} from '../src/walk.js';
 import {createSim} from '../src/sim.js';
 
 function rig(){
@@ -83,7 +83,8 @@ test('turning the head preserves an approach, manual movement takes over',()=>{
   for(let i=0;i<120;i++)walk.step(1/60);
   assert.equal(walk.walking,false);
   assert.ok(Math.abs(walk.p.yaw-Math.PI/2)<1e-6);
-  assert.ok(Math.abs(walk.p.z+1.60)<.02);
+  const drive=approachPoint('drive');
+  assert.ok(Math.hypot(walk.p.x-drive.x,walk.p.z-drive.z)<.02);
   walk.go('radio');walk.keys.add('KeyW');walk.step(.1);
   assert.equal(walk.walking,false);
 });

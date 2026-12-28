@@ -1,5 +1,5 @@
-// Walkable M4 cabin, measured in metres. The front wall faces local -Z.
-// Everything bolted down is batched into one mesh, including the trim.
+// M4A3(75)W-inspired interior. Metres, +Y up, -Z towards the bow.
+// Batch the hull and revolving basket separately, leaving lid pivots free.
 import * as T from 'three';
 
 const pi=Math.PI, tau=pi*2, half=pi/2;
@@ -64,137 +64,12 @@ function shop(){
   return {box,disc,rim,bolt,piece,annulus,rod,basis,finish};
 }
 
-function deck(b){
-  const {box,disc,annulus}=b;
-  box(ink,0,-.05,0,4,.08,6.7);
-  for(let j=0;j<6;j++){
-    const z=(j-2.5)*1.094;
-    for(let i=-1;i<=1;i++){
-      const x=i*1.292;
-      box((i+j)%2?0x5a6754:0x596956,x,-.012,z,1.273,.024,1.077);
-      for(const u of [-1,1]){
-        for(const v of [-1,1])disc(0x344339,x+u*.584,.001,z+v*.479,.024,.005,'y',pin);
-        box(0x819074,x+u*.622,.001,z,.009,.003,.95);
-      }
-      // Raised, staggered checker plate. Leave the central turntable clear.
-      for(let v=-3;v<=3;v++)for(let u=-3;u<=3;u++){
-        const a=x+u*.149,d=z+v*.129;
-        if(a*a+d*d<1.08)continue;
-        box(0x738168,a,.002,d,.083,.008,.025,0,(u+v)%2?.81:-.81);
-      }
-    }
-  }
-  // A painted centre line on each side of the aisle and direction arrows.
-  for(const s of [-1,1]){
-    for(const end of [-1,1]){
-      box(ochre,s*.633,.004,end*2.034,.059,.007,2.11);
-      box(0xf4c457,s*.633,.008,end*2.034,.052,.004,2.11);
-      for(let i=0;i<8;i++)box(yellow,s*.723,.008,end*(1.09+i*.273),.078,.005,.143,0,-.43*s*end);
-      for(let i=0;i<2;i++)box(0xe7dba5,s*.091,.008,end*1.37+.164*i,.239,.006,.049,0,-.542*s);
-    }
-  }
-  disc(ink,0,.005,0,1.049,.018,'y',plate);
-  disc(0x66765d,0,.013,0,1.018,.019,'y',plate);
-  disc(0x495846,0,.019,0,.897,.014,'y',plate);
-  disc(0x53634f,0,.024,0,.836,.011,'y',plate);
-  annulus(0xf2bd49,0,.033,0,.802,.824,.003);
-  for(let i=0;i<24;i++){
-    const a=tau*i/24,s=Math.sin(a),c=Math.cos(a);
-    disc(shadow,s*.962,.025,c*.962,.041,.009,'y',pin);
-    disc(nickel,s*.962,.032,c*.962,.026,.011,'y',pin);
-    box(i%3?0xa5ae80:yellow,s*.757,.033,c*.757,.019,.004,i%3?.042:.079,0,a);
-  }
-  // Allied recognition mark, painted on the rotating basket floor.
-  const star=new T.Shape();
-  for(let i=0;i<10;i++){
-    const a=tau*i/10,r=i%2?.219:.552;
-    if(i)star.lineTo(r*Math.sin(a),r*Math.cos(a));else star.moveTo(0,r);
-  }
-  const insignia=new T.ShapeGeometry(star);
-  b.piece(0xd6d8ac,insignia,0,.034,0,1,1,1,-half);
-  insignia.dispose();
-  annulus(0xd6d8ac,0,.033,0,.574,.6,.003);
-}
-
-function port(b,x,bottom,w,h){
-  const {box,bolt,disc}=b,y=bottom+h/2,top=bottom+h;
-  // All framing grows outwards from the optical opening. No glass mesh or
-  // hidden face crosses the sightline, even along the edges.
-  for(const side of [-1,1]){
-    for(const [c,t,d] of [[shadow,.115,.025],[olive,.098,.044],[leaf,.084,.056],[ink,.056,.070],[seal,.04,.078]]){
-      box(c,x,y+side*(h+t)/2,d*.5,w+2*t,t,d);
-      box(c,x+side*(w+t)/2,y,d*.5,t,h,d);
-    }
-    for(const j of [-1,1])bolt(x+side*(w*.5+.076),y+j*(h*.5+.06),.057,.015);
-    bolt(x+side*(w*.5+.076),y,.058,.016);
-    for(let k=-1;k<=1;k++)bolt(x+.251*k*w,y+side*(h*.5+.073),.058,.013);
-  }
-  box(ink,x,top+.123,.035,w*.813,.121,.07);
-  box(leather,x,top+.139,.056,w*.791,.108,.057);
-  box(hide,x,top+.143,.076,w*.773,.068,.022);
-  for(const s of [-1,1]){
-    box(steel,x+s*w*.304,top+.127,.073,.058,.119,.039);
-    bolt(x+s*w*.304,top+.128,.093,.013);
-    disc(ink,x+s*w*.31,bottom-.094,.056,.033,.168,'x');
-    disc(nickel,x+s*w*.31,bottom-.094,.058,.035,.095,'x');
-    box(olive,x+s*w*.31,bottom-.134,.029,.078,.081,.036);
-  }
-}
-function bulkhead(b,width,openings,ribs){
-  const {box,disc,bolt}=b;
-  const bottom=openings.length?openings[0][1]:1.31;
-  const top=openings.length?bottom+openings[0][3]:1.94;
-  box(base,0,.583,-.042,width,.946,.084);
-  box(shadow,0,.069,-.042,width,.138,.084);
-  box(cream,0,(bottom+1.056)/2,-.042,width,bottom-1.056,.084);
-  box(cream,0,(top+2.47)/2,-.042,width,2.47-top,.084);
-  let start=-width/2;
-  for(const a of openings){
-    const [x,y,w,h]=a,u=x-w/2;
-    box(cream,(u+start)/2,y+h/2,-.042,u-start,h,.084);
-    port(b,x,y,w,h);
-    start=x+w/2;
-  }
-  box(cream,(start+width/2)/2,(top+bottom)/2,-.042,width/2-start,top-bottom,.084);
-  box(shadow,0,.126,.009,width,.184,.018);
-  box(olive,0,.169,.019,width,.066,.038);
-  box(sage,0,.211,.009,width,.019,.018);
-  box(shadow,0,1.044,.01,width,.137,.02);
-  box(olive,0,1.061,.022,width,.097,.028);
-  box(yellow,0,1.091,.036,width,.019,.012);
-  for(const x of ribs){
-    box(shadow,x,1.172,.017,.149,2.338,.034);
-    box(olive,x,1.215,.035,.105,2.21,.034);
-    box(leaf,x,1.217,.053,.056,2.209,.012);
-    for(let j=0;j<6;j++)bolt(x,.27+.371*j,.061,.018);
-    box(base,x,.112,.042,.201,.147,.077);bolt(x,.114,.081,.028);
-  }
-  // Angled shoulder where the side armour meets the roof.
-  box(shadow,0,2.311,.089,width,.365,.13,.86);
-  box(olive,0,2.295,.14,width,.32,.074,.86);
-  box(leaf,0,2.191,.059,width,.057,.043);
-  box(ink,0,2.4,.282,width,.086,.092);
-  box(sage,0,2.407,.29,width,.052,.087);
-  for(let i=-width/2+.29;i<width/2-.14;i+=.343){
-    bolt(i,.161,.038,.015);bolt(i,2.193,.081,.017);
-    box(base,i,2.315,.177,.072,.293,.038,.86);
-  }
-  // Woven wiring, clipped into saddle brackets below the headliner.
-  disc(ink,0,2.145,.077,.025,width,'x');
-  disc(ochre,0,2.136,.096,.014,width,'x');
-  for(let i=-width/2+.32;i<width/2;i+=.625){
-    box(steel,i,2.149,.095,.042,.078,.035);
-    bolt(i,2.173,.114,.011);
-  }
-}
-
-// Painted, not interactive. A fork-tailed swift on the crew's insignia.
 function insignia(b){
-  const {box,disc,bolt}=b,x=-2.421,y=1.63;
+  const {box,disc,bolt}=b,x=0,y=0;
   for(const s of [-1,1]){
     for(let j=-1;j<=1;j++){
-      const w=.301+.047*j;
-      box(shadow,x+s*(.102+w/2),y+j*.075,.002,w,.053,.003);
+      const w=.168+.034*j;
+      box(shadow,x+s*(.102+w/2),y+j*.057,.002,w,.053,.003);
     }
   }
   disc(base,x,y,.006,.277,.005,'z',plate);
@@ -211,204 +86,10 @@ function insignia(b){
   b.piece(white,bird,x,y,.027,1,1,1);
   bird.dispose();
   disc(ink,x+.119,y+.066,.031,.009,.004,'z');
-  // Reinforced webbing strips over the rear cable channels.
-  for(const a of [2.13,2.66]){
-    box(shadow,a,1.633,.015,.099,.617,.03);
-    box(hide,a,1.632,.037,.076,.563,.023);
-    for(const end of [-1,1]){
-      box(steel,a,1.633+end*.282,.043,.118,.072,.035);
-      bolt(a,1.633+end*.282,.065,.017);
-    }
-  }
-  for(let j=-1;j<=1;j++){
-    disc(ink,2.391,1.627+j*.094,.021,.036,.825,'x');
-    disc(j?steel:ochre,2.391,1.627+j*.094,.032,.029,.822,'x');
-    for(const edge of [-1,1])disc(base,2.391+edge*.414,1.627+j*.094,.034,.044,.062,'x');
-    for(const a of [2.13,2.66])box(leather,a,1.627+j*.094,.069,.078,.122,.021);
-  }
-}
-
-function walls(b){
-  const {basis,box,disc,bolt,rim}=b;
-  basis(0,0,-3.30);
-  bulkhead(b,3.9,[[-.88,1.28,1.38,.66],[.88,1.28,1.38,.66]],[-1.79,0,1.79]);
-  // A painted central locking catch separates the two forward prisms.
-  box(shadow,0,1.619,.064,.114,.281,.026);
-  disc(ink,0,1.688,.074,.051,.025,'z');
-  box(red,0,1.616,.087,.047,.167,.021);
-  disc(nickel,0,1.69,.095,.022,.011,'z',pin);
-  basis(1.95,0,0,-half);
-  bulkhead(b,6.6,[[-.4,1.27,1.3,.72]],[-2.98,-1.851,-1.28,.471,1.76,2.98]);
-  insignia(b);
-  basis(0,0,3.3,pi);
-  bulkhead(b,3.9,[[0,1.34,2.25,.60]],[-1.74,-1.348,1.348,1.74]);
-  for(const x of [-1.549,1.549]){
-    box(base,x,1.628,.016,.228,.55,.032);
-    box(ink,x,1.628,.034,.185,.489,.01);
-    for(let i=-4;i<=4;i++)box(olive,x,1.631+i*.05,.05,.174,.021,.027,.39);
-    for(const end of [-1,1])bolt(x,1.627+end*.26,.031,.014);
-  }
-  basis(-1.95,0,0,half);
-  bulkhead(b,6.6,[],[-2.98,-1.71,-.695,.697,1.79,2.98]);
-  for(const x of [-2.37,2.396]){
-    disc(shadow,x,1.739,.012,.345,.024,'z',plate);
-    disc(olive,x,1.739,.031,.328,.021,'z',plate);
-    disc(ink,x,1.739,.045,.271,.014,'z',plate);
-    rim(steel,x,1.739,.06,.279,.017,'z',22);
-    for(let j=0;j<8;j++){
-      const a=tau*j/8;
-      bolt(x+.307*Math.sin(a),1.739+.307*Math.cos(a),.043,.013);
-    }
-    for(let i=-4;i<=4;i++){
-      const y=i*.052;
-      box(olive,x,1.739+y,.063,Math.sqrt(.263**2-y*y)*2,.021,.021,.4);
-    }
-    disc(base,x,1.739,.073,.059,.025,'z');
-    bolt(x,1.739,.085,.021);
-  }
-  basis();
-  for(const x of [-1,1])for(const z of [-1,1]){
-    const a=pi*.25*x*z;
-    box(shadow,x*1.878,1.16,z*3.222,.303,2.35,.073,0,a);
-    disc(ink,x*1.844,1.162,z*3.194,.052,2.325);
-    disc(z<0?ochre:steel,x*1.822,1.175,z*3.198,.034,2.32);
-    for(let j=0;j<4;j++)disc(base,x*1.841,.334+j*.539,z*3.193,.071,.062);
-  }
-}
-
-function headliner(b){
-  const {box,annulus,disc,rod}=b;
-  // Four armour plates around an actual opening. The circular ring overlaps
-  // their hidden upper faces so there are no gaps at the square corners.
-  for(const s of [-1,1]){
-    box(cream,0,2.494,s*2.29,3.915,.088,2.04);
-    box(cream,s*1.61,2.494,0,.68,.088,2.54);
-    for(const j of [-1,1]){
-      box(shadow,j*.674,2.447,s*2.25,1.278,.018,1.762);
-      box(sage,j*.674,2.434,s*2.25,1.233,.018,1.725);
-      box(cream,j*.674,2.422,s*2.25,1.179,.012,1.669);
-      box(white,j*.674,2.415,s*2.25,1.152,.008,1.617);
-    }
-    for(let i=0;i<2;i++){
-      const z=s*(2.34+i*.531);
-      box(base,0,2.393,z,3.283,.115,.121);
-      box(olive,0,2.342,z,3.305,.034,.189);
-      for(let j=-4;j<=4;j++)disc(nickel,j*.331,2.318,z,.022,.018,'y',pin);
-    }
-    for(let i=-1;i<=1;i++){
-      const x=(1.456+i*.071)*s;
-      const c=[steel,shadow,ochre][i+1],r=i?.022:.035;
-      rod(c,r,[x,2.314,-2.992],[x,2.314,2.992],pipe);
-      for(const j of [-1,1])rod(c,r,[x,2.314,j*2.992],[x,2.165,j*3.227],pipe);
-    }
-    for(let i=-3;i<=3;i++){
-      const z=.776*i;
-      box(base,1.455*s,2.352,z,.245,.154,.063);
-      box(steel,1.455*s,2.273,z,.276,.025,.096);
-      for(const end of [-1,1])disc(nickel,1.454*s+end*.097,2.257,z,.016,.015,'y',pin);
-    }
-    // The wiring to the two warm dome lamps runs along the ceiling.
-    const z=-1.67*s;
-    rod(rubber,.019,[s*1.444,2.316,z],[s*1.262,2.379,z]);
-    rod(rubber,.019,[s*1.269,2.379,z],[s*.671,2.379,z]);
-    box(steel,s*1.061,2.388,z,.051,.061,.063);
-  }
-  annulus(cream,0,2.49,0,1.123,1.829,.075);
-  annulus(ink,0,2.419,0,1.12,1.285,.085);
-  annulus(base,0,2.374,0,1.111,1.266,.086);
-  annulus(olive,0,2.325,0,1.094,1.297,.046);
-  annulus(sage,0,2.302,0,1.245,1.284,.016);
-  annulus(shadow,0,2.435,0,1.075,1.123,.225);
-  annulus(leaf,0,2.572,0,1.009,1.118,.089);
-  annulus(cream,0,2.624,0,.573,1.13,.069);
-  annulus(base,0,2.596,0,.554,.657,.121);
-  annulus(ink,0,2.652,0,.557,.677,.021);
-  annulus(olive,0,2.528,0,.547,.689,.045);
-  annulus(yellow,0,2.507,0,.547,.587,.012);
-  for(let j=0;j<32;j++){
-    const a=tau*j/32,s=Math.sin(a),c=Math.cos(a);
-    disc(shadow,s*1.181,2.295,c*1.181,.034,.017,'y',pin);
-    disc(nickel,s*1.181,2.277,c*1.181,.023,.027,'y',pin);
-    if(j%2===0)disc(steel,s*.623,2.498,c*.623,.021,.018,'y',pin);
-    if(j%4===0){
-      box(base,s*.842,2.581,c*.842,.089,.063,.353,0,a);
-      box(sage,s*.842,2.548,c*.842,.044,.012,.312,0,a);
-    }
-  }
-}
-
-function group(parent,name,x=0,y=0,z=0){
-  const g=new T.Group();g.name=name;g.position.set(x,y,z);parent.add(g);
-  return g;
-}
-
-function race(root){
-  const rotor=group(root,'Turret traverse'),b=shop();
-  b.annulus(ink,0,2.413,0,.965,1.079,.103);
-  b.annulus(olive,0,2.355,0,.936,1.024,.094);
-  b.annulus(leaf,0,2.303,0,.926,1.049,.036);
-  for(let i=0;i<72;i++){
-    const a=tau*i/72,s=Math.sin(a),c=Math.cos(a);
-    b.box(i%9===0?brass:steel,s*1.063,2.338,c*1.063,.042,.052,.095,0,a);
-    if(i%3===0)b.box(i?white:red,s*.982,2.28,c*.982,.033,.012,.084,0,a);
-  }
-  // A red-and-white index tab above the gun's direction.
-  b.box(red,0,2.264,-.966,.188,.046,.115);
-  b.box(white,0,2.239,-.966,.036,.008,.113);
-  b.finish(rotor,'Ring gear');
-  return rotor;
-}
-
-function hatch(root,add){
-  const body=group(root,'Hatch handle and latch',0,2.684,.653);
-  const leafPivot=group(body,'Hinge');
-  const hatchLid=group(leafPivot,'Hatch lid',0,0,-.653);
-  const socket=shop(),lid=shop();
-  // Fixed handle remains reachable from below even with the lid swung clear.
-  socket.annulus(yellow,0,-.197,-.653,.579,.617,.029);
-  socket.disc(shadow,0,0,0,.064,.454,'x');
-  for(const s of [-1,1]){
-    socket.disc(nickel,s*.172,0,0,.069,.105,'x');
-    socket.box(base,s*.17,-.069,.026,.118,.134,.118);
-    socket.box(ochre,s*.132,-.178,.081,.045,.089,.074);
-  }
-  socket.disc(red,0,-.219,.082,.034,.316,'x');
-  socket.finish(body,'Hatch sill');
-  lid.disc(shadow,0,.042,0,.638,.082,'y',plate);
-  lid.disc(olive,0,.011,0,.589,.049,'y',plate);
-  lid.disc(base,0,-.011,0,.508,.037,'y',plate);
-  lid.disc(leaf,0,-.035,0,.457,.036,'y',plate);
-  for(let j=0;j<8;j++){
-    const a=tau*j/8,s=Math.sin(a),c=Math.cos(a);
-    lid.box(olive,s*.281,-.057,c*.281,.078,.033,.342,0,a);
-    lid.disc(steel,s*.492,-.039,c*.492,.028,.021,'y',pin);
-  }
-  lid.disc(ink,0,-.064,0,.138,.061,'y');
-  lid.disc(steel,0,-.111,0,.076,.148,'y');
-  lid.finish(hatchLid,'Armoured lid');
-  const hub=group(hatchLid,'Locking wheel',0,-.171,0),wheel=shop();
-  wheel.rim(ochre,0,.008,0,.221,.034,'y',20);
-  wheel.rim(yellow,0,-.006,0,.221,.028,'y',20);
-  for(let i=0;i<3;i++){
-    const a=tau*i/3;
-    wheel.box(yellow,Math.sin(a)*.114,0,Math.cos(a)*.114,.036,.032,.188,0,a);
-  }
-  wheel.disc(yellow,0,0,0,.073,.073);
-  wheel.disc(red,0,-.041,0,.042,.024,'y',pin);
-  wheel.disc(rubber,0,-.044,.219,.028,.102);
-  wheel.disc(red,0,-.091,.219,.041,.108);
-  wheel.finish(hub,'Wheel and red crank');
-  add('hatch',body);
-  let movement=0;
-  return (open,dt)=>{
-    movement=T.MathUtils.clamp(movement+(open?1:-1)*dt*1.42,0,1);
-    hub.rotation.y=1.52*T.MathUtils.smoothstep(movement,0,.27);
-    leafPivot.rotation.x=1.94*T.MathUtils.smoothstep(movement,.23,1);
-  };
 }
 
 function lamp(root,add,x,z){
-  const lamp=group(root,'Caged work light',x,2.16,z);
+  const lamp=group(root,'Caged work light',x,1.88,z);lamp.scale.setScalar(.53);
   const frame=shop();
   frame.disc(shadow,0,.239,0,.189,.054);
   frame.disc(olive,0,.198,0,.156,.048);
@@ -432,18 +113,435 @@ function lamp(root,add,x,z){
   return glass;
 }
 
-export function buildHull(root,add){
+const ivory=0xd5cfa8, linen=0xeee4bf, grayGreen=0x768066;
+const sides=[-1,1];
+
+// Rendered from underneath. Map the shape's y coordinate onto local z.
+function ceiling(b,outline,holes,height){
+  const sheet=new T.Shape(outline.map(v=>new T.Vector2(...v)));
+  for(const [x,z,r] of holes){
+    const hole=new T.Path();hole.absarc(x,z,r,0,tau,true);sheet.holes.push(hole);
+  }
+  const panel=new T.ShapeGeometry(sheet,32);
+  b.piece(cream,panel,0,height,0,1,1,1,half);panel.dispose();
+}
+
+function lowerDeck(b){
+  const {box,disc}=b;
+  box(ink,0,-.065,-.6,2.75,.094,4.32);
+  for(const side of sides){
+    const x=side*.688;
+    box(grayGreen,x,-.008,-1.945,1.355,.016,1.54);
+    for(let r=0;r<8;r++)for(let j=-3;j<=3;j++){
+      box(0x99a187,x+j*.145,.002,-1.31-r*.183,.075,.008,.021,0,((j+r)%2?.84:-.84));
+    }
+    // Ten recessed wet racks with capped access lids beneath the platform.
+    for(let j=0;j<5;j++){
+      const z=-.926+j*.538;
+      box(base,x,-.011,z,1.348,.021,.529);
+      box(steel,x,.001,z,1.256,.011,.477);
+      box(shadow,x,.007,z,1.173,.006,.402);
+      for(const k of sides){
+        box(nickel,x+k*.451,.013,z,.013,.017,.40);
+        disc(ochre,x+k*.522,.017,z,.028,.015,'y',pin);
+      }
+    }
+  }
+  // A low, tapered tunnel between the front two seats, with shaft couplings.
+  box(shadow,0,.066,-1.85,.347,.126,1.42);
+  disc(ink,0,.142,-1.855,.13,1.44,'z');
+  disc(olive,0,.144,-1.847,.123,1.453,'z');
+  for(const z of [-2.33,-1.84,-1.335]){
+    disc(base,0,.141,z,.145,.1,'z');
+    disc(steel,0,.141,z,.15,.047,'z');
+    for(const s of sides){
+      box(base,s*.15,.085,z,.089,.088,.118);
+      disc(nickel,s*.165,.134,z,.018,.016,'y',pin);
+    }
+  }
+  disc(shadow,0,.347,-2.505,.286,.41,'z',plate);
+  disc(olive,0,.347,-2.309,.261,.095,'z',plate);
+  disc(steel,0,.347,-2.247,.153,.056,'z',plate);
+  disc(ink,0,.347,-2.207,.091,.066,'z',pin);
+  for(let i=0;i<10;i++){
+    const a=tau*i/10;
+    b.bolt(.22*Math.sin(a),.347+.22*Math.cos(a),-2.261,.019);
+  }
+}
+
+function bow(b){
+  const {basis,box,bolt,disc}=b;
+  basis(0,0,-2.70);
+  box(shadow,0,.495,-.065,2.75,1.02,.13);
+  box(base,0,1.263,-.065,2.75,.116,.13);
+  box(ivory,0,1.105,-.065,.63,.2,.13);
+  for(const side of sides){
+    const x=side*.625;
+    box(ivory,side*1.155,1.105,-.065,.44,.2,.13);
+    for(const k of sides){
+      for(const [c,t,d] of [[shadow,.072,.024],[olive,.063,.047],[ink,.041,.067],[rubber,.029,.087]]){
+        box(c,x,1.105+k*(.10+t/2),d*.5,.62+2*t,t,d);
+        box(c,x+k*(.31+t/2),1.105,d*.5,t,.201,d);
+      }
+      box(leather,x,1.105+k*.145,.075,.506,.043,.038);
+      box(hide,x,1.105+k*.145,.093,.436,.027,.016);
+      bolt(x+k*.357,1.105,.07,.014);
+      for(const h of [.955,1.253])bolt(x+k*.277,h,.054,.012);
+    }
+    // Fixed roof lids and a short, protected folding handle over each bow crewman.
+    disc(ink,x,1.255,.69,.361,.027,'y',plate);
+    disc(olive,x,1.243,.69,.332,.031,'y',plate);
+    disc(ivory,x,1.225,.69,.305,.019,'y',plate);
+    disc(steel,x,1.209,.69,.084,.02,'y',pin);
+    disc(shadow,x,1.19,.69,.044,.058,'y',pin);
+    disc(red,x,1.158,.69,.018,.266,'x');
+    for(const v of sides)disc(nickel,x+v*.27,1.203,.69,.022,.026,'y',pin);
+  }
+  box(olive,0,.901,.026,.154,.658,.052);
+  disc(ink,0,1.105,.064,.047,.028,'z');
+  box(red,0,1.055,.089,.043,.174,.035);
+  bolt(0,1.109,.102,.014);
+  basis();
+  for(const s of sides){
+    const z=-1.566;
+    box(shadow,s*1.079,1.21,z,.486,.122,.117);
+    box(base,s*1.084,1.149,z,.528,.029,.15);
+    for(const k of sides)disc(nickel,s*1.074+k*.153,1.126,z,.014,.017,'y',pin);
+  }
+}
+
+function lowerWalls(b){
+  const {basis,box,disc,bolt}=b;
+  // Sponsons slope inward below the driver's shoulders.
+  for(const side of sides){
+    basis(1.34*side,0,-.6,-side*half);
+    box(ivory,0,.641,-.043,4.32,1.315,.086);
+    box(shadow,0,.221,.087,4.265,.45,.178);
+    box(base,0,.504,.061,4.272,.235,.125);
+    box(olive,0,.595,.105,4.278,.078,.206);
+    box(sage,0,.631,.105,4.28,.012,.223);
+    box(ink,0,1.213,.023,4.268,.119,.05);
+    box(olive,0,1.224,.038,4.268,.066,.066);
+    for(let i=-3;i<=3;i++){
+      const a=i*.614;
+      box(grayGreen,a,.907,.014,.084,.536,.028);
+      box(cream,a,.908,.028,.054,.44,.023);
+      for(const y of [.696,1.137])bolt(a,y,.039,.012);
+      box(base,a,1.112,.051,.047,.077,.032);
+      for(const y of [.131,.556])bolt(a,y,.175,.014);
+    }
+    disc(rubber,0,1.112,.049,.021,4.25,'x');
+    disc(ochre,0,1.066,.046,.012,4.25,'x');
+    for(let j=0;j<3;j++){
+      const x=side*(.06+.52*j);
+      box(ink,x,.818,.061,.47,.39,.094);
+      box(olive,x,.812,.124,.451,.347,.084);
+      box(leaf,x,.983,.102,.457,.042,.13);
+      box(shadow,x,.913,.177,.065,.135,.022);
+      bolt(x,.888,.195,.015);
+    }
+    // Diagonal armour returns at the nose.
+    box(base,-side*1.923,.939,.143,.273,.649,.069,0,-side*.7);
+    box(olive,-side*1.891,.94,.166,.174,.584,.045,0,-side*.7);
+    box(cream,-side*1.44,.915,.017,.558,.504,.021);
+    for(const k of sides)bolt(-side*1.44+k*.222,.915,.044,.015);
+  }
+  basis();
+  ceiling(b,[[-1.375,-2.741],[1.375,-2.741],[1.375,1.568],[-1.375,1.568]],[[0,0,1.22]],1.27);
+  b.annulus(ink,0,1.267,0,1.207,1.31,.065,64);
+  b.annulus(steel,0,1.225,0,1.203,1.295,.024,64);
+  b.annulus(shadow,0,1.213,0,1.196,1.25,.027,64);
+  for(let i=0;i<48;i++){
+    const a=i*tau/48;
+    disc(nickel,Math.sin(a)*1.268,1.208,Math.cos(a)*1.268,.018,.014,'y',pin);
+  }
+}
+
+function firewall(b){
+  const {basis,box,disc,bolt,rim,rod}=b;
+  basis(0,0,1.52,pi);
+  box(shadow,0,.632,-.051,2.742,1.316,.102);
+  box(cream,0,.765,.011,2.538,.927,.022);
+  box(base,0,.18,.011,2.66,.245,.031);
+  box(steel,0,1.203,.032,2.625,.075,.063);
+  for(const side of sides){
+    const x=side*.89;
+    disc(base,x,.814,.031,.269,.045,'z',plate);
+    disc(ink,x,.814,.057,.224,.022,'z',plate);
+    rim(nickel,x,.814,.078,.224,.013,'z',24);
+    for(let j=0;j<8;j++){
+      const a=j*tau/8;
+      bolt(x+.245*Math.sin(a),.814+.245*Math.cos(a),.066,.014);
+      const y=(j-3.5)*.05;
+      box(steel,x,.814+y,.079,2*Math.sqrt(.216**2-y*y),.017,.033,.38);
+    }
+    bolt(x,.814,.111,.026);
+    box(olive,.504*side,.745,.043,.07,1.013,.041);
+    rod(rubber,.021,[side*1.19,.525,.053],[side*1.19,1.168,.053]);
+    rod(rubber,.021,[side*1.19,1.168,.053],[.25*side,1.133,.053]);
+  }
+  box(ink,0,.677,.043,.868,.811,.052);
+  box(base,0,.677,.066,.841,.773,.043);
+  box(olive,0,.677,.091,.765,.701,.043);
+  for(const x of [-.381,0,.381])for(const y of [.326,1.021])bolt(x,y,.117,.016);
+  for(let i=0;i<7;i++)box(shadow,0,.455+i*.052,.119,.545,.018,.024);
+  for(const s of sides){
+    box(steel,s*.108,.93,.164,.035,.035,.084);
+    box(brass,.342*s,1.13,.091,.044,.098,.044);
+    disc(red,s*.343,1.077,.12,.021,.189,'x');
+  }
+  disc(rubber,0,.928,.201,.021,.244,'x');
+  basis();
+}
+
+function platform(b){
+  const {box,disc,annulus}=b;
+  disc(ink,0,.022,0,1.16,.016,'y',plate);
+  disc(steel,0,.03,0,1.135,.013,'y',plate);
+  disc(0x536451,0,.036,0,1.015,.012,'y',plate);
+  annulus(ochre,0,.04,0,1.018,1.046,.006,48);
+  annulus(yellow,0,.043,0,1.024,1.039,.004,48);
+  for(let i=0;i<32;i++){
+    const a=tau*i/32,c=Math.cos(a),s=Math.sin(a);
+    disc(shadow,s*1.085,.039,c*1.085,.023,.008,'y',pin);
+    disc(nickel,s*1.085,.044,c*1.085,.015,.01,'y',pin);
+    box(i%8?0xb8b794:yellow,s*.973,.043,c*.973,.012,.005,i%8?.036:.079,0,a);
+  }
+  for(const s of sides)for(const k of sides){
+    const x=.383*s,z=.4*k;
+    box(shadow,x,.043,z,.578,.006,.574);
+    box(0x65735a,x,.049,z,.549,.012,.547);
+    for(const a of sides){
+      box(steel,x+.221*a,.056,z-.269,.072,.031,.03);
+      for(const d of sides)disc(ink,x+.236*a,.055,z+.222*d,.011,.01,'y',pin);
+    }
+    for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){
+      if(i===0&&j===1)continue;
+      box(0x7a876a,x+.081*i,.056,z+.091*j,.054,.005,.012,0,(i+j)%2?.78:-.78);
+    }
+    box(ink,x,.056,z+.119,.153,.009,.047);
+    box(steel,x,.062,z+.118,.135,.011,.019);
+  }
+  annulus(shadow,0,.051,0,.051,.103,.021);
+  disc(ink,0,.058,0,.067,.029,'y',pin);
+  disc(nickel,0,.075,0,.039,.01,'y',pin);
+}
+
+function basket(b){
+  const {box,annulus,disc,basis,bolt}=b;
+  annulus(shadow,0,1.301,0,1.191,1.29,.066,64);
+  annulus(olive,0,1.271,0,1.185,1.227,.062,64);
+  annulus(ink,0,1.229,0,1.158,1.214,.036,64);
+  annulus(steel,0,1.182,0,1.149,1.227,.029,64);
+  annulus(base,0,1.157,0,1.155,1.191,.034,64);
+  annulus(ochre,0,1.134,0,1.157,1.189,.014,64);
+  for(let i=0;i<100;i++){
+    const a=tau*i/100,c=Math.cos(a),s=Math.sin(a);
+    box(i%10?steel:brass,1.152*s,1.205,1.152*c,.033,.033,.092,0,a);
+    if(i%2===0)box(i?white:red,1.2*s,1.322,1.2*c,.018,.018,.067,0,a);
+  }
+  // The basket is open fore and aft. Keep the centre paths, sight and rack clear.
+  for(const s of sides)for(const z of sides){
+    const a=Math.atan2(s*.921,z*.391);
+    basis(Math.sin(a)*1.122,0,Math.cos(a)*1.122,pi+a);
+    box(shadow,0,.611,0,.086,1.14,.05);
+    box(olive,0,.612,.029,.065,1.125,.035);
+    box(leaf,0,.642,.048,.027,.936,.008);
+    for(const y of [.113,1.104]){
+      box(base,0,y,.047,.127,.139,.034);
+      bolt(0,y,.068,.019);
+    }
+  }
+  basis();
+}
+
+function shell(b){
+  const {basis,box,bolt,disc}=b;
+  // Compound polygon follows the rounded casting, with a flat-sided radio bustle.
+  const a=Math.asin(.65/1.28), outline=[[.65,1.32]];
+  for(let i=0;i<=25;i++){
+    const phi=a+(tau-2*a)*i/25;
+    outline.push([1.28*Math.sin(phi),1.28*Math.cos(phi)]);
+  }
+  outline.push([-.65,1.32]);
+  const length=outline.length;
+  for(let i=0;i<length;i++){
+    const [x,z]=outline[i],[xx,zz]=outline[(i+1)%length];
+    const angle=Math.atan2(z-zz,xx-x)+pi,w=Math.hypot(xx-x,zz-z);
+    basis((x+xx)*.5,0,(z+zz)*.5,angle);
+    // The inner casting is slightly faceted with a chamfer towards the roof.
+    box(i%4?cream:ivory,0,1.65,-.045,w+.003,.802,.09);
+    box(grayGreen,0,1.345,.001,w+.014,.092,.035);
+    box(sage,0,1.393,.016,w+.011,.023,.022);
+    box(ivory,0,1.933,.05,w+.034,.233,.067,.711);
+    box(shadow,0,1.992,.133,w+.058,.074,.089);
+    box(olive,0,1.957,.124,w+.055,.046,.056);
+    box(leaf,0,1.937,.128,w+.051,.012,.046);
+    const n=Math.max(1,Math.round(w/.28));
+    for(let j=0;j<n;j++){
+      const d=(j-(n-1)*.5)*w/n;
+      bolt(d,1.357,.017,.013);
+      bolt(d,1.955,.151,.012);
+    }
+    // Electrical loom with saddle clamps and mounting bosses.
+    disc(ink,0,1.818,.034,.015,w+.025,'x');
+    disc(ochre,0,1.817,.047,.009,w+.02,'x');
+    if(i%2===0){
+      box(steel,0,1.817,.049,.035,.071,.028);
+      bolt(0,1.847,.065,.008);
+    }
+    if([2,7,11,16,20,25].includes(i)){
+      box(0xb3b688,0,1.598,.022,.094,.42,.051);
+      box(cream,0,1.591,.052,.064,.341,.029);
+      for(const y of [1.47,1.75])bolt(0,y,.07,.012);
+    }
+  }
+  basis();
+  // Close the upper face of the neck and the projecting corners of the bustle.
+  const sill=new T.Shape(outline.map(([x,z])=>new T.Vector2(x,-z)));
+  const inner=new T.Path();
+  inner.absarc(0,0,1.213,0,tau,true);sill.holes.push(inner);
+  const fill=new T.ShapeGeometry(sill,32);
+  b.piece(grayGreen,fill,0,1.299,0,1,1,1,-half);fill.dispose();
+  ceiling(b,outline,[[.46,.43,.327]],2.02);
+  // A small printed swift above the observer's right shoulder.
+  const badge=shop();insignia(badge);
+  const parent=new T.Group();
+  const bird=badge.finish(parent,'Swift insignia');
+  const phi=2.26;
+  bird.position.set(1.237*Math.sin(phi),1.601,1.237*Math.cos(phi));
+  bird.rotation.y=pi+phi;
+  bird.scale.setScalar(.705);
+  return bird;
+}
+
+function turretExtras(b){
+  const {basis,disc,box,bolt,rim}=b;
+  // Cylindrical red extinguisher with perforated brackets and coiled hose.
+  const angle=-.83;
+  basis(Math.sin(angle)*1.264,0,Math.cos(angle)*1.264,pi+angle);
+  box(shadow,0,1.614,.024,.197,.389,.033);
+  disc(rubber,0,1.463,.127,.084,.117);
+  disc(red,0,1.593,.127,.082,.323);
+  disc(0xbb3e2c,0,1.754,.127,.068,.038);
+  disc(brass,0,1.791,.127,.029,.058);
+  box(ink,.046,1.812,.124,.158,.021,.046);
+  box(white,0,1.6,.21,.09,.094,.011);
+  box(red,0,1.615,.217,.072,.016,.006);
+  for(const y of [1.472,1.706]){
+    disc(steel,0,y,.127,.087,.032);
+    box(ink,0,y,.211,.044,.047,.024);
+    bolt(0,y,.227,.009);
+  }
+  for(const s of sides)disc(rubber,.125*s,1.59,.072,.017,.388);
+  // Protected ceiling extractor in front of the turret.
+  basis();
+  const z=-.828;
+  disc(shadow,0,1.997,z,.229,.045,'y',plate);
+  disc(olive,0,1.959,z,.194,.039,'y',plate);
+  disc(ink,0,1.934,z,.157,.027,'y',plate);
+  rim(steel,0,1.913,z,.152,.011,'y',20);
+  for(let i=0;i<6;i++)box(steel,0,1.91,z,.021,.017,.304,0,pi*i/6);
+  disc(leaf,0,1.889,z,.044,.023,'y',pin);
+  for(const s of sides){
+    const a=s*.9;
+    box(olive,a,1.968,.212,.068,.11,.049);
+    box(olive,a,1.968,-.209,.068,.11,.049);
+    disc(leather,a,1.91,0,.022,.468,'z');
+    for(const k of sides)disc(steel,a,1.91,.204*k,.029,.054,'z');
+  }
+}
+
+function group(parent,name,x=0,y=0,z=0){
+  const g=new T.Group();g.name=name;g.position.set(x,y,z);parent.add(g);return g;
+}
+
+function loaderLid(b){
+  const {box,disc,annulus,basis}=b;
+  basis(-.55,0,-.03);
+  // The port-side loader's hatch stays closed.
+  disc(ink,0,2.005,0,.36,.028,'y',plate);
+  annulus(olive,0,1.985,0,.289,.345,.031);
+  annulus(yellow,0,1.964,0,.318,.329,.013);
+  disc(base,0,1.984,0,.288,.029,'y',plate);
+  disc(leaf,0,1.959,0,.254,.026,'y',plate);
+  for(let i=0;i<10;i++){
+    const phi=i*tau/10;
+    disc(nickel,.305*Math.sin(phi),1.965,.305*Math.cos(phi),.013,.016,'y',pin);
+  }
+  for(const s of sides){
+    box(shadow,s*.129,1.936,0,.032,.101,.054);
+    box(olive,0,1.936,s*.113,.368,.026,.035);
+  }
+  disc(red,0,1.896,0,.022,.279,'x');
+  basis();
+}
+
+function splitHatch(tower,add){
+  const collar=group(tower,'Command cupola',.46,2.02,.43),ring=shop();
+  for(const [c,y,r,R,h] of [
+    [shadow,-.013,.302,.39,.046],[olive,-.052,.302,.371,.039],
+    [yellow,-.072,.312,.34,.01],[ink,.017,.301,.353,.058],
+    [steel,.055,.302,.356,.024],[base,.084,.31,.352,.036]]){
+    ring.annulus(c,0,y,0,r,R,h,48);
+  }
+  for(let i=0;i<12;i++){
+    const a=tau*i/12;
+    ring.disc(nickel,.354*Math.sin(a),-.074,.354*Math.cos(a),.011,.014,'y',pin);
+  }
+  // The latch below the sill remains clickable with both leaves swung out.
+  for(const s of sides){
+    ring.box(base,s*.075,-.102,.326,.041,.088,.067);
+    ring.disc(steel,.323*s,.095,0,.036,.274,'z');
+    ring.disc(shadow,.323*s,.095,0,.04,.168,'z');
+  }
+  ring.disc(red,0,-.141,.322,.021,.236,'x');
+  ring.finish(collar,'Hatch surround');
+  const hinges=sides.map(s=>{
+    const hinge=group(collar,'Split lid hinge',.321*s,.1);
+    const halfLid=group(hinge,'Lid half',-.321*s);
+    const side=shop();
+    // Two rigid half-discs, each hinged outwards along its straight pivot.
+    for(const [r,h,y,c] of [[.332,.056,.028,shadow],[.297,.021,-.009,olive],[.26,.017,-.02,leaf]]){
+      const shape=new T.CylinderGeometry(r,r,h,20,1,false,0,pi);
+      side.piece(c,shape,0,y,0,1,1,1,0,s===1?0:pi);
+      shape.dispose();
+    }
+    side.box(base,s*.021,-.024,0,.043,.04,.56);
+    side.box(steel,s*.018,-.049,0,.036,.016,.422);
+    for(const k of sides){
+      side.box(olive,s*.137,-.034,k*.089,.042,.069,.035);
+      side.disc(nickel,s*.025,-.061,k*.172,.012,.013,'y',pin);
+    }
+    side.disc(hide,s*.137,-.074,0,.017,.218,'z');
+    side.finish(halfLid,'Armoured hatch half');
+    return hinge;
+  });
+  add('hatch',collar);
+  let swing=0;
+  return (open,dt)=>{
+    swing=T.MathUtils.clamp(swing+(open?1:-1)*dt*1.61,0,1);
+    hinges.forEach((hinge,i)=>hinge.rotation.z=-sides[i]*1.86*T.MathUtils.smoothstep(swing,0,1));
+  };
+}
+
+export function buildHull(root,add,tower=root){
+  const fixed=shop();
+  lowerDeck(fixed);lowerWalls(fixed);bow(fixed);firewall(fixed);
+  fixed.finish(root,'Hull, drivers and engine bulkhead');
   const b=shop();
-  deck(b);walls(b);headliner(b);
-  b.finish(root,'Painted cabin shell');
-  const ring=race(root),swing=hatch(root,add);
-  const glass=[lamp(root,add,.68,-1.67),lamp(root,add,-.68,1.67)];
+  platform(b);basket(b);
+  const badge=shell(b);
+  tower.add(badge);
+  turretExtras(b);loaderLid(b);
+  b.finish(tower,'Cast turret, ring and revolving platform');
+  const swing=splitHatch(tower,add);
+  const lights=[lamp(tower,add,.56,-.58),lamp(tower,add,-.45,.69)];
   let level=0;
   return function update(s,dt){
     const elapsed=Math.max(0,dt||0);
-    ring.rotation.y=-(s.turret||0);
     swing(!!s.hatch,elapsed);
     level=T.MathUtils.damp(level,s.lights?1:0,18,elapsed);
-    glass.forEach((m,i)=>{m.emissiveIntensity=.018+level*(1.81+.042*Math.sin((s.time||0)*14+i));});
+    lights.forEach((m,i)=>{m.emissiveIntensity=.018+level*(1.81+.042*Math.sin((s.time||0)*14+i));});
   };
 }

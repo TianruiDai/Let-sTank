@@ -1,9 +1,10 @@
 // Turret controls and radio. Each assembly is authored in its own front-facing coordinates.
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {ammoName} from './sim.js';
 
-const black=0x172327,dark=0x344440,olive=0x75894c,edge=0xaeba69,
+const black=0x172327,dark=0x344440,olive=0x75894c,
   gold=0xf5ba47,ivory=0xffefb4,rust=0xdc5329,metal=0x788789,teal=0x32797f;
 const canvasMat=(w,h,paint)=>{
   const c=document.createElement('canvas');c.width=w;c.height=h;
@@ -91,8 +92,25 @@ export function buildEquipment(root,add){
     const m=new T.MeshBasicMaterial({color:0xffcc55});
     disc(p,black,x,y,z,.035,.054);disc(p,m,x,y,z+.034,.025,.025);return m;
   }
-  // +X wall, sight looks down local -Z.
-  const right=group(root,1.77,0,-.4,-Math.PI/2);
+  // Starboard of the breech, with the sight on the gunner's line of vision.
+  const right=group(root,.56,.705,-.87);
+  right.scale.setScalar(.43);
+  const bracket=group(right,0,0,0);
+  box(bracket,dark,-.56,1.12,-.24,.78,.24,.25);
+  box(bracket,olive,-.56,1.23,-.24,.78,.055,.29);
+  box(bracket,black,0,0,0,1.49,.125,.34);
+  for(const k of [-1,1]){
+    box(bracket,dark,k*.58,.41,-.178,.104,.83,.14);
+    box(bracket,metal,k*.58,.01,.196,.21,.128,.055);
+    disc(bracket,black,k*.58,.012,.225,.04,.018,6);
+    box(bracket,olive,k*.58,.04,-.29,.17,.15,.47);
+  }
+  // Rigid tube, retaining collar and protective hood behind the moving eyecup.
+  disc(bracket,dark,0,1.534,-.287,.234,.74);
+  disc(bracket,olive,0,1.534,-.1,.296,.122);
+  disc(bracket,black,0,1.534,.03,.28,.18);
+  ring(bracket,metal,0,1.534,-.28,.231,.025);
+  cable(bracket,[[.58,.15,-.12],[.72,-.075,.02],[.46,-.22,.11],[-.53,-.1,-.1],[-.63,.08,-.12]],.031);
   const frame=group(right,0,.825,0);
   add('gun',frame);
   box(frame,dark,0,-.03,-.02,1.80,.79,.30);
@@ -127,29 +145,30 @@ export function buildEquipment(root,add){
     box(sight,olive,side*.296,-.298,.018,.165,.122,.21);
   }
   for(const [z,r,t,c] of [[0,.304,.038,olive],[.06,.308,.034,metal],[.113,.296,.043,black],[.18,.289,.038,dark],[.208,.278,.033,black]])ring(sight,c,0,0,z,r,t);
-  const glass=group(sight,0,0,.209);
-  for(const k of [-1,1])box(glass,black,k*.138,0,0,.222,.003,.004);
-  box(glass,black,0,-.135,0,.003,.23,.004);
-  for(let j=-6;j<=6;j++)if(j)box(glass,black,j*.034,0,0,.002,j%2?.013:.024,.004);
-  for(let j=1;j<=6;j++)box(glass,black,0,-.029*j,0,j%2?.023:.044,.002,.004);
-  disc(glass,rust,0,0,0,.005,.005);
-  // A sealed storage box opposite the tank repair kit.
-  const locker=group(root,1.74,.64,1.30,-Math.PI/2);
-  box(locker,dark,0,0,0,1.38,1.17,.40);
-  box(locker,olive,0,0,.18,1.28,1.05,.10);
-  for(const k of [-1,1])box(locker,0x62422d,k*.42,0,.245,.085,1.16,.06);
-  panel(locker,0,.13,.25,.59,.155,'车 载 物 资');
+  const lens=new T.MeshBasicMaterial({color:0x16383d});
+  const shine=new T.MeshBasicMaterial({color:0x9bc8b7});
+  const reticle=new T.MeshBasicMaterial({color:0xffde87});
+  disc(sight,lens,0,0,.157,.275,.049,32);
+  ring(sight,teal,0,0,.179,.24,.005);
+  const glass=group(sight,0,0,.197);
+  for(const k of [-1,1])box(glass,reticle,k*.137,0,0,.213,.005,.004);
+  box(glass,reticle,0,-.135,0,.005,.216,.004);
+  for(let j=-6;j<=6;j++)if(j)box(glass,reticle,j*.034,0,0,.003,j%2?.013:.024,.004);
+  for(let j=1;j<=6;j++)box(glass,reticle,0,-.029*j,0,j%2?.023:.044,.003,.004);
+  disc(glass,rust,0,0,0,.012,.005);
+  box(glass,shine,-.136,.134,-.008,.085,.012,.006).rotation.z=.79;
+
+  // Radio shelf bolted into the flat rear bustle, above the rotating ring.
+  const rear=group(root,0,.90,1.205,Math.PI);
+  rear.scale.setScalar(.48);
+  const shelf=group(rear,0,.68,.094);
+  box(shelf,olive,0,0,0,2.62,.143,.61);box(shelf,gold,0,0,.307,2.6,.026,.02);
   for(const k of [-1,1]){
-    box(locker,metal,k*.20,-.142,.26,.044,.096,.123);
-    box(locker,gold,k*.42,0,.294,.144,.113,.049);
-  }
-  box(locker,black,0,-.142,.339,.44,.06,.056);
-  // Rear radio shelf faces toward -Z.
-  const rear=group(root,0,0,3.075,Math.PI);
-  const shelf=group(rear,0,.68,-.06);
-  box(shelf,olive,0,0,0,2.87,.143,.65);box(shelf,gold,0,0,.324,2.86,.026,.02);
-  for(const k of [-1,1]){
-    box(shelf,dark,k*1.17,-.33,0,.16,.68,.51);
+    box(shelf,dark,k*1.095,.312,-.246,.125,.724,.11);
+    box(shelf,metal,k*1.095,.342,-.215,.052,.522,.064);
+    box(shelf,dark,k*1.095,-.20,.107,.114,.422,.14);
+    box(shelf,black,k*1.095,-.37,.037,.189,.17,.22);
+    disc(shelf,metal,k*1.095,-.362,.157,.045,.035,6);
     cable(shelf,[[k*1.1,0,.18],[k*.9,-.45,.22],[k*.46,-.35,.18],[0,0,.18]],.035);
   }
   const radio=group(rear,0,1.031,0);
@@ -172,38 +191,99 @@ export function buildEquipment(root,add){
   for(let i=-2;i<=2;i++)box(mic,black,0,.047+i*.031,.098,.152,.017,.015);
   box(mic,gold,-.124,0,0,.033,.126,.097);
   cable(rear,[[.71,.874,.279],[.845,.57,.36],[1.21,.506,.323],[1.28,1.037,.03],[.99,1.11,0]]);
-  const view=group(rear,0,1.375,.02);add('observe',view);
-  box(view,dark,0,0,0,1.33,.105,.196);
-  panel(view,0,0,.103,.625,.088,'车 长 观 察 镜');
-  for(const i of [-1,1])disc(view,gold,i*.578,0,.103,.029,.03,8);
-  const clock=group(rear,1.29,1.1,0);disc(clock,dark,0,0,.016,.164,.24);
+  // Periscope hangs just aft of the cupola. The glass and plaque share one hit target.
+  const view=group(root,.43,1.72,.965,Math.PI);add('observe',view);
+  box(view,dark,0,.266,-.037,.244,.055,.193);
+  box(view,olive,0,.167,-.037,.171,.205,.128);
+  box(view,metal,0,.207,.031,.191,.025,.015);
+  box(view,black,0,.015,-.02,.298,.198,.144);
+  box(view,olive,0,.009,.038,.306,.174,.055);
+  for(const k of [-1,1]){
+    box(view,dark,k*.136,.045,-.024,.034,.19,.138);
+    disc(view,metal,k*.134,.082,.068,.016,.023,6);
+    disc(view,black,k*.057,0,.081,.06,.065);
+    ring(view,dark,k*.057,0,.115,.053,.009);
+    disc(view,lens,k*.057,0,.114,.044,.006);
+    box(view,shine,k*.057-.015,.018,.119,.024,.005,.002).rotation.z=.67;
+  }
+  panel(view,0,-.099,.076,.255,.053,'车长观察镜');
+  const clock=group(rear,1.151,1.132,.056);
+  box(clock,dark,0,-.25,-.047,.112,.38,.168);
+  disc(clock,dark,0,0,.016,.154,.24);
   solid(clock,new T.CircleGeometry(.14,24),dialTexture(),0,0,.138);
   const needle=group(clock,0,0,.15);box(needle,rust,0,.05,0,.014,.117,.01);
 
-  // Combine static pieces within a logical part. Keep controls as independent ray targets.
-  function batch(g){
-    const byColor=new Map();
-    for(const child of g.children.slice()){
-      if(child.isGroup)batch(child);
-      if(!child.isMesh||child.userData.interact||child.material.map)continue;
-      const entries=byColor.get(child.material)||[];
-      entries.push(child);byColor.set(child.material,entries);
-    }
-    for(const [mat,arr] of byColor){
-      if(arr.length<2)continue;
-      const parts=arr.map(m=>{
-        m.updateMatrix();const piece=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone();
-        piece.applyMatrix4(m.matrix);g.remove(m);return piece;
-      });
-      const mesh=new T.Mesh(mergeGeometries(parts),mat);g.add(mesh);parts.forEach(p=>p.dispose());
+  // Short pedestal seats and a folded loader's pad leave the central passage clear.
+  const furniture=group(root,0,0,0);
+  const leather=0x84462e,welt=0xbd7850;
+  function cushion(p){
+    const pad=geo('leather',()=>new RoundedBoxGeometry(.345,.088,.307,2,.038));
+    solid(p,pad,leather,0,0,0);
+    solid(p,pad,welt,0,.008,0).scale.set(1.01,.15,1.01);
+    box(p,black,0,-.046,0,.301,.022,.274);
+    for(const k of [-1,1]){
+      box(p,dark,k*.112,-.066,0,.037,.036,.276);
+      for(const j of [-1,1]){
+        disc(p,0x603525,k*.086,.044,j*.062,.011,.003,8).rotation.x=0;
+      }
     }
   }
-  for(const group of [right,locker,rear])batch(group);
-  // Let the clear aperture of each optical instrument receive mouse clicks too.
-  const lens=new T.MeshBasicMaterial({colorWrite:false,depthWrite:false});
-  const aperture=new T.Mesh(new T.CircleGeometry(.26,32),lens);glass.add(aperture);
-  const viewer=new T.Mesh(new T.PlaneGeometry(1.26,.36),lens);
-  viewer.position.set(0,.24,.08);view.add(viewer);
+  for(const [x,z,yaw] of [[.625,-.197,0],[.74,.552,.55]]){
+    const post=group(furniture,x,0,z,yaw);
+    for(const [y,r,h,c] of [[.065,.128,.045,dark],[.178,.062,.22,olive],
+      [.274,.068,.042,black],[.308,.045,.075,metal],[.349,.142,.033,dark]]){
+      disc(post,c,0,y,0,r,h,12).rotation.x=0;
+    }
+    for(const k of [-1,1]){
+      box(post,metal,k*.112,.467,.145,.026,.218,.036);
+      disc(post,gold,k*.112,.404,.164,.014,.012,6);
+    }
+    solid(post,geo('back',()=>new RoundedBoxGeometry(.301,.112,.067,2,.027)),leather,0,.557,.124);
+    cushion(group(post,0,.426,0));
+  }
+  const folded=group(furniture,-.397,.561,1.016,Math.PI);
+  const pad=group(folded,0,0,0);pad.rotation.x=Math.PI/2;
+  cushion(pad);
+  for(const k of [-1,1]){
+    box(folded,dark,k*.112,-.296,-.051,.039,.424,.042);
+    box(folded,olive,k*.112,-.148,.011,.041,.066,.124);
+    disc(folded,metal,k*.112,-.148,.078,.021,.021,6);
+  }
+
+  // Bake paint into vertex colors within each moving or interactive assembly.
+  // Leave lamp materials and lettering independent for the simulation to update.
+  const painted=new T.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.78});
+  const batches=new Map();
+  function collect(g,owner,transform){
+    for(const m of g.children.slice()){
+      m.updateMatrix();
+      const local=transform.clone().multiply(m.matrix);
+      if(m.isGroup){
+        if(m.userData.interact||m===needle)collect(m,m,new T.Matrix4());
+        else collect(m,owner,local);
+      }else if(m.isMesh&&!m.material.map&&!m.userData.interact){
+        const mat=m.material.isMeshStandardMaterial?painted:m.material;
+        const piece=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone();
+        piece.applyMatrix4(local);
+        if(mat===painted){
+          const colors=new Float32Array(piece.attributes.position.count*3);
+          for(let i=0;i<colors.length;i+=3)m.material.color.toArray(colors,i);
+          piece.setAttribute('color',new T.BufferAttribute(colors,3));
+        }
+        if(!batches.has(owner))batches.set(owner,new Map());
+        const parts=batches.get(owner);
+        if(!parts.has(mat))parts.set(mat,[]);
+        parts.get(mat).push(piece);
+        g.remove(m);
+      }
+    }
+  }
+  for(const part of [right,rear,view,furniture])collect(part,part,new T.Matrix4());
+  for(const [owner,materials] of batches)for(const [mat,parts] of materials){
+    owner.add(new T.Mesh(mergeGeometries(parts),mat));
+    parts.forEach(p=>p.dispose());
+  }
+  batches.clear();
   let chan=null,last=null;
   return (s,dt)=>{
     leftWheel.rotation.z=s.pitch*7;rightWheel.rotation.z=-s.turret*1.7;

@@ -181,107 +181,6 @@ function batch(parent){
   }
   return {box,disc,rod,ring,shell,place,done};
 }
-// The player's own avatar in the external view. Four rigid pieces allow a
-// blink, a glance towards the camera and a small startled bob on recoil.
-function lookout(tower){
-  const part=parent=>{const o=new T.Group();parent.add(o);return o;};
-  const actor=part(tower),torso=part(actor),head=part(torso),eyes=part(head);
-  actor.position.set(.428,1.087,.368);
-  const vertexPaint=new T.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.94});
-  function model(parent){
-    const parts=[];
-    function shape(c,g,x,y,z,rx=0,ry=0,rz=0){
-      if(g.index)g=g.toNonIndexed();
-      g.rotateX(rx);g.rotateY(ry);g.rotateZ(rz);g.translate(x,y,z);
-      const a=[],color=new T.Color(c);
-      for(let i=0;i<g.attributes.position.count;i++)a.push(color.r,color.g,color.b);
-      g.setAttribute('color',new T.Float32BufferAttribute(a,3));parts.push(g);
-    }
-    function oval(c,x,y,z,w,h,d,rz=0,ry=0,n=12){
-      shape(c,new T.SphereGeometry(1,n,Math.max(6,Math.round(n*.65))).scale(w,h,d),x,y,z,0,ry,rz);
-    }
-    function loop(c,x,y,z,r,w,ax=0,ay=0){
-      shape(c,new T.TorusGeometry(r,w,6,18),x,y,z,ax,ay);
-    }
-    function done(){
-      const mesh=new T.Mesh(mergeGeometries(parts),vertexPaint);
-      mesh.castShadow=true;parent.add(mesh);
-      parts.forEach(g=>g.dispose());
-    }
-    return {oval,shape,loop,done};
-  }
-  const t=model(torso),h=model(head),e=model(eyes),rim=model(actor);
-  const skin=0xffbd7d,rose=0xf68559,nose=0xeb543e,ink=0x221a23,hair=0x40251f;
-  const helm=0x976037,hide=0x603923,trim=0xc48a4e,brass=0xf2ae46;
-  const jacket=0x829842,cuff=0x536436,scarf=0xf0a12c,goggles=0x21405a;
-  rim.oval(0x221c20,0,.004,0,.339,.022,.339);
-  rim.loop(0x4b6638,0,.002,0,.348,.045,PI*.5);
-  rim.done();
-  t.oval(jacket,0,.089,.018,.286,.267,.249);
-  t.oval(cuff,0,.243,-.018,.266,.128,.206);
-  t.oval(scarf,0,.285,-.011,.27,.092,.252,-.1);
-  t.oval(scarf,-.181,.232,-.219,.066,.101,.06,-.71);
-  for(const s of [-1,1]){
-    const x=s*.224;
-    t.oval(jacket,s*.248,.148,-.031,.112,.137,.179,-s*.40);
-    t.oval(cuff,x,.112,-.165,.101,.091,.13,s*.12);
-    t.oval(hide,x,.066,-.242,.106,.084,.102);
-    for(let i=-1;i<=1;i++)t.oval(helm,x+i*.052,.05,-.309,.035,.074,.046,s*.14);
-    t.oval(trim,x-s*.080,.10,-.264,.041,.041,.075,-s*.24);
-  }
-  t.done();
-  h.oval(skin,0,0,0,.396,.393,.369,0,0,18);
-  h.oval(skin,0,-.126,-.104,.35,.249,.278);
-  h.oval(hair,0,-.212,-.343,.081,.062,.036);
-  h.oval(0xffd8a4,.004,-.19,-.371,.057,.019,.014);
-  // Low leather cap with padded ribs and a pair of raised driving goggles.
-  h.oval(hide,0,.251,.024,.446,.269,.433,0,0,16);
-  h.oval(helm,0,.263,.026,.442,.286,.415,0,0,16);
-  for(let j=-2;j<=2;j++)h.oval(helm,j*.133,.314,.019,.099,.243-Math.abs(j)*.037,.351,-j*.157);
-  h.oval(hide,0,.271,0,.463,.081,.434);
-  h.oval(trim,0,.281,-.382,.133,.029,.048);
-  for(const s of [-1,1]){
-    h.oval(hide,.37*s,.081,.034,.096,.251,.204,.11*s);
-    h.oval(ink,s*.426,.034,.06,.075,.168,.166);
-    h.oval(helm,s*.46,.031,.06,.059,.136,.138);
-    h.oval(trim,s*.498,.031,.06,.029,.088,.087);
-    h.oval(skin,s*.376,-.065,-.097,.092,.092,.074);
-    h.oval(rose,s*.401,-.066,-.148,.049,.057,.034);
-    h.oval(rose,.26*s,-.095,-.268,.072,.037,.025,0,-s*.69);
-    // Black bean eyes with a single enamel catchlight.
-    e.oval(ink,.148*s,0,-.344,.048,.073,.03,0,-s*.30);
-    e.oval(0xffffff,.148*s+.011,.026,-.373,.012,.016,.008);
-    h.oval(hair,s*.156,.114+(s===1?.021:0),-.348,.082,.026,.034,-s*.23,-s*.36);
-    h.oval(hair,s*.103,-.156,-.382,.133,.055,.053,-s*.198);
-    h.oval(hair,s*.217,-.162,-.351,.065,.033,.038,s*.59,-s*.42);
-    const gx=s*.172;
-    h.oval(hide,gx,.299,-.353,.164,.161,.092,0,-.29*s,16);
-    h.loop(brass,gx,.299,-.394,.125,.022,0,-.31*s);
-    h.oval(goggles,gx,.299,-.399,.119,.119,.047,0,-.31*s,16);
-    h.oval(0x73b8c5,gx+.029,.348,-.436+.008*s,.045,.018,.009,-.52,-.34*s);
-  }
-  h.oval(nose,0,-.067,-.412,.143,.119,.134,.09,0,14);
-  h.oval(0xffb17b,.042,-.022,-.532,.034,.014,.009,-.36);
-  h.done();e.done();
-  eyes.position.y=.013;
-  let watch=0,ready=false;
-  return function pose(s,dt){
-    actor.visible=s.external;
-    if(!actor.visible){ready=false;return;}
-    const t=s.time,az=s.orbit+PI-s.turret,wrap=v=>Math.atan2(Math.sin(v),Math.cos(v));
-    // He leans out to watch the orbit camera, then occasionally glances away.
-    if(!ready){watch=wrap(az);ready=true;}
-    watch+=wrap(az-watch)*(1-Math.exp(-dt*7));
-    const flinch=s.recoil||0;
-    torso.rotation.y=-watch;
-    torso.position.y=.007*Math.sin(t*2.9);
-    head.position.set(0,.642+.012*Math.sin(t*2.9)+.012*Math.sin(t*13)*Math.min(1,Math.abs(s.speed)/6),-.013+flinch*.064);
-    head.rotation.set(s.elevation-.204+.038*Math.sin(t*1.7)+flinch*.31,.11*Math.sin(t*1.14)+.23*Math.pow(Math.max(0,Math.sin(t*1.76)),8),.064*Math.sin(t*1.5)-.086,'YXZ');
-    const blink=(t+1.3)%3.56;
-    eyes.scale.y=Math.max(.054,Math.min(1,Math.abs(blink-.122)*11));
-  };
-}
-
 function vehicle(scene){
   const make=(parent)=>{const g=new T.Group();parent.add(g);return g;};
   const hull=make(scene),tower=make(hull),gun=make(tower),hood=make(scene),bow=make(hull);
@@ -402,13 +301,19 @@ function vehicle(scene){
     t.ring(green,.769*s,.656,-.59,.082,.021,'z');
     const x=s*.428,z=s>0?.368:.053;
     t.disc(shade,x,.861,z,.347,.093,'y');
-    t.disc(green,x,.931,z,.307,.06,'y');
     if(s>0){
-      t.disc(glass,x,.984,z,.281,.09,'y',12);
-      for(let j=0;j<6;j++)t.disc(shade,x+.265*Math.sin(j*PI/3),.987,z+.265*Math.cos(j*PI/3),.028,.1,'y',6);
-      t.disc(green,x,1.057,z,.316,.073,'y');
+      // The open cupola is the same exit used in the interior.
+      t.ring(metal,x,.95,z,.312,.041);
+      t.disc(dark,x,.937,z,.29,.032,'y',28);
+      for(const k of [-1,1]){
+        t.place(green,new T.CylinderGeometry(.299,.299,.045,20,1,false,0,PI),
+          x+k*.336,1.002,z,0,k>0?PI:0,-k*1.86);
+        t.disc(metal,x+k*.329,1.014,z,.038,.31,'z');
+      }
+    }else{
+      t.disc(green,x,.931,z,.307,.06,'y');
+      t.box(shade,x,1.001,z,.188,.051,.066);
     }
-    t.box(shade,x,s>0?1.11:1.001,z,.188,.051,.066);
   }
   t.rod(dark,.012,[-.541,.73,.891],[-.587,2.49,1.04]);
   t.disc(shade,-.541,.826,.895,.052,.192);
@@ -417,7 +322,6 @@ function vehicle(scene){
   t.box(green,-.495,1.215,.755,.146,.165,.207);
   t.disc(dark,-.356,1.227,.125,.03,.877,'z',10);
   t.done();
-  const pose=lookout(tower);
   const g=batch(gun);
   g.disc(green,0,0,-.28,.31,.992,'x',16);
   g.disc(shade,0,0,-.492,.224,.283,'z');
@@ -455,7 +359,7 @@ function vehicle(scene){
   }
   for(let i=-7;i<=7;i++)h.disc(light,.11*i,1.755,-2.174,.015,.019,'y',6);
   h.done();hood.children.forEach(mesh=>{mesh.receiveShadow=false;});
-  return {hull,tower,gun,hood,roll,bow,pose};
+  return {hull,tower,gun,hood,roll,bow};
 }
 
 function trails(scene){
@@ -528,7 +432,7 @@ function effects(scene){
   }
   function update(s,dt){
     cadence+=dt;
-    if(s.external && Math.abs(s.speed)>.7 && cadence>.048){
+    if(Math.abs(s.speed)>.7 && cadence>.048){
       cadence=0;
       for(const sign of [-1,1]){
         const pt=V(s.x,.13,s.z).addScaledVector(heading(s.yaw),-1.9*Math.sign(s.speed)).addScaledVector(heading(s.yaw+PI*.5),sign*1.17);
@@ -590,16 +494,15 @@ export function createWorld(canvas){
     body.hood.visible=false;
     body.hood.position.copy(hull.position);body.hood.rotation.y=-yaw;
     hull.visible=external;
-    body.pose(s,dt);
     if(hull.visible && (speed||!bodyReady)){body.roll(dt*speed);bodyReady=true;}
     sun.target.position.set(x,0,z);
     sun.position.copy(sun.target.position).addScaledVector(lightDir,21);
     if(external){
-      const aim=V(x,1.74,z);
-      camera.position.copy(aim).addScaledVector(heading(yaw+s.orbit,-s.elevation),-s.distance);
-      camera.position.y=Math.max(.28,camera.position.y);
-      camera.lookAt(aim);
-      camera.fov=45;camera.setViewOffset(view.aspect*864,864,0,24,view.aspect*864,864);
+      const p=s.outdoor;
+      camera.position.set(x,p.y,z).addScaledVector(heading(yaw),-p.z).addScaledVector(heading(yaw+PI*.5),p.x);
+      camera.rotation.set(p.pitch,-yaw-p.yaw,0,'YXZ');
+      camera.clearViewOffset();camera.aspect=view.aspect;camera.fov=76;
+      camera.updateProjectionMatrix();
     }else{
       // The periscope and sight show a separate optical axis from the hull.
       const station=gunner||commander||mg;
