@@ -18,7 +18,7 @@ export function hatchRoute(sim,walk,notify=()=>{},sound=()=>{}){
     return Math.hypot(walk.p.x-q.x,walk.p.z-q.z)<.29;
   }
   function guide(){
-    if(s.climb||walk.body.airborne)return;
+    if(s.melee||s.climb||walk.body.airborne)return;
     if(s.holding)return notify('攀爬需要双手 · 按 1–4 把物品收进空格');
     if(s.external)return notify(bySide(s.outdoor)?'按 E 攀上车身，从舱口回车':'靠近车身左侧或右侧中段，按 E 上车');
     if(s.seat)return notify('先右键离开操作位');
@@ -27,7 +27,7 @@ export function hatchRoute(sim,walk,notify=()=>{},sound=()=>{}){
     notify('走到舱盖下，抬头点舱盖或按 E');
   }
   function interact(close=false){
-    if(s.climb||walk.body.airborne||s.seat||s.motion||s.work||Math.abs(s.speed)>.01)return;
+    if(s.melee||s.climb||walk.body.airborne||s.seat||s.motion||s.work||Math.abs(s.speed)>.01)return;
     if(s.holding)return notify('攀爬需要双手 · 按 1–4 把物品收进空格');
     if(!s.external){
       if(!under())return guide();

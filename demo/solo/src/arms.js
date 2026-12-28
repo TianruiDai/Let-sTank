@@ -1,11 +1,12 @@
 // First person gloves. Distances are metres, in the player's eye frame.
 import * as T from 'three';
+import {knifeRig} from './knifeMesh.js';
 import {makeMitt} from './mitt.js';
 import {carryCan} from './carry.js';
 import {fuelCans,isCan} from './fuel.js';
 import {makePistol} from './pistol.js';
 import {makeLongArm} from './longarm.js';
-import {armed as gunReady,reloadPeriod} from './kit.js';
+import {armed as gunReady,isGun,reloadPeriod} from './kit.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -97,6 +98,7 @@ export function buildArms(camera,makeItem){
   const geometry={binding:binding(),jacket:forearm()};
   const cloth=new T.MeshStandardMaterial({vertexColors:true,roughness:.89,flatShading:false});
   const hands=[makeHand(group,-1,geometry,cloth),makeHand(group,1,geometry,cloth)];
+  const knife=knifeRig(group);
   const carriedCan=carryCan(group),items={},carryTypes=['AP','HE','wrench',...fuelCans];
   for(const type of carryTypes){
     const o=makeItem(type);o.visible=false;group.add(o);items[type]=o;
@@ -188,12 +190,18 @@ export function buildArms(camera,makeItem){
       active.quaternion.setFromUnitVectors(up,axis);
     }
     const kit=s.kit;
-    const weapon=kit?.slots[kit.active],armed=!active&&kit&&gunReady(s);
+    const weapon=kit?.slots[kit.active],armed=!active&&kit&&(gunReady(s)||s.external&&!!s.melee&&isGun(weapon));
     const sniping=weapon==='rifle',automatic=weapon==='smg',long=sniping||automatic;
     const gun=sniping?rifle:automatic?smg:pistol;
     if(carried!==weapon)draw=0;
     carried=weapon;
     draw=armed?Math.min(1,draw+dt*4.2):0;
+    if(knife(s,hands,narrow,depth)){
+      rifle.visible=smg.visible=pistol.visible=flare.visible=false;
+      if(active)active.visible=false;
+      for(const hand of last)hand.ready=false;
+      return;
+    }
     const aim=armed?(kit.aim||0):0,kick=armed?(kit.kick||0):0;
     const cycle=armed&&kit.reload>0?clamp(1-kit.reload/reloadPeriod(kit),0,1):0;
     const exchange=smoothstep(cycle,.02,.31)*(1-smoothstep(cycle,.70,1));

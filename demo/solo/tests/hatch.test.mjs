@@ -187,8 +187,11 @@ test('the boarding zone, cupola height and a broadside barrel follow the scaled 
 test('a rotated cupola is the crossing point in both directions', () => {
   const { sim, s, walk, hatch, advance, approach } = cabin();
   walk.enter(3);
-  // The last aiming sample and leaving the sight can share a frame.
-  sim.aim(Math.PI/2, 0);
+  // Reach a quarter turn, then dismount with an unconsumed sample.
+  for(let i=0;i<60;i++){sim.aim(Math.PI/120,0);advance(3/60);}
+  advance(.6);
+  assert.ok(Math.abs(s.turret-Math.PI/2)<1e-6);
+  sim.aim(.003,0);
   walk.leave();
   const cap = rotate(cupola, s.turret);
   approach();

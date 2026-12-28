@@ -138,11 +138,13 @@ export function interior(){
     key.intensity=s.lights?1.25:0;rear.intensity=s.lights?1.12:0;
     roof.intensity=s.hatch?1.46:0;fill.intensity=s.lights?1.38:.72;
     camera.aspect=v.aspect;camera.fov=v.fov;
-    camera.position.set(v.x,v.y,v.z);camera.rotation.set(v.pitch,-v.yaw,0,'YXZ');
+    camera.position.set(v.x,v.y,v.z);
+    const jolt=s.kick.main;
+    camera.rotation.set(v.pitch+.17*jolt.pitch,-v.yaw-.17*jolt.yaw,-.0935*jolt.yaw,'YXZ');
     if(mg){
       // The world camera tracks the hull-relative barrel. This camera stays
       // coaxial with the local ring and front post as the shooter leans in.
-      camera.position.set(.6248,1.105,-1.255-(s.zoom?.112:0));
+      camera.position.set(.6248,1.105,-1.255-(s.zoom?.112:0)-.011*s.flash);
       camera.rotation.set(0,0,.037*s.lookX);
       camera.fov=s.zoom?60:71;
       updateSight(s);

@@ -30,7 +30,7 @@ export function createKit(){
     get delay(){return this.cooldown[active(this)]??0;}};
 }
 const incapacitated=s=>s.hp===0||!!s.bandage;
-export const armed=s=>!incapacitated(s)&&s.external&&!s.climb&&!s.holding&&!s.work&&isGun(active(s.kit));
+export const armed=s=>!s.melee&&!incapacitated(s)&&s.external&&!s.climb&&!s.holding&&!s.work&&isGun(active(s.kit));
 export const reserve=(k,type=active(k))=>k.spares[type]??k.rounds.reduce((sum,n)=>sum+n,0);
 
 export function kitActions(s,notify,sound,fire){
@@ -59,7 +59,7 @@ export function kitActions(s,notify,sound,fire){
   }
   function select(index){
     const k=s.kit;
-    if(incapacitated(s)||s.seat||s.climb||s.work||index<0||index>=4||!Number.isInteger(index))return;
+    if(s.melee||incapacitated(s)||s.seat||s.climb||s.work||index<0||index>=4||!Number.isInteger(index))return;
     // A grab already owns the object. A quick keystroke may finish the
     // transfer, but a return animation can never create a second copy.
     if(s.motion&&(s.motion.reverse||!s.holding))return;

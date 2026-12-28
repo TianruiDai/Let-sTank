@@ -225,6 +225,17 @@ function startGame(){
     if(code==='Escape'){if(!e.repeat&&!look.consumeEscape())unmount();return;}
     if(code==='KeyH'){if(!e.repeat)modal(paused?null:'help');return;}
     if(paused||s.climb)return;
+    // Outside F is a single quick strike. Keep the same key available for
+    // the driver's drill, radio alignment, HE and service desks inside.
+    if(s.external&&code==='KeyF'){
+      e.preventDefault();
+      if(!e.repeat){
+        audio.wake();
+        if(sim.press(code))automatic=false;
+      }
+      return;
+    }
+    if(s.melee&&!/^(Key[WASDC]|Shift|Control|Arrow|Space)/.test(code))return;
     if(code==='KeyY'&&!s.seat){
       if(s.hp===100){if(!e.repeat)ui.toast('身体状况良好',1);return;}
       if(!e.repeat&&!walk.body.airborne&&!s.work&&!s.motion&&!s.holding){
@@ -409,7 +420,8 @@ function startGame(){
       const gain=.003*(1-s.kit.aim*(s.kit.slots[s.kit.active]==='rifle'?.78:.45));
       p.yaw=wrap(p.yaw+dx*gain);p.pitch=clamp(p.pitch-dy*gain,-1.46,1.46);
     }else if(s.seat){
-      const rate=(s.seat===3?.00175:s.seat===2?.0023:.003)*(s.zoom?.39:1);
+      const base=s.seat===3?(s.zoom?.00175:.0023):s.seat===2?.0023:.003;
+      const rate=base*(s.zoom?.39:1);
       sim.aim(dx*rate,-dy*rate);
     }else if(look.active())walk.look(dx*.003,-dy*.003);
     else walk.turn(dx*3.85/innerWidth,-dy*2.3/innerHeight);
@@ -417,7 +429,7 @@ function startGame(){
   function centerPress(button){
     if(wheel.active){if(button===2)wheel.close(false);return;}
     if(locker.active){locker.press(button);return;}
-    if(!s.hp||s.bandage)return;
+    if(!s.hp||s.bandage||s.melee)return;
     if(mapped){showChart(false);return;}
     if(paused||s.climb)return;
     if(s.external&&!armed(s)&&!walk.body.airborne&&button===0){
@@ -466,7 +478,7 @@ function startGame(){
   function remember(e){mouse.in=true;mouse.x=e.clientX;mouse.y=e.clientY;}
   canvas.addEventListener('contextmenu',e=>e.preventDefault());
   canvas.addEventListener('pointerdown',e=>{
-    if(mapped||paused||wheel.active||locker.active||!s.hp||s.bandage||s.climb||drag||e.button>2)return;
+    if(mapped||paused||wheel.active||locker.active||!s.hp||s.bandage||s.melee||s.climb||drag||e.button>2)return;
     audio.wake();
     if(e.pointerType==='mouse')return;
     if(e.pointerType!=='mouse')e.preventDefault();
@@ -528,7 +540,7 @@ function startGame(){
   },{passive:false});
   function hover(){
     const locked=look.active();
-    if(mapped||wheel.active||locker.active||!s.hp||s.bandage){room.highlight(null);ui.hint('');return;}
+    if(mapped||wheel.active||locker.active||!s.hp||s.bandage||s.melee){room.highlight(null);ui.hint('');return;}
     if(s.external||s.climb||s.motion||s.work||walk.body.airborne||walk.body.waiting){
       room.highlight(null);
       let hint='';

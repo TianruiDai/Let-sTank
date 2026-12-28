@@ -1,6 +1,6 @@
 // Mechanical effects only. All sounds are local, no microphone or network.
 export function createAudio(){
-  let ctx,bus,noise,engine,engineGain,treads,treadGain,muted=false;
+  let ctx,bus,noise,engine,engineGain,treads,treadGain,traverse,traverseGain,muted=false;
   function connect(source,gain,cutoff){
     const f=ctx.createBiquadFilter(),g=ctx.createGain();f.frequency.value=cutoff;
     source.connect(f);f.connect(g);g.connect(bus);g.gain.value=gain;return g;
@@ -18,6 +18,8 @@ export function createAudio(){
         engine=ctx.createOscillator();engine.type='sawtooth';engine.frequency.value=38;
         engineGain=connect(engine,0,155);engine.start();
         treads=ctx.createBufferSource();treads.buffer=noise;treads.loop=true;treadGain=connect(treads,0,510);treads.start();
+        traverse=ctx.createOscillator();traverse.type='triangle';
+        traverseGain=connect(traverse,0,470);traverse.start();
       }
       if(ctx.state==='suspended')ctx.resume().catch(()=>{});
     }catch{muted=true;}
@@ -46,6 +48,10 @@ export function createAudio(){
     }else if(name==='crash'){
       for(const t of [0,.063,.15,.27])hiss(.25,.49,1040+t*5000,t);
       pulse(110,46,.37,.27,260);
+    }else if(name==='slash'){
+      hiss(.105,.12,1850);hiss(.15,.49,3580,.093);hiss(.19,.24,1360,.134);
+    }else if(name==='knifeHit'){
+      hiss(.095,.62,2700);pulse(214,64,.16,.42,800);pulse(1580,530,.12,.086,2300,.01);
     }else if(name==='pistol'){
       hiss(.16,.95,4800);pulse(247,46,.23,.6,720);hiss(.46,.22,1300,.07);
     }else if(name==='smg'){
@@ -78,7 +84,13 @@ export function createAudio(){
     const t=ctx.currentTime, speed=Math.abs(s.speed);
     engine.frequency.setTargetAtTime(21+s.rpm*.023+Math.sin(s.time*9)*1.1,t,.055);
     engineGain.gain.setTargetAtTime(paused||!s.engine?0:.092+.014*Math.sin(s.time*37)+speed*.006,t,.065);
-    treadGain.gain.setTargetAtTime(paused?0:speed*(.013+Math.cos(s.time*(14+speed))*.003),t,.08);
+    const h=s.handling,trackSpeed=Math.hypot(speed,Math.abs(h.turnRate)*4);
+    treadGain.gain.setTargetAtTime(paused?0:trackSpeed*(.013+Math.cos(s.time*(14+trackSpeed))*.003),t,.08);
+    // Drive the gear whine from actual motor speed. It fades as the mount
+    // settles, including when the player stops giving input mid-traverse.
+    const slew=Math.min(1,Math.abs(h.yaw.rate)+.7*Math.abs(h.pitch.rate));
+    traverse.frequency.setTargetAtTime(69+128*slew,t,.05);
+    traverseGain.gain.setTargetAtTime(paused?0:.039*slew,t,.045);
   }
   return {wake,play,update,get muted(){return muted;},toggle(){
     muted=!muted;if(!muted)wake();if(bus)bus.gain.setTargetAtTime(muted?0:.6,ctx.currentTime,.025);

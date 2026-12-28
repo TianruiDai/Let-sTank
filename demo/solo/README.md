@@ -1,10 +1,35 @@
-# 雨燕号 · 模块工坊与北非试验场 v0.9.0
+# 雨燕号 · 模块工坊与北非试验场 v0.10.0
 
 **工程包离线试玩**　完整解压后，双击包内根目录的 `开始游戏.html` 即可本地运行。浏览器中用 C 蹲下，按住 C + W 蹲走。无需启动服务器。
 
-**Windows x64 单文件版**　双击 `LetsTank-v0.9.0-win-x64.exe`，单击游戏画面后用 Ctrl + W 蹲走。需要支持 WebGL 2 的显卡和 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。游戏资源都在 EXE 里，运行时无需联网、Node.js 或 Go。
+**Windows x64 单文件版**　双击 `LetsTank-v0.10.0-win-x64.exe`，单击游戏画面后用 Ctrl + W 蹲走。需要支持 WebGL 2 的显卡和 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。游戏资源都在 EXE 里，运行时无需联网、Node.js 或 Go。
 
 **[北非 · 绿洲机场](https://tianruidai.github.io/lets-tank/?map=africa)**　单击接管主炮，左键开火。希望先自由操作车舱时，选择[空白沙地](https://tianruidai.github.io/lets-tank/)。离线版可从起始画面选北非，游戏中按 **H** 切换。切换会重开整局。
+
+## 车外近战与武器手感
+
+右键离开主炮，空手按 **V** 走到舱盖，按 **E** 开盖，再按 **E** 爬出。向车头左前方的木箱和红桶走，第一名步兵就在旁边。对准他贴近后点按 **F**。按 **P** 可复原目标，多试几次不同距离。
+
+- 匕首常备，不占物品格。空手、持枪或握扳手都可以挥刀。按下后 0.20 秒按当时的朝向和位置判定，前方左右各 32°、最远 1.35 米，只打最近的一个目标。全程 0.56 秒，之后自动恢复原装备。换弹、包扎或修理时不能挥刀。
+- 驾驶时按住 A / D 逐步起转。高速时弯更大，松手会有短暂余转，反打先制动，空格刹停转向。履带的磨损和升级仍影响操纵。
+- 炮塔有独立的加速、限速和减速。大角度转动持续移鼠标或按住 A / D，接近目标就松手，再变倍微调。按 C 平滑归中。射击时瞄具回弹，制退器可以减轻主炮后坐力。
+- 右键瞄准随身枪械能减小上跳。机枪适合三到五发点射，持续扫射的散布半角从 0.16° 增至最多 2.12°，停火约一秒恢复。后坐力影响下一发的实际弹道。
+
+### 北非试验场伤害
+
+下表是游戏内的直击数值。步兵 100 点，坦克 160 点，飞机 100 点。维修演练对己方模块的模拟伤害仍然单独计算。
+
+| 武器或弹种 | 步兵 | 击倒步兵所需命中 | 坦克 | 飞机 |
+| --- | ---: | ---: | ---: | ---: |
+| 匕首 | 115 | 1 | 0 | 0 |
+| 手枪 Ⅰ / Ⅱ | 52 | 2 | 0 | 3 |
+| 冲锋枪 | 27 | 4 | 0 | 2 |
+| 栓狙 | 120 | 1 | 0 | 16 |
+| 车首机枪 | 16 | 7 | 0 | 8 |
+| 穿甲弹 AP | 130 | 1 | 110 | 110 |
+| 榴弹 HE | 150 | 1 | 40 | 115 |
+
+主炮发射时锁定弹种。穿甲弹适合打装甲，榴弹对土屋和掩体的直击伤害为 150，爆风半径 6.8 米，随距离衰减。直接命中的目标只结算一次，掩体能挡住爆风。匕首能一刀劈开木箱，无法引爆油桶。
 
 ## 北非试验场
 
@@ -151,7 +176,7 @@ npm run build
 
 ### 打包 Windows 版
 
-在同一目录安装好 npm 依赖并准备 Go 1.22 或更高版本后执行 `npm run build:win`。Windows、Linux 和 macOS 均可构建。首次构建需要联网获取依赖。输出为 `dist/LetsTank-v0.9.0-win-x64.exe`，可单独分发。普通浏览器使用 `dist/index.html`。`dist/desktop.html` 仅供打包，包含桌面键位和许可信息。
+在同一目录安装好 npm 依赖并准备 Go 1.22 或更高版本后执行 `npm run build:win`。Windows、Linux 和 macOS 均可构建。首次构建需要联网获取依赖。输出为 `dist/LetsTank-v0.10.0-win-x64.exe`，可单独分发。普通浏览器使用 `dist/index.html`。`dist/desktop.html` 仅供打包，包含桌面键位和许可信息。
 
 `windows/main.go` 创建独立窗口，关闭并检查 WebView2 的浏览器快捷键。窗口仍保留系统的 Alt + F4 和 Alt + Tab。游戏内按 H 可查看操作说明和开源许可。启动时先显示窗口，再加载内嵌游戏的本地临时文件。首帧检查通过后，窗口标题中的「正在进入车舱」会消失。运行时缓存放在 `%LOCALAPPDATA%\LetsTank\Player`。正常退出时删除临时页面。
 
@@ -165,6 +190,7 @@ npm run build
 - `src/fuel.js` 控制油量、发动机耗油、加油进度和演练。`src/fuelmesh.js` 和 `src/carry.js` 绘制油桶架、加油口和双手倾倒动作。
 - `src/cargo.js` 管理弹架、手中、炮膛、地面的物品归属。手动装弹在完成推弹时生效。
 - `src/interior.js` 处理准星拾取、距离和遮挡。`src/arms.js` 将物品的车内坐标转为双手抓握姿态，`src/gloves.js` 处理前排操纵杆和机枪。
+- `src/handling.js` 控制履带和炮塔。调整武器伤害与回弹可修改 `src/weapons.js`，挥刀判定和第一人称匕首分别在 `src/melee.js` 与 `src/knifeMesh.js`。
 - `src/walk.js` 处理车内碰撞、通道净空和走近设备，`src/movement.js` 在车内外共用同一套蹲起、跑步和跳跃逻辑，`src/hatch.js` 处理出入舱和车外步行。`src/mouselook.js` 管理鼠标锁定。
 - `src/hull.js`、`src/front.js`、`src/equipment.js`、`src/rack.js` 构建舱体和设备。`src/world.js` 渲染车外与瞄具视野。
 - `src/intel.js`、`src/chart.js` 控制通报、集合点、纸图与地图迷雾。`src/field.js`、`src/infantry.js` 负责援军与命中特效。

@@ -50,7 +50,7 @@ export function repairActions(s,notify,sound){
       Math.abs(s.speed)<.01&&s.holding==='wrench';
   }
   function begin(){
-    if(s.work||s.seat||s.climb||!s.external||!s.fault||s.hp===0||s.bandage)return false;
+    if(s.melee||s.work||s.seat||s.climb||!s.external||!s.fault||s.hp===0||s.bandage)return false;
     const hit=trackHit(s);
     if(!valid(hit)){
       const tip=s.holding!=='wrench'?wrenchHint(s):!hit.near?'走到'+hit.location+'检修'+hit.name:

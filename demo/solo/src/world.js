@@ -1,12 +1,14 @@
 // Rain Swift • sky, sand, a single M4A3, and the marks it leaves.
 // +X is right, -Z is forward. Angles in the simulation increase clockwise.
 import * as T from 'three';
+import {weapons} from './weapons.js';
 import {battlefield} from './battlefield.js';
 import {buildInfantry} from './infantry.js';
 import {buildModules,muzzleLength,mgLength} from './moduleMesh.js';
 import {trackDamage} from './trackmesh.js';
 import {hullScale} from './scale.js';
-import {weaponFov} from './kit.js';
+import {weaponFov,armed} from './kit.js';
+const noKick={pitch:0,yaw:0};
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const V = (x=0,y=0,z=0)=>new T.Vector3(x,y,z);
@@ -443,8 +445,8 @@ function effects(scene){
     p.sprite.position.copy(pos);p.sprite.scale.setScalar(size);
     p.sprite.material.opacity=opacity;Object.assign(p,{v,size,opacity,life,t:0});
   }
-  function shoot(s,kind){
-    const main=kind==='main',yaw=s.yaw+(main?s.turret:s.bowYaw??s.lookX),pitch=main?s.pitch:s.bowPitch??s.lookY;
+  function shoot(s,kind,line){
+    const main=kind==='main',{yaw,pitch}=line;
     const dir=heading(yaw,pitch),origin=mount(V(),s,main?3:2);
     if(main)origin.addScaledVector(heading(yaw),(.88-.146*(s.recoil||0))*hullScale);
     else origin.y=1.399*hullScale;
@@ -461,7 +463,7 @@ function effects(scene){
     const r=shells[roundId++%shells.length];r.ray.visible=true;r.ray.position.copy(start);
     r.ray.scale.set(main?.062:.011,main?.062:.011,main?1.65:.34).multiplyScalar(hullScale);
     r.ray.quaternion.setFromUnitVectors(front,dir);
-    Object.assign(r,{main,he:main&&s.round==='HE',v:dir.multiplyScalar(main?145:104),t:0});
+    Object.assign(r,{main,he:main&&s.round==='HE',v:dir.multiplyScalar(weapons[main?s.round:'mg'].speed),t:0});
   }
   function update(s,dt){
     cadence+=dt;
@@ -536,14 +538,17 @@ export function createWorld(canvas){
     if(external){
       const p=s.outdoor;
       camera.position.set(x,p.y,z).addScaledVector(heading(yaw),-p.z).addScaledVector(heading(yaw+PI*.5),p.x);
-      camera.rotation.set(p.pitch,-yaw-p.yaw,0,'YXZ');
+      const k=armed(s)?s.kick.hand:noKick;
+      camera.rotation.set(Math.min(1.54,p.pitch+k.pitch),-yaw-p.yaw-k.yaw,-.42*k.yaw,'YXZ');
       camera.clearViewOffset();camera.aspect=view.aspect;camera.fov=weaponFov(s.kit);
       camera.updateProjectionMatrix();
     }else{
       // The periscope and sight show a separate optical axis from the hull.
       const station=gunner||commander||mg;
-      const az=yaw+(station?(mg?0:turret)+(gunner?0:lookX):view.yaw);
-      const tilt=station?(gunner?s.pitch+.014*s.recoil*(s.weapons?.recoil??1):lookY):view.pitch;
+      const k=mg?s.kick.mg:s.kick.main;
+      const factor=mg||gunner?1:.17;
+      const az=yaw+(station?(mg?0:turret)+(gunner?0:lookX):view.yaw)+k.yaw*factor;
+      const tilt=(station?(gunner?s.pitch:lookY):view.pitch)+k.pitch*factor;
       if(station){
         mount(camera.position,s,seat);
       }else{
@@ -551,7 +556,7 @@ export function createWorld(canvas){
         camera.position.addScaledVector(heading(yaw),-view.z*.78*hullScale);
         camera.position.addScaledVector(heading(yaw+PI*.5),view.x*.78*hullScale);
       }
-      camera.rotation.set(tilt,-az,0,'YXZ');
+      camera.rotation.set(tilt,-az,-.55*k.yaw*factor,'YXZ');
       camera.clearViewOffset();
       camera.aspect=view.aspect;
       camera.fov=gunner?(s.zoom?13:34):mg?(s.zoom?28:68):station&&s.zoom?28:view.fov;

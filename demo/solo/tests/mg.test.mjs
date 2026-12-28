@@ -6,7 +6,9 @@ test('bow sight and machine gun traverse together, independently of the turret',
   const rounds=[];
   const sim=createSim(undefined,undefined,(s,kind)=>rounds.push([kind,s.lookX,s.lookY]));
   const {s,seat,aim,press,release,tick}=sim;
-  seat(3);aim(.42,.12);
+  seat(3);
+  for(let i=0;i<60;i++){aim(.42/60,.12/60);tick(1/60);}
+  tick(.6);
   const turret=[s.turret,s.pitch];
   seat(2);
   aim(2,1);press('Space');

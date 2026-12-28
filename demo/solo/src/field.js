@@ -20,7 +20,9 @@ function local(s,p){
 export function shootField(s,kind,onHit,sound){
   if(!s.field||s.climb||!s.external||!isGun(kind))return false;
   const p=s.outdoor,a={...world(s,p.x,p.z),y:p.y};
-  const yaw=s.yaw+p.yaw,x=Math.sin(yaw),z=-Math.cos(yaw),slope=Math.tan(p.pitch);
+  const lift=s.kick?.hand;
+  const yaw=s.yaw+p.yaw+(lift?.yaw||0),x=Math.sin(yaw),z=-Math.cos(yaw);
+  const slope=Math.tan(Math.min(1.54,p.pitch+(lift?.pitch||0)));
   const end=d=>({x:a.x+x*d,y:a.y+slope*d,z:a.z+z*d});
   const range=Math.min(kind==='rifle'?220:kind==='smg'?85:65,slope<0?-a.y/slope:Infinity);
   const own=traceVehicle(s,a,end(range)),scenery=traceRange(s.range,a,end(range));

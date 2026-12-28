@@ -1,3 +1,4 @@
+import {clearHandling} from './handling.js';
 import {canSockets,fillPoint} from './fuel.js';
 import {hullScale} from './scale.js';
 import {movement} from './movement.js';
@@ -155,6 +156,7 @@ export function traveler(sim,sound=()=>{}){
     view.yaw=p.yaw;view.pitch=p.pitch;
   }
   function go(id,point){
+    clearHandling(s);
     const target=approachPoint(id,point,s.turret);
     goal={...target,station:station(id),path:route(p,target,s.turret)};blocked=0;
   }

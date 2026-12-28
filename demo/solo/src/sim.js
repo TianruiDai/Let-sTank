@@ -1,3 +1,6 @@
+import {createHandling,clearHandling,aimTurret,alignTurret,centerTurret,steerHull,stepTurret} from './handling.js';
+import {createKick,settleKick,kick,shotDirection} from './weapons.js';
+import {slash,stepMelee} from './melee.js';
 import {createFuel,fuelActions,isCan} from './fuel.js';
 import {healthActions,createHealth} from './health.js';
 import {repairActions,trackName} from './repair.js';
@@ -25,7 +28,7 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
       range:africa?createRange():null,x:0,z:0,yaw:0,speed:0,rpm:0,steer:0,throttle:0,brake:false,engine:false,...createDamage(),...createFuel(),...createHealth(),emote:'idle',emoteTime:0,
       bowYaw:0,bowPitch:0,turret:0,pitch:-2*rad,seat:0,lights:true,hatch:false,lookX:0,lookY:0,zoom:false,external:false,
       climb:null,hatchTime:0,blink:0,outdoor:{x:0,y:1.59,z:0,yaw:0,pitch:0,stride:0},
-      time:0,recoil:0,flash:0,gunDelay:0,
+      time:0,melee:null,...createHandling(),kick:createKick(),recoil:0,flash:0,gunDelay:0,
       ...inventory(),intel:createIntel(),kit:createKit(),field:createField(),work:'',progress:0,period:0,
       belt:100,mgDelay:0,mgReload:0,radio:false,channel:3,transmit:false,echo:0
     });
@@ -33,13 +36,16 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
   reset();
   const hands=cargo(s,sound,notify);
   const net=radioNet(s,notify,sound);
-  const kit=kitActions(s,notify,sound,type=>shootField(s,type,(id,n)=>{
-    if(hit(id,n))notify(parts[id].name+(s.damage[id]?'已损坏':'受损'),1.1);
-  },sound));
+  const kit=kitActions(s,notify,sound,type=>{
+    shootField(s,type,(id,n)=>{
+      if(hit(id,n))notify(parts[id].name+(s.damage[id]?'已损坏':'受损'),1.1);
+    },sound);
+    kick(s,type);
+  });
   const repair=repairActions(s,notify,sound);
   const health=healthActions(s,notify,sound);
   const fuel=fuelActions(s,keys,sound,notify);
-  function clear(){s.drill=0;fuel.cancel();health.stop();s.kit.aiming=false;repair.cancel();hands.cancel();keys.clear();s.throttle=s.steer=0;s.brake=true;}
+  function clear(){clearHandling(s);s.melee=null;s.drill=0;fuel.cancel();health.stop();s.kit.aiming=false;repair.cancel();hands.cancel();keys.clear();s.throttle=s.steer=0;s.brake=true;}
   function seat(n){
     if(s.external||s.climb||(n&&(s.holding||s.motion))||n===s.seat||!Number.isInteger(n)||n<0||n>4)return;
     clear();
@@ -64,8 +70,7 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
   }
   function aim(dx,dy){
     if(s.seat===3){
-      s.turret=wrap(s.turret+dx);
-      s.pitch=clamp(s.pitch+dy,-10*rad,24*rad);
+      aimTurret(s,dx,dy);
     }else if(s.seat===2){
       // Bow mount traverse is relative to the hull, independent of the turret.
       // The sight and the barrel always stop together at the travel limits.
@@ -131,23 +136,32 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     if(!s.loaded)return notify(s.range&&s.seat===3?'空膛 · R 穿甲弹 / F 榴弹，或离座手动装填':'空膛 · 到左侧拿弹，在炮尾按住左键');
     if(s.gunDelay>0)return;
     s.recoil=1;s.gunDelay=.6;
-    shot(s,'main');launch(s,'main',sound);sound('main');s.round=null;s.loaded=false;
-
+    discharge('main',s.round);
+    s.round=null;s.loaded=false;
+  }
+  function discharge(kind,type){
+    const line=shotDirection(s,kind);
+    shot(s,kind,line);
+    launch(s,kind,sound,line);
+    kick(s,type);sound(kind);
   }
   function machineGun(){
     if(!s.hullHP||s.damage.mg)return;
     if(s.mgReload>0||s.mgDelay>0)return;
     if(s.belt<=0)return;
-    s.belt--;s.flash=1;s.mgDelay=s.weapons.interval;shot(s,'mg');launch(s,'mg',sound);sound('mg');
+    s.belt--;s.flash=1;s.mgDelay=s.weapons.interval;discharge('mg','mg');
     if(!s.belt)notify('弹带用尽 · 按 R 换带');
   }
   function recenter(){
-    if(s.seat===3){s.turret=0;s.pitch=-2*rad;}
+    if(s.seat===3)centerTurret(s);
     else{s.lookX=s.lookY=0;if(s.seat===2)s.bowYaw=s.bowPitch=0;}
   }
   function press(code){
     if(keys.has(code))return;
     if(code.startsWith('Digit')||code.startsWith('Numpad'))return;
+    if(s.external&&code==='KeyF'){
+      keys.add(code);return slash(s,sound,notify);
+    }
     if(s.external||s.climb||code==='KeyV')return;
     if(code==='KeyC'){recenter();return;}
     if(code==='KeyZ'&&s.seat>1&&!s.external){s.zoom=!s.zoom;sound('switch');return;}
@@ -199,15 +213,14 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     if(isGun(id)||id==='mag')kit.take(id);
     if(id==='ammo')kit.replenish();
     if(id==='align'){
-      s.turret=wrap(s.turret+s.lookX);
-      s.pitch=clamp(s.lookY,-10*rad,24*rad);s.lookX=0;
-      sound('clunk');notify('炮塔已对准观察方向');
+      alignTurret(s);
+      sound('clunk');notify('炮塔正在转向观察方向');
     }
     if(id==='lamp'){s.lights=!s.lights;sound('switch');}
     if(id==='hatch'&&!s.seat){s.hatch=!s.hatch;sound('clunk');}
     if(id==='fire')fire();
-    if(id==='traverse'){s.turret=wrap(s.turret+.10*direction);sound('switch');}
-    if(id==='elevate'){s.pitch=clamp(s.pitch+.025*direction,-10*rad,24*rad);sound('switch');}
+    if(id==='traverse'){aimTurret(s,.10*direction,0);sound('switch');}
+    if(id==='elevate'){aimTurret(s,0,.025*direction);sound('switch');}
     if(id==='belt'&&!s.mgReload){
       if(s.damage.mg)return notify('先检修车首机枪');
       if(s.belt===100)notify('弹带已满');else{s.mgReload=1.4;sound('clunk');}
@@ -239,8 +252,8 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     else{
       const target=power>0?s.drive.forward:power<0?-s.drive.reverse:0;
       s.speed=approach(s.speed,target,dt*(!power?2.4:s.speed*power<0?7:s.drive.accel));
-      s.yaw=wrap(s.yaw+dt*turn*s.drive.turn*(.56-.014*Math.abs(s.speed)));
     }
+    steerHull(s,turn,dt);
     s.rpm=approach(s.rpm,s.engine?650+Math.abs(s.speed)*145+(s.throttle?230:0)+(s.steer?120:0):0,dt*2450);
     s.x+=Math.sin(s.yaw)*dt*s.speed;s.z-=Math.cos(s.yaw)*dt*s.speed;
     if(prev)moveRange(s,prev,sound);
@@ -250,6 +263,8 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
       const dy=clamp(axis('ArrowDown','ArrowUp')+(s.seat===1?0:power),-1,1);
       aim(dx*dt*rate,dy*dt*rate*.57);
     }
+    stepTurret(s,dt);
+    settleKick(s.kick,dt);
     s.recoil=Math.max(0,s.recoil-dt*2.6);
     s.flash=Math.max(0,s.flash-dt*12);
     s.gunDelay=countdown(s.gunDelay,dt);
@@ -262,6 +277,7 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     advanceRange(s.range,dt,sound);
     net.step(dt);
     kit.step(dt);
+    stepMelee(s,dt,sound,notify);
     stepField(s,dt,notify,sound);
     hands.tick(dt);
     repair.step(dt);fuel.step(dt);
@@ -270,5 +286,5 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
       if(finished(s.progress))workDone();
     }
   }
-  return {s,keys,hands,kit,repair,health,fuel,press,release(code){if(code==='KeyF')s.drill=0;keys.delete(code);},clear,seat,use,select,breech,fit,hit,impact,maintenance,aim,tick,reset};
+  return {s,keys,hands,slash:()=>slash(s,sound,notify),kit,repair,health,fuel,press,release(code){if(code==='KeyF')s.drill=0;keys.delete(code);},clear,seat,use,select,breech,fit,hit,impact,maintenance,aim,tick,reset};
 }

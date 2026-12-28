@@ -124,7 +124,9 @@ test('dismount cancels held inputs, parks the hull and preserves each sight sett
   seat(0);
   seat(3);
   assert.ok(!s.zoom);
-  aim(.7, .06);
+  for(let i=0;i<60;i++){aim(.7/60, .06/60);advance(1/60);}
+  advance(.6);
+  close(s.turret,.7);close(s.pitch,.06-2*rad);
   const turret = [s.turret, s.pitch];
   seat(0);
   seat(1);
@@ -138,6 +140,7 @@ test('dismount cancels held inputs, parks the hull and preserves each sight sett
   seat(3);
   assert.deepEqual([s.turret, s.pitch], turret);
   tap('KeyC');
+  advance(2);
   assert.deepEqual([s.turret, s.pitch], [0, -2 * rad]);
 });
 
@@ -468,21 +471,29 @@ test('restocking fills vacancies without changing an intentionally relocated HE 
 });
 
 test('handwheels and gunner optics share turret angles and elevation limits', () => {
-  const { s, use, seat, aim, tap } = rig();
+  const { s, use, seat, aim, tap, advance } = rig();
   use('traverse');
   use('elevate', -1);
+  advance(.6);
   const manual = [s.turret, s.pitch];
   assert.ok(s.turret > 0 && s.pitch < -2 * rad);
   seat(3);
   assert.deepEqual([s.turret, s.pitch], manual);
-  aim(Math.PI, 1);
+  // Deliver a sustained turn rather than a single implausible mouse delta.
+  for(let i=0;i<120;i++){
+    aim(Math.PI/120, 1/120);
+    advance(3/60);
+  }
+  advance(.6);
   assert.ok(s.turret < 0 && s.turret >= -Math.PI);
   close(s.pitch, 24 * rad);
   seat(0);
-  for (let i = 0; i < 40; i++) use('elevate', -1);
+  for (let i = 0; i < 40; i++){use('elevate', -1);advance(.1);}
+  advance(.6);
   close(s.pitch, -10 * rad);
   seat(3);
   tap('KeyC');
+  advance(6);
   assert.deepEqual([s.turret, s.pitch], [0, -2 * rad]);
 });
 
@@ -513,6 +524,7 @@ test('radio switches and commander keys share a channel and cancel pending trans
   seat(4);
   aim(.52, .16);
   tap('KeyF');
+  advance(2);
   assert.equal(s.lookX, 0);
   seat(0);
   seat(3);

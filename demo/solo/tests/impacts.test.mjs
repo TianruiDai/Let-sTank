@@ -127,8 +127,14 @@ test('segments hit the first surface of a translated and rotated hull and stop a
 });
 
 test('a crosswise segment finds the elevated long muzzle after turret rotation and recoil',()=>{
-  const {s,seat,aim,fit,impact}=parked();
-  seat(3);aim(-1.17,.38);seat(0);
+  const {s,seat,aim,fit,impact,tick}=parked();
+  const slew=(dx,dy)=>{
+    seat(3);
+    for(let i=0;i<120;i++){aim(dx/120,dy/120);tick(1/60);}
+    tick(.6);seat(0);
+  };
+  slew(-1.17,.38);
+  close(s.turret,-1.17);close(s.pitch,.38-2*rad);
   // Locate the last ten centimetres of the long barrel at full extension.
   const across=x=>{
     const c=Math.cos(s.turret),d=Math.sin(s.turret);
@@ -146,7 +152,7 @@ test('a crosswise segment finds the elevated long muzzle after turret rotation a
   close(hit.t,(.8-.18)/1.6);
   assert.equal(impact(a,b,42),'barrel');
   assert.equal(s.modules.barrel.hp,108);
-  seat(3);aim(1.2,0);seat(0);
+  slew(1.2,0);close(s.turret,.03);
   assert.equal(traceVehicle(s,a,b),null);
 });
 

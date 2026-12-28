@@ -1,11 +1,12 @@
 // The desert sandbox owns scenery, contacts and short-lived effects. No
 // objective state, targeting AI, pathfinding or enemy weapon timers live here.
 import {hullScale} from './scale.js';
+import {weapons,directDamage,shotDirection} from './weapons.js';
 import {clipBox} from './impacts.js';
 
 const spec={
   // name, hit points, width, height, length
-  tank:['敌军坦克',160,3,2.6,5.8],plane:['战斗机',100,10,2.8,9],soldier:['敌军步兵',45,.66,1.8,.58],
+  tank:['敌军坦克',160,3,2.6,5.8],plane:['战斗机',100,10,2.8,9],soldier:['敌军步兵',100,.66,1.8,.58],
   palm:['椰枣树',48,.58,6,.58],wall:['土墙',65,3.2,1.6,.5],crate:['木箱',25,1.2,1.2,1.2],
   drum:['油桶',22,.78,1.12,.78],sandbags:['沙袋',65,3.2,1,.7],tower:['哨塔',95,3,7.3,3],
   house:['土屋',140,6,4.3,5],tent:['军帐',38,5,2.7,4],gate:['道闸',32,6,1.23,.28]
@@ -81,10 +82,10 @@ function event(r,p,kind,scale=1){
 function feedback(r,text){r.feedback=text;r.timeout=1.15;}
 function damage(r,o,n,part,sound){
   if(!o.hp)return;
+  if(!n){feedback(r,o.name+' · 被挡住');return;}
   o.hit=.21;o.part=part;o.hp=Math.max(0,o.hp-n);
-  if(n===0){feedback(r,o.name+' · 装甲弹开');return;}
   if(o.hp){
-    feedback(r,o.name+(part?' · '+part:'')+(o.hp<=o.max*.5?' 重创':' 命中'));
+    feedback(r,o.name+(part?' · '+part:'')+(o.hp<=o.max*.5?' 重创':' 命中')+'  −'+n);
     return;
   }
   const explosive=wreck(o)||o.kind==='drum';
@@ -103,40 +104,40 @@ function splash(r,p,radius,force,sound,except){
     const target={x:o.x,y:Math.min(1,o.h*.5),z:o.z};
     const d=Math.hypot(o.x-p.x,target.y-p.y,o.z-p.z);
     if(d>=radius)continue;
-    const barrier=traceRange(r,p,target)?.object;
+    // Begin just off the impact surface. Outgoing fragments can escape
+    // while rays into an intact hull are still stopped by that same hull.
+    const barrier=traceRange(r,at(p,target,1e-5),target)?.object;
     if(barrier&&barrier!==o)continue;
-    damage(r,o,Math.round(force*(1-d/radius)),'爆风',sound);
+    const n=Math.round(force*(1-d/radius)*(o.kind==='tank'?.15:1));
+    if(n>0)damage(r,o,n,'爆风',sound);
   }
 }
 export function strike(range,contact,p,type,sound=()=>{}){
   const o=contact?.object,part=contact?.part;
   if(!range)return;
-  const he=type==='HE',heavy=type==='AP'||he;
-  event(range,p,he?'blast':o?'spark':'dust',heavy?1.15:.4);
-  if(he)sound('blast');
-  if(o){
-    const hard=o.kind==='tank';
-    const armor=hard||o.kind==='wall'||o.kind==='house'||o.kind==='sandbags'||o.kind==='tower';
-    const n=type==='AP'?110:he?(hard?56:120):type==='mg'?(hard?0:armor?6:22):
-      armor?0:type==='rifle'?60:type==='smg'?19:25;
-    damage(range,o,n,part,sound);
-  }
-  if(he)splash(range,p,6.8,115,sound,o);
+  const spec=weapons[type];
+  if(!spec)return;
+  const heavy=type==='AP'||type==='HE';
+  if(type!=='knife'||o?.kind!=='soldier')
+    event(range,p,spec.blast?'blast':o?'spark':'dust',heavy?1.15:.4);
+  if(spec.blast)sound('blast');
+  if(o)damage(range,o,directDamage(type,o.kind),part,sound);
+  if(spec.blast)splash(range,p,spec.radius,spec.blast,sound,o);
 }
-export function launch(s,kind,sound){
+export function launch(s,kind,sound,line=shotDirection(s,kind)){
   const r=s.range;if(!r)return;
   const main=kind==='main',type=main?s.round:'mg';
-  const yaw=s.yaw+(main?s.turret:s.bowYaw),pitch=main?s.pitch:s.bowPitch;
-  const c=Math.cos(yaw),d=Math.sin(yaw),cs=Math.cos(s.yaw),sn=Math.sin(s.yaw);
+  const {yaw,pitch}=line;
+  const cs=Math.cos(s.yaw),sn=Math.sin(s.yaw);
   const origin={x:s.x+(sn*(main?.29:2.457)+(main?0:.54*cs))*hullScale,
     y:(main?2.17:1.399)*hullScale,z:s.z+((main?0:.54*sn)-cs*(main?.29:2.457))*hullScale};
-  const u={x:d*Math.cos(pitch),y:Math.sin(pitch),z:-c*Math.cos(pitch)};
+  const u={x:Math.sin(yaw)*Math.cos(pitch),y:Math.sin(pitch),z:-Math.cos(yaw)*Math.cos(pitch)};
   const length=(main?3.378+s.weapons.extension:.803)*hullScale;
   const p={x:origin.x+length*u.x,y:origin.y+length*u.y,z:origin.z+length*u.z};
   // Never start a projectile past nearby cover when the muzzle clips it.
   const close=traceRange(r,origin,p);
   if(close){strike(r,close,at(origin,p,close.t),type,sound);return;}
-  const speed=main?145:104;
+  const speed=weapons[type].speed;
   r.bullets.push({p,v:{x:speed*u.x,y:speed*u.y,z:speed*u.z},type,age:0});
 }
 export function advanceRange(r,dt,sound){

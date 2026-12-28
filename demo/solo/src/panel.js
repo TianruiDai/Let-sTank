@@ -191,7 +191,7 @@ export function panel(s,walk,audio){
     const desk=atDesk(walk,s);
     paintKit();paintRadio(desk==='radio');
     const sidearm=armed(s);
-    const key=[desk,sidearm,!!s.range,s.seat===1&&s.fuel===0,isCan(s.holding)&&s.cans[s.holding]===0,s.kit.active,s.hp,!!s.bandage,s.fault,...s.kit.slots,s.seat,s.external,s.holding,s.work,s.hatch,!!s.climb,audio.muted,look].join('|');
+    const key=[desk,sidearm,!!s.melee,!!s.range,s.seat===1&&s.fuel===0,isCan(s.holding)&&s.cans[s.holding]===0,s.kit.active,s.hp,!!s.bandage,s.fault,...s.kit.slots,s.seat,s.external,s.holding,s.work,s.hatch,!!s.climb,audio.muted,look].join('|');
     if(last!==key){
       last=key;
       el('outside').innerHTML=icon('inside')+'<span>'+(s.external?'登车':'舱盖')+'</span><kbd>V</kbd>';
@@ -247,6 +247,8 @@ export function panel(s,walk,audio){
       if(locked&&(!s.seat||look==='free'))hints=[...hints,['Esc','释放鼠标']];
       if(locked&&!s.external&&s.seat===2)hints[1]=['左键','连射'];
       if(!s.seat&&!s.external&&!s.holding&&!desk&&!s.work)hints.push(['Q','表情']);
+      const canSlash=s.external&&!s.work&&!s.bandage&&s.hp&&(!s.holding||s.holding==='wrench');
+      if(canSlash)hints.push(['F','匕首']);
       if(s.range)hints.push(['P','复原场景']);
       hints.push(['H','帮助']);
       const shortcutsHTML=rows=>rows.map(([cap,desc])=>'<span><kbd>'+cap+'</kbd>'+desc+'</span>').join('');
@@ -262,6 +264,7 @@ export function panel(s,walk,audio){
         else if(s.hp<100&&!s.holding)cue=[['长按 Y','包扎']];
         else if(sidearm)cue=[['R','换弹'],[s.kit.active+1,'收枪']];
       }
+      if(canSlash&&!s.melee)cue.push(['F','挥刀']);
       el('cue').hidden=!cue.length;
       el('cue').innerHTML=shortcutsHTML(cue);
       set('mode',namesByMode[s.seat]);
