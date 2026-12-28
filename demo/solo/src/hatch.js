@@ -1,5 +1,6 @@
 // Coordinates on the ground are hull-relative. Only the two legs of this
 // path meet at the cupola. A station, a view change or a key cannot eject us.
+import {isGun} from './kit.js';
 import {trackName,wrenchHint} from './repair.js';
 import {clamp,wrap} from './sim.js';
 import {rotate,approachPoint} from './walk.js';
@@ -42,8 +43,8 @@ export function hatchRoute(sim,walk,notify=()=>{},sound=()=>{}){
       s.kit.active=-1;
       // Face the hull on landing. The player must still approach the break.
       end.yaw=-side*.9;end.pitch=-.41;
-    }else if(!back&&s.kit.slots.includes('pistol')){
-      s.kit.active=s.kit.slots.indexOf('pistol');
+    }else if(!back&&s.kit.slots.some(isGun)){
+      if(!isGun(s.kit.slots[s.kit.active]))s.kit.active=s.kit.slots.findIndex(isGun);
       end.yaw=side*.25;end.pitch=-.05;
     }
     sim.kit.cancel();sim.clear();walk.cancel();walk.body.reset();
@@ -97,8 +98,9 @@ export function hatchRoute(sim,walk,notify=()=>{},sound=()=>{}){
     // Loose shoes project out of the broken side. Keep the camera and
     // shoulders clear so the player can still look down onto the coupling.
     const clear=(x,z)=>{
-      const broken=s.fault&&x*s.faultSide>0;
-      return Math.abs(x)>(broken?1.83:1.61)*hullScale||Math.abs(z)>3.05*hullScale;
+      const broken=x>0?s.damage.right:s.damage.left;
+      const endPlate=z>0?s.damage.engine:s.damage.armor;
+      return Math.abs(x)>(broken?1.83:1.61)*hullScale||Math.abs(z)>(endPlate?3.32:3.05)*hullScale;
     };
     const ox=p.x,oz=p.z;
     if(clear(x,p.z))p.x=x;

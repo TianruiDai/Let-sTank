@@ -2,10 +2,13 @@
 let lastPose='';
 export function drawCrew(canvas,s){
   const t=s.time,steer=s.steer||Math.sin(s.lookX+s.turret)*.4;
-  const bob=Math.sin(3.3*t)*1.4+Math.sin(13*t)*s.speed*.24;
+  const mood=s.emote||'idle',happy=mood==='happy',angry=mood==='angry';
+  const sad=mood==='sad',wink=mood==='wink',surprise=mood==='shock';
+  const bob=Math.sin(3.3*t)*1.4+Math.sin(13*t)*s.speed*.24+
+    (happy?Math.abs(Math.sin(t*12))*5:angry?Math.sin(19*t)*2:0);
   const jolt=10*s.recoil+2*s.flash;
-  const blink=t%4.7>4.54||s.recoil>.59,wide=s.fault||s.transmit;
-  const key=[Math.round(bob),Math.round(steer*12),blink,wide,Math.round(jolt)].join();
+  const blink=t%4.7>4.54||s.recoil>.59,wide=surprise||mood==='idle'&&(s.fault||s.transmit);
+  const key=[mood,sad&&Math.round(t*10),Math.round(bob),Math.round(steer*12),blink,wide,Math.round(jolt)].join();
   if(lastPose===key)return;lastPose=key;
   const g=canvas.getContext('2d');
   g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,150,148);
@@ -30,7 +33,7 @@ export function drawCrew(canvas,s){
   path('M-48 35L-33 24L-22 30L-35 45Z M16 32L34 24L44 35L33 42Z','#9ab958');
   path('M-39 25L-27 44L-9 43L0 53L20 46L35 31L30 18Z','#ffbd35',3);
   path('M-23 45L-9 54L-32 60L-30 46Z','#ec7529',3);
-  g.translate(0,-7-jolt);g.rotate(-.08+steer*.14+jolt*.009);
+  g.save();g.translate(0,-7-jolt);g.rotate(-.08+steer*.14+jolt*.009+(wink?-.12:sad?.11:0));
   // Soft helmet, ear pieces and padded seams
   path('M-50 -6L-52 -26Q-48 -56 -13 -60L16 -60Q46 -53 51 -29L50 6L38 27H-33Z',tan,4);
   path('M-44 -30Q-27 -64 14 -55L-17 -49L-28 -33Z','#f2b86e');
@@ -41,20 +44,27 @@ export function drawCrew(canvas,s){
   path('M-36 10L-22 19L2 21L31 14L27 23L11 33L-11 34L-28 26Z','#e9965d');
   path('M-33 -14L-27 -21H-7L-23 -11L-36 -5Z',light);
   g.save();g.translate(steer*5,0);
-  disc(-28,8,8,5,'#f58d60');disc(29,8,8,5,'#f58d60');
+  for(const i of [-1,1])disc(i*28,8,angry?11:8,angry?8:5,angry?'#f15341':'#f58d60');
   for(const i of [-1,1]){
     const x=i*18;
-    if(blink)path('M'+(x-6)+' 2l6 -3 6 3',null,4);
+    if(blink||happy||wink&&i===1)path('M'+(x-7)+' 2l7 -5 7 5',null,4);
     else{
-      disc(x,-1,wide?6.7:4.9,wide?10:7.4,ink);
+      disc(x,-1,wide?6.7:4.9,wide?10:angry?5:7.4,ink);
       disc(x+1,-4,1.7,2,'#fff7da');
     }
-    g.save();g.translate(x,wide?-16:-12);g.rotate(i*(wide?.18:-.19));
+    g.save();g.translate(x,wide?-16:angry?-8:-12);g.rotate(i*(angry?-.52:sad?.53:wide?.18:-.19));
     disc(0,0,9,2.9,'#633f2a');g.restore();
   }
-  if(wide)disc(0,25,7,7,ink);else path('M-7 24Q2 31 9 23',null,3);
+  if(wide)disc(0,25,7,7,ink);
+  else if(happy||wink){
+    disc(0,24,12,8,ink);disc(0,28,7,2.6,'#f26a58');
+  }else path(angry||sad?'M-8 29Q0 21 8 29':'M-7 24Q2 31 9 23',null,3);
   path('M0 12Q-11 7 -24 15L-32 13Q-28 30 -4 22L0 18L5 22Q27 29 32 12L23 16Q9 7 0 12Z','#46291d',3);
   disc(1,9,13,10,'#ed6953',3);disc(-2,6,6,3.6,'#ffad81');
+  if(sad)for(const i of [-1,1]){
+    const y=11+18*((t*1.7+.5*i)%1);
+    disc(i*24,y,4,6,'#74dafa',1.3,'#225b81');disc(i*24-1,y-2,1.7,2,'#dff');
+  }
   g.restore();
   // Twin blue lenses, with reflections cut on the diagonal.
   g.translate(0,-jolt*.65);
@@ -66,6 +76,15 @@ export function drawCrew(canvas,s){
     path('M-14 -3L-7 -10L4 -11L-7 3L-14 5Z M6 -10L11 -7L1 5L-5 6Z','#69bfc4');
     path('M-11 -5L-6 -8',null,3,'#fef1b6');
     g.restore();
+  }
+  g.restore();
+  if(mood==='salute'){
+    path('M-55 22L-62 10L-51 -7L-27 -17Q-22 -18 -23 -13L-30 -7Q-23 -5 -30 2L-39 10L-44 21Z','#cc7337',3);
+    path('M-49 0L-29 -9M-44 5L-30 -2',null,2,'#81441f');
+    path('M-63 25L-61 13L-44 21L-48 35Z','#698245',3);
+  }else if(wink){
+    path('M-51 39L-55 28L-50 21L-51 8Q-47 4 -43 10L-39 20L-31 21Q-26 26 -31 36L-38 40Z','#e99143',3);
+    path('M-31 27L-38 26M-32 33L-39 32',null,2,'#854e2d');
   }
   g.restore();
 }

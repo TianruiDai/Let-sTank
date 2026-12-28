@@ -1,7 +1,8 @@
-import {repairActions,trackName} from './repair.js';
+import {healthActions,createHealth} from './health.js';
+import {repairActions,trackName,createDamage,damagePart,immobile,parts} from './repair.js';
 import {createIntel,radioNet} from './intel.js';
 import {createField,shootField,stepField} from './field.js';
-import {createKit,kitActions} from './kit.js';
+import {createKit,kitActions,isGun} from './kit.js';
 import {cargo,inventory,readyRack,finished,isRound} from './cargo.js';
 // Shared vehicle state. Times and limits are tuned for an input sandbox, not a simulator.
 export const rad=Math.PI/180, clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
@@ -17,7 +18,7 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
   function reset(){
     keys.clear();views.forEach(v=>v.fill(0));
     Object.assign(s,{
-      x:0,z:0,yaw:0,speed:0,rpm:0,steer:0,throttle:0,brake:false,engine:false,fault:false,faultSide:-1,
+      x:0,z:0,yaw:0,speed:0,rpm:0,steer:0,throttle:0,brake:false,engine:false,...createDamage(),...createHealth(),emote:'idle',emoteTime:0,
       turret:0,pitch:-2*rad,seat:0,lights:true,hatch:false,lookX:0,lookY:0,zoom:false,external:false,
       climb:null,hatchTime:0,blink:0,outdoor:{x:0,y:1.59,z:0,yaw:0,pitch:0,stride:0},
       time:0,recoil:0,flash:0,gunDelay:0,
@@ -28,9 +29,10 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
   reset();
   const hands=cargo(s,sound,notify);
   const net=radioNet(s,notify,sound);
-  const kit=kitActions(s,notify,sound,()=>shootField(s,'pistol',notify,sound));
+  const kit=kitActions(s,notify,sound,type=>shootField(s,type,notify,sound));
   const repair=repairActions(s,notify,sound);
-  function clear(){s.kit.aiming=false;repair.cancel();hands.cancel();keys.clear();s.throttle=s.steer=0;s.brake=true;}
+  const health=healthActions(s,notify,sound);
+  function clear(){health.stop();s.kit.aiming=false;repair.cancel();hands.cancel();keys.clear();s.throttle=s.steer=0;s.brake=true;}
   function seat(n){
     if(s.external||s.climb||(n&&(s.holding||s.motion))||n===s.seat||!Number.isInteger(n)||n<0||n>4)return;
     clear();
@@ -42,10 +44,11 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     sound('clunk');
   }
   function start(){
+    if(s.damage.engine)return notify('发动机损坏 · 带扳手到车尾检修');
     s.engine=!s.engine;
     if(!s.engine){s.brake=true;keys.clear();}
     sound(s.engine?'start':'clunk');
-    if(s.engine&&s.fault)notify(trackName(s)+'损坏 · 携带扳手出舱检修');
+    if(s.engine&&immobile(s))notify(trackName(s)+'损坏 · 携带扳手出舱检修');
   }
   function aim(dx,dy){
     if(s.seat===3){
@@ -67,14 +70,18 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     s.work=work;s.period=period;s.progress=0;sound('clunk');
   }
   const {slot:select,breech}=hands;
-  function maintenance(){
-    if(s.work||s.external||s.climb||s.motion||s.seat)return;
+  function maintenance(id){
+    if(s.work||s.external||s.climb||s.motion||s.seat||s.bandage||!s.hp)return;
     if(s.holding==='wrench')return hands.pick('tools');
     if(s.holding)return;
-    if(!s.fault){
-      s.faultSide*=-1;s.fault=true;s.speed=0;s.brake=true;sound('jam');
+    // F is a quick track drill. The workshop can select several distinct failures.
+    if(!id&&!s.fault)id=s.faultSide===1?'left':'right';
+    if(id&&damagePart(s,id)){
+      if(id==='armor')health.hurt(25);
+      else sound('jam');
     }
-    notify(trackName(s)+'损坏 · '+(s.kit.slots.includes('wrench')?'扳手已收好，V 找舱盖':
+    const name=parts[id]?.name||trackName(s);
+    notify(name+'损坏 · '+(s.kit.slots.includes('wrench')?'扳手已收好，V 找舱盖':
       s.loose.some(o=>o.type==='wrench')?'从地板捡起扳手':'点箱上扳手，再按 1–4 收纳'),3);
   }
   function workDone(){
@@ -83,6 +90,7 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     s.work='';s.progress=0;sound('latch');
   }
   function fire(){
+    if(!s.hullHP)return notify('车体瘫痪 · 出舱检修');
     if(s.work==='load'||s.motion||s.holding)return notify('炮闩开启 · 等待操作完成');
     if(!s.loaded)return notify('空膛 · 到左侧拿弹，在炮尾按住左键');
     if(s.gunDelay>0)return;
@@ -91,6 +99,7 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
 
   }
   function machineGun(){
+    if(!s.hullHP)return;
     if(s.mgReload>0||s.mgDelay>0)return;
     if(s.belt<=0)return;
     s.belt--;s.flash=1;s.mgDelay=.105;shot(s,'mg');shootField(s,'mg',notify,sound);sound('mg');
@@ -109,7 +118,7 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     if(s.seat===1){
       if(code==='KeyE'){start();return;}
       if(['KeyW','KeyA','KeyS','KeyD'].includes(code)){
-        if(s.fault)return notify(trackName(s)+'损坏 · 携带扳手出舱检修');
+        if(immobile(s))return notify(trackName(s)+'损坏 · 携带扳手出舱检修');
         if(!s.engine)start();
         s.brake=false;
       }
@@ -146,7 +155,7 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
       s.channel=(s.channel+(direction<0?9:1))%10;net.tune();sound('switch');
     }
     if(id==='mic')net.call();
-    if(['pistol','mag'].includes(id))kit.take(id);
+    if(isGun(id)||id==='mag')kit.take(id);
     if(id==='ammo')kit.replenish();
     if(id==='align'){
       s.turret=wrap(s.turret+s.lookX);
@@ -173,10 +182,15 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
   }
   function tick(dt){
     s.time+=dt;
+    health.step(dt);
+    if(s.emoteTime>0){
+      s.emoteTime=countdown(s.emoteTime,dt);
+      if(!s.emoteTime)s.emote='idle';
+    }
     const k=code=>+keys.has(code), axis=(l,r)=>k(r)-k(l);
     const turn=axis('KeyA','KeyD'),power=axis('KeyS','KeyW');
     s.steer=s.seat===1?turn:0;s.throttle=s.seat===1?power:0;
-    s.brake=s.seat!==1||!s.engine||s.fault||!!k('Space');
+    s.brake=s.seat!==1||!s.engine||immobile(s)||!!k('Space');
     if(s.brake)s.speed=approach(s.speed,0,dt*14);
     else{
       const target=power>0?11:power<0?-4:0;
@@ -210,5 +224,5 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
       if(finished(s.progress))workDone();
     }
   }
-  return {s,keys,hands,kit,repair,press,release:code=>keys.delete(code),clear,seat,use,select,breech,maintenance,aim,tick,reset};
+  return {s,keys,hands,kit,repair,health,press,release:code=>keys.delete(code),clear,seat,use,select,breech,maintenance,aim,tick,reset};
 }

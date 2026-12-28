@@ -1,4 +1,7 @@
 import * as T from 'three';
+import {parts} from './repair.js';
+import {hullScale} from './scale.js';
+import {endDamage} from './damagePanels.js';
 
 // The two runs of shoes unpin above the middle bogie. The end links hang
 // between wheels, with the longer end thrown a little farther outboard.
@@ -8,19 +11,29 @@ const tails=[
 ];
 const smooth=T.MathUtils.smoothstep;
 
-export function trackDamage(hull,batch,spacing,{dark,metal,light}){
+export function trackDamage(hull,batch,spacing,finishes){
   const start=-tails[0].length*spacing,end=tails[1].length*spacing;
   const bridge=new T.BoxGeometry(.408,.068,end-start);
-  const bands=[-1,1].map(side=>{
-    const band=new T.Mesh(bridge,dark);
-    band.position.set(side*1.115,1.10,(start+end)/2);
-    band.castShadow=band.receiveShadow=true;
-    hull.add(band);return band;
-  });
-  // One assembly, reflected across the hull for port-side failures.
-  const root=new T.Group(),nut=new T.Group();
-  hull.add(root);root.add(nut);
   const amber=new T.MeshStandardMaterial({color:0xffaf37,emissive:0xff810b,flatShading:true});
+  const palette={...finishes,amber};
+  const left=track(hull,batch,spacing,bridge,start,end,parts.left,palette);
+  const right=track(hull,batch,spacing,bridge,start,end,parts.right,palette);
+  const panels=endDamage(hull,batch,palette);
+  const sparks=repairSparks(hull);
+  function update(s){
+    left(s);right(s);panels(s);sparks(s);
+    amber.emissiveIntensity=.7+.24*Math.sin(s.time*4.6);
+  }
+  return {start,end,update};
+}
+
+function track(hull,batch,spacing,bridge,start,end,target,{dark,metal,light,amber}){
+  const band=new T.Mesh(bridge,dark);
+  band.position.set(target.nx*1.115,1.10,(start+end)/2);
+  band.castShadow=band.receiveShadow=true;
+  const root=new T.Group(),nut=new T.Group();
+  root.scale.x=target.nx;
+  hull.add(band,root);root.add(nut);
   const steel=new T.MeshStandardMaterial({color:0xacada0,roughness:.73,flatShading:true});
   const socket=batch(root);
   socket.box(dark,1.437,.72,0,.034,.215,.342);
@@ -54,8 +67,7 @@ export function trackDamage(hull,batch,spacing,{dark,metal,light}){
     root.add(mesh);return mesh;
   });
   const tips=new T.InstancedMesh(new T.CylinderGeometry(.039,.039,.052,8).rotateZ(Math.PI/2),amber,2);
-  const sparks=new T.InstancedMesh(new T.OctahedronGeometry(),new T.MeshBasicMaterial({color:0xffde82}),12);
-  root.add(tips,sparks);tips.frustumCulled=sparks.frustumCulled=false;
+  root.add(tips);tips.frustumCulled=false;
   const pivot=new T.Object3D();
   function lift(progress){
     let n=0;
@@ -87,26 +99,35 @@ export function trackDamage(hull,batch,spacing,{dark,metal,light}){
     for(const mesh of links)mesh.instanceMatrix.needsUpdate=true;
   }
   let previous=-1;
-  function update(s,side){
-    bands[0].visible=side!==-1;bands[1].visible=side!==1;
-    root.visible=!!side;
-    if(!side)return;
-    root.scale.x=side;
-    const working=s.work==='repair',p=working?s.progress:0;
+  return s=>{
+    root.visible=s.damage[target.id];
+    band.visible=!root.visible;
+    if(!root.visible)return;
+    const p=s.repairId===target.id?s.progress:0;
     if(p!==previous){lift(p);previous=p;}
-    amber.emissiveIntensity=.7+.24*Math.sin(s.time*4.6);
     nut.position.set(1.526-.034*p,.72,0);
     nut.rotation.x=.38+p*2*Math.PI;
-    sparks.visible=working;
-    if(!working)return;
+  };
+}
+
+// Only one socket can be worked on at a time. Local +Z is always outboard.
+function repairSparks(hull){
+  const sparks=new T.InstancedMesh(new T.OctahedronGeometry(),new T.MeshBasicMaterial({color:0xffde82}),12);
+  const pivot=new T.Object3D();
+  hull.add(sparks);sparks.frustumCulled=false;
+  return s=>{
+    const t=parts[s.repairId];
+    sparks.visible=!!t;
+    if(!t)return;
+    sparks.position.set(t.x,t.y,t.z).divideScalar(hullScale);
+    sparks.rotation.y=Math.atan2(t.nx,t.nz);
     for(let i=0;i<sparks.count;i++){
       const age=(s.time*2.8+i*.37)%1,r=.016*(1-age);
       const v=Math.sin(i*7.5);
-      pivot.position.set(1.56+.14*age,.72+age*(.58+.21*Math.cos(i*4))-.91*age*age,.38*age*v);
-      pivot.rotation.set(v-.9*age,0,age);
+      pivot.position.set(.38*age*v,age*(.58+.21*Math.cos(i*4))-.91*age*age,.03+.14*age);
+      pivot.rotation.set(0,0,-v+.9*age);
       pivot.scale.set(r,2.3*r,r);pivot.updateMatrix();sparks.setMatrixAt(i,pivot.matrix);
     }
     sparks.instanceMatrix.needsUpdate=true;
-  }
-  return {start,end,update};
+  };
 }

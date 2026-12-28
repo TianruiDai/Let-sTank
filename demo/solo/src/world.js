@@ -4,6 +4,7 @@ import * as T from 'three';
 import {buildInfantry} from './infantry.js';
 import {trackDamage} from './trackmesh.js';
 import {hullScale} from './scale.js';
+import {weaponFov} from './kit.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const V = (x=0,y=0,z=0)=>new T.Vector3(x,y,z);
@@ -224,7 +225,7 @@ function vehicle(scene){
   const segments=path.map(([z,y],i)=>{const q=path[(i+1)%path.length];return new T.LineCurve3(V(0,y,z),V(0,q[1],q[0]));});
   const belt=new T.CurvePath();segments.forEach(q=>belt.add(q));
   const len=belt.getLength(),k=84,spacing=len/k;
-  const damage=trackDamage(hull,batch,spacing,{dark,metal,light});
+  const damage=trackDamage(hull,batch,spacing,{dark,metal,light,green,shade});
   for(let i=0;i<path.length;i++){
     // Keep the centre of the upper run separate so it can part at a pin.
     if(i===2){
@@ -345,19 +346,19 @@ function vehicle(scene){
   const pads=new T.InstancedMesh(new T.BoxGeometry(.445,.093,spacing*.712),metal,k*2);
   pads.frustumCulled=false;hull.add(pads);
   const dummy=new T.Object3D();
-  let travel=0,previousSide;
+  let travel=0,previousDamage;
   function roll(ds,s){
-    const broken=s.fault?s.faultSide:0;
-    damage.update(s,broken);
-    if(!ds&&broken===previousSide)return;
-    previousSide=broken;
+    const broken=Number(s.damage.left)+2*Number(s.damage.right);
+    damage.update(s);
+    if(!ds&&broken===previousDamage)return;
+    previousDamage=broken;
     travel=(travel-ds/hullScale)%spacing;
     pads.count=0;
     for(let i=0;i<k;i++){
       const p=((i+.5)*spacing+travel+len)%len/len,a=belt.getPoint(p),b=belt.getPoint((p+.001)%1);
       dummy.rotation.x=Math.atan2(a.y-b.y,b.z-a.z);
       for(let side=-1;side<=1;side+=2){
-        if(side===broken&&a.y>1.09&&a.z>=damage.start&&a.z<damage.end)continue;
+        if((side<0?s.damage.left:s.damage.right)&&a.y>1.09&&a.z>=damage.start&&a.z<damage.end)continue;
         dummy.position.set(side*1.115,a.y,a.z);
         dummy.updateMatrix();pads.setMatrixAt(pads.count++,dummy.matrix);
       }
@@ -533,7 +534,7 @@ export function createWorld(canvas){
       const p=s.outdoor;
       camera.position.set(x,p.y,z).addScaledVector(heading(yaw),-p.z).addScaledVector(heading(yaw+PI*.5),p.x);
       camera.rotation.set(p.pitch,-yaw-p.yaw,0,'YXZ');
-      camera.clearViewOffset();camera.aspect=view.aspect;camera.fov=76-s.kit.aim*15;
+      camera.clearViewOffset();camera.aspect=view.aspect;camera.fov=weaponFov(s.kit);
       camera.updateProjectionMatrix();
     }else{
       // The periscope and sight show a separate optical axis from the hull.
@@ -550,7 +551,7 @@ export function createWorld(canvas){
       camera.rotation.set(tilt,-az,0,'YXZ');
       camera.clearViewOffset();
       camera.aspect=view.aspect;
-      camera.fov=gunner?(s.zoom?13:34):mg?(s.zoom?30:76):station&&s.zoom?28:view.fov;
+      camera.fov=gunner?(s.zoom?13:34):mg?(s.zoom?28:68):station&&s.zoom?28:view.fov;
       camera.updateProjectionMatrix();
     }
     renderer.shadowMap.enabled=!!hull.visible;

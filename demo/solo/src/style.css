@@ -102,14 +102,14 @@ footer{width:max-content;max-width:96vw;position:absolute;bottom:1.37em;display:
 #optic.gun::before{width:5vmin;height:5vmin;border:2px solid #30271f;border-radius:50%}
 #optic.commander{background:radial-gradient(ellipse at center,transparent 0 53%,#122022e8 64%,#0d1614 67%)}
 /* Track condition and a projected marker, both clear of the aiming dot. */
-#fault,#coupling{position:absolute;pointer-events:none}
+#fault,.coupling{position:absolute;pointer-events:none}
 #fault{display:flex;align-items:center;gap:.7em;left:1.7em;top:8em;line-height:1.55;padding:.56em .9em .56em .66em;font-size:.94em;background:#281f18ed;border:1px solid #d8804099;border-left:4px solid #ec8742;border-radius:.55em;box-shadow:var(--shadow)}
 #fault b,#fault svg{color:#ffbc5b}
 #fault b{letter-spacing:.08em}
 #fault span{display:block}
-#coupling{width:2.8em;aspect-ratio:1;transform:translate(-50%,-50%);border:2px dashed #ffcb60;border-radius:50%;box-shadow:0 0 0 2px #36271a99,inset 0 0 0 1px #36271a99}
-#coupling.reachable{border:2px solid #fff5be}
-#coupling:after{content:'';position:absolute;top:-.8em;left:50%;transform:translateX(-50%);border:.46em solid transparent;border-top-color:#ffd261;filter:drop-shadow(0 1px 1px #321b12)}
+.coupling{width:2.8em;aspect-ratio:1;transform:translate(-50%,-50%);border:2px dashed #ffcb60;border-radius:50%;box-shadow:0 0 0 2px #36271a99,inset 0 0 0 1px #36271a99}
+.coupling.reachable{border:2px solid #fff5be}
+.coupling:after{content:'';position:absolute;top:-.8em;left:50%;transform:translateX(-50%);border:.46em solid transparent;border-top-color:#ffd261;filter:drop-shadow(0 1px 1px #321b12)}
 @media(max-width:850px),(max-height:555px){#fault{font-size:.81em;top:9.4em;left:1em}#fault svg{width:2.4em}}
 @media(max-height:430px){#fault{top:6.6em;left:.8em;font-size:.77em;padding:.25em .65em}#fault svg{display:none}#fault span{font-size:.95em}}
 

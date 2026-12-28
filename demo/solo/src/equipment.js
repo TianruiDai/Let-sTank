@@ -4,6 +4,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {drawMap} from './chart.js';
 import {makePistol} from './pistol.js';
+import {makeLongArm} from './longarm.js';
 import {ammoName} from './sim.js';
 
 const black=0x172327,dark=0x344440,olive=0x75894c,
@@ -272,26 +273,39 @@ export function buildEquipment(root,add){
   box(board,0xd48129,.162,-.044,.03,.014,.208,.012).rotation.z=.06;
   box(board,0x313536,.168,.053,.032,.017,.035,.013);
   box(board,gold,.16,-.084,.037,.054,.02,.008);
-  // Wall-mounted personal kit above the starboard seat. Each bay
-  // is a separate target even when a small item is hard to point at.
-  const armory=group(root,1.135,1.4,.22,-Math.PI/2-.196);
+  // Four dedicated bays on the turret wall. Each backplate is a generous
+  // hit target that remains selectable after its weapon has been removed.
+  const armory=group(root,1.085,1.462,.193,-Math.PI/2-.176);
   add('armory',armory);
-  box(armory,dark,0,0,0,.748,.368,.052);
-  for(let j=0;j<4;j++)box(armory,j%2?0x885538:0x9b653e,0,.12-.08*j,.029,.708,.076,.018);
+  box(armory,dark,0,0,0,1.004,.689,.049);
+  for(let j=0;j<8;j++)box(armory,j%2?0x8c5032:0x965937,0,.28-.08*j,.029,.962,.078,.018);
   for(const k of [-1,1]){
-    box(armory,olive,k*.359,0,.03,.036,.37,.041);
-    box(armory,olive,0,k*.17,.03,.746,.027,.041);
-    for(const b of [-1,1])disc(armory,metal,k*.356,b*.17,.054,.01,.011,6);
+    box(armory,olive,k*.485,0,.038,.039,.69,.048);
+    box(armory,olive,0,k*.326,.038,.998,.037,.048);
+    box(armory,gold,0,k*.308,.056,.932,.005,.008);
+    for(const b of [-1,1])disc(armory,metal,k*.483,b*.323,.064,.012,.011,6);
   }
-  panel(armory,-.178,.123,.046,.236,.041,'随 身 装 备', '#eac777','#252b1e');
-  const bay=group(armory,-.169,-.006,.042);add('pistol',bay);
-  box(bay,0x3c3328,0,-.02,.01,.333,.203,.02);
-  for(const u of [-1,1]){
-    box(bay,gold,u*.114,-.028,.042,.018,.062,.057);
-    box(bay,black,u*.114,-.012,.069,.026,.016,.02);
+  const slots=[];
+  function mount(id,name,x,y,w,h,offset,lift,scale){
+    const hook=group(armory,x,y,.041);add(id,hook);
+    const long=id==='rifle'||id==='smg';
+    box(hook,0x312d21,0,0,.003,w,h,.023);
+    box(hook,0x534634,0,0,.014,w-.015,h-.015,.006);
+    for(const sign of [-1,1]){
+      const px=sign*w*.303-(long?.065:0);
+      box(hook,black,px,0,.027,.018,h*.74,.02);
+      disc(hook,metal,px,h*.287,.039,.006,.005,6);
+      box(hook,gold,px,-h*.233,.05,.017,.015,.052);
+      box(hook,gold,px,-h*.145,.076,.017,h*.21,.011);
+    }
+    panel(hook,long?.377:0,long?0:-h*.41,.034,long?.141:.131,long?.05:.026,name,'#27362d','#ffe79c');
+    slots.push({hook,id,offset,lift,scale});
   }
-  panel(armory,-.17,-.134,.055,.164,.031,'M 1911');
-  const mags=group(armory,.083,-.004,.05);add('mag',mags);
+  mount('rifle','M1903A4',0,.204,.925,.188,.049,-.002,.65);
+  mount('smg','M1A1',0,0,.925,.201,-.012,.042,.656);
+  mount('pistol','M1911  I',-.319,-.206,.286,.19,.072,.051,.87);
+  mount('pistol2','M1911  II',-.022,-.206,.286,.19,.072,.051,.87);
+  const mags=group(armory,.202,-.185,.043);mags.scale.setScalar(.78);add('mag',mags);
   box(mags,0x5d3421,0,0,.02,.132,.207,.053);
   for(const k of [-1,1]){
     box(mags,black,k*.031,.032,.06,.05,.138,.034);
@@ -302,14 +316,14 @@ export function buildEquipment(root,add){
   box(mags,0xc88642,0,.012,.083,.143,.014,.03);
   for(const x of [-.035,.035])disc(mags,gold,x,-.03,.095,.009,.009,10);
   panel(mags,0,-.127,.042,.121,.036,'弹 匣');
-  const ammo=group(armory,.256,-.002,.057);add('ammo',ammo);
+  const ammo=group(armory,.37,-.185,.048);ammo.scale.setScalar(.78);add('ammo',ammo);
   box(ammo,0x585e33,0,-.038,.022,.146,.112,.063);
   box(ammo,0x898c44,0,.018,.037,.15,.024,.08);
   for(let i=-2;i<=2;i++){
     box(ammo,0xe8b357,i*.026,.046,.04,.022,.065,.022);
     box(ammo,0x974429,i*.026,.087,.04,.019,.02,.02);
   }
-  panel(ammo,0,-.036,.05,.112,.035,'.45 ACP','#e8bc70','#2a3225');
+  panel(ammo,0,-.036,.05,.112,.035,'AMMO','#e8bc70','#2a3225');
   panel(ammo,0,-.127,.04,.118,.036,'补 满');
   // Bake paint into vertex colors within each moving or interactive assembly.
   // Leave lamp materials and lettering independent for the simulation to update.
@@ -345,11 +359,16 @@ export function buildEquipment(root,add){
     parts.forEach(p=>p.dispose());
   }
   batches.clear();
-  const sidearm=makePistol();
-  bay.add(sidearm);sidearm.position.set(.072,.019,.056);sidearm.rotation.y=Math.PI/2;
+  for(const slot of slots){
+    const {hook,id,offset,lift,scale}=slot;
+    const model=id==='smg'||id==='rifle'?makeLongArm(id):makePistol();
+    hook.add(model);model.scale.setScalar(scale);
+    model.position.set(offset,lift,.076);model.rotation.y=Math.PI/2;
+    slot.model=model;
+  }
   let chan=null,last=null,lastMap='';
   return (s,dt)=>{
-    sidearm.visible=!s.kit.slots.includes('pistol');
+    for(const slot of slots)slot.model.visible=!s.kit.slots.includes(slot.id);
     const unit=s.intel.support;
     const version=[s.intel.known.join(':'),s.channel,s.radio,s.x.toFixed(0),s.z.toFixed(0),
       s.yaw.toFixed(1),unit?.id,unit?.x.toFixed(0),unit?.z.toFixed(0),unit?.arrived].join('/');

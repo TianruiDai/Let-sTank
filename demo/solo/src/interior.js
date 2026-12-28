@@ -137,7 +137,7 @@ export function interior(){
       // coaxial with the local ring and front post as the shooter leans in.
       camera.position.set(.6248,1.105,-1.255-(s.zoom?.112:0));
       camera.rotation.set(0,0,.037*s.lookX);
-      camera.fov=s.zoom?62:76;
+      camera.fov=s.zoom?60:71;
       updateSight(s);
       fill.intensity=1.75;
     }

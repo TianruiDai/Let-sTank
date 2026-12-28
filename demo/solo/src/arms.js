@@ -1,6 +1,8 @@
 // First person gloves. Distances are metres, in the player's eye frame.
 import * as T from 'three';
 import {makePistol} from './pistol.js';
+import {makeLongArm} from './longarm.js';
+import {armed as gunReady,reloadPeriod} from './kit.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -161,10 +163,13 @@ export function buildArms(camera,makeItem){
   for(const type of ['AP','HE','wrench']){
     const o=makeItem(type);o.visible=false;group.add(o);items[type]=o;
   }
-  const gun=makePistol(),slide=gun.getObjectByName('sidearm.slide'),mag=gun.getObjectByName('sidearm.magazine');
-  gun.visible=false;group.add(gun);
+  const pistol=makePistol(),slide=pistol.getObjectByName('sidearm.slide'),mag=pistol.getObjectByName('sidearm.magazine');
+  const smg=makeLongArm('smg'),stick=smg.getObjectByName('smg.magazine');
+  const rifle=makeLongArm('rifle'),bolt=rifle.getObjectByName('rifle.bolt');
+  group.add(pistol,smg,rifle);
   const flare=new T.Group();
-  gun.add(flare);flare.position.set(0,.024,-.196);
+  const muzzle=V();
+  group.add(flare);
   for(let i=0;i<5;i++){
     const ray=new T.Mesh(new T.ConeGeometry(i?.013:.029,i?.089:.146,6),
       new T.MeshBasicMaterial({color:i?0xffb632:0xfff4b5,toneMapped:false}));
@@ -174,7 +179,7 @@ export function buildArms(camera,makeItem){
     flare.add(ray);
   }
   const gunPose=Q(),gunLocal=Q();
-  let draw=0;
+  let draw=0,carried=null;
   const held=V(-.86,.118,-.497).normalize(),wrench=V(-.10,.965,-.23).normalize();
   const jaw=V(),torque=V();
   let repairReach=0,turn=0,lift=0;
@@ -243,27 +248,55 @@ export function buildArms(camera,makeItem){
       active.quaternion.setFromUnitVectors(up,axis);
     }
     const kit=s.kit;
-    const armed=!active&&s.external&&kit?.slots[kit.active]==='pistol';
+    const weapon=kit?.slots[kit.active],armed=!active&&kit&&gunReady(s);
+    const sniping=weapon==='rifle',automatic=weapon==='smg',long=sniping||automatic;
+    const gun=sniping?rifle:automatic?smg:pistol;
+    if(carried!==weapon)draw=0;
+    carried=weapon;
     draw=armed?Math.min(1,draw+dt*4.2):0;
     const aim=armed?(kit.aim||0):0,kick=armed?(kit.kick||0):0;
-    const cycle=armed&&kit.reload>0?clamp(1-kit.reload/1.25,0,1):0;
+    const cycle=armed&&kit.reload>0?clamp(1-kit.reload/reloadPeriod(kit),0,1):0;
     const exchange=smoothstep(cycle,.02,.31)*(1-smoothstep(cycle,.70,1));
     const pull=smoothstep(cycle,.13,.38)*(1-smoothstep(cycle,.55,.76));
-    gun.visible=!!armed;
+    // The optic overlay takes over once the shooter's eye reaches the lens.
+    if(armed&&sniping&&aim>.75){group.visible=false;return;}
+    rifle.visible=armed&&sniping;smg.visible=armed&&automatic;pistol.visible=armed&&!long;
+    flare.visible=armed&&kick>.73;
+    const action=armed&&sniping&&!cycle?1-kit.delay/1.10:1;
+    const lever=smoothstep(action,.15,.32)*(1-smoothstep(action,.63,.75));
+    const travel=smoothstep(action,.29,.45)*(1-smoothstep(action,.49,.65));
+    const liftHand=smoothstep(action,.035,.18)*(1-smoothstep(action,.76,.92));
     if(armed){
       const rise=1-smoothstep(draw,0,1);
       const rest=1-aim;
-      gun.position.set(
-        (.155+swayX+.006*march*Math.sin(phase))*rest-.061*exchange,
-        -.044+(-.087+swayY+bob*.75)*rest-.235*rise+.024*kick+.041*exchange,
-        -.443-.046*aim+.055*kick+.058*exchange-depth*.6);
-      gunPose.setFromEuler(angles.set(.025*rest+.22*kick-.44*rise+.27*exchange,
-        .206*rest+.118*exchange,-.075*rest-.64*exchange+.042*kick,'YXZ'));
+      if(long){
+        const easeKick=kick*(sniping?1:.48);
+        gun.position.set(
+          (.165+swayX+.006*march*Math.sin(phase))*rest-.06*exchange,
+          (sniping?-.091:-.077)+(-.070+swayY+bob*.75)*rest-.251*rise+.016*easeKick+.027*exchange,
+          -.406+.047*easeKick-.05*exchange-depth*.65);
+        gunPose.setFromEuler(angles.set(.089*rest+.125*easeKick-.36*rise+.16*exchange,
+          .204*rest+.196*exchange,-.115*rest-.63*exchange+.025*easeKick,'YXZ'));
+        stick.position.set(-.023*pull,-.205*pull,.025*pull);
+        bolt.position.z=.093*(travel+exchange);
+        bolt.rotation.z=.99*(lever+exchange);
+      }else{
+        gun.position.set(
+          (.155+swayX+.006*march*Math.sin(phase))*rest-.061*exchange,
+          -.044+(-.087+swayY+bob*.75)*rest-.235*rise+.024*kick+.041*exchange,
+          -.443-.046*aim+.055*kick+.058*exchange-depth*.6);
+        gunPose.setFromEuler(angles.set(.025*rest+.22*kick-.44*rise+.27*exchange,
+          .206*rest+.118*exchange,-.075*rest-.64*exchange+.042*kick,'YXZ'));
+        slide.position.z=.036*smoothstep(kick,.33,.86)+.028*smoothstep(cycle,.78,.85)*(1-smoothstep(cycle,.85,.94));
+        mag.position.set(-.023*pull,-.134*pull,.036*pull);
+      }
       gun.quaternion.copy(gunPose);
-      slide.position.z=.036*smoothstep(kick,.33,.86)+.028*smoothstep(cycle,.78,.85)*(1-smoothstep(cycle,.85,.94));
-      mag.position.set(-.023*pull,-.134*pull,.036*pull);
-      flare.visible=kick>.73;
-      if(flare.visible)flare.rotation.z=t*105;
+      if(flare.visible){
+        muzzle.set(0,sniping?.018:automatic?.030:.024,sniping?-.754:automatic?-.536:-.196);
+        flare.position.copy(muzzle.applyQuaternion(gunPose).add(gun.position));
+        flare.quaternion.copy(gunPose);flare.rotateZ(t*105);
+        flare.scale.setScalar(sniping?1.9:automatic?1.26:1);
+      }
     }
     for(let i=0;i<2;i++){
       const side=i?1:-1,extend=i?reach:reach*.18;
@@ -275,9 +308,25 @@ export function buildArms(camera,makeItem){
       rot.setFromEuler(angles.set(-.087+.15*extend+.053*rhythm+.028*roll,(.16+.04*breath)*side,(.76+.076*breath-.072*rhythm)*side,'YXZ'));
       let grip=0;
       if(armed){
-        // Targets are gun-local so recoil moves the wrists and pistol as a unit.
+        // Gun-local wrist targets keep the hands attached through recoil.
         grip=1;
-        if(i){
+        if(i&&sniping){
+          // Lift, draw back, close and rotate the bolt before settling the hand.
+          const hand=liftHand+exchange;
+          p.set(.004,-.030,.012);
+          target.set(.072,.001,.033+.094*(travel+exchange));
+          target.y+=.069*(lever+exchange);
+          p.lerp(target,hand);
+          gunLocal.setFromEuler(angles.set(.85-.92*hand,-.16,-.03-.62*hand,'YXZ'));
+        }else if(!i&&long){
+          // Cradle the fore-end in the support hand. Follow the stick magazine
+          // out and back, or reach above the action when loading the rifle.
+          p.set(-.003,-.008,-.30);
+          if(automatic)target.set(-.01-.022*pull,-.13-.17*pull,-.16+.023*pull);
+          else target.set(-.049,.053+.096*pull,-.074-.031*pull);
+          p.lerp(target,exchange);
+          gunLocal.setFromEuler(angles.set(1.28-1.1*exchange,-.42-.18*exchange,-.34-.25*pull,'YXZ'));
+        }else if(i){
           p.set(.002,-.063,.009);
           gunLocal.setFromEuler(angles.set(-.20,-.09,.028,'YXZ'));
         }else{

@@ -4,16 +4,28 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#162823">
-<title>雨燕号 · 3D 车内漫游 v0.5.0 | Let’s Tank</title>
+<title>雨燕号 · 3D 车内漫游 v0.6.0 | Let’s Tank</title>
 <style>/* STYLE */</style>
 </head>
 <body><main id="game">
 <canvas id="world" aria-label="3D 坦克舱内，单击进入第一人称，移动鼠标环视，准星对准设备后左键操作"></canvas>
 <div id="optic" hidden></div><div id="blink"></div>
-<div id="shade"></div>
+<div id="shade"></div><div id="scopeGlass" hidden><i></i><i></i><b>5×</b></div>
+<div id="hurt"></div>
+<div id="med" hidden><strong>需要急救</strong><span>按住 <kbd>Y</kbd> 自救</span></div>
 <header>
   <div class="brand"><canvas id="crew" width="300" height="296" aria-label="雨燕号坦克兵"></canvas>
-    <div class="plate"><h1>雨燕号</h1><div class="serial">M4A3 <i>★</i> 1944</div></div>
+    <div class="plate">
+      <div class="callsign"><h1>雨燕号</h1><div class="serial">M4A3 <i>★</i> 1944</div></div>
+      <div class="vitals" id="life" aria-label="我的生命值">
+        <svg viewBox="0 0 24 20"><path d="M12 19 3 10C-4 3 6-4 12 3 18-4 28 3 21 10Z"/><path d="M7 8.5h10m-5-5v10" stroke="#22443a" stroke-width="2.6"/></svg>
+        <i><span></span></i><b>100</b>
+      </div>
+      <div class="vitals" id="hull" aria-label="坦克耐久度" hidden>
+        <svg viewBox="0 0 30 20"><path d="M2 9h24l3 3-4 6H6l-5-6zm3-2 4-6h8l3 2h10v2H20v2"/><path d="M6 13.5h18" stroke="#204043" stroke-width="3"/></svg>
+        <i><span></span></i><b></b>
+      </div>
+    </div><kbd id="moodKey" title="按住 Q 打开表情盘">Q</kbd>
   </div>
   <div id="bearing"><canvas id="tape" width="900" height="99" aria-hidden="true"></canvas><div><span id="sector"></span><span id="degrees"></span></div></div>
   <div id="utils">
@@ -28,7 +40,7 @@
 <div id="transceiver" hidden><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M4 13v6m6-11v16m6-21v26m6-21v16m6-11v6"/></svg><b></b><span></span><i></i></div>
 <div id="dispatch" hidden></div>
 <div id="fault" hidden><svg width="35" height="26" viewBox="0 0 42 31" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"><path d="M19 5H9Q2 5 3 14L9 23Q10 25 14 25H29Q33 25 34 22L39 13Q40 5 33 5H27"/><circle cx="12" cy="14" r="4"/><circle cx="30" cy="14" r="4"/><path d="M24 1L18 10h6l-5 9" stroke="#ffb347"/></svg><div><b></b><span></span></div></div>
-<div id="coupling" hidden></div>
+<div class="coupling" id="coupling" hidden></div>
 <div id="hint" hidden></div>
 <div id="toast" role="status"></div>
 <div id="dot"></div>
@@ -40,6 +52,14 @@
  <div id="belt" aria-label="随身物品栏"></div>
  <aside id="keys"></aside>
 </footer>
+<div id="moodWheel" hidden><div id="moodDisc"><svg viewBox="-220 -220 440 440" id="slices"></svg><div id="moods"></div><div id="needle"></div></div><div class="moodGuide">滑动选择　·　松开 <kbd>Q</kbd> 做表情　·　右键取消</div></div>
+<div id="preview" hidden><canvas id="portrait" width="360" height="360"></canvas><strong></strong></div>
+<section id="locker" hidden><div class="lockerBox" role="dialog" aria-labelledby="lockerTitle">
+ <div class="lockerHead"><span>★</span><h2 id="lockerTitle"></h2><div id="lockerLimit"></div><button data-task="close" aria-label="关闭">×</button></div>
+ <div id="cards"></div>
+ <div class="lockerBottom" id="lockerOptions"></div>
+ <div class="lockerFoot"><span id="lockerNote"></span><span><kbd>Tab</kbd> 返回</span></div>
+</div><span id="cursor" hidden><svg viewBox="0 0 28 30"><path fill="#ffdf83" stroke="#171c1d" stroke-width="2" d="M2 2 23 17l-10 1-6 9Z"/></svg></span></section>
 <section id="overlay" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="title">
   <div class="manualHeading"><i>★</i><h2 id="title"></h2><i>★</i></div>
   <div id="manual">
@@ -51,12 +71,14 @@
   <div><b>右侧炮瞄</b>按住左键转动手轮，点瞄具后移动鼠标瞄准，单击试射。滚轮或 Z 变倍，C 归中。</div>
   <div><b>左侧弹架</b>看向左下方，点一枚炮弹，转身对准中央炮尾，按住左键推进。鼠标前推可加快，松手可收回。空手点炮尾可退弹，点弹架底座可补给。</div>
   <div><b>双手操作</b>滚轮伸缩，右键放在脚边，左键捡起或放回空槽。按 1–4 将手上物品收进指定空格，再按该数字取出。</div>
-  <div><b>断带演练</b>按 K 前往左后工具箱，空手点箱体或在箱前按 F 模拟断带。点挂着的扳手，按 1–4 收好，再按 V 找舱盖。手持扳手时点箱体可挂回。</div>
-  <div><b>车外维修</b>出舱后走近损坏侧履带中段，按存放扳手的数字取出。准星对准亮起的接头，按住左键 3 秒。松手或移开会中断。完成后收好扳手再按 E 回车。</div>
+  <div><b>表情转盘</b>按住 Q，鼠标划向想做的表情，松开 Q 确认。右键取消。电台旁的 Q 用于换台。</div>
+  <div><b>生命与耐久</b>心形是自己的生命，坦克图标只在舱内显示。步行时按 U 练习受伤，按住 Y 两秒包扎，恢复 50 点。生命为零会倒地，按住 Y 自救。</div>
+  <div><b>故障演练</b>K 前往工具箱，按 Tab 选择故障，可多选。F 快速模拟断带。每处扣 25 点耐久，前装甲破损时还会受伤。履带或发动机损坏后无法行驶，耐久为零时武器停用。</div>
+  <div><b>外出检修</b>点扳手，按 1–4 收好，V 前往舱盖，E 开盖再按 E 爬出。到受损履带中段、车尾发动机或车头装甲处，按原数字取出扳手，对准亮起的检修点按住左键 3 秒。松手或移开会中断。</div>
   <div><b>车载电台</b>T 走到炮塔后方，点机身或电源开机。点旋钮、用滚轮或 Q / R 换台。停留约一秒收听友军位置。点观察镜可环视，F 对准炮塔。</div>
   <div><b>地图与增援</b>按 M 或点电台上方的地图。收到通报后，地图才会揭开该区域。收报后点话筒或在电台前按 B 呼叫增援。地图中可看行进进度。</div>
-  <div><b>随身装备</b>G 走到右舷枪架，左键领取手枪和备用弹匣，最多四格。点弹药盒补满，1–4 选格，枪架旁 X 归还。手枪在车内自动入套。</div>
-  <div><b>车外试射</b>平时出舱自动拔枪，带扳手处理故障时保持空手。按手枪格号收枪或拔枪。按住右键瞄准，左键单发，R 换弹。车内外均可按 M 查看地图。</div>
+  <div><b>车载枪架</b>G 走近右舷枪架并打开面板。点选取枪或归还，Tab 收起或重新打开。也可直接点枪架上的物品。1–4 选格，枪架前 X 归还选中装备。</div>
+  <div><b>车外试射</b>枪械只能在车外使用。按对应数字拔枪或收枪，右键瞄准，左键射击，R 换弹。冲锋枪可按住连射，栓狙单发后自动拉栓。两把手枪共用随身备用弹匣。</div>
   <div><b>进出坦克</b>空手走到炮塔右后方的舱盖下，或按 V 自动走近。点舱盖打开，再点舱口爬出，也可按两次 E。车外走近车身侧面，按 E 攀回舱口。回舱后按 F 关盖。</div>
   <p>右键离开工位，仍留在车内。操作设备时空格保留制动、射击或呼叫功能。N 开关音效。</p>
   <!-- NOTICES -->

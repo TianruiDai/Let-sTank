@@ -30,7 +30,7 @@ export const poses={
   hatch:[.46,.39,Math.PI,Math.atan2(2.02-1.36,.43-.39)]
 };
 function station(id){
-  if(['armory','pistol','mag','ammo'].includes(id))return 'armory';
+  if(['armory','pistol','pistol2','smg','rifle','mag','ammo'].includes(id))return 'armory';
   if(id==='chart')return 'radio';
   const n=rigOf(id);
   return n===1?'drive':n===2?'mg':n===3?'scope':n===4?(id==='observe'?id:'radio'):

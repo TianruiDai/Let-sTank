@@ -1,7 +1,7 @@
 import { build } from 'esbuild';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 const read = path => readFile(path,'utf8');
-const css = await read('src/style.css');
+const css = await read('src/style.css')+'\n'+await read('src/crew-ui.css');
 const template = await read('src/index.html');
 const license = await read('node_modules/three/LICENSE');
 await mkdir('dist',{recursive:true});

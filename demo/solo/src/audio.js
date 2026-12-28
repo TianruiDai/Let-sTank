@@ -43,6 +43,15 @@ export function createAudio(){
       hiss(.34,2,3900);pulse(168,27,.82,1.1,350);hiss(1.8,1.15,450,.04);hiss(.43,.25,1600,.28);
     }else if(name==='pistol'){
       hiss(.16,.95,4800);pulse(247,46,.23,.6,720);hiss(.46,.22,1300,.07);
+    }else if(name==='smg'){
+      hiss(.10,.66,3950);pulse(212,49,.136,.42,700);hiss(.075,.20,5300,.045);
+    }else if(name==='rifle'){
+      hiss(.19,1.35,5100);pulse(240,32,.42,.84,680);hiss(.85,.65,830,.06);
+      hiss(.52,.15,1630,.26);
+    }else if(name==='bolt'||name==='lock'){
+      const open=name==='bolt';
+      hiss(.12,.24,2750);pulse(open?440:275,120,.09,.12,1300);
+      hiss(.11,.26,4000,open?.09:.04);pulse(860,390,.052,.055,2400,.075);
     }else if(name==='mg'){
       hiss(.14,.8,3800);pulse(204,46,.125,.43,400);hiss(.08,.22,6400,.055);
     }else if(name==='radio'||name==='reply'||name==='tuned'){

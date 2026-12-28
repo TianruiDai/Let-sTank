@@ -1,0 +1,96 @@
+/* The identification plate, two instruments, and the cap are one unit. */
+.brand{position:relative;align-items:center;min-width:0}
+.plate{padding:.37em 1.22em .56em 1.5em;min-width:12.8em;border-radius:.75em 1.3em .8em .6em;transform:skew(-4deg);background:var(--stud) right .28em top .38em/.8em .8em no-repeat,var(--stud) right .28em bottom .33em/.8em .8em no-repeat,linear-gradient(165deg,#405f53,#203935 63%,#142221)}
+#crew{width:6.55em;height:6.52em}
+.callsign{display:flex;align-items:center;justify-content:space-between;gap:.6em}
+.callsign h1{font-size:1.37em}
+.callsign .serial{font-size:.69em;letter-spacing:.05em}
+.vitals{display:flex;align-items:center;color:#9aefad;gap:.36em;height:1.3em}
+.vitals svg{width:1.15em;height:1.05em;fill:currentColor;filter:drop-shadow(0 1px #101812)}
+.vitals i{height:.81em;flex:1;border-radius:.225em;background:#0b1c1a;border:1px solid #112422;box-shadow:0 1px 0 #668077;overflow:hidden}
+.vitals span{display:block;height:100%;background:linear-gradient(#ffffff66,transparent 45%,#0002 55%),repeating-linear-gradient(90deg,currentColor 0 calc(25% - 1.5px),#172621 25%);transition:width .28s}
+.vitals b{font:900 1.04em var(--mono);min-width:1.85em;text-align:right;color:#fff4d2;text-shadow:0 1px 2px #000}
+#hull{color:#74cde2}
+.vitals.low,#hull.low,.low b{color:#ff8056}
+#moodKey{position:absolute;left:4.1em;bottom:.43em;z-index:1;border:1px solid #161e18;background:var(--brass);box-shadow:0 2px #33261a}
+#belt>div{width:4.55em;height:3.85em}
+#belt>div.packed{background:radial-gradient(ellipse at 45% 95%,#4c786e,#263e34 73%);border-color:#baa570}
+#belt>div.packed.selected{background:radial-gradient(ellipse at 45% 95%,#bc8933,#643d20);border-color:#ffc658}
+#belt>div small{padding:.08em .23em;background:#192223c9;border-radius:.24em}
+#belt>div small:empty{display:none}
+#hurt,#scopeGlass,#med{position:fixed;inset:0;pointer-events:none}
+#hurt{background:radial-gradient(ellipse,transparent 38%,#df372858 71%,#991e16);opacity:0}
+#med{background:#21130e77;display:grid;align-content:center;justify-items:center;gap:1em;text-shadow:0 3px 5px #251315}
+#med strong{font-size:2em;color:#ffcc8b}
+#scopeGlass{background:radial-gradient(circle,transparent 28vmin,#1014113b 40vmin,#232721 41vmin,#4c5743 41.4vmin,#0b0f0c 42.1vmin);display:grid;place-items:center}
+#scopeGlass i{position:absolute;width:83vmin;height:2.2vmin;background:linear-gradient(90deg,#161f1c 0 27%,transparent 27% 73%,#161f1c 73%) center/100% max(.62vmin,3px) no-repeat,linear-gradient(#151e18,#151e18) center/100% 1px no-repeat,repeating-linear-gradient(90deg,#17221c 0 1px,transparent 1px 4.15vmin) center/41.5vmin 1.2vmin no-repeat}
+#scopeGlass i+i{transform:rotate(90deg)}
+#scopeGlass b{transform:translate(27vmin,15vmin);background:#16201dd9;color:#f6d993;padding:.15em .58em;font:700 1em var(--mono)}
+#game.browsing :is(header,footer,#toast,#fault,#hint,#tags,#dot,#work,#dispatch,#transceiver,.coupling){visibility:hidden}
+#moodWheel,#locker{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:radial-gradient(ellipse,#15272372,#091716c2);backdrop-filter:blur(5px)}
+#moodWheel{pointer-events:none}
+#moodDisc,#preview{position:fixed;top:48%;left:50%;transform:translate(-50%,-50%);aspect-ratio:1}
+:root{--disc:min(82vmin,600px)}
+#moodDisc{width:var(--disc);background:#14231db0;border-radius:50%;box-shadow:0 0 0 2px #c8a066,0 0 0 6px #152420e0,0 12px 60px #04110ecc,inset 0 0 0 .55em #12221e}
+#slices{width:100%;height:100%;fill:#314e46;stroke:#849775;stroke-width:1.6}
+#slices path:nth-child(odd){fill:#29453e}
+#slices path.chosen{fill:#d78334;stroke:#ffdc79;stroke-width:3;filter:drop-shadow(0 0 5px #ffa21d)}
+#moods>div{position:absolute;display:grid;justify-items:center;transform:translate(-50%,-50%);gap:.12em;width:27%;font-size:clamp(12px,calc(var(--disc)*.034),19px);text-shadow:0 2px 2px #302015;transition:scale .14s}
+#moods svg{width:53%;filter:drop-shadow(0 3px 1px #17231b80)}
+#moods .chosen svg{transform:scale(1.12) rotate(-5deg) translateY(-5%)}
+#moods .chosen{color:white}
+#needle{width:100%;height:100%;position:absolute;inset:0;pointer-events:none}
+#needle:after{content:'';position:absolute;top:24.2%;left:48%;border-left:calc(var(--disc)*.02) solid transparent;border-right:calc(var(--disc)*.02) solid transparent;border-bottom:calc(var(--disc)*.025) solid #fff0b0}
+#preview{pointer-events:none;z-index:6;width:calc(var(--disc)*.41);background:radial-gradient(circle at 50% 76%,#98d9d4,#337b83 72%,#21393d);border-radius:50%;box-shadow:0 0 0 3px #f6cc7a,0 0 0 7px #131f1a,0 10px 24px #07130ea1}
+#portrait{display:block;width:100%;height:100%;position:absolute;inset:0;border-radius:50%}
+#preview strong{font-size:clamp(12px,calc(var(--disc)*.033),19px);position:absolute;white-space:nowrap;bottom:-2%;left:50%;transform:translateX(-50%);border:1px solid #d39d52;border-radius:.42em;letter-spacing:.08em;padding:.23em .82em;box-shadow:var(--shadow);background:var(--enamel)}
+#preview.reaction{top:34%;left:auto;right:3.2vw;transform:none;width:clamp(84px,17vmin,185px);z-index:2;animation:cheer .23s ease-out}
+#preview.reaction strong{font-size:1em}
+@keyframes cheer{from{transform:scale(.57) rotate(6deg)}65%{transform:scale(1.05) rotate(-3deg)}to{transform:none}}
+.moodGuide{position:absolute;bottom:3.5%;text-shadow:0 1px 4px #000;color:var(--cream)}
+/* Field locker and repair selector share a brass-rimmed cabinet. */
+#locker{background:#0b1618bd}
+.lockerBox{font-size:clamp(11px,min(1.64vw,2.38vh),19px);width:min(49em,94vw);border:3px solid #0b1716;border-radius:1.25em;box-shadow:var(--rim),0 12px 42px #0a1919ba;background:var(--stud) left .35em top .35em/1em 1em no-repeat,var(--stud) right .35em top .35em/1em 1em no-repeat,linear-gradient(140deg,#486453,#233d38 45%,#172d2a);padding:1.22em 1.5em 1.14em;max-height:96vh;overflow:auto}
+.lockerHead,.lockerBottom,.lockerFoot,.gearCard>div{display:flex;align-items:center;gap:.8em}
+.lockerHead{border-bottom:1px solid #fee7ab50;padding:0 .3em .82em}
+.lockerHead>span{color:var(--sun);font-size:1.5em}
+.lockerHead h2{font-size:1.63em;margin:0}
+.lockerHead button{height:1.85em;width:1.85em;border-radius:50%;font-size:1.4em;padding:0}
+#lockerLimit{margin-left:auto;color:#cce4d3;font-weight:bold;letter-spacing:.1em}
+#cards{display:grid;grid-template-columns:1fr 1fr;gap:.83em;padding:1em 0}
+.gearCard{border:2px solid #101a17;border-radius:.84em;padding:.76em .95em;display:grid;justify-content:stretch;gap:.18em;height:auto;box-shadow:inset 0 0 0 1px #b5b689a6,inset 0 4px #f1e8ce10,0 3px 0 #14241f;position:relative;
+ background:repeating-linear-gradient(-30deg,#fbffed04 0 2px,transparent 2px 7px),radial-gradient(ellipse at 52% 100%,#526f5c,#233935 86%)}
+.gearCard>div{gap:.6em;font-size:.92em}
+.gearCard strong{color:var(--cream);font-size:1.2em;letter-spacing:.06em}
+.gearCard>div span{color:#e0e8ce;font-size:.93em;letter-spacing:.05em}
+.gearCard>div>span:last-child,.gearCard b{margin-left:auto}
+.gearCard small{font:900 1em var(--mono);color:#a2bb9e}
+.gearCard svg{display:block;width:100%;height:6.4em;filter:drop-shadow(0 .2em 0 #142420aa) drop-shadow(0 .2em .4em #1628206b);transition:transform .14s}
+.gearCard b{border-radius:.34em;color:#392611;background:var(--brass);padding:.24em .94em;box-shadow:0 2px #70461d}
+.gearCard.taken{background:linear-gradient(150deg,#284341,#1a2c27)}
+.gearCard.taken svg{opacity:.62}
+.gearCard.taken b{background:#18312b;color:#99e5c7;box-shadow:0 0 0 1px #a4dcb77d}
+#locker[data-mode="tools"] .taken b{background:#532b1f;color:#ffbd80;box-shadow:0 0 0 1px #ffaf76aa}
+#locker button:disabled{pointer-events:none}
+.lockerBottom{justify-content:space-between;gap:.5em;border-top:1px solid #dfd19b57;padding:.84em .1em .15em;color:#ede2b7}
+.lockerBottom button{flex:1;height:2.77em}
+.lockerBottom button:disabled{opacity:.45}
+.lockerFoot{font-size:.9em;justify-content:space-between;margin-top:1.2em;color:#d0dfc9}
+#lockerNote{color:var(--sun)}
+#cursor{position:fixed;top:0;left:0;pointer-events:none;width:1.8em;z-index:10;filter:drop-shadow(0 3px 2px #0009)}
+#locker button:is(.over,:hover){filter:brightness(1.14);outline:2px solid #ffda7c;outline-offset:-3px;transform:none}
+.gearCard:is(.over,:hover) svg{transform:scale(1.05) rotate(-2deg)}
+@media(max-width:850px),(max-height:555px){
+ #belt>div{height:3.5em;width:4em}.brand{font-size:.81em}
+ #utils{font-size:.88em}#fault{top:8em}
+ #keys{column-gap:.78em}
+}
+@media(max-width:670px){
+ .brand{font-size:.7em}#bearing{display:none}#keys{column-gap:.6em}
+ .lockerBox{font-size:clamp(9px,min(2.1vw,2.4vh),12px);padding:1em}
+ .gearCard>div{font-size:.86em}.gearCard svg{height:5.8em}.lockerBottom button{padding:0 .3em}
+}
+@media(max-width:565px),(max-height:410px){
+ #crew{height:5.6em;width:5.6em}.plate{display:block;min-width:11em}.callsign .serial{display:none}
+ #moodKey{left:3.2em}.lockerBox{font-size:clamp(8px,min(2.08vw,2.4vh),11px)}
+}

@@ -1,6 +1,7 @@
 // Map reports and reinforcements use world coordinates. The camera on foot
 // uses coordinates relative to the tank, including after a turn.
 import {hullScale} from './scale.js';
+import {isGun} from './kit.js';
 export const createField=()=>({escort:[],effects:[],call:null});
 
 function world(s,x,z){
@@ -36,14 +37,15 @@ function armour(s,a,b){
 // Only the vehicle and ground accept cosmetic impacts. No crew or unit is
 // targeted. The existing tank weapons have their own effects in world.js.
 export function shootField(s,kind){
-  if(!s.field||s.climb||!s.external||kind!=='pistol')return false;
+  if(!s.field||s.climb||!s.external||!isGun(kind))return false;
   const p=s.outdoor,a={...world(s,p.x,p.z),y:p.y};
   const yaw=s.yaw+p.yaw,x=Math.sin(yaw),z=-Math.cos(yaw),slope=Math.tan(p.pitch);
   const end=d=>({x:a.x+x*d,y:a.y+slope*d,z:a.z+z*d});
-  const range=Math.min(65,slope<0?-a.y/slope:Infinity);
+  const range=Math.min(kind==='rifle'?220:kind==='smg'?85:65,slope<0?-a.y/slope:Infinity);
   const stop=armour(s,a,end(range));
-  const contact=end(range*stop),muzzle=end(Math.min(.46,range*stop));
-  muzzle.y-=.14;muzzle.x-=z*.11;muzzle.z+=x*.11;
+  const contact=end(range*stop),muzzle=end(Math.min(kind==='rifle'?.93:kind==='smg'?.74:.46,range*stop));
+  const offset=1-(s.kit?.aim||0);
+  muzzle.y-=.14*offset;muzzle.x-=z*.11*offset;muzzle.z+=x*.11*offset;
   const effects=s.field.effects;
   if(effects.length>=8)effects.shift();
   const impact=stop<1?'metal':contact.y<.02?'dust':'';
