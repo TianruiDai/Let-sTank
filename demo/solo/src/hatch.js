@@ -34,7 +34,11 @@ export function hatchRoute(sim,walk,notify=()=>{},sound=()=>{}){
     const cap=opening(s.turret),back=s.external;
     const side=back?Math.sign(s.outdoor.x):Math.sign(cap.x)||1;
     const end=back?{...s.outdoor}:{x:side*2.83,y:1.59,z:.94,yaw:-side*1.22,pitch:.146};
-    sim.clear();walk.cancel();walk.body.reset();
+    if(!back&&s.kit.slots.includes('pistol')){
+      s.kit.active=s.kit.slots.indexOf('pistol');
+      end.yaw=side*.25;end.pitch=-.05;
+    }
+    sim.kit.cancel();sim.clear();walk.cancel();walk.body.reset();
     s.climb={back,elapsed:0,cap,end,side,start:{...walk.view},
       wait:back?0:Math.max(0,.62-(s.time-s.hatchTime))};
     notify(back?'正从舱口返回':'正在爬出舱口',1);sound('clunk');

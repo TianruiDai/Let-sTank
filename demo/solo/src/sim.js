@@ -1,3 +1,6 @@
+import {createIntel,radioNet} from './intel.js';
+import {createField,shootField,stepField} from './field.js';
+import {createKit,kitActions} from './kit.js';
 import {cargo,inventory,readyRack,finished} from './cargo.js';
 // Shared vehicle state. Times and limits are tuned for an input sandbox, not a simulator.
 export const rad=Math.PI/180, clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
@@ -17,13 +20,15 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
       turret:0,pitch:-2*rad,seat:0,lights:true,hatch:false,lookX:0,lookY:0,zoom:false,external:false,
       climb:null,hatchTime:0,blink:0,outdoor:{x:0,y:1.59,z:0,yaw:0,pitch:0,stride:0},
       time:0,recoil:0,flash:0,gunDelay:0,
-      ...inventory(),work:'',progress:0,period:0,
+      ...inventory(),intel:createIntel(),kit:createKit(),field:createField(),work:'',progress:0,period:0,
       belt:100,mgDelay:0,mgReload:0,radio:false,channel:3,transmit:false,echo:0
     });
   }
   reset();
   const hands=cargo(s,sound,notify);
-  function clear(){hands.cancel();keys.clear();s.throttle=s.steer=0;s.brake=true;}
+  const net=radioNet(s,notify,sound);
+  const kit=kitActions(s,notify,sound,()=>shootField(s,'pistol',notify,sound));
+  function clear(){s.kit.aiming=false;hands.cancel();keys.clear();s.throttle=s.steer=0;s.brake=true;}
   function seat(n){
     if(s.external||s.climb||(n&&(s.holding||s.motion))||n===s.seat||!Number.isInteger(n)||n<0||n>4)return;
     clear();
@@ -74,18 +79,14 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     if(!s.loaded)return notify('空膛 · 到左侧拿弹，在炮尾按住左键');
     if(s.gunDelay>0)return;
     s.recoil=1;s.gunDelay=.6;
-    shot(s,'main');sound('main');s.round=null;s.loaded=false;
+    shot(s,'main');shootField(s,'main',notify,sound);sound('main');s.round=null;s.loaded=false;
 
   }
   function machineGun(){
     if(s.mgReload>0||s.mgDelay>0)return;
     if(s.belt<=0)return;
-    s.belt--;s.flash=1;s.mgDelay=.105;shot(s,'mg');sound('mg');
+    s.belt--;s.flash=1;s.mgDelay=.105;shot(s,'mg');shootField(s,'mg',notify,sound);sound('mg');
     if(!s.belt)notify('弹带用尽 · 按 R 换带');
-  }
-  function radioTest(){
-    if(!s.radio){s.radio=true;sound('switch');}
-    s.transmit=true;s.echo=1.55;sound('radio');
   }
   function recenter(){
     if(s.seat===3){s.turret=0;s.pitch=-2*rad;}
@@ -129,11 +130,16 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
       return notify('双手正忙 · 右键将物品放在脚边');
     if(s.motion)return;
     if(id==='ignition')start();
-    if(id==='power'){s.radio=!s.radio;s.echo=0;s.transmit=false;sound('switch');}
-    if(id==='channel'){
-      s.channel=(s.channel+(direction<0?9:1))%10;s.echo=0;s.transmit=false;sound('switch');
+    if(id==='power'){
+      s.radio=!s.radio;net.tune();sound('switch');
+      notify(s.radio?'电台通电 · 正在收听 CH 0'+s.channel:'电台已关闭，已收情报保留',1.1);
     }
-    if(id==='mic')radioTest();
+    if(id==='channel'){
+      s.channel=(s.channel+(direction<0?9:1))%10;net.tune();sound('switch');
+    }
+    if(id==='mic')net.call();
+    if(['pistol','mag'].includes(id))kit.take(id);
+    if(id==='ammo')kit.replenish();
     if(id==='align'){
       s.turret=wrap(s.turret+s.lookX);
       s.pitch=clamp(s.lookY,-10*rad,24*rad);s.lookX=0;
@@ -185,15 +191,14 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
       if(!s.mgReload){s.belt=100;sound('latch');}
     }
     if(s.seat===2&&k('Space'))machineGun();
-    if(s.echo>0){
-      s.echo=Math.max(0,s.echo-dt);
-      if(s.transmit&&s.echo<.9){s.transmit=false;if(s.radio)sound('reply');}
-    }
+    net.step(dt);
+    kit.step(dt);
+    stepField(s,dt,notify,sound);
     hands.tick(dt);
     if(s.work&&s.work!=='load'){
       s.progress+=dt/s.period;
       if(finished(s.progress))workDone();
     }
   }
-  return {s,keys,hands,press,release:code=>keys.delete(code),clear,seat,use,select,breech,maintenance,aim,tick,reset};
+  return {s,keys,hands,kit,press,release:code=>keys.delete(code),clear,seat,use,select,breech,maintenance,aim,tick,reset};
 }

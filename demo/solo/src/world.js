@@ -1,6 +1,7 @@
 // Rain Swift • sky, sand, a single M4A3, and the marks it leaves.
 // +X is right, -Z is forward. Angles in the simulation increase clockwise.
 import * as T from 'three';
+import {buildInfantry} from './infantry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const V = (x=0,y=0,z=0)=>new T.Vector3(x,y,z);
@@ -477,6 +478,7 @@ export function createWorld(canvas){
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.00023;sun.shadow.normalBias=.019;
   scene.add(new T.HemisphereLight(0xe2f1ff,0xffe7da,1.51),sun,sun.target);
+  const infantry=buildInfantry(scene);
   const surround=plain(scene),body=vehicle(scene),tracks=trails(scene),fx=effects(scene);
   let bodyReady=false;
   function resize(w,h,dpr=1){
@@ -501,7 +503,7 @@ export function createWorld(canvas){
       const p=s.outdoor;
       camera.position.set(x,p.y,z).addScaledVector(heading(yaw),-p.z).addScaledVector(heading(yaw+PI*.5),p.x);
       camera.rotation.set(p.pitch,-yaw-p.yaw,0,'YXZ');
-      camera.clearViewOffset();camera.aspect=view.aspect;camera.fov=76;
+      camera.clearViewOffset();camera.aspect=view.aspect;camera.fov=76-s.kit.aim*15;
       camera.updateProjectionMatrix();
     }else{
       // The periscope and sight show a separate optical axis from the hull.
@@ -524,7 +526,7 @@ export function createWorld(canvas){
     }
     renderer.shadowMap.enabled=!!hull.visible;
 
-    surround(camera.position);tracks.draw(s);fx.update(s,dt);
+    surround(camera.position);tracks.draw(s);fx.update(s,dt);infantry(s,dt);
     renderer.autoClear=true;
     renderer.render(scene,camera);
   }

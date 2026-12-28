@@ -74,3 +74,44 @@ b{color:var(--sun)}
 #keys{max-width:94vw;gap:.62em 1.28em;flex-wrap:wrap;justify-content:center}
 @media(max-width:720px){#keys{gap:.55em .91em;font-size:1em}}
 @media(max-width:540px){#keys{gap:.5em .8em}#keys span:last-child{display:inline-flex}footer{width:98vw}}
+
+/* Four personal pockets. The large tank rounds always stay in the crew's hands. */
+#belt{display:flex;gap:.34em;position:relative;pointer-events:none;filter:drop-shadow(0 2px 1px #101b186b)}
+#belt>div{width:3.85em;height:3.24em;position:relative;border:2px solid #162621;
+  border-radius:.5em;background:linear-gradient(155deg,#33443de6,#152523e6);box-shadow:inset 0 0 0 1px #e9d6abc2,inset 0 .32em 0 #0b11131f}
+#belt>div:not(.packed)::after{content:'';position:absolute;left:42%;right:42%;height:2px;top:55%;background:#bcbfa066}
+#belt .selected{border-color:#ffce5c;box-shadow:inset 0 0 0 2px #312a1d,0 0 0 1px #342820;background:linear-gradient(160deg,#9b7635,#594821)}
+#belt svg{width:83%;height:90%;margin:.03em 0 0 .48em;stroke:#142323;stroke-width:1.8;stroke-linejoin:round}
+#belt em,#belt small{position:absolute;font:bold .8em/1 var(--mono);color:#f7eccb;text-shadow:1px 1px 1px #101b18}
+#belt em{top:.35em;left:.4em;opacity:.85}
+#belt small{bottom:.23em;right:.33em;font-size:.93em;color:#ffda77}
+#belt[data-rounds]::after{content:attr(data-rounds);position:absolute;left:calc(100% + .6em);bottom:.45em;background:#17231ee6;color:var(--cream);padding:.39em .62em;border-radius:.4em;font:bold 1.12em var(--mono)}
+#transceiver,#dispatch{position:absolute;background:#192a27ef;color:#fff0c4;padding:.65em 1em;box-shadow:0 2px #111b18;border:1px solid #fff3;border-radius:.65em;pointer-events:none;overflow:hidden;line-height:1.56}
+#transceiver{left:1.55em;bottom:1.7em;font-size:.96em}
+#transceiver b{display:block;letter-spacing:.02em}
+#transceiver i{position:absolute;height:3px;bottom:0;left:0;background:#fac258}
+#dispatch{top:5.3em;right:1.8em;font-size:.93em;padding:.34em .77em;color:#bde8d9}
+#mapKey kbd{margin:0;background:none;box-shadow:none;color:var(--cream)}
+#work{bottom:12em}
+#game[data-look=ready] #keys{font-size:.92em}
+#game[data-look=ready] #belt:not(:has(.packed)){display:none}
+@media(max-width:1150px){
+ #transceiver{bottom:8.9em;left:1.15em;font-size:.88em}
+ #dispatch{top:7.3em}
+}
+@media(max-height:550px){
+ #belt{font-size:.83em}
+ #work{bottom:8.65em}
+ #transceiver{bottom:1em;left:1em;max-width:16em;font-size:.8em}
+ #transceiver span{display:none}
+ #game:has(#transceiver:not([hidden])) #keys{visibility:hidden;height:0;overflow:hidden;padding:0;border:none}
+}
+@media(max-width:720px){
+ #keys{font-size:.87em}#keys span:last-child{display:none}
+ #transceiver{bottom:8.5em;font-size:.8em}#mapKey kbd{display:none}
+ #dispatch{top:6.35em;font-size:.75em} #belt[data-rounds]::after{font-size:.89em;left:102%}
+}
+@media(max-width:430px){
+ #outside{font-size:.89em}#utils{gap:.2em}#utils button{padding:0 .42em}
+ #belt{font-size:.86em} #transceiver{bottom:10em;max-width:13em}
+}

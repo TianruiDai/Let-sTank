@@ -2,6 +2,8 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {drawMap} from './chart.js';
+import {makePistol} from './pistol.js';
 import {ammoName} from './sim.js';
 
 const black=0x172327,dark=0x344440,olive=0x75894c,
@@ -250,6 +252,65 @@ export function buildEquipment(root,add){
     disc(folded,metal,k*.112,-.148,.078,.021,.021,6);
   }
 
+  // An ink map and brass clips above the receiver. It shares its fog mask
+  // with the folded map the player carries outside.
+  const board=group(root,-.201,1.715,1.16,Math.PI);
+  board.rotation.order='YXZ';board.rotation.x=-.08;add('chart',board);
+  box(board,0x623525,0,0,0,.43,.361,.029);
+  box(board,0xa06138,0,0,.016,.416,.347,.008);
+  const paper=document.createElement('canvas');paper.width=paper.height=512;
+  const paperTex=new T.CanvasTexture(paper);
+  paperTex.colorSpace=T.SRGBColorSpace;paperTex.anisotropy=4;
+  const page=solid(board,geo('plane',()=>new T.PlaneGeometry()),
+    new T.MeshBasicMaterial({map:paperTex}),-.035,-.004,.023);
+  page.scale.set(.312,.312,1);
+  for(const k of [-1,1]){
+    box(board,gold,k*.102-.035,.15,.032,.053,.035,.014);
+    disc(board,dark,k*.102-.035,.158,.042,.008,.012,8);
+  }
+  panel(board,.163,.114,.026,.05,.044,'M');
+  box(board,0xd48129,.162,-.044,.03,.014,.208,.012).rotation.z=.06;
+  box(board,0x313536,.168,.053,.032,.017,.035,.013);
+  box(board,gold,.16,-.084,.037,.054,.02,.008);
+  // Wall-mounted personal kit above the starboard seat. Each bay
+  // is a separate target even when a small item is hard to point at.
+  const armory=group(root,1.135,1.4,.22,-Math.PI/2-.196);
+  add('armory',armory);
+  box(armory,dark,0,0,0,.748,.368,.052);
+  for(let j=0;j<4;j++)box(armory,j%2?0x885538:0x9b653e,0,.12-.08*j,.029,.708,.076,.018);
+  for(const k of [-1,1]){
+    box(armory,olive,k*.359,0,.03,.036,.37,.041);
+    box(armory,olive,0,k*.17,.03,.746,.027,.041);
+    for(const b of [-1,1])disc(armory,metal,k*.356,b*.17,.054,.01,.011,6);
+  }
+  panel(armory,-.178,.123,.046,.236,.041,'随 身 装 备', '#eac777','#252b1e');
+  const bay=group(armory,-.169,-.006,.042);add('pistol',bay);
+  box(bay,0x3c3328,0,-.02,.01,.333,.203,.02);
+  for(const u of [-1,1]){
+    box(bay,gold,u*.114,-.028,.042,.018,.062,.057);
+    box(bay,black,u*.114,-.012,.069,.026,.016,.02);
+  }
+  panel(armory,-.17,-.134,.055,.164,.031,'M 1911');
+  const mags=group(armory,.083,-.004,.05);add('mag',mags);
+  box(mags,0x5d3421,0,0,.02,.132,.207,.053);
+  for(const k of [-1,1]){
+    box(mags,black,k*.031,.032,.06,.05,.138,.034);
+    box(mags,gold,k*.031,.104,.061,.039,.014,.02);
+    box(mags,metal,k*.031,.066,.079,.015,.046,.004);
+  }
+  box(mags,0x99502b,0,-.042,.072,.143,.123,.04);
+  box(mags,0xc88642,0,.012,.083,.143,.014,.03);
+  for(const x of [-.035,.035])disc(mags,gold,x,-.03,.095,.009,.009,10);
+  panel(mags,0,-.127,.042,.121,.036,'弹 匣');
+  const ammo=group(armory,.256,-.002,.057);add('ammo',ammo);
+  box(ammo,0x585e33,0,-.038,.022,.146,.112,.063);
+  box(ammo,0x898c44,0,.018,.037,.15,.024,.08);
+  for(let i=-2;i<=2;i++){
+    box(ammo,0xe8b357,i*.026,.046,.04,.022,.065,.022);
+    box(ammo,0x974429,i*.026,.087,.04,.019,.02,.02);
+  }
+  panel(ammo,0,-.036,.05,.112,.035,'.45 ACP','#e8bc70','#2a3225');
+  panel(ammo,0,-.127,.04,.118,.036,'补 满');
   // Bake paint into vertex colors within each moving or interactive assembly.
   // Leave lamp materials and lettering independent for the simulation to update.
   const painted=new T.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.78});
@@ -278,14 +339,23 @@ export function buildEquipment(root,add){
       }
     }
   }
-  for(const part of [right,rear,view,furniture])collect(part,part,new T.Matrix4());
+  for(const part of [right,rear,view,furniture,armory,board])collect(part,part,new T.Matrix4());
   for(const [owner,materials] of batches)for(const [mat,parts] of materials){
     owner.add(new T.Mesh(mergeGeometries(parts),mat));
     parts.forEach(p=>p.dispose());
   }
   batches.clear();
-  let chan=null,last=null;
+  const sidearm=makePistol();
+  bay.add(sidearm);sidearm.position.set(.072,.019,.056);sidearm.rotation.y=Math.PI/2;
+  let chan=null,last=null,lastMap='';
   return (s,dt)=>{
+    sidearm.visible=!s.kit.slots.includes('pistol');
+    const unit=s.intel.support;
+    const version=[s.intel.known.join(':'),s.channel,s.radio,s.x.toFixed(0),s.z.toFixed(0),
+      s.yaw.toFixed(1),unit?.id,unit?.x.toFixed(0),unit?.z.toFixed(0),unit?.arrived].join('/');
+    if(version!==lastMap&&!s.seat){
+      drawMap(paper,s,true);paperTex.needsUpdate=true;lastMap=version;
+    }
     leftWheel.rotation.z=s.pitch*7;rightWheel.rotation.z=-s.turret*1.7;
     sight.position.z=.1+s.recoil*.065;fire.position.z=.23-s.recoil*.05;
     const status=s.loaded?ammoName(s.round):s.work==='load'?'装填中':'空 膛';

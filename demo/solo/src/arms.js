@@ -1,5 +1,6 @@
 // First person gloves. Distances are metres, in the player's eye frame.
 import * as T from 'three';
+import {makePistol} from './pistol.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -24,33 +25,61 @@ function form(draw){
   }
   const pad=(c,x,y,z,w,h,d,r=.006,...rot)=>add(new RoundedBoxGeometry(w,h,d,1,r),c,x,y,z,...rot);
   const band=(c,z,h,r,t=r)=>add(new T.CylinderGeometry(t,r,h,12),c,0,0,z,Math.PI/2);
-  draw(pad,band);
+  // Tapered cross sections give leather a soft crown, asymmetric heel
+  // and rolled finger pads. A finger occupies just one mesh per joint.
+  function loft(c,rings,facets=12){
+    const v=[],ix=[];
+    for(const [z,rx,ry,x=0,y=0] of rings)for(let j=0;j<facets;j++){
+      const a=j*2*Math.PI/facets;
+      v.push(x+rx*Math.cos(a),y+ry*Math.sin(a),z);
+    }
+    for(let i=1;i<rings.length;i++)for(let j=0;j<facets;j++){
+      const a=(i-1)*facets+j,b=(i-1)*facets+(j+1)%facets;
+      ix.push(a,b,b+facets,a,b+facets,a+facets);
+    }
+    const last=(rings.length-1)*facets;
+    for(let j=1;j<facets-1;j++)ix.push(0,j+1,j,last,last+j,last+j+1);
+    const shape=new T.BufferGeometry();
+    shape.setAttribute('position',new T.Float32BufferAttribute(v,3));
+    shape.setIndex(ix);shape.computeVertexNormals();add(shape,c,0,0,0);
+  }
+  draw(pad,band,loft);
   const g=mergeGeometries(parts);parts.forEach(p=>p.dispose());return g;
 }
 function palmGeometry(){
-  return form(pad=>{
-    pad(seam,.002,0,0,.052,.124,.101,.022);
-    pad(leather,0,0,-.004,.054,.122,.101,.020);
-    pad(suede,-.009,-.016,.024,.054,.096,.078,.02);
-    pad(light,.014,.002,-.003,.039,.109,.079,.014);
+  return form((pad,band,loft)=>{
+    loft(leather,[[-.052,.012,.045,0,.005],[-.042,.022,.056,0,.004],
+      [-.015,.026,.057],[.013,.025,.055,-.001],[.038,.024,.048,-.004,-.004],
+      [.065,.022,.038,-.003,-.008]],16);
+    // Padded thumb base and the back of the glove.
+    loft(suede,[[-.021,.003,.009,-.015,.023],[.003,.014,.026,-.016,.017],
+      [.022,.016,.026,-.015,.019],[.045,.004,.009,-.012,.01]]);
+    loft(0xd77a38,[[-.046,.005,.031,.011,.003],[-.028,.009,.045,.015,.003],
+      [.002,.009,.046,.017],[.026,.006,.039,.016,-.003],[.039,.003,.024,.011,-.007]]);
     for(let i=0;i<4;i++){
-      const y=.044-i*.029;
-      pad(suede,.023,y,-.031,.024,.028,.039,.01);
-      pad(light,.026,y,-.037,.022,.025,.038,.01);
+      const y=[.037,.013,-.011,-.034][i],z=[-.044,-.047,-.044,-.036][i];
+      loft(0xe28b43,[[z-.007,.004,.006,.009,y],[z+.006,.010,.013,.010,y],
+        [z+.020,.007,.012,.014,y*.95],[z+.030,.003,.006,.016,y*.93]],9);
+      // Raised piping follows the spread of the metacarpals.
+      if(i<3)pad(suede,.025,(1-i)*.022,.002,.002,.002,.043,.001,-(1-i)*.122);
     }
-    pad(seam,0,-.006,.047,.086,.123,.042,.014);
-    pad(suede,.003,-.004,.047,.086,.12,.036,.014);
-    pad(leather,.036,.006,.046,.023,.087,.032,.008);
-    for(let i=0;i<6;i++)pad(edge,.048,.04-i*.013,.038,.002,.007,.002,.0008);
-    pad(seam,.005,.051,.045,.036,.02,.04,.008);
-    pad(gold,.005,.062,.045,.023,.008,.023,.004);
+    loft(seam,[[.031,.026,.043,-.003,-.004],[.036,.034,.049,-.004,-.004],
+      [.060,.036,.049,-.004,-.006],[.067,.032,.045,-.004,-.006]],16);
+    loft(suede,[[.036,.035,.050,-.003,-.005],[.056,.036,.050,-.004,-.006]],16);
+    pad(leather,.027,.002,.047,.014,.057,.023,.005);
+    for(let i=0;i<5;i++)pad(edge,.034,.018-i*.009,.040,.0015,.005,.0014,.0006);
+    pad(seam,.023,.028,.048,.017,.022,.022,.006,0,0,.54);
+    pad(gold,.029,.032,.048,.010,.015,.016,.004,0,0,.54);
   });
 }
 function segment(length,width,shade,tip=false){
-  return form(pad=>{
-    pad(seam,0,0,-length*.46,width*1.14,width,length+.006,.009);
-    pad(shade,.001,0,-length*.53,width*1.12,width*.98,length+.007,.01);
-    pad(tip?suede:light,.005,.001,-length*.60,width*.93,width*.94,length*.8,.007);
+  return form((pad,band,loft)=>{
+    const r=width*.52,z=-length;
+    loft(shade,[[z-.004,.27*r,.25*r,-.001],[z+.002,.91*r,.87*r,-.001],
+      [z*.58,1.01*r,.97*r],[z*.13,1.025*r,r],[.004,.92*r,.91*r],[.009,.43*r,.46*r]],10);
+    loft(tip?0xc97537:light,[[z*.85,.12*r,.32*r,.74*r],
+      [z*.52,.26*r,.67*r,.82*r],[z*.17,.18*r,.64*r,.85*r],[0,.11*r,.37*r,.85*r]],8);
+    if(!tip)loft(suede,[[z+.002,.93*r,.87*r,-.001],[z+.004,.97*r,.93*r,-.001]],10);
   });
 }
 function forearm(){
@@ -76,33 +105,42 @@ function makeHand(parent,side,geometry,material){
   const joint=new T.Group();joint.scale.x=side;parent.add(joint);
   const mesh=(g,p)=>{const m=new T.Mesh(g,material);p.add(m);return m;};
   const palm=mesh(geometry.palm,joint),sleeve=mesh(geometry.jacket,parent);
-  const fingers=[1,1.06,1,.84].map((size,i)=>{
+  sleeve.scale.x=sleeve.scale.y=.88;
+  const fingers=[.94,1,.94,.78].map((size,i)=>{
     const a=mesh(geometry.upper,palm),b=mesh(geometry.middle,a),c=mesh(geometry.tip,b);
-    a.position.set(-.003,.044-i*.029,-.037);
+    a.position.set(-.002,.038-i*.024,-.037);
     a.scale.set(1,1,size);
     b.position.z=-.046;c.position.z=-.037;
     return [a,b,c];
   });
   const thumb=mesh(geometry.thumb,palm),tip=mesh(geometry.end,thumb);
-  thumb.position.set(-.009,.034,.032);tip.position.z=-.056;
+  thumb.position.set(-.015,.033,.020);tip.position.z=-.049;
   const origin=V(),end=V(),elbow=V(side*.37,-.47,-.064);
-  function place(pos,rot,grip,radius,point){
+  function place(pos,rot,grip,radius,point,gun=0,trigger=0,flex=0){
     joint.position.copy(pos);joint.quaternion.copy(rot);
     const tight=grip*clamp((.068-radius)/.05,0,1);
     const offset=lerp(.049,radius+.019,grip);
     palm.position.x=offset;
     fingers.forEach(([a,b,c],i)=>{
-      const idle=.34+i*.088-(i===0?point*.29:0);
-      a.rotation.y=lerp(idle,.64,grip)+tight*.58;
-      a.rotation.x=(1.5-i)*.065*(1-grip);
-      b.rotation.y=lerp(idle*1.14,.49,grip)+tight*.46;
-      c.rotation.y=lerp(idle*.81,.43,grip)+tight*.94;
-      a.position.z=lerp(-.037,-.022,tight);
+      const idle=.21+i*.103+flex*(.68+i*.12)-(i===0?point*.24:0);
+      const index=gun>0&&side>0&&i===0;
+      a.rotation.y=index?.30+trigger*.11:lerp(idle,.64,grip)+tight*.30;
+      a.rotation.x=(1.5-i)*.080*(1-grip)+(index?.095:0);
+      b.rotation.y=index?1.39+trigger*.38:lerp(idle*1.32,.49,grip)+tight*.98;
+      c.rotation.y=index?1.11:lerp(idle*.88,.43,grip)+tight*.64;
+      a.position.z=lerp([-.044,-.047,-.044,-.036][i],index?-.012:-.003,tight);
     });
-    thumb.rotation.set(lerp(.37,.22,grip),lerp(1.14,2.15,grip)-tight*.6,.13);
-    tip.rotation.y=lerp(-.44,-.62,grip)-tight*.41;
+    thumb.rotation.set(lerp(.53+.08*point,.22,grip),lerp(.77+.24*flex,2.39,grip)-tight*.87,.13);
+    tip.rotation.y=lerp(-.58,-.62,grip)-tight*.41;
+    tip.rotation.x=.045-.27*point;
+    if(gun){
+      // Both thumbs follow the slide, with the support thumb farther forward.
+      thumb.rotation.set(side>0?.09:.24,side>0?1.78:.48,0);
+      tip.rotation.y=side>0?-1.39:-.72;
+      tip.rotation.x=.08;
+    }
     // Always anchor the cuff inside the wrist; draw the arm to an offscreen elbow.
-    origin.set((offset+.005)*side,-.016,.047).applyQuaternion(rot).add(pos);
+    origin.set((offset-.002)*side,-.015,.067).applyQuaternion(rot).add(pos);
     end.copy(elbow).sub(origin);
     sleeve.position.copy(origin);
     sleeve.scale.z=end.length()/.35;
@@ -115,14 +153,28 @@ export function buildArms(camera,makeItem){
   const group=new T.Group();
   group.name='crew.arms';group.userData.nonBlocking=true;camera.add(group);
   const geometry={palm:palmGeometry(),jacket:forearm(),
-    upper:segment(.046,.029,leather),middle:segment(.037,.028,leather),tip:segment(.029,.026,light,true),
-    thumb:segment(.056,.038,leather),end:segment(.045,.036,light,true)};
-  const cloth=new T.MeshStandardMaterial({vertexColors:true,roughness:.89,flatShading:true});
+    upper:segment(.046,.024,leather),middle:segment(.037,.023,leather),tip:segment(.029,.022,leather,true),
+    thumb:segment(.049,.035,leather),end:segment(.043,.031,light,true)};
+  const cloth=new T.MeshStandardMaterial({vertexColors:true,roughness:.89,flatShading:false});
   const hands=[makeHand(group,-1,geometry,cloth),makeHand(group,1,geometry,cloth)];
   const items={};
   for(const type of ['AP','HE','wrench']){
     const o=makeItem(type);o.visible=false;group.add(o);items[type]=o;
   }
+  const gun=makePistol(),slide=gun.getObjectByName('sidearm.slide'),mag=gun.getObjectByName('sidearm.magazine');
+  gun.visible=false;group.add(gun);
+  const flare=new T.Group();
+  gun.add(flare);flare.position.set(0,.024,-.196);
+  for(let i=0;i<5;i++){
+    const ray=new T.Mesh(new T.ConeGeometry(i?.013:.029,i?.089:.146,6),
+      new T.MeshBasicMaterial({color:i?0xffb632:0xfff4b5,toneMapped:false}));
+    ray.rotation.x=-Math.PI/2;
+    if(i){ray.rotation.order='ZXY';ray.rotation.x+=.61;ray.rotation.z=i*Math.PI/2;}
+    ray.position.set(0,i?.038:.073,0).applyQuaternion(ray.quaternion);
+    flare.add(ray);
+  }
+  const gunPose=Q(),gunLocal=Q();
+  let draw=0;
   const held=V(-.86,.118,-.497).normalize(),wrench=V(.19,.962,-.2).normalize();
   const base=V(),axis=V(),p=V(),target=V(),z=V(),x=V(),y=V();
   const rot=Q(),grasp=Q(),swing=Q(),identity=Q(),pushRot=Q(),basis=new T.Matrix4(),angles=new T.Euler();
@@ -134,7 +186,7 @@ export function buildArms(camera,makeItem){
     group.visible=s.seat===0&&!s.climb;
     const dx=yaw-(lastYaw??yaw),dy=pitch-(lastPitch??pitch);
     lastYaw=yaw;lastPitch=pitch;
-    if(!group.visible){swayX=swayY=0;for(const hand of last)hand.ready=false;return;}
+    if(!group.visible){draw=swayX=swayY=0;for(const hand of last)hand.ready=false;return;}
     march+=((phase===oldStep?0:1)-march)*smooth;oldStep=phase;
     swayX=clamp(swayX*(1-smooth)-Math.sin(dx)*.036,-.021,.021);
     swayY=clamp(swayY*(1-smooth)-Math.sin(dy)*.027,-.014,.014);
@@ -160,14 +212,51 @@ export function buildArms(camera,makeItem){
       active.position.copy(base);
       active.quaternion.setFromUnitVectors(up,axis);
     }
+    const kit=s.kit;
+    const armed=s.external&&kit?.slots[kit.active]==='pistol';
+    draw=armed?Math.min(1,draw+dt*4.2):0;
+    const aim=armed?(kit.aim||0):0,kick=armed?(kit.kick||0):0;
+    const cycle=armed&&kit.reload>0?clamp(1-kit.reload/1.25,0,1):0;
+    const exchange=smoothstep(cycle,.02,.31)*(1-smoothstep(cycle,.70,1));
+    const pull=smoothstep(cycle,.13,.38)*(1-smoothstep(cycle,.55,.76));
+    gun.visible=!!armed;
+    if(armed){
+      const rise=1-smoothstep(draw,0,1);
+      const rest=1-aim;
+      gun.position.set(
+        (.155+swayX+.006*march*Math.sin(phase))*rest-.061*exchange,
+        -.044+(-.087+swayY+bob*.75)*rest-.235*rise+.024*kick+.041*exchange,
+        -.443-.046*aim+.055*kick+.058*exchange-depth*.6);
+      gunPose.setFromEuler(angles.set(.025*rest+.22*kick-.44*rise+.27*exchange,
+        .206*rest+.118*exchange,-.075*rest-.64*exchange+.042*kick,'YXZ'));
+      gun.quaternion.copy(gunPose);
+      slide.position.z=.036*smoothstep(kick,.33,.86)+.028*smoothstep(cycle,.78,.85)*(1-smoothstep(cycle,.85,.94));
+      mag.position.set(-.023*pull,-.134*pull,.036*pull);
+      flare.visible=kick>.73;
+      if(flare.visible)flare.rotation.z=t*105;
+    }
     for(let i=0;i<2;i++){
       const side=i?1:-1,extend=i?reach:reach*.18;
       const rhythm=side*march*Math.sin(phase);
-      p.set(side*(.212*narrow-.066*extend)+swayX,
-        -.214+.021*extend+swayY+bob+.014*rhythm,-.442-.044*extend+.033*rhythm-depth*.5);
-      rot.setFromEuler(angles.set(-.08+.19*extend+.03*rhythm,.12*side,(1.01+.055*Math.sin(t*2.6+side))*side,'YXZ'));
+      const breath=Math.sin(t*2.19+.42*side),roll=Math.sin(t*1.6+.53*side);
+      p.set(side*(.212*narrow-.048*extend+.004*roll)+swayX,
+        -.249+.044*extend+swayY+bob*.67+.019*rhythm+.005*breath+.004*side,
+        -.448-.058*extend+.043*rhythm-depth*.5+.004*roll);
+      rot.setFromEuler(angles.set(-.087+.15*extend+.053*rhythm+.028*roll,(.16+.04*breath)*side,(.76+.076*breath-.072*rhythm)*side,'YXZ'));
       let grip=0;
-      if(active&&(!tool||i===1)){
+      if(armed){
+        // Targets are gun-local so recoil moves the wrists and pistol as a unit.
+        grip=1;
+        if(i){
+          p.set(.002,-.063,.009);
+          gunLocal.setFromEuler(angles.set(-.20,-.09,.028,'YXZ'));
+        }else{
+          p.set(-.003-.022*pull,-.079-.183*pull,-.024+.036*exchange+.052*pull);
+          gunLocal.setFromEuler(angles.set(.20-.42*pull,-.195-.06*pull,-.18-.35*pull,'YXZ'));
+        }
+        p.applyQuaternion(gunPose).add(gun.position);
+        rot.copy(gunPose).multiply(gunLocal);
+      }else if(active&&(!tool||i===1)){
         grip=i?1:1-smoothstep(push,0,.26);
         const along=tool ? .116 : i ? .105 : .411;
         target.copy(base).addScaledVector(axis,along);
@@ -176,7 +265,7 @@ export function buildArms(camera,makeItem){
         }else{
           // Mirror thumb directions so both palms cradle the cartridge.
           y.copy(held).multiplyScalar(-side);
-          x.crossVectors(y,z.set(0,-.035,1)).normalize();
+          x.crossVectors(y,z.set(0,.38,1)).normalize();
           z.crossVectors(x,y);
           grasp.setFromRotationMatrix(basis.makeBasis(x,y,z));
           swing.setFromUnitVectors(held,axis);
@@ -193,8 +282,8 @@ export function buildArms(camera,makeItem){
       }
       // The object follows its world anchor exactly. Hands reach to it on
       // pickup and ease back after the object changes owner.
-      const prior=last[i],radius=tool ? .017 : .069;
-      const changing=active ? s.motion&&!s.motion.reverse : prior.grip>.002;
+      const prior=last[i],radius=armed?(i?.019:.031):tool ? .017 : .069;
+      const changing=!armed&&(active ? s.motion&&!s.motion.reverse : prior.grip>.002);
       if(changing&&prior.ready){
         const lag=Math.exp(-(active?32:19)*dt);
         p.lerp(prior.point,lag);
@@ -203,8 +292,8 @@ export function buildArms(camera,makeItem){
       }
       prior.point.copy(p);prior.rotation.copy(rot);
       prior.grip=grip;prior.ready=true;
-      if(active)prior.radius=radius;
-      hands[i](p,rot,grip,prior.radius,extend);
+      if(active||armed)prior.radius=radius;
+      hands[i](p,rot,grip,prior.radius,extend,armed,kick,.026*breath+.044*rhythm);
     }
   };
 }

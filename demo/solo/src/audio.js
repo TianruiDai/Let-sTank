@@ -36,9 +36,11 @@ export function createAudio(){
     if(name==='step'){hiss(.16,.14,780);pulse(145,50,.13,.064,220);}
     else if(name==='main'){
       hiss(.34,2,3900);pulse(168,27,.82,1.1,350);hiss(1.8,1.15,450,.04);hiss(.43,.25,1600,.28);
+    }else if(name==='pistol'){
+      hiss(.16,.95,4800);pulse(247,46,.23,.6,720);hiss(.46,.22,1300,.07);
     }else if(name==='mg'){
       hiss(.14,.8,3800);pulse(204,46,.125,.43,400);hiss(.08,.22,6400,.055);
-    }else if(name==='radio'||name==='reply'){
+    }else if(name==='radio'||name==='reply'||name==='tuned'){
       hiss(.55,.16,3600);pulse(name==='radio'?840:650,770,.12,.07,1700,.04);hiss(.2,.1,2900,.3);
     }else if(name==='start'){
       hiss(.8,.6,390);pulse(29,79,.75,.27,200);hiss(.3,.3,800,.28);

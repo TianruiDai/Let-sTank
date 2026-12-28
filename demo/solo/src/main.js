@@ -8,6 +8,9 @@ import {gameKey,acceptsKey} from './movement.js';
 import {traveler,rigOf,maxReach,rotate,clearPath,lowAt} from './walk.js';
 import {panel,actionText} from './panel.js';
 import {mouseLook} from './mouselook.js';
+import {armed} from './kit.js';
+import {createChart} from './chart.js';
+import {atDesk} from './panel.js';
 import {drawCrew} from './crew.js';
 
 const el=id=>document.getElementById(id);
@@ -39,7 +42,7 @@ function startGame(){
     ['drive','驾驶台',-.625,.99,-2.34],['mg','车首机枪',.625,1.035,-2.12],
     ['breech','炮尾',0,1.44,.09],['rack','待用弹架',-.96,.90,.05],
     ['tools','工具箱',-.78,.86,.56],['scope','主炮瞄具',.56,1.55,-.74],
-    ['radio','电台',0,1.62,1.12],['hatch','舱盖',.46,1.94,.43]
+    ['radio','电台 · T',0,1.49,1.10],['armory','枪架 · G',1.115,1.432,.118],['hatch','舱盖',.46,1.94,.43]
   ].map(([id,title,x,y,z])=>{
     const tag=document.createElement('div');tag.textContent=title;tag.className='tag';el('tags').append(tag);
     const point=new T.Vector3(x,y,z);
@@ -82,17 +85,25 @@ function startGame(){
       }
     }
   }
-  let paused=false,drag=null,prev=0,quality=1,slow=0;
+  let paused=false,mapped=false,drag=null,prev=0,quality=1,slow=0;
+  const chart=createChart(()=>showChart(false));
+  function showChart(open){
+    if(paused||s.climb||open===mapped)return;
+    releaseAll();mapped=open;
+    if(open)chart.open(s);else chart.close();
+    audio.play('switch');
+  }
   const look=mouseLook(canvas,{
     reset:releaseAll,notice:ui.toast,
     move:(dx,dy)=>{
-      if(paused||s.climb)return;
+      if(paused||mapped||s.climb)return;
       if(s.work==='load')sim.hands.shove(dy);
       else if(drag?.wheel)rotateWheel(dx,dy);
       else if(!drag?.hold||s.seat===2)aim(dx,dy);
     },
     press:centerPress,
     release:button=>{
+      if(button===2)s.kit.aiming=false;
       if(button!==0||!drag||drag.source==='key')return;
       if(drag.load)sim.hands.cancel();
       if(drag.hold&&!physical.has(drag.hold))sim.release(drag.hold);
@@ -111,6 +122,7 @@ function startGame(){
     physical.clear();sim.clear();walk.cancel();drag=null;room.highlight(null);ui.hint('');mouse.in=false;
   }
   function modal(mode){
+    if(mapped)showChart(false);
     if(mode)look.exit();
     releaseAll();paused=!!mode;el('overlay').hidden=!mode;
     if(!mode){document.activeElement?.blur();return;}
@@ -123,6 +135,7 @@ function startGame(){
     releaseAll();walk.leave();ui.toast('自由走动',.85);
   }
   el('outside').onclick=()=>hatch.guide();
+  el('mapKey').onclick=()=>showChart(true);
   el('sound').onclick=()=>audio.toggle();
   el('reset').onclick=()=>modal('reset');
   el('confirm').onclick=()=>{sim.reset();world.reset();walk.reset();modal(null);ui.toast('雨燕号已复位');};
@@ -134,11 +147,35 @@ function startGame(){
   addEventListener('keydown',e=>{
     const code=e.code;
     if(!acceptsKey(e))return;
+    if(mapped){
+      if(['KeyM','Escape'].includes(code)&&!e.repeat)showChart(false);
+      if(code==='Space')e.preventDefault();
+      return;
+    }
     if(code==='Escape'){if(!e.repeat&&!look.consumeEscape())unmount();return;}
     if(code==='KeyH'){if(!e.repeat)modal(paused?null:'help');return;}
     if(paused||s.climb)return;
     if(code==='KeyV'){if(!e.repeat)hatch.guide();return;}
-    if(code==='KeyM'){if(!e.repeat)audio.toggle();return;}
+    if(code==='KeyM'){if(!e.repeat)showChart(true);return;}
+    if(code==='KeyN'){if(!e.repeat)audio.toggle();return;}
+    if(!s.seat&&!e.repeat){
+      const slot=/^(Digit|Numpad)([1-4])$/.exec(code);
+      if(slot){sim.kit.select(+slot[2]-1);return;}
+      if(!s.external&&!s.holding&&!s.motion&&!s.work&&!walk.body.airborne){
+        if(code==='KeyT'||code==='KeyG'){
+          const station=code==='KeyG'?'armory':'radio';
+          walk.go(station);
+          return;
+        }
+        const desk=atDesk(walk,s);
+        if(desk==='armory'&&code==='KeyX'){sim.kit.putAway();return;}
+        if(desk==='radio'){
+          if(code==='KeyQ'||code==='KeyR'){sim.use('channel',code==='KeyQ'?-1:1);return;}
+          if(code==='KeyB'){sim.use('mic');return;}
+        }
+      }
+      if(s.external&&code==='KeyR'){sim.kit.reload();return;}
+    }
     if(!gameKey(code))return;
     e.preventDefault();
     if(e.repeat)return;
@@ -150,8 +187,13 @@ function startGame(){
     if(code==='Space'&&drag)return;
     if(s.external&&code==='KeyE')hatch.interact();
     else if(!s.external&&code==='KeyF'&&hatch.under()&&s.hatch)hatch.interact(true);
-    else if(!s.external&&code==='KeyE'&&hatch.under()&&!s.holding&&!s.motion)hatch.interact();
-    else if(code==='KeyE'&&!drag)use(centerHit(),'key');
+    else if(code==='KeyE'&&!drag){
+      const hit=centerHit();
+      // The rack shares the floor beneath the cupola. Facing a station
+      // gives it priority. Looking up after V still leads through the hatch.
+      if(hatch.under()&&!s.holding&&!s.motion&&!atDesk(walk,s))hatch.interact();
+      else use(hit,'key');
+    }
     else walk.press(code,e.timeStamp);
   });
   addEventListener('keyup',e=>{
@@ -198,6 +240,7 @@ function startGame(){
     if(!hit||s.motion||s.work||s.climb||s.external||walk.body.airborne)return;
     const {id,near,point}=hit;
     if(id==='hatch')return (near||hatch.under())&&!s.holding?hatch.interact():hatch.guide();
+    if(id==='chart'&&near)return showChart(true);
     if(id==='floor'&&s.holding)return drop(point);
     const rig=rigOf(id);
     if(id==='floor'||!near||(!s.seat&&rig&&((rig<=2)!==lowAt(walk.p)))){
@@ -217,7 +260,8 @@ function startGame(){
         if(drag)drag.hold=held[id];else sim.release(held[id]);
       }
     }else{
-      if(id==='radio'){sim.use('power');ui.toast(s.radio?'电台已开启':'电台已关闭');}
+      if(id==='radio')sim.use('power');
+      else if(id==='armory')ui.toast('点击手枪、弹匣或补给盒');
       else{
         sim.use(id);
         if(s.work==='load'){
@@ -232,7 +276,8 @@ function startGame(){
   function aim(dx,dy){
     if(s.external){
       const p=s.outdoor;
-      p.yaw=wrap(p.yaw+dx*.003);p.pitch=clamp(p.pitch-dy*.003,-1.46,1.46);
+      const gain=.003*(1-s.kit.aim*.45);
+      p.yaw=wrap(p.yaw+dx*gain);p.pitch=clamp(p.pitch-dy*gain,-1.46,1.46);
     }else if(s.seat){
       const rate=(s.seat===3?.00175:s.seat===2?.0014:.003)*(s.zoom?.39:1);
       sim.aim(dx*rate,-dy*rate);
@@ -240,7 +285,13 @@ function startGame(){
     else walk.turn(dx*3.85/innerWidth,-dy*2.3/innerHeight);
   }
   function centerPress(button){
+    if(mapped){showChart(false);return;}
     if(paused||s.climb)return;
+    if(armed(s)){
+      if(button===2&&!s.kit.reload)s.kit.aiming=true;
+      if(button===0)sim.kit.trigger();
+      return;
+    }
     if(button===2){
       if(s.seat)leave();
       else if(s.work==='load'){sim.hands.cancel();drag=null;}
@@ -277,7 +328,7 @@ function startGame(){
   function remember(e){mouse.in=true;mouse.x=e.clientX;mouse.y=e.clientY;}
   canvas.addEventListener('contextmenu',e=>e.preventDefault());
   canvas.addEventListener('pointerdown',e=>{
-    if(paused||s.climb||drag||e.button>2)return;
+    if(mapped||paused||s.climb||drag||e.button>2)return;
     audio.wake();
     if(e.pointerType==='mouse')return;
     if(e.pointerType!=='mouse')e.preventDefault();
@@ -313,7 +364,7 @@ function startGame(){
     if(e.type!=='pointerup'||point.dist>=4||point.used||paused)return;
     if(point.button===2){
       if(s.seat)unmount();else walk.cancel();
-    }else if(s.external)hatch.interact();else{
+    }else if(s.external){if(armed(s))sim.kit.trigger();else hatch.interact();}else{
       if(s.seat===3)sim.use('fire');
       else if(s.seat===2&&(!point.hit||point.hit.id==='mg')){sim.press('Space');sim.release('Space');}
       else if(s.seat===4)sim.use('align');
@@ -322,7 +373,7 @@ function startGame(){
   }
   for(const ev of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(ev,end);
   canvas.addEventListener('wheel',e=>{
-    e.preventDefault();if(paused)return;
+    e.preventDefault();if(mapped||paused)return;
     if(s.climb||s.external||s.work||s.motion||walk.body.airborne)return;
     if(s.holding)s.extension=clamp(s.extension-e.deltaY*.00055,-.085,.135);
     else if(s.seat>1)s.zoom=e.deltaY<0;
@@ -334,9 +385,10 @@ function startGame(){
   },{passive:false});
   function hover(){
     const locked=look.active();
+    if(mapped){room.highlight(null);ui.hint('');return;}
     if(s.external||s.climb||s.motion||s.work||walk.body.airborne||walk.body.waiting){
       room.highlight(null);
-      ui.hint(s.external&&!s.climb&&!walk.body.airborne&&bySide(s.outdoor)?'E · 爬上车身，返回舱口':'',innerWidth/2,innerHeight/2);
+      ui.hint(s.external&&!s.climb&&!walk.body.airborne&&bySide(s.outdoor)&&(!armed(s)||s.outdoor.x*Math.sin(s.outdoor.yaw)<-.75)?'E · 爬上车身，返回舱口':'',innerWidth/2,innerHeight/2);
       return;
     }
     if(!locked&&!mouse.in){canvas.style.cursor='pointer';return;}
@@ -353,11 +405,12 @@ function startGame(){
     if(paused||document.hidden){audio.update(s,true);requestAnimationFrame(frame);return;}
     if(dt>.066)slow++;else slow=Math.max(0,slow-1);
     if(slow>9&&quality>.6){quality*=.82;slow=0;resize();}
-    look.step(dt);
+    if(!mapped)look.step(dt);
     for(let left=dt;left>0;left-=1/60){
       const d=Math.min(left,1/60);sim.tick(d);hatch.step(d);
     }
     audio.update(s,!document.hasFocus());
+    if(mapped){chart.paint(s);requestAnimationFrame(frame);return;}
     world.render(s,dt,walk.view);
     room.render(world.renderer,s,dt,walk.view,walk.stride);
     el('blink').style.opacity=s.blink;

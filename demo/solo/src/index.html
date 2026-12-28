@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#162823">
-<title>雨燕号 · 3D 车内漫游 v0.3.3 | Let’s Tank</title>
+<title>雨燕号 · 3D 车内漫游 v0.4.0 | Let’s Tank</title>
 <style>/* STYLE */</style>
 </head>
 <body><main id="game">
@@ -18,12 +18,15 @@
   <div id="bearing"><span id="sector"></span><span id="degrees"></span></div>
   <div id="utils">
     <button id="outside" title="寻找舱盖 V"></button>
-    <button id="sound" title="音效 M" aria-label="开关音效"></button>
+    <button id="mapKey" title="战地态势图 M" aria-label="查看战地态势图"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17m6-14v17"/></svg><kbd>M</kbd></button>
+    <button id="sound" title="音效 N" aria-label="开关音效"></button>
     <button id="reset" title="复位坦克" aria-label="复位坦克"></button>
     <button id="help" title="操作指南 H" aria-label="操作指南">?</button>
   </div>
 </header>
 <div id="tags"></div>
+<div id="transceiver" hidden><b></b><span></span><i></i></div>
+<div id="dispatch" hidden></div>
 <div id="hint" hidden></div>
 <div id="toast" role="status"></div>
 <div id="dot"></div>
@@ -31,7 +34,8 @@
 <footer>
  <div id="stance" hidden></div>
  <div id="instruments"><strong id="mode"></strong><span id="gauge"></span><button id="leave">退出操作 <kbd>Esc</kbd></button></div>
- <button id="capture" hidden>点击进入第一人称 · 从左下方拿弹</button>
+ <button id="capture" hidden>单击进入第一人称</button>
+ <div id="belt" aria-label="随身物品栏"></div>
  <aside id="keys"></aside>
 </footer>
 <section id="overlay" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="title">
@@ -45,9 +49,12 @@
   <div><b>右侧炮瞄</b>按住左键转动手轮，点瞄具后移动鼠标瞄准，单击试射。滚轮或 Z 变倍，C 归中。</div>
   <div><b>左侧弹架</b>看向左下方，点一枚炮弹，转身对准中央炮尾，按住左键推进。鼠标前推可加快，松手可收回。空手点炮尾可退弹，点弹架底座可补给。</div>
   <div><b>双手操作</b>滚轮伸缩，右键放在脚边，左键捡起或放回空槽。点左后工具箱模拟故障，拿起扳手再点工具箱检修。</div>
-  <div><b>炮塔后部</b>点击旋钮和话筒调频、试音。点击观察镜环视，F 让炮塔对准观察方向。</div>
+  <div><b>车载电台</b>T 走到炮塔后方，点机身或电源开机。点旋钮、用滚轮或 Q / R 换台。停留约一秒收听友军位置。点观察镜可环视，F 对准炮塔。</div>
+  <div><b>地图与增援</b>按 M 或点电台上方的地图。收到通报后，地图才会揭开该区域。收报后点话筒或在电台前按 B 呼叫增援。地图中可看行进进度。</div>
+  <div><b>随身装备</b>G 走到右舷枪架，左键领取手枪和备用弹匣，最多四格。点弹药盒补满，1–4 选格，枪架旁 X 归还。手枪在车内自动入套。</div>
+  <div><b>车外试射</b>出舱后自动拔枪。按住右键瞄准，左键单发，R 换弹。车内外均可按 M 查看地图。</div>
   <div><b>进出坦克</b>空手走到炮塔右后方的舱盖下，或按 V 自动走近。点舱盖打开，再点舱口爬出，也可按两次 E。车外走近车身侧面，按 E 攀回舱口。回舱后按 F 关盖。</div>
-  <p>右键离开工位，仍留在车内。操作设备时空格保留制动、射击或试音功能。M 开关音效。</p>
+  <p>右键离开工位，仍留在车内。操作设备时空格保留制动、射击或呼叫功能。N 开关音效。</p>
   <!-- NOTICES -->
   </div>
   <p id="confirmText">坦克将回到原点，操作中的设备、弹药和位置都会复位。</p>

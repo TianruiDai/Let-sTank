@@ -24,11 +24,13 @@ export function rotate({x,z},angle){
 export const poses={
   drive:[-.625,-1.4,0,-.19],mg:[.625,-1.4,0,.14],
   scope:[.56,.10,0,-.18],observe:[.43,.24,Math.PI,.55],
-  radio:[.06,.43,Math.PI,.14],rack:[-.39,.38,-1.08,-.8],
+  radio:[.015,.37,Math.PI,.135],armory:[.42,.38,1.13,.06],rack:[-.39,.38,-1.08,-.8],
   breech:[-.31,.80,.41,-.17],tools:[-.27,.44,-1.83,-.85],
   hatch:[.46,.39,Math.PI,Math.atan2(2.02-1.36,.43-.39)]
 };
 function station(id){
+  if(['armory','pistol','mag','ammo'].includes(id))return 'armory';
+  if(id==='chart')return 'radio';
   const n=rigOf(id);
   return n===1?'drive':n===2?'mg':n===3?'scope':n===4?(id==='observe'?id:'radio'):
     id==='wrench'?'tools':id.startsWith('slot')?'rack':id;

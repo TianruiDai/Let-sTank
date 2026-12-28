@@ -2,7 +2,7 @@ import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
-const leather=0xd58142,honey=0xf4a852,dark=0x723a25,ochre=0xb95f31;
+const leather=0xc97033,honey=0xe99a48,dark=0x703522,ochre=0xad5327;
 const drab=0x687944,shadow=0x354431,thread=0xffc665;
 const brass=0xe7a23e;
 
@@ -44,12 +44,12 @@ function fist(){
     // The fingertips curl behind the handle onto its inboard edge.
     for(let i=0;i<4;i++){
       const y=.071-i*.047, finger=i===0?honey:leather;
-      const reach=.109-i*.007;
-      pad(dark,[.078,y,-.034],[.078,.049,.101],.013,[0,.3,0]);
-      pad(finger,[.072,y+.003,-.047],[.084,.046,.102],.014,[0,.36,0]);
-      pad(finger,[.014,y,-.085],[.117,.043,.049],.013,[0,-.08,0]);
-      pad(ochre,[-.049,y,-.064],[.077,.044,.055],.016,[0,.75,0]);
-      pad(i===3?ochre:leather,[-.077+i*.003,y,-.014-i*.009],[.047,.042,reach*.75],.014,[0,-.14,.02]);
+      const reach=[.104,.112,.102,.085][i],rise=(1.5-i)*.035;
+      pad(dark,[.078,y,-.034],[.078,.049,.101],.019,[rise,.3,0]);
+      pad(finger,[.072,y+.003,-.047],[.084,.046,.102],.021,[rise,.36,0]);
+      pad(finger,[.014,y,-.085],[.117,.044,.049],.020,[rise,-.08,rise]);
+      pad(ochre,[-.049,y,-.064],[.077,.044,.055],.021,[rise,.75,0]);
+      pad(i===3?ochre:leather,[-.077+i*.003,y,-.014-i*.007],[.047,.042,reach*.75],.020,[-rise,-.18,.02]);
     }
     pad(honey,[.067,.083,-.001],[.091,.036,.058],.014,[0,.18,.05]);
     pad(ochre,[.076,.057,.054],[.095,.067,.073],.021,[0,.36,-.07]);
@@ -110,7 +110,7 @@ export function buildGloves(root){
   root.add(group);
   const palm=fist(),arm=jacket(),upper=upperSleeve(),short=thumb(false),long=thumb(true);
   const axis=new T.Vector3(0,0,1),direction=new T.Vector3();
-  const cloth=new T.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.88});
+  const cloth=new T.MeshStandardMaterial({vertexColors:true,roughness:.89});
   function mesh(geometry,parent,x=0,y=0,z=0){
     const m=new T.Mesh(geometry,cloth);m.position.set(x,y,z);m.receiveShadow=true;parent.add(m);return m;
   }
@@ -143,6 +143,12 @@ export function buildGloves(root){
       const angle=control.rotation.x;
       sleeve.rotation.x=.45-angle*.8+.014*Math.sin(s.time*2.4+side*.5);
       if(mg)finger.rotation.x=.25-.39*s.flash;
+      else{
+        // Relax the thumb on a resting lever and squeeze on the pull.
+        const tension=Math.min(1,Math.abs(angle)*2.5);
+        finger.rotation.z=.028*Math.sin(s.time*2.1+side)-.13*tension;
+        sleeve.rotation.z=.08-.065*tension;
+      }
       // The driver can look down at the pedals. Connect each moving elbow
       // to its shoulder in the same local frame as the steering levers.
       if(bicep){

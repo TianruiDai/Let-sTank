@@ -1,0 +1,96 @@
+// Map reports and reinforcements use world coordinates. The camera on foot
+// uses coordinates relative to the tank, including after a turn.
+export const createField=()=>({escort:[],effects:[],call:null});
+
+function world(s,x,z){
+  const c=Math.cos(s.yaw),d=Math.sin(s.yaw);
+  return {x:s.x+c*x-d*z,z:s.z+d*x+c*z};
+}
+function local(s,p){
+  const c=Math.cos(s.yaw),d=Math.sin(s.yaw),x=p.x-s.x,z=p.z-s.z;
+  return {x:c*x+d*z,z:c*z-d*x};
+}
+
+// Clip the shot segment against the hull and turret, in the tank's frame.
+function armour(s,a,b){
+  const p=local(s,a),q=local(s,b);
+  const dx=q.x-p.x,dz=q.z-p.z,dy=b.y-a.y;
+  function clip(w,d,y0,y1,offset){
+    let lo=0,hi=1;
+    for(const [v,dv,min,max] of [[p.x,dx,-w,w],[p.z,dz,offset-d,offset+d],[a.y,dy,y0,y1]]){
+      if(Math.abs(dv)<1e-8){
+        if(v<min||v>max)return 1;
+      }else{
+        const i=(min-v)/dv,j=(max-v)/dv;
+        lo=Math.max(lo,Math.min(i,j));hi=Math.min(hi,Math.max(i,j));
+        if(hi<lo)return 1;
+      }
+    }
+    return lo;
+  }
+  return Math.min(clip(1.41,2.72,0,1.76,0),clip(1.07,1.18,1.67,2.82,-.29));
+}
+
+// Only the vehicle and ground accept cosmetic impacts. No crew or unit is
+// targeted. The existing tank weapons have their own effects in world.js.
+export function shootField(s,kind){
+  if(!s.field||s.climb||!s.external||kind!=='pistol')return false;
+  const p=s.outdoor,a={...world(s,p.x,p.z),y:p.y};
+  const yaw=s.yaw+p.yaw,x=Math.sin(yaw),z=-Math.cos(yaw),slope=Math.tan(p.pitch);
+  const end=d=>({x:a.x+x*d,y:a.y+slope*d,z:a.z+z*d});
+  const range=Math.min(65,slope<0?-a.y/slope:Infinity);
+  const stop=armour(s,a,end(range));
+  const contact=end(range*stop),muzzle=end(Math.min(.46,range*stop));
+  muzzle.y-=.14;muzzle.x-=z*.11;muzzle.z+=x*.11;
+  const effects=s.field.effects;
+  if(effects.length>=8)effects.shift();
+  const impact=stop<1?'metal':contact.y<.02?'dust':'';
+  effects.push({a:muzzle,b:contact,impact,age:0});
+  return !!impact;
+}
+
+function formation(s,team,side){
+  const x=team.tx-team.x,z=team.tz-team.z;
+  const dist=Math.hypot(x,z);
+  // Preserve the final approach direction once the team reaches the rally point.
+  const yaw=dist>.01?Math.atan2(x,-z):s.field.call.yaw;
+  const spread=side*(team.arrived?1.36:.86);
+  const pos={x:team.x+spread*Math.cos(yaw),z:team.z+spread*Math.sin(yaw)};
+  const p=local(s,pos);
+  if(Math.abs(p.x)<1.9&&Math.abs(p.z)<3.3){
+    if(1.9-Math.abs(p.x)<3.3-Math.abs(p.z))p.x=1.9*Math.sign(p.x||side);
+    else p.z=3.3*Math.sign(p.z||side);
+    Object.assign(pos,world(s,p.x,p.z));
+  }
+  return {pos,yaw};
+}
+export function stepField(s,dt){
+  const f=s.field;
+  for(let i=f.effects.length-1;i>=0;i--){
+    if((f.effects[i].age+=dt)>.43)f.effects.splice(i,1);
+  }
+  const team=s.intel?.support;
+  if(!team){f.call=null;f.escort.length=0;return;}
+  if(!f.call||f.call.team!==team){
+    f.call={team,yaw:Math.atan2(s.x-team.x,team.z-s.z)};
+    f.escort=[-1,1].map(side=>{
+      const {pos,yaw}=formation(s,team,side);
+      return {...pos,yaw,stride:0,moving:false,side};
+    });
+  }
+  for(const e of f.escort){
+    const {pos,yaw}=formation(s,team,e.side);
+    f.call.yaw=yaw;
+    const x=pos.x-e.x,z=pos.z-e.z,d=Math.hypot(x,z);
+    e.moving=d>.003;
+    if(e.moving){
+      const step=Math.min(team.arrived?dt*2.6:dt*5.2,d);
+      e.x+=x*step/d;e.z+=z*step/d;e.stride+=step*3.45;
+      e.yaw=Math.atan2(x,-z);
+    }else if(team.arrived){
+      // Hold the radio's fixed rendezvous, guarding the two flanks.
+      const facing=yaw+Math.PI+e.side*.72;
+      e.yaw+=Math.atan2(Math.sin(facing-e.yaw),Math.cos(facing-e.yaw))*Math.min(1,dt*7);
+    }
+  }
+}
