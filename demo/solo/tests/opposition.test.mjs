@@ -17,8 +17,8 @@ function setup(){
     // Keep the collision scene intact while isolating one weapon.
     for(const o of r.objects)if(o.ai&&!active.includes(o))o.ai=null;
   }
-  function inject(type,x,z,vz=60,y=1){
-    r.incoming.push({p:{x,z,y},v:{x:0,y:0,z:vz},source:-1,type,age:0});
+  function inject(type,x,z,vz=60,y=1,source=-1){
+    r.incoming.push({p:{x,z,y},v:{x:0,y:0,z:vz},source,type,age:0});
   }
   return {sim,s,r,by,run,only,inject,sounds};
 }
@@ -176,7 +176,7 @@ test('sniper flash precedes a deliberate shot, loses lock behind cover and disap
   run(1);assert.equal(o.glint,0);assert.equal(o.ai.shots,0);
   wall.hp=0;run(2);assert.equal(o.ai.shots,0);
   run(.5);assert.equal(r.incoming[0]?.type,'sniper');
-  run(.5);assert.equal(s.hp,82);
+  run(.5);assert.equal(s.hp,78);
   run(7);assert.equal(o.ai.shots,1);
   o.hp=0;run(4);assert.equal(o.glint,0);assert.equal(o.ai.shots,1);
 });
@@ -197,4 +197,27 @@ test('infantry gunner shoots six-round bursts with increasing dispersion and a r
   assert.ok(Math.max(...misses.slice(3))>Math.max(...misses.slice(0,3)));
   run(4);assert.equal(o.ai.shots,6);
   run(3);assert.ok(o.ai.shots>6);
+});
+
+test('enemy direct hits use the on-foot damage profile and preserve the hit grace period',()=>{
+  for(const [type,loss] of [['rifle',10],['sniper',22],['mg',5],['shell',24]]){
+    const {s,only,run,inject}=setup();
+    only();s.external=true;Object.assign(s.outdoor,{x:4,z:-12});run(4.1);
+    inject(type,4,-13);run(.1);assert.equal(s.hp,100-loss,type);
+    inject(type,4,-13);run(.1);assert.equal(s.hp,100-loss,type);
+  }
+});
+
+test('only vehicle guns and shells damage the struck vehicle module',()=>{
+  const {s,only,run,inject,by}=setup();
+  only();
+  function front(type,kind){
+    inject(type,0,-5,60,1,by(kind)[0].index);run(.1);
+  }
+  for(const type of ['rifle','sniper','mg'])front(type,'soldier');
+  assert.equal(s.modules.armor.hp,100);
+  front('mg','tank');assert.equal(s.modules.armor.hp,97.5);
+  front('mg','plane');assert.equal(s.modules.armor.hp,95);
+  front('shell','tank');assert.equal(s.modules.armor.hp,64);
+  assert.equal(s.modules.engine.hp,100);assert.equal(s.hp,100);
 });

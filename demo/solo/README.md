@@ -1,8 +1,8 @@
-# 雨燕号 · 北非交战与试验场 v0.11.0
+# 雨燕号 · 北非交战与试验场 v0.11.1
 
 **工程包离线试玩**　完整解压后，双击包内根目录的 `开始游戏.html` 即可本地运行。浏览器中用 C 蹲下，按住 C + W 蹲走。无需启动服务器。
 
-**Windows x64 单文件版**　双击 `LetsTank-v0.11.0-win-x64.exe`，单击游戏画面后用 Ctrl + W 蹲走。需要支持 WebGL 2 的显卡和 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。游戏资源都在 EXE 里，运行时无需联网、Node.js 或 Go。
+**Windows x64 单文件版**　双击 `LetsTank-v0.11.1-win-x64.exe`，单击游戏画面后用 Ctrl + W 蹲走。需要支持 WebGL 2 的显卡和 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。游戏资源都在 EXE 里，运行时无需联网、Node.js 或 Go。
 
 **[北非交战](https://tianruidai.github.io/lets-tank/?map=battle)**　·　**[北非静态试验场](https://tianruidai.github.io/lets-tank/?map=africa)**　单击接管主炮，左键开火。希望先自由操作车舱时，选择[空白沙地](https://tianruidai.github.io/lets-tank/)。离线版可从起始画面选北非，游戏中按 **H** 切换。切换会重开整局。
 
@@ -14,6 +14,18 @@
 - **装甲**　3 辆战车会行驶、转炮塔、瞄准和开火。击毁左履带、右履带或发动机可迫停。炮塔损坏会锁死方向，炮管与车首机枪损坏后分别停火。车体装甲另计，整车耐久归零后留下残骸。
 - **空袭**　2 架战机绕场转弯，进入俯冲后扫射再拉升。命中机翼或机身都算伤害，击落后会坠地。
 - **应对**　看屏幕上方的威胁方位，北方为 000°。敌炮和载具机枪能打伤本车模块。出舱后步兵也能直接伤人。按住 **Y** 两秒包扎或自救。**O** 切换停火，清除敌方来弹，巡逻仍继续。**H** 暂停。**P** 复原场景，保留停火状态、车况与物品。
+
+### 敌军直击伤害
+
+| 敌方武器 | 车外玩家生命损失 | 命中的我方模块耐久损失 |
+| --- | ---: | ---: |
+| 步枪 | 10 | 0 |
+| 狙击枪 | 22 | 0 |
+| 步兵机枪 | 5 | 0 |
+| 车载或机载机枪 | 5 | 2.5 |
+| 坦克主炮 | 24 | 31 |
+
+以上为单次有效命中。出舱有 4 秒敌方射击保护，受击后有 1.07 秒保护。前装甲击穿造成的乘员伤害和油桶爆风另行计算。
 
 ### 破坏与油桶
 
@@ -191,7 +203,7 @@ npm run build
 
 ### 打包 Windows 版
 
-在同一目录安装好 npm 依赖并准备 Go 1.22 或更高版本后执行 `npm run build:win`。Windows、Linux 和 macOS 均可构建。首次构建需要联网获取依赖。输出为 `dist/LetsTank-v0.11.0-win-x64.exe`，可单独分发。普通浏览器使用 `dist/index.html`。`dist/desktop.html` 仅供打包，包含桌面键位和许可信息。
+在同一目录安装好 npm 依赖并准备 Go 1.22 或更高版本后执行 `npm run build:win`。Windows、Linux 和 macOS 均可构建。首次构建需要联网获取依赖。输出为 `dist/LetsTank-v0.11.1-win-x64.exe`，可单独分发。普通浏览器使用 `dist/index.html`。`dist/desktop.html` 仅供打包，包含桌面键位和许可信息。
 
 `windows/main.go` 创建独立窗口，关闭并检查 WebView2 的浏览器快捷键。窗口仍保留系统的 Alt + F4 和 Alt + Tab。游戏内按 H 可查看操作说明和开源许可。启动时先显示窗口，再加载内嵌游戏的本地临时文件。首帧检查通过后，窗口标题中的「正在进入车舱」会消失。运行时缓存放在 `%LOCALAPPDATA%\LetsTank\Player`。正常退出时删除临时页面。
 

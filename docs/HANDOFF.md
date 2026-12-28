@@ -1,6 +1,6 @@
 # Let’s Tank · 雨燕号开发交接
 
-交接基线为 [单人试玩 v0.11.0](../demo/solo/package.json)，核对日期为 2026 年 12 月 28 日。后续开发在 [Let-sTank](https://github.com/TianruiDai/Let-sTank) 的 `main` 基础上继续。
+交接基线为 [单人试玩 v0.11.1](../demo/solo/package.json)，核对日期为 2026 年 12 月 28 日。后续开发在 [Let-sTank](https://github.com/TianruiDai/Let-sTank) 的 `main` 基础上继续。
 
 **单人沙盒有三个入口。** [空白沙地](https://tianruidai.github.io/lets-tank/) 验证车内操作，[北非试验场](https://tianruidai.github.io/lets-tank/?map=africa) 使用静态目标，[北非交战](https://tianruidai.github.io/lets-tank/?map=battle) 启用步兵、战车与战机。三者均无任务，联机仍在设计中。
 
@@ -68,7 +68,7 @@ npm run build
 
 ### 战场更新
 
-- `s.combatLive` 由输入焦点和面板状态决定。开启后，`sim.tick` 调用 `stepOpposition`，敌方通过视线判定、瞄准计时和弹道检测攻击。巡逻使用局部避障，飞机按可移动的八字航线飞行。按 **O** 切换 `range.ceasefire`，敌军仍移动。
+- `s.combatLive` 由输入焦点和面板状态决定。开启后，`sim.tick` 调用 `stepOpposition`，敌方直击的对人和对模块伤害分别由 `opposition.js` 的 `crewDamage` 与 `moduleDamage` 定义。敌方通过视线判定、瞄准计时和弹道检测攻击。巡逻使用局部避障，飞机按可移动的八字航线飞行。按 **O** 切换 `range.ceasefire`，敌军仍移动。
 - `traceRange` 将弹道变换到敌车局部坐标，炮塔和炮管有独立转角。部件失效影响行动和开火。敌车与我方朝向约定相反，敌车朝局部 +Z。
 - 油桶或军需箱先清零耐久，再计算整波可见目标，最后递归结算次生爆炸。用 `bindCrew` 关联车辆、血量与场景，按 **P** 后用 `rebindCrew` 保留关联。爆风伤害与工坊试射开关相互独立。
 - 土墙和房屋共用一组剩余碰撞盒，射线、角色、车体和渲染都读取这组数据。弹坑限 24 处，只做视觉效果。
@@ -123,7 +123,7 @@ node --test tests/mg.test.mjs tests/weapons.test.mjs
 
 ### 提交前
 
-从 `main` 新建分支，在 `demo/solo` 运行 `npm test`、`npm run build`。交接基线有 27 个测试文件、206 项通过。用 [Pull Requests](https://github.com/TianruiDai/Let-sTank/pulls) 提交时，写清修改前后的操作、实测结果和仍未验证的平台。按改动范围选做以下手动检查。
+从 `main` 新建分支，在 `demo/solo` 运行 `npm test`、`npm run build`。交接基线有 27 个测试文件、208 项通过。用 [Pull Requests](https://github.com/TianruiDai/Let-sTank/pulls) 提交时，写清修改前后的操作、实测结果和仍未验证的平台。按改动范围选做以下手动检查。
 
 | 场景 | 操作与预期 |
 | --- | --- |
@@ -141,7 +141,7 @@ node --test tests/mg.test.mjs tests/weapons.test.mjs
 
 #### Windows 独立版
 
-安装 Go 1.22 或以上版本，在 `demo/solo` 执行 `npm run build:win`。交接版本产物为 `dist/LetsTank-v0.11.0-win-x64.exe`。桌面宿主使用 WebView2，支持 **Ctrl + W** 蹲走。`dist/desktop.html` 用于嵌入 EXE，网页发布只取 `dist/index.html`。构建产物与依赖目录由 [.gitignore](../demo/solo/.gitignore) 排除。
+安装 Go 1.22 或以上版本，在 `demo/solo` 执行 `npm run build:win`。交接版本产物为 `dist/LetsTank-v0.11.1-win-x64.exe`。桌面宿主使用 WebView2，支持 **Ctrl + W** 蹲走。`dist/desktop.html` 用于嵌入 EXE，网页发布只取 `dist/index.html`。构建产物与依赖目录由 [.gitignore](../demo/solo/.gitignore) 排除。
 
 - [Windows 工作流](../.github/workflows/solo-windows.yml) 只在推送到 `main` 且改动 `demo/solo/windows/**` 或工作流本身时自动触发。纯 JS 改动要验证 Windows 时，在 [Actions](https://github.com/TianruiDai/Let-sTank/actions/workflows/solo-windows.yml) 手动选择 **Run workflow**。
 - 在工作流的 Artifacts 中下载 `LetsTank-win-x64` 测试程序，并查看 `Windows-game-frame` 里的车舱首帧。白屏时先对照网页版，再检查 WebView2、WebGL 2 和启动日志。正常顺序为 `cabin:page` → `cabin:frame`，消息两端在 `src/main.js` 和 [windows/main.go](../demo/solo/windows/main.go)。

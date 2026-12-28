@@ -3,6 +3,11 @@
 import {traceRange,footPosition,touches,strike} from './range.js';
 import {traceVehicle,clipBox} from './impacts.js';
 
+// Incoming direct hits only. The same machine gun round can harm an
+// exposed crew member, but only vehicle mounts damage armoured modules.
+const crewDamage={rifle:10,sniper:22,mg:5,shell:24};
+const moduleDamage={shell:31,mg:2.5};
+
 const clamp=(x,n)=>Math.max(-n,Math.min(n,x));
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -289,13 +294,13 @@ function projectiles(s,dt,{sound,hit,hurt}){
       continue;
     }
     if(t===hull?.t){
-      const amount=shell?26:type==='mg'&&r.objects[b.source]?.kind!=='soldier'?2:0;
+      const amount=r.objects[b.source]?.kind==='soldier'?0:moduleDamage[type]??0;
       if(amount&&hit(hull.id||steel(s,pos),amount,true)){
         if(!r.hitFlash||shell)sound('incoming');
         r.hitFlash=1;
       }
     }else if(t===crew&&!state.grace){
-      hurt(shell?20:type==='sniper'?18:type==='mg'?4:8);r.hitFlash=1;
+      hurt(crewDamage[type]);r.hitFlash=1;
       state.grace=1.07;
     }
     effect(r,pos,shell?'blast':'spark',shell?.72:.24);
