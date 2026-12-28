@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#162823">
-<title>雨燕号 · 亲手装填 · 3D 车内漫游 | Let’s Tank</title>
+<title>雨燕号 · 3D 车内漫游 v0.3.1 | Let’s Tank</title>
 <style>/* STYLE */</style>
 </head>
 <body><main id="game">
@@ -29,6 +29,7 @@
 <div id="dot"></div>
 <div id="work" hidden><span id="worktitle"></span><i></i></div>
 <footer>
+ <div id="stance" hidden></div>
  <div id="instruments"><strong id="mode"></strong><span id="gauge"></span><button id="leave">退出操作 <kbd>Esc</kbd></button></div>
  <button id="capture" hidden>点击进入第一人称 · 从左下方拿弹</button>
  <aside id="keys"></aside>
@@ -37,6 +38,8 @@
   <h2 id="title"></h2>
   <div id="manual">
   <p>单击画面进入第一人称，移动鼠标环视，WASD 走动。用准星对准设备，左键操作。点地面或远处的设备可以自动走近。按 Esc 释放鼠标，再点画面继续。</p>
+  <div><b>自由走动</b>点按 Ctrl 切换蹲姿，长按 Ctrl 或 C 临时蹲下。建议先松开 Ctrl 再按 W，避免浏览器关掉标签页。按住 Shift 跑步，空格跳跃。</div>
+  <div><b>低矮通道</b>去前舱要先蹲下，自动走近时也会停下等你。头顶空间不足时无法起跳或站直，想起身可先解除蹲姿，走出通道后会自动站起。</div>
   <div><b>车首左侧</b>点驾驶杆接手。W / S 前进和倒车，A / D 转向，空格制动。也可点开关、长按操纵杆或踏板。</div>
   <div><b>车首右侧</b>点机枪，移动鼠标瞄准，按住左键或空格连射。按 R 换带。</div>
   <div><b>右侧炮瞄</b>按住左键转动手轮，点瞄具后移动鼠标瞄准，单击试射。滚轮或 Z 变倍，C 归中。</div>
@@ -44,7 +47,7 @@
   <div><b>双手操作</b>滚轮伸缩，右键放在脚边，左键捡起或放回空槽。点左后工具箱模拟故障，拿起扳手再点工具箱检修。</div>
   <div><b>炮塔后部</b>点击旋钮和话筒调频、试音。点击观察镜环视，F 让炮塔对准观察方向。</div>
   <div><b>进出坦克</b>空手走到炮塔右后方的舱盖下，或按 V 自动走近。点舱盖打开，再点舱口爬出，也可按两次 E。车外走近车身侧面，按 E 攀回舱口。回舱后按 F 关盖。</div>
-  <p>右键离开工位，仍留在车内。行走时按住 C 蹲下，M 开关音效。</p>
+  <p>右键离开工位，仍留在车内。操作设备时空格保留制动、射击或试音功能。M 开关音效。</p>
   </div>
   <p id="confirmText">坦克将回到原点，操作中的设备、弹药和位置都会复位。</p>
   <div class="choices"><button id="close">继续</button><button id="confirm">确认复位</button></div>

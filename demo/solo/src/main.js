@@ -4,7 +4,8 @@ import {interior} from './interior.js';
 import {createSim,clamp,wrap} from './sim.js';
 import {createAudio} from './audio.js';
 import {hatchRoute,bySide} from './hatch.js';
-import {traveler,rigOf,maxReach,rotate,clearPath} from './walk.js';
+import {gameKey} from './movement.js';
+import {traveler,rigOf,maxReach,rotate,clearPath,lowAt} from './walk.js';
 import {panel,actionText} from './panel.js';
 import {mouseLook} from './mouselook.js';
 import {drawCrew} from './crew.js';
@@ -17,6 +18,8 @@ function startGame(){
   const hatch=hatchRoute(sim,walk,ui.toast,audio.play);
   const up=new T.Vector3(0,1,0);
   const mouse={x:0,y:0,in:false};
+  // Keyboard and mouse may hold the same pedal or trigger simultaneously.
+  const physical=new Set();
   const tags=[
     ['drive','驾驶台',-.625,.99,-2.34],['mg','车首机枪',.625,1.035,-2.12],
     ['breech','炮尾',0,1.44,.09],['rack','待用弹架',-.96,.90,.05],
@@ -69,15 +72,15 @@ function startGame(){
     reset:releaseAll,notice:ui.toast,
     move:(dx,dy)=>{
       if(paused||s.climb)return;
-      if(drag?.load||s.work==='load')sim.hands.shove(dy);
+      if(s.work==='load')sim.hands.shove(dy);
       else if(drag?.wheel)rotateWheel(dx,dy);
-      else if(!drag?.hold)aim(dx,dy);
+      else if(!drag?.hold||s.seat===2)aim(dx,dy);
     },
     press:centerPress,
     release:button=>{
       if(button!==0||!drag||drag.source==='key')return;
       if(drag.load)sim.hands.cancel();
-      if(drag.hold)sim.release(drag.hold);
+      if(drag.hold&&!physical.has(drag.hold))sim.release(drag.hold);
       if(drag.wheel&&drag.dist<4)use(drag.hit);
       drag=null;
     }
@@ -90,7 +93,7 @@ function startGame(){
   }
   resize();addEventListener('resize',resize);
   function releaseAll(){
-    sim.clear();walk.cancel();drag=null;room.highlight(null);ui.hint('');mouse.in=false;
+    physical.clear();sim.clear();walk.cancel();drag=null;room.highlight(null);ui.hint('');mouse.in=false;
   }
   function modal(mode){
     if(mode)look.exit();
@@ -113,27 +116,34 @@ function startGame(){
   el('overlay').onclick=e=>{if(e.target===el('overlay'))modal(null);};
   el('leave').onclick=leave;
   const unmount=()=>paused?modal(null):s.seat?leave():modal('help');
-  const inputCodes=/^(Key[WASDEQRFZC]|Space|Arrow(Up|Down|Left|Right)|ShiftLeft)$/;
   addEventListener('keydown',e=>{
-    if(e.ctrlKey||e.altKey||e.metaKey||e.repeat)return;
     const code=e.code;
-    if(code==='Escape'){if(!look.consumeEscape())unmount();return;}
-    if(code==='KeyH'){modal(paused?null:'help');return;}
-    if(paused)return;
-    if(s.climb)return;
-    if(code==='KeyV'){hatch.guide();return;}
-    if(code==='KeyM'){audio.toggle();return;}
-    if(!inputCodes.test(code))return;
-    e.preventDefault();audio.wake();document.activeElement?.blur();
-    if(s.seat)sim.press(code);
-    else if(s.external){if(code==='KeyE')hatch.interact();else walk.keys.add(code);}
-    else if(code==='KeyF'&&hatch.under()&&s.hatch)hatch.interact(true);
-    else if(code==='KeyE'&&hatch.under()&&!s.holding&&!s.motion)hatch.interact();
-    else if(code==='KeyE')use(centerHit(),'key');
-    else walk.keys.add(code);
+    if(e.altKey||e.metaKey)return;
+    if(e.ctrlKey&&!code.startsWith('Control')&&(!look.active()||!/^(Key[WASD]|Space|Shift|Arrow)/.test(code)))return;
+    if(code==='Escape'){if(!e.repeat&&!look.consumeEscape())unmount();return;}
+    if(code==='KeyH'){if(!e.repeat)modal(paused?null:'help');return;}
+    if(paused||s.climb)return;
+    if(code==='KeyV'){if(!e.repeat)hatch.guide();return;}
+    if(code==='KeyM'){if(!e.repeat)audio.toggle();return;}
+    if(!gameKey(code))return;
+    e.preventDefault();
+    if(e.repeat)return;
+    audio.wake();document.activeElement?.blur();
+    if(s.seat){
+      if(!/^(Control|Shift)/.test(code)){physical.add(code);sim.press(code);}
+      return;
+    }
+    if(code==='Space'&&drag)return;
+    if(s.external&&code==='KeyE')hatch.interact();
+    else if(!s.external&&code==='KeyF'&&hatch.under()&&s.hatch)hatch.interact(true);
+    else if(!s.external&&code==='KeyE'&&hatch.under()&&!s.holding&&!s.motion)hatch.interact();
+    else if(code==='KeyE'&&!drag)use(centerHit(),'key');
+    else walk.press(code,e.timeStamp);
   });
   addEventListener('keyup',e=>{
-    sim.release(e.code);walk.keys.delete(e.code);
+    physical.delete(e.code);
+    if(drag?.hold!==e.code)sim.release(e.code);
+    walk.release(e.code,e.timeStamp);
     if(e.code==='KeyE'&&drag?.source==='key'){sim.hands.cancel();drag=null;}
   });
   addEventListener('blur',()=>{look.exit();releaseAll();audio.update(s,true);});
@@ -171,11 +181,15 @@ function startGame(){
     ui.toast('脚边没有空位 · 换个位置试试');
   }
   function use(hit,source='mouse'){
-    if(!hit||s.motion||s.work||s.climb||s.external)return;
+    if(!hit||s.motion||s.work||s.climb||s.external||walk.body.airborne)return;
     const {id,near,point}=hit;
-    if(id==='hatch')return near&&!s.holding?hatch.interact():hatch.guide();
+    if(id==='hatch')return (near||hatch.under())&&!s.holding?hatch.interact():hatch.guide();
     if(id==='floor'&&s.holding)return drop(point);
-    if(id==='floor'||!near){if(!s.seat)walk.go(id,point);return;}
+    const rig=rigOf(id);
+    if(id==='floor'||!near||(!s.seat&&rig&&((rig<=2)!==lowAt(walk.p)))){
+      if(!s.seat)walk.go(id,point);
+      return;
+    }
     if(id==='breech'&&rotate(walk.p,-s.turret).z<.31){
       walk.go(id,point);ui.toast('正在绕到炮尾');return;
     }
@@ -183,7 +197,7 @@ function startGame(){
       ui.toast('双手正忙 · 右键放下物品',1);return;
     }
     if(held[id]||['drive','mg','gun','scope','observe'].includes(id)){
-      if(!s.seat){walk.enter(rigOf(id));ui.toast(look.active()?'右键退出操作':'右键或 Esc 退出操作',1.65);}
+      if(!s.seat){if(!walk.enter(rig))return;ui.toast(look.active()?'右键退出操作':'右键或 Esc 退出操作',1.65);}
       if(held[id]){
         sim.press(held[id]);
         if(drag)drag.hold=held[id];else sim.release(held[id]);
@@ -220,13 +234,13 @@ function startGame(){
       else {releaseAll();ui.toast('');}
       return;
     }
-    if(button!==0||drag||s.motion||s.work)return;
+    if(button!==0||drag||s.motion||s.work||walk.body.airborne)return;
     if(s.external){if(bySide(s.outdoor)&&s.outdoor.x*Math.sin(s.outdoor.yaw)<0)hatch.interact();return;}
     const hit=centerHit();
     if(s.seat===3){sim.use('fire');return;}
     if(s.seat===4){sim.use('align');return;}
     if(s.seat===2){
-      if(!sim.keys.has('Space')){sim.press('Space');drag={hold:'Space'};}
+      sim.press('Space');drag={hold:'Space'};
       return;
     }
     if(s.holding){use(hit);return;}
@@ -234,7 +248,6 @@ function startGame(){
       drag={wheel:true,hit,dist:0};return;
     }
     if(hit?.near&&held[hit.id]){
-      if(sim.keys.has(held[hit.id]))return;
       drag={hit};
     }
     use(hit);
@@ -281,7 +294,7 @@ function startGame(){
     if(!drag||e.pointerId!==drag.id)return;
     const point=drag;
     if(point.load)sim.hands.cancel();
-    if(point.hold)sim.release(point.hold);
+    if(point.hold&&!physical.has(point.hold))sim.release(point.hold);
     drag=null;
     if(e.type!=='pointerup'||point.dist>=4||point.used||paused)return;
     if(point.button===2){
@@ -296,7 +309,7 @@ function startGame(){
   for(const ev of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(ev,end);
   canvas.addEventListener('wheel',e=>{
     e.preventDefault();if(paused)return;
-    if(s.climb||s.external||s.work||s.motion)return;
+    if(s.climb||s.external||s.work||s.motion||walk.body.airborne)return;
     if(s.holding)s.extension=clamp(s.extension-e.deltaY*.00055,-.085,.135);
     else if(s.seat>1)s.zoom=e.deltaY<0;
     else if(!s.seat){
@@ -307,9 +320,9 @@ function startGame(){
   },{passive:false});
   function hover(){
     const locked=look.active();
-    if(s.external||s.climb||s.motion||s.work){
+    if(s.external||s.climb||s.motion||s.work||walk.body.airborne||walk.body.waiting){
       room.highlight(null);
-      ui.hint(s.external&&!s.climb&&bySide(s.outdoor)?'E · 爬上车身，返回舱口':'',innerWidth/2,innerHeight/2);
+      ui.hint(s.external&&!s.climb&&!walk.body.airborne&&bySide(s.outdoor)?'E · 爬上车身，返回舱口':'',innerWidth/2,innerHeight/2);
       return;
     }
     if(!locked&&!mouse.in){canvas.style.cursor='pointer';return;}

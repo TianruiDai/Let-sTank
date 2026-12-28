@@ -1,10 +1,11 @@
-import {cargo,inventory,readyRack} from './cargo.js';
+import {cargo,inventory,readyRack,finished} from './cargo.js';
 // Shared vehicle state. Times and limits are tuned for an input sandbox, not a simulator.
 export const rad=Math.PI/180, clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 export const wrap=x=>Math.atan2(Math.sin(x),Math.cos(x));
 export const heading=x=>String((Math.round(x/rad)%360+360)%360).padStart(3,'0');
 export const ammoName=x=>x==='AP'?'穿甲弹':x==='HE'?'榴弹':'空膛';
 const approach=(x,y,d)=>x+clamp(y-x,-d,d);
+const countdown=(remaining,dt)=>finished(dt,remaining)?0:remaining-dt;
 
 export const workNames={load:'推入炮膛',repair:'修复履带',refill:'补充弹架'};
 export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
@@ -177,10 +178,10 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     }
     s.recoil=Math.max(0,s.recoil-dt*2.6);
     s.flash=Math.max(0,s.flash-dt*12);
-    s.gunDelay=Math.max(0,s.gunDelay-dt);
-    s.mgDelay=Math.max(0,s.mgDelay-dt);
+    s.gunDelay=countdown(s.gunDelay,dt);
+    s.mgDelay=countdown(s.mgDelay,dt);
     if(s.mgReload>0){
-      s.mgReload=Math.max(0,s.mgReload-dt);
+      s.mgReload=countdown(s.mgReload,dt);
       if(!s.mgReload){s.belt=100;sound('latch');}
     }
     if(s.seat===2&&k('Space'))machineGun();
@@ -191,7 +192,7 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     hands.tick(dt);
     if(s.work&&s.work!=='load'){
       s.progress+=dt/s.period;
-      if(s.progress>=1)workDone();
+      if(finished(s.progress))workDone();
     }
   }
   return {s,keys,hands,press,release:code=>keys.delete(code),clear,seat,use,select,breech,maintenance,aim,tick,reset};

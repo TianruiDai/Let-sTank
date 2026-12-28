@@ -14,7 +14,7 @@ export function hatchRoute(sim,walk,notify=()=>{},sound=()=>{}){
     return Math.hypot(walk.p.x-q.x,walk.p.z-q.z)<.29;
   }
   function guide(){
-    if(s.climb)return;
+    if(s.climb||walk.body.airborne)return;
     if(s.external)return notify(bySide(s.outdoor)?'按 E 攀上车身，从舱口回车':'靠近车身左侧或右侧中段，按 E 上车');
     if(s.seat)return notify('先右键离开操作位');
     if(s.holding||s.motion||s.work)return notify('攀爬需要双手 · 请先放下物品并完成操作');
@@ -22,7 +22,7 @@ export function hatchRoute(sim,walk,notify=()=>{},sound=()=>{}){
     notify('走到舱盖下，抬头点舱盖或按 E');
   }
   function interact(close=false){
-    if(s.climb||s.seat||s.holding||s.motion||s.work||Math.abs(s.speed)>.01)return;
+    if(s.climb||walk.body.airborne||s.seat||s.holding||s.motion||s.work||Math.abs(s.speed)>.01)return;
     if(!s.external){
       if(!under())return guide();
       if(!s.hatch||close){
@@ -34,7 +34,7 @@ export function hatchRoute(sim,walk,notify=()=>{},sound=()=>{}){
     const cap=opening(s.turret),back=s.external;
     const side=back?Math.sign(s.outdoor.x):Math.sign(cap.x)||1;
     const end=back?{...s.outdoor}:{x:side*2.83,y:1.59,z:.94,yaw:-side*1.22,pitch:.146};
-    sim.clear();walk.cancel();
+    sim.clear();walk.cancel();walk.body.reset();
     s.climb={back,elapsed:0,cap,end,side,start:{...walk.view},
       wait:back?0:Math.max(0,.62-(s.time-s.hatchTime))};
     notify(back?'正从舱口返回':'正在爬出舱口',1);sound('clunk');
@@ -75,19 +75,28 @@ export function hatchRoute(sim,walk,notify=()=>{},sound=()=>{}){
   function step(dt){
     if(s.climb)return climb(dt);
     if(!s.external)return walk.step(dt);
-    const p=s.outdoor,k=code=>+walk.keys.has(code);
+    const p=s.outdoor,k=code=>+walk.keys.has(code),body=walk.body;
+    body.begin(dt);
     const r=k('KeyD')-k('KeyA'),f=k('KeyW')-k('KeyS');
-    const d=dt*(k('ShiftLeft')?4.75:2.7)/Math.max(1,Math.hypot(r,f));
+    const d=dt*body.speed(2.7,4.75,1.48)/Math.max(1,Math.hypot(r,f));
     const x=p.x+d*(r*Math.cos(p.yaw)+f*Math.sin(p.yaw));
     const z=p.z+d*(r*Math.sin(p.yaw)-f*Math.cos(p.yaw));
     const clear=(x,z)=>Math.abs(x)>1.61||Math.abs(z)>3.05;
     const ox=p.x,oz=p.z;
     if(clear(x,p.z))p.x=x;
     if(clear(p.x,z))p.z=z;
-    const prev=p.stride;
-    p.stride+=Math.hypot(ox-p.x,oz-p.z)*4;
+    const prev=p.stride,travel=Math.hypot(ox-p.x,oz-p.z);
+    const moving=!body.airborne&&travel>.0001;
+    body.finish(moving);
+    if(moving)p.stride+=travel*4;
     if((Math.sin(prev)>0)!==(Math.sin(p.stride)>0))sound('step');
-    p.y=(k('KeyC')?.92:1.59)+.017*Math.sin(p.stride*2);
+    // The gun projects beyond the tracks, even when the turret is broadside.
+    const q=rotate({x:p.x,z:p.z+.29},-s.turret),along=-q.z-.88;
+    const ceiling=Math.abs(q.x)<.24&&along>0&&along<2.58
+      ?2.17+along*Math.tan(s.pitch)-.23:2.25;
+    const base=body.crouched?.92:1.59;
+    const y=base+body.rise(dt,Math.max(0,ceiling-base))+(moving?.017*Math.sin(p.stride*2):0);
+    p.y=Math.min(ceiling,p.y+(y-p.y)*(1-Math.exp(-dt*26)));
   }
   return {step,under,guide,interact};
 }

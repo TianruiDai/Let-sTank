@@ -32,14 +32,14 @@ export function actionText(id,s,near){
   return name+' · '+options[id];
 }
 export function panel(s,walk,audio){
-  let last='',until=0;
+  let last='',until=0,started=false;
   const shortcuts=[
-    [['WASD','走动'],['鼠标','环视'],['左键','走近 / 操作'],['C','蹲下']],
+    [['WASD','走动'],['Ctrl','蹲起'],['Shift','跑步'],['空格','跳跃'],['左键','操作']],
     [['W S','前进 / 倒车'],['A D','转向'],['空格','制动'],['E','启停']],
     [['鼠标','瞄准'],['空格','连射'],['R','换带'],['Z','放大']],
     [['鼠标','瞄准'],['单击','试射'],['Z','变倍'],['C','回正']],
     [['鼠标','环视'],['F','对准炮塔'],['空格','试音'],['Q R','调频']],
-    [['WASD','绕车走动'],['Shift','跑步'],['E','在车侧攀回舱口']]
+    [['WASD','走动'],['Ctrl','蹲起'],['Shift','跑步'],['空格','跳跃'],['E','车侧上车']]
   ];
   function toast(msg,duration=2.25){
     until=msg?s.time+duration:0;el('toast').textContent=msg;el('toast').hidden=!msg;
@@ -60,7 +60,9 @@ export function panel(s,walk,audio){
       el('game').dataset.look=look;
       el('dot').hidden=s.external||!!s.climb||(s.seat!==0&&(!locked||s.seat===2||s.seat===3));
       el('leave').querySelector('kbd').textContent=locked?'右键':'Esc';
-      el('capture').hidden=look!=='ready';
+      started||=locked||s.external||s.seat||!!s.holding||s.loaded;
+      el('capture').hidden=look!=='ready'||!!s.climb;
+      if(started)set('capture','点击恢复鼠标环视');
       let hints=shortcuts[s.external?5:s.seat];
       if(s.holding)hints=[[itemName(s.holding),''],['滚轮','伸缩'],['右键','放下'],
         isRound(s.holding)?['按住左键','向前推弹']:['左键','使用']];
@@ -72,7 +74,10 @@ export function panel(s,walk,audio){
       set('mode',namesByMode[s.seat]);
     }
     if(s.time>=until)el('toast').hidden=true;
-    const relative=s.external?s.outdoor.yaw:s.seat===3?s.turret:s.seat===4?s.lookX+s.turret:walk.view.yaw;
+    const posture=s.seat||s.climb?'':walk.body.status();
+    el('stance').hidden=!posture;
+    if(posture)set('stance',posture);
+    const relative=s.external?s.outdoor.yaw:s.seat===2?s.lookX:s.seat===3?s.turret:s.seat===4?s.lookX+s.turret:walk.view.yaw;
     const dir=['车首','右舷','车尾','左舷'][((Math.round(relative/(Math.PI/2))%4)+4)%4];
     set('sector',s.external?'车外':dir);set('degrees',heading(s.yaw+relative)+'°');
     const status=[ '', (s.fault?'履带损坏':s.engine?'发动机运转':'已熄火')+'　'+Math.round(s.speed*3.6)+' km/h',

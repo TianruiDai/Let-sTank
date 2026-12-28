@@ -110,8 +110,10 @@ test('approaching each marker reaches arm’s length without engaging its contro
   // The socket is the foot of the round. Aim at the body exposed above it.
   for (let i=0; i<4; i++) markers['slot'+i] = {...socket(i),y:.59};
   for (const [id, {x,y,z}] of Object.entries(markers)) {
+    if (id==='drive' || id==='mg') walk.press('ControlLeft',0);
     walk.go(id, { x, y, z });
     advance(3);
+    walk.release('ControlLeft',3000);
     assert.equal(walk.walking, false, id);
     close(distance(view, approachPoint(id)), 0);
     assert.ok(Math.hypot(view.x - x, view.y - y, view.z - z) < maxReach, id);
@@ -136,8 +138,9 @@ test('the rotating platform carries the player and turret equipment, leaving the
   for (const id of ['drive', 'mg']) {
     assert.deepEqual(approachPoint(id, null, s.turret), approachPoint(id));
   }
+  walk.press('ControlLeft');
   walk.go('drive');
-  advance(3);
+  advance(4);
   const parked = { ...p };
   sim.use('traverse');
   advance(1);
@@ -164,8 +167,11 @@ test('the bow and turret stay connected through a full turn, including oblique a
     advance(1/60);
     for (const id of ['drive','mg','breech','rack','scope','radio','hatch','drive']) {
       const target = approachPoint(id, null, s.turret);
+      walk.press('ControlLeft',0);
       walk.go(id);
-      advance(3);
+      advance(4);
+      walk.release('ControlLeft',4000);
+      advance(1);
       assert.ok(!walk.walking && clearPath(p, s.turret) && distance(p, target) < .001,
         id + ' unreachable at ' + degrees + '°');
       if (id === 'hatch') {
@@ -197,8 +203,9 @@ test('manual movement, turning and cancel interrupt an approach before arrival',
 
 test('leaving a moving tank parks it and returns the player to the nearby aisle', () => {
   const { walk, s, sim, p, view, advance } = cabin();
+  walk.press('ControlLeft');
   walk.go('drive');
-  advance(2);
+  advance(3);
   walk.enter(rigOf('drive'));
   sim.press('KeyW');
   advance(1);

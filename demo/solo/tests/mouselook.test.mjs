@@ -74,6 +74,7 @@ test('a denied lock still offers hands-free look, Esc and recapture',async()=>{
 
 test('turning the head preserves an approach, manual movement takes over',()=>{
   const walk=traveler(createSim());
+  walk.press('ControlLeft');
   walk.go('drive');
   walk.step(.1);
   walk.look(Math.PI/2,.3);

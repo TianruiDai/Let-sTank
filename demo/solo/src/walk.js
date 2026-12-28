@@ -1,3 +1,4 @@
+import {movement} from './movement.js';
 import {clamp,wrap} from './sim.js';
 
 export const mountViews=[
@@ -7,7 +8,7 @@ export const mountViews=[
   {x:.56,y:1.36,z:-.26,yaw:0,pitch:0,fov:48},
   {x:.46,y:1.72,z:.43,yaw:0,pitch:0,fov:62}
 ];
-const start=()=>({x:-.32,y:1.36,z:.74,yaw:0,pitch:-.32,fov:81});
+const start=()=>({x:-.41,y:1.36,z:.74,yaw:0,pitch:-.32,fov:81});
 export const maxReach=1.26;
 export function rigOf(id){
   if(['drive','forward','brake','left','right','ignition'].includes(id))return 1;
@@ -21,7 +22,7 @@ export function rotate({x,z},angle){
   return {x:x*c-z*s,z:z*c+x*s};
 }
 export const poses={
-  drive:[-.625,-1.4,0,-.31],mg:[.625,-1.4,0,-.23],
+  drive:[-.625,-1.4,0,-.19],mg:[.625,-1.4,0,.14],
   scope:[.56,.10,0,-.18],observe:[.43,.24,Math.PI,.55],
   radio:[.06,.43,Math.PI,.14],rack:[-.39,.38,-1.08,-.8],
   breech:[-.31,.80,.41,-.17],tools:[-.27,.44,-1.83,-.85],
@@ -46,14 +47,34 @@ export function clearPath({x,z},a=0,pad=0){
   if(d>1.05-pad&&!cab)return false;
   // Once clear of the rotating platform the bow seats stay accessible
   // even with the rack or bustle facing the driver.
+  if(d>1.42+pad)return true;
+  const q=rotate({x,z},-a),u=Math.abs(q.x),v=Math.abs(q.z);
+  // Basket posts, rack, tool plate and gun controls project past the ring
+  // into the bow passage at some turret angles.
+  if(Math.hypot(u-1.033,v-.44)<.103+pad)return false;
+  if(q.x<-.79+pad&&q.x>-1.21-pad&&v<.49+pad)return false;
+  if(Math.abs(.8*(q.x+.86)-.6*(q.z-.62)+.04)<.15+pad&&
+     Math.abs(.6*(q.x+.86)+.8*(q.z-.62))<.25+pad)return false;
+  if(q.x>.20-pad&&q.x<1+pad&&q.z<-.69+pad&&q.z>-1.12-pad)return false;
   if(d>=1.05+pad)return true;
-  const q=rotate({x,z},-a);
+  if(q.x>.30-pad&&q.x<.44+pad&&Math.abs(q.z-.11)<.105+pad)return false;
+  if(u<.39+pad&&q.z<-.65+pad)return false;
   if(Math.abs(q.x)<.34+pad&&q.z<.31+pad)return false;
   if(q.x>.25-pad&&q.z<-.405+pad)return false;
   if(q.x<-.715+pad&&q.z>-.48-pad&&q.z<.48+pad)return false;
   if(q.x<-.65+pad&&q.z>=.48-pad)return false;
   if(q.z>.92-pad&&Math.abs(q.x)<.64+pad)return false;
   return true;
+}
+// The overhead lip of the turret ring gives way to a 1.27 m high bow.
+// Leave space above the eyes for the helmet even when the hatch is open.
+export const lowAt=({x,z})=>z<-.62&&Math.hypot(x,z)>=.925;
+export function eyeLimit(pos,a){
+  if(lowAt(pos))return .92;
+  const {x,z}=rotate(pos,-a);
+  if(z>.74&&x>.19&&x<.68)return 1.47; // commander's eyepieces
+  const rim=clamp((Math.hypot(x,z)-.88)/.14,0,1);
+  return 1.66-.27*rim;
 }
 // Shortest paths on a fine local grid for optional click-to-walk. No route
 // crosses the breech or changes the player's position instantaneously.
@@ -89,9 +110,26 @@ function route(p,target,a){
 }
 export function traveler(sim,sound=()=>{}){
   const {s}=sim,keys=new Set(),p=start(),view=start();
+  const body=movement(keys,sound);
   let goal=null,bob=0,stride=0,hadStep=false,lastAngle=0,blocked=0;
-  function cancel(){goal=null;keys.clear();}
-  function reset(){cancel();Object.assign(p,start());Object.assign(view,start());bob=stride=lastAngle=0;hadStep=false;}
+  function cancel(){goal=null;body.relax();}
+  function press(code,time=performance.now()){
+    if(s.climb||s.seat)return;
+    if(code==='Space'){
+      if(s.work||s.motion)return;
+      goal=null;
+    }
+    body.press(code,time,s.external,!s.external&&lowAt(p));
+  }
+  function release(code,time=performance.now()){body.release(code,time);}
+  function canStep(q){
+    if(!clearPath(q,s.turret))return false;
+    if(lowAt(q)&&!lowAt(p)&&(!body.crouched||body.airborne||view.y>.92)){
+      body.obstruct();return false;
+    }
+    return true;
+  }
+  function reset(){cancel();body.reset();Object.assign(p,start());Object.assign(view,start());bob=stride=lastAngle=0;hadStep=false;}
   function turn(dx,dy){
     goal=null;
     p.yaw=wrap(p.yaw+dx);p.pitch=clamp(p.pitch+dy,-1.41,1.54);
@@ -106,14 +144,19 @@ export function traveler(sim,sound=()=>{}){
     goal={...target,path:route(p,target,s.turret)};blocked=0;
   }
   function enter(n){
-    if(s.external||s.climb||s.seat||!mountViews[n]||s.holding||s.motion)return;
-    cancel();sim.seat(n);
+    if(s.external||s.climb||s.seat||body.airborne||!mountViews[n]||s.holding||s.motion||s.work)return false;
+    if((n<=2)!==lowAt(p)){
+      go(['','drive','mg','scope','observe'][n]);return false;
+    }
+    cancel();body.reset();sim.seat(n);
     if(n===1)s.lookX=s.lookY=0;
+    return s.seat===n;
   }
   function leave(){
     if(!s.seat)return;
     const spot=approachPoint(['','drive','mg','scope','radio'][s.seat],null,s.turret);
-    Object.assign(p,spot,{y:s.seat<3?1.02:1.36});
+    Object.assign(p,spot,{y:s.seat<3?.79:1.36});
+    body.reset(lowAt(p));
     lastAngle=s.turret;cancel();sim.seat(0);
   }
   function step(dt){
@@ -121,9 +164,10 @@ export function traveler(sim,sound=()=>{}){
     lastAngle=a;
     let moved=false;
     if(!s.external&&!s.seat){
-      if(da&&Math.hypot(p.x,p.z)<1.05){
+      if(da&&Math.hypot(p.x,p.z)<1.05&&!lowAt(p)){
         Object.assign(p,rotate(p,da));p.yaw=wrap(p.yaw+da);goal=null;
       }
+      body.begin(dt,lowAt(p));
       const pushing=s.work==='load';
       const right=k('KeyD')-k('KeyA'),forward=k('KeyW')-k('KeyS');
       const dx=k('ArrowRight')-k('ArrowLeft'),dy=k('ArrowUp')-k('ArrowDown');
@@ -137,17 +181,23 @@ export function traveler(sim,sound=()=>{}){
         p.yaw=wrap(p.yaw+wrap(approach.yaw-p.yaw)*t);
       }else if(right||forward){
         goal=null;
-        const ds=(k('ShiftLeft')?1.86:1.24)*dt/Math.hypot(right,forward);
+        const ds=body.speed(1.24,2.06,.84)*dt/Math.hypot(right,forward);
         const x=ox+ds*(right*Math.cos(p.yaw)+forward*Math.sin(p.yaw));
         const z=oz+ds*(right*Math.sin(p.yaw)-forward*Math.cos(p.yaw));
-        if(clearPath({x,z:oz},a))p.x=x;
-        if(clearPath({x:p.x,z},a))p.z=z;
+        if(canStep({x,z:oz}))p.x=x;
+        if(canStep({x:p.x,z}))p.z=z;
       }else if(goal){
-        let dist=dt*1.64;
+        let dist=dt*body.speed(1.64,2.06,1.22);
         while(dist>0&&goal.path.length){
           const q=goal.path.at(-1),mx=q.x-p.x,mz=q.z-p.z,d=Math.hypot(mx,mz);
           const r=Math.min(1,dist/Math.max(1e-6,d)),pos={x:p.x+mx*r,z:p.z+mz*r};
-          if(!clearPath(pos,a)){if((blocked+=dt)>.2)goal.path.length=0;break;}
+          if(!canStep(pos)){
+            // A low doorway pauses the route. Keep the remaining waypoints
+            // until the player crouches or steers away.
+            if(!clearPath(pos,a)&&(blocked+=dt)>.2)goal.path.length=0;
+            break;
+          }
+          blocked=0;
           Object.assign(p,pos);dist-=d;
           if(r===1)goal.path.pop();
         }
@@ -159,11 +209,12 @@ export function traveler(sim,sound=()=>{}){
         if(!goal.path.length&&(goal.yaw==null||Math.abs(wrap(goal.yaw-p.yaw))<.02&&Math.abs(goal.pitch-p.pitch)<.02))goal=null;
       }
       const travel=Math.hypot(ox-p.x,oz-p.z);
-      moved=travel>.0001;
-      stride+=travel*7.5;
+      moved=travel>.0001&&!body.airborne;
+      body.finish(moved);
+      if(moved)stride+=travel*7.5;
       if(moved&&(Math.sin(stride)>0)!==hadStep){hadStep=!hadStep;sound('step');}
-      const radius=Math.hypot(p.x,p.z);
-      p.y=k('KeyC')&&!pushing?.78:1.36-.38*clamp((radius-.84)/.18,0,1);
+      const base=body.crouched&&!pushing?.79:1.36;
+      p.y=base+body.rise(dt,eyeLimit(p,a)-base);
     }
     bob+=((moved?.016:0)-bob)*(1-Math.exp(-dt*15));
     let pose=s.seat?mountViews[s.seat]:p;
@@ -175,7 +226,8 @@ export function traveler(sim,sound=()=>{}){
       if(f==='pitch'&&s.seat===1)n+=s.lookY;
       view[f]+=(n-view[f])*rate;
     }
+    if(!s.seat)view.y=Math.min(view.y,eyeLimit(p,a));
     view.yaw=wrap(view.yaw+wrap(pose.yaw+(s.seat===1?s.lookX:0)-view.yaw)*rate);
   }
-  return {p,view,keys,reset,cancel,turn,look,enter,leave,go,step,get walking(){return !!goal;},get stride(){return stride;}};
+  return {p,view,keys,body,press,release,reset,cancel,turn,look,enter,leave,go,step,get walking(){return !!goal;},get stride(){return stride;}};
 }

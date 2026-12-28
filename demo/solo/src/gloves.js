@@ -31,7 +31,7 @@ function sculpt(draw){
   function stud(color,p,r,rot=[0,0,0]){
     part(new T.CylinderGeometry(r*.91,r,r*.48,8),color,p,rot);
   }
-  draw({pad,band,stud});
+  draw({pad,band,stud,part});
   return mergeGeometries(parts);
 }
 function fist(){
@@ -94,11 +94,22 @@ function jacket(){
     }
   });
 }
+function upperSleeve(){
+  return sculpt(({part,band})=>{
+    part(new T.SphereGeometry(.171,10,7),0x5d713d,[0,0,0]);
+    band(drab,.29,.58,.195,.16);
+    band(0x53643a,.087,.056,.164,.178);
+    band(0x78874c,.138,.074,.182,.167);
+    band(0x556337,.196,.052,.173,.181);
+    part(new T.SphereGeometry(.195,10,7),drab,[0,0,.58]);
+  });
+}
 export function buildGloves(root){
   const group=new T.Group();
   group.name='crew.gloves';group.visible=false;group.userData.nonBlocking=true;
   root.add(group);
-  const palm=fist(),arm=jacket(),short=thumb(false),long=thumb(true);
+  const palm=fist(),arm=jacket(),upper=upperSleeve(),short=thumb(false),long=thumb(true);
+  const axis=new T.Vector3(0,0,1),direction=new T.Vector3();
   const cloth=new T.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.88});
   function mesh(geometry,parent,x=0,y=0,z=0){
     const m=new T.Mesh(geometry,cloth);m.position.set(x,y,z);m.receiveShadow=true;parent.add(m);return m;
@@ -111,11 +122,14 @@ export function buildGloves(root){
     const sleeve=mesh(arm,joint,.08,-.032,.112);
     sleeve.rotation.order='YXZ';
     sleeve.rotation.set(.45,-.27,.08);
+    const shoulder=new T.Vector3(-.88+side*.345,1.33,-1.54);
+    const bicep=mg?null:mesh(upper,group);
     const control=root.getObjectByName('front.'+(mg?'trigger':side<0?'left':'right'));
     const gripHeight=mg?-.131:.787;
     return s=>{
       const shown=control&&s.seat===(mg?2:1)&&!s.external;
       joint.visible=shown;
+      if(bicep)bicep.visible=shown;
       if(!shown)return;
       // Follow the real pivot, including the raised cradle and recoil.
       // Stop before the shared front transform to avoid applying it twice.
@@ -129,6 +143,15 @@ export function buildGloves(root){
       const angle=control.rotation.x;
       sleeve.rotation.x=.45-angle*.8+.014*Math.sin(s.time*2.4+side*.5);
       if(mg)finger.rotation.x=.25-.39*s.flash;
+      // The driver can look down at the pedals. Connect each moving elbow
+      // to its shoulder in the same local frame as the steering levers.
+      if(bicep){
+        const elbow=bicep.position.set(0,0,.516).applyQuaternion(sleeve.quaternion)
+          .add(sleeve.position).multiply(joint.scale).applyQuaternion(joint.quaternion).add(joint.position);
+        direction.subVectors(shoulder,elbow);
+        bicep.scale.z=direction.length()/.58;
+        bicep.quaternion.setFromUnitVectors(axis,direction.normalize());
+      }
     };
   }
   const update=[hand(-1,false),hand(1,false),hand(1,true)];

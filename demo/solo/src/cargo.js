@@ -1,5 +1,7 @@
 // One owner per item: a rack slot, a deck position, the chamber, or the hands.
 // Grabbing transfers ownership immediately. Insertion commits at the end of the stroke.
+// A sum of frame deltas can land just below the exact end of an action.
+export const finished=(value,limit=1)=>value>=limit-1e-9;
 export const isRound=t=>t==='HE'||t==='AP';
 export const itemName=t=>t==='wrench'?'扳手':t==='AP'?'穿甲弹':t==='HE'?'榴弹':'空手';
 export const socket=i=>({x:-1,y:.23,z:.34-i*.20});
@@ -39,7 +41,9 @@ export function cargo(s,sound,notify){
     s.slot=i;s.slots[i]=null;take(t,socket(i));
   }
   function breech(){
-    if(s.seat||s.climb||s.external||s.motion||s.work||s.gunDelay>0)return;
+    // Only firing is on cooldown. Taking a fresh shell and starting the
+    // stroke already outlast the brief recoil before it reaches the bore.
+    if(s.seat||s.climb||s.external||s.motion||s.work)return;
     if(s.loaded){
       if(s.holding)return notify('膛内有弹 · 先放下手中物品');
       take(s.round,{...mouth,bore:true});s.round=null;s.loaded=false;
@@ -59,14 +63,14 @@ export function cargo(s,sound,notify){
   function tick(dt){
     if(s.motion){
       s.motion.elapsed+=dt;
-      if(s.motion.elapsed>=s.motion.duration)s.motion=null;
+      if(finished(s.motion.elapsed,s.motion.duration))s.motion=null;
     }
     if(s.work!=='load')return;
     s.loadingTime+=dt;
     // Forward mouse travel shortens the push. A steady hold is also sufficient.
     const time=s.loadingTime;
     s.progress=Math.min(1,time/1.12+s.loadBoost,time/.48);
-    if(s.progress>=1){
+    if(finished(s.progress)){
       s.round=s.holding;s.holding=null;s.loaded=true;s.extension=0;
       endStroke();sound('latch');notify(itemName(s.round)+'已入膛 · 右前方可试射');
     }

@@ -40,7 +40,13 @@ function cabin() {
 test('V cannot teleport the player and no seat permits a direct exit', () => {
   for (const seat of [0,1,2,3,4]) {
     const { sim, s, walk, hatch, advance } = cabin();
-    if (seat) walk.enter(seat);
+    if (seat === 1 || seat === 2) {
+      walk.press('ControlLeft',0);
+      walk.go(seat===1?'drive':'mg');
+      advance(4);
+      walk.release('ControlLeft',4000);
+    }
+    if (seat) assert.ok(walk.enter(seat));
     advance(1);
     const before = { ...walk.p };
     sim.press('KeyV');
@@ -58,8 +64,11 @@ test('V cannot teleport the player and no seat permits a direct exit', () => {
 
 test('using a distant hatch only approaches it; opening, closing and climbing are separate actions', () => {
   const { s, walk, hatch, advance } = cabin();
+  walk.press('ControlRight',0);
   walk.go('drive');
   advance(3);
+  walk.release('ControlRight',3000);
+  assert.ok(walk.p.z < -1.35);
   assert.ok(!hatch.under());
   const start = { ...walk.p };
   hatch.interact();

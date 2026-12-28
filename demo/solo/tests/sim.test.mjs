@@ -4,14 +4,14 @@ import { createSim, rad } from '../src/sim.js';
 
 // The room resolves interactive meshes before calling use() or seat().
 // Held pedals and triggers share the keyboard press/release boundary.
-function rig() {
+function rig(fps = 60) {
   const shots = [], sounds = [];
   const sim = createSim(undefined, cue => sounds.push(cue), (s, kind) => {
     shots.push(kind === 'main' ? s.round : kind);
   });
   const tap = code => { sim.press(code); sim.release(code); };
   const advance = seconds => {
-    for (let i = 0; i < Math.round(seconds * 60); i++) sim.tick(1/60);
+    for (let i = 0; i < Math.round(seconds * fps); i++) sim.tick(1/fps);
   };
   return { ...sim, tap, advance, shots, sounds };
 }
@@ -327,6 +327,85 @@ test('deck items have distinct positions and IDs; stale clicks cannot duplicate 
   assert.deepEqual(s.slots, ['HE', 'AP', 'AP', 'HE']);
   assert.deepEqual(s.loose, []);
   assert.deepEqual(inventory(s), initial);
+});
+
+test('a new push after recoil is accepted even before the firing cooldown ends', () => {
+  const { s, use, advance, shots } = rig();
+  use('slot0');
+  advance(.4);
+  use('breech');
+  advance(1.2);
+  use('fire');
+  use('slot1');
+  advance(.4);
+  assert.ok(!s.motion && !s.recoil && s.gunDelay > 0);
+  use('breech');
+  assert.equal(s.work, 'load');
+  use('fire');
+  advance(1.2);
+  assert.deepEqual([s.loaded, s.round, s.holding], [true, 'HE', null]);
+  assert.deepEqual(shots, ['AP']);
+  use('fire');
+  assert.deepEqual(shots, ['AP', 'HE']);
+});
+
+test('the last frame of a grab or push accepts the next action at 75 Hz', () => {
+  const { s, use, advance, hands } = rig(75);
+  use('slot0');
+  advance(.36);
+  assert.equal(s.motion, null);
+  use('breech');
+  advance(1.12);
+  assert.equal(s.round, 'AP');
+  use('breech');
+  advance(.36);
+  use('breech');
+  hands.shove(-120);
+  advance(.48);
+  assert.equal(s.round, 'AP');
+});
+
+test('a dropped shell blocks a refill until recovered; a dropped wrench does not', () => {
+  const { s, use, advance, hands } = rig();
+  use('slot0');
+  advance(.4);
+  hands.drop(deck);
+  advance(.4);
+  use('rack');
+  assert.equal(s.work, '');
+  use(s.loose[0].id);
+  advance(.4);
+  use('breech');
+  advance(1.2);
+  use('wrench');
+  advance(.4);
+  hands.drop(deck);
+  advance(.4);
+  use('rack');
+  assert.equal(s.work, 'refill');
+  advance(1.2);
+  assert.deepEqual(s.slots, fullRack);
+  assert.equal(s.round, 'AP');
+  assert.equal(s.loose[0].type, 'wrench');
+});
+
+test('repairs and belt changes unlock on their final frame at 120 Hz', () => {
+  const { s, seat, tap, use, advance } = rig(120);
+  use('tools');
+  use('wrench');
+  advance(.4);
+  use('tools');
+  advance(2);
+  assert.deepEqual([s.fault, s.work], [false, '']);
+  use('tools');
+  advance(.4);
+  seat(2);
+  tap('Space');
+  tap('KeyR');
+  advance(1.4);
+  assert.deepEqual([s.mgReload, s.belt], [0, 100]);
+  tap('Space');
+  assert.equal(s.belt, 99);
 });
 
 test('each manual load yields one shot; the exhausted rack needs a refill', () => {
