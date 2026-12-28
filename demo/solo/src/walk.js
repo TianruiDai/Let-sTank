@@ -38,6 +38,12 @@ export function traveler(sim,sound=()=>{}){
     goal=null;
     p.yaw=wrap(p.yaw+dx);p.pitch=clamp(p.pitch+dy,-1.41,1.54);
   }
+  // Looking around while approaching a marker only releases auto-facing.
+  function look(dx,dy){
+    if(goal)delete goal.yaw;
+    p.yaw=wrap(p.yaw+dx);p.pitch=clamp(p.pitch+dy,-1.41,1.54);
+    view.yaw=p.yaw;view.pitch=p.pitch;
+  }
   function go(id,point){
     const dest=approachPoint(id,point);
     goal={...dest,...bound(dest)};
@@ -94,5 +100,5 @@ export function traveler(sim,sound=()=>{}){
     }
     view.yaw=wrap(view.yaw+wrap(pose.yaw+(s.seat===1?s.lookX:0)-view.yaw)*rate);
   }
-  return {p,view,keys,reset,cancel,turn,enter,leave,go,step,get walking(){return !!goal;}};
+  return {p,view,keys,reset,cancel,turn,look,enter,leave,go,step,get walking(){return !!goal;}};
 }

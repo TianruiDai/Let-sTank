@@ -37,16 +37,25 @@ export function panel(s,walk,audio){
     until=msg?s.time+duration:0;el('toast').textContent=msg;el('toast').hidden=!msg;
   }
   function set(id,val){const t=el(id);if(t.textContent!==val)t.textContent=val;}
-  function paint(){
-    const key=[s.seat,s.external,audio.muted].join('|');
+  function paint(look){
+    const key=[s.seat,s.external,audio.muted,look].join('|');
     if(last!==key){
       last=key;
       el('outside').innerHTML=icon(s.external?'inside':'outside')+(s.external?'车内':'车外')+'<kbd>V</kbd>';
       el('sound').innerHTML=icon(audio.muted?'mute':'sound');el('reset').innerHTML=icon('reset');
       el('instruments').hidden=!s.seat;
       el('leave').hidden=s.external;
-      el('dot').hidden=!!s.seat||s.external;
-      el('keys').innerHTML=shortcuts[s.external?5:s.seat].map(([cap,desc])=>'<span><kbd>'+cap+'</kbd>'+desc+'</span>').join('');
+      const locked=look==='locked',fallback=look==='fallback';
+      el('game').dataset.look=look;
+      el('dot').hidden=s.external||(s.seat!==0&&(!locked||s.seat===2||s.seat===3));
+      el('leave').querySelector('kbd').textContent=locked?'右键':'Esc';
+      el('capture').hidden=locked||look==='pending'||(fallback&&!el('world').requestPointerLock);
+      set('capture',fallback?'重试鼠标锁定':'点击画面进入第一人称');
+      let hints=shortcuts[s.external?5:s.seat];
+      if(!fallback)hints=hints.map(([cap,desc])=>[cap==='拖动'?'鼠标':cap,desc]);
+      if(locked&&!s.seat&&!s.external)hints=[...hints,['Esc','释放鼠标']];
+      if(locked&&!s.external&&s.seat===2)hints[1]=['左键','连射'];
+      el('keys').innerHTML=hints.map(([cap,desc])=>'<span><kbd>'+cap+'</kbd>'+desc+'</span>').join('');
       set('mode',namesByMode[s.seat]);
     }
     if(s.time>=until)el('toast').hidden=true;

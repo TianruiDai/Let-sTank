@@ -8,7 +8,7 @@
 <style>/* STYLE */</style>
 </head>
 <body><main id="game">
-<canvas id="world" aria-label="3D 坦克舱内，拖动环视，点击地面走动，点击设备使用"></canvas>
+<canvas id="world" aria-label="3D 坦克舱内，单击进入第一人称，移动鼠标环视，准星对准设备后左键操作"></canvas>
 <div id="shade"></div>
 <header>
   <div class="brand"><canvas id="crew" width="300" height="296" aria-label="雨燕号坦克兵"></canvas>
@@ -23,24 +23,25 @@
   </div>
 </header>
 <div id="tags"></div>
-<div id="hint"></div>
+<div id="hint" hidden></div>
 <div id="toast" role="status"></div>
 <div id="dot"></div>
 <div id="work" hidden><span id="worktitle"></span><i></i></div>
 <footer>
  <div id="instruments"><strong id="mode"></strong><span id="gauge"></span><button id="leave">退出操作 <kbd>Esc</kbd></button></div>
+ <button id="capture" hidden>点击画面进入第一人称</button>
  <aside id="keys"></aside>
 </footer>
 <section id="overlay" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="title">
   <h2 id="title"></h2>
   <div id="manual">
-  <p>从车体中央出发。按住鼠标拖动环视，用 WASD 走到设备前，左键点击使用。也可以点击地面行走，点击远处的设备走近它。</p>
+  <p>单击画面进入第一人称，移动鼠标环视，WASD 走动。用准星对准设备，左键操作。点地面或远处的设备可以自动走近。按 Esc 释放鼠标，再点画面继续。</p>
   <div><b>车首左侧</b>点驾驶杆接手。W / S 前进和倒车，A / D 转向，空格制动。也可点开关、长按操纵杆或踏板。</div>
-  <div><b>车首右侧</b>点机枪，拖动瞄准，按住扳机或空格连射。点击弹带或按 R 换带。</div>
-  <div><b>右侧炮瞄</b>拖动手轮，点瞄具后拖动瞄准，单击试射。滚轮或 Z 变倍，C 归中。</div>
+  <div><b>车首右侧</b>点机枪，移动鼠标瞄准，按住左键或空格连射。按 R 换带。</div>
+  <div><b>右侧炮瞄</b>按住左键转动手轮，点瞄具后移动鼠标瞄准，单击试射。滚轮或 Z 变倍，C 归中。</div>
   <div><b>左侧弹架</b>点炮弹，再点炮闩装填。已装弹可退弹。点底座补满空位，点工具箱模拟断履带和检修。</div>
   <div><b>车尾电台</b>点击旋钮和话筒调频、试音。点击观察镜环视，F 让炮塔对准观察方向。</div>
-  <p>右键或 Esc 退出当前设备。行走时按住 C 蹲下，方向键也能环视。抬头试试舱盖和顶灯。V 查看车外，M 开关音效。</p>
+  <p>右键退出当前设备。行走时按住 C 蹲下，方向键也能环视。抬头试试舱盖和顶灯。V 查看车外，M 开关音效。</p>
   </div>
   <p id="confirmText">坦克将回到原点，操作中的设备、弹药和位置都会复位。</p>
   <div class="choices"><button id="close">继续</button><button id="confirm">确认复位</button></div>
