@@ -29,7 +29,7 @@ namespace LetsTank
             {
                 foreach (var ip in Dns.GetHostAddresses(Dns.GetHostName()))
                     if (ip.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(ip))
-                        local = ip.ToString();
+                    { local = ip.ToString(); break; }
             }
             catch (SocketException) { }
             return new LanRelay(null, key, local);
