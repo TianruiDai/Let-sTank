@@ -108,8 +108,10 @@ test('empty map, wrench, busy hands, climbing, bandaging and reset use the same 
     reset();s.external=true;Object.assign(s,busy);
     assert.equal(slash(),false);
   }
-  reset();s.external=true;s.kit.reload=.7;
-  assert.equal(slash(),false);
+  reset();s.external=true;s.kit.slots[0]='smg';s.kit.active=0;
+  s.kit.loaded.smg=13;s.kit.reload=.7;
+  assert.ok(slash());assert.equal(s.kit.reload,0);
+  tick(2);assert.equal(s.kit.ammo,13);assert.equal(s.kit.spares.smg,90);
   reset();s.external=true;s.outdoor.x=8;s.holding='wrench';
   assert.ok(slash());tick(.56);
   assert.ok(notes.includes('挥空'));

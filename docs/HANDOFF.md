@@ -1,5 +1,21 @@
 # Let’s Tank · 雨燕号开发交接
 
+## v0.22.0 自动换弹与动作打断
+
+- 随身枪械由 `kit.js` 在打出最后一发时发起换弹。手枪共用随身弹匣，长枪各用自己的备弹，练枪房保留无限备弹。倒计时结束才转移弹药，每次只补实际可用量。
+- 只有开火、手动请求和重新装备空枪才发起换弹。不要在每帧发现空仓时重启计时。触发冲刺、跳跃、近战、切枪、包扎、攀爬等操作会打断换弹。普通走蹲不中断。保留射击间隔，避免取消动作绕过拉栓。
+- `main.js` 跟踪左键连射与右键意图，`arms.js` 处理弹匣回位和抛壳。联机由房主结算，`crewSession.js` 在房主确认操作前保护本地播放进度。双方请使用同一版本。
+- 车首机枪在 `sim.js` 中使用独立的 1.4 秒换带计时。离座只取消机枪手发起的换带，其他乘员使用弹带箱的补给仍可继续。主炮装填流程不变。
+- 在 `demo/solo` 运行 `node --test tests/reload.test.mjs tests/reloadMotion.test.mjs tests/crewReload.test.mjs tests/belt.test.mjs`，另测双人房间中空仓挥刀、切枪、冲刺和续射。
+
+## v0.21.0 移动、持枪与鸭子坐
+
+- **移动和转向**　`demo/solo/src/crewMotion.js` 的 `moveCrew` 根据实际位移、眼位和朝向平滑起步、走跑、收步、转向与蹲起。每个角色独立保存状态，进入工位、攀爬和位置突变时重置。移动速度和碰撞仍由模拟层处理。
+- **瞄准和切枪**　`crewMates.js` 同时绘制本机第三人称和远端队友。可选角色换物时，`itemTransition` 从当前显示的关节旋转过渡到新姿势，连续切枪也从上一帧接续。开火时优先对准射击方向。改动动画后仍需核对准星和弹着点。
+- **手臂长度**　可选角色的 `playerPose.js` 在 `holdWeapon` 中按照各自的上臂、前臂长度安排枪身和双手，给肘部保留弯曲余量。原版坦克兵的持枪手臂由 `crewman.js` 解算。第一人称另看 `arms.js` 和 `armMotion.js`。
+- **「呜呜呜」**　沿用三秒表情时钟。`cry.js` 的 `cryTiming` 定义落座、三次抽泣、撑地和起身的时序，`performance.js` 调整演出镜头。可选角色走 `playerPose.js`，原版角色沿用仓库里的车组模型，`crewCry.js` 在载入时为旧版站姿生成坐姿动作。按 `art/src/crew.py` 重新烘焙的坐姿会直接使用。原版队友和缺少 GLB 时的备用角色走 `gestures.js` 与 `crewman.js` 的 `crewLegs`。改动节拍时需要同时检查这三条路径。
+- **回归入口**　在 `demo/solo` 执行 `node --test tests/crewMotion.test.mjs tests/weaponReach.test.mjs tests/gestures.test.mjs`。用可选角色时补查 `playerPose.test.mjs` 和 `playerMates.test.mjs`。实机检查见[提交前](#提交前)。
+
 ## v0.20.0 手臂与抓握
 
 - `demo/solo/src/armMotion.js` 从舱内外累计位移还原步幅，空手时按低头角度、腾空状态、蹲姿和交互停留时间计算腕部位置。两个手肘分别向下、向外弯曲。`arms.js` 先固定道具握点，再调用肘部解算和腕部蒙皮。驾驶和机枪工位沿用 `gloves.js` 的操纵杆绑定。
@@ -29,7 +45,7 @@
 
 ## 源码开发流程
 
-交接基线为 [车组源码 v0.20.0](../demo/solo/package.json)，核对日期为 2026 年 12 月 29 日。后续开发在 [Let-sTank](https://github.com/TianruiDai/Let-sTank) 的 `main` 基础上继续。
+交接基线为 [车组源码 v0.22.0](../demo/solo/package.json)，核对日期为 2026 年 12 月 29 日。后续开发在 [Let-sTank](https://github.com/TianruiDai/Let-sTank) 的 `main` 基础上继续。
 
 **模型维护**　先读 [Blender 资产库](../art/README.md)。母版位于 `art/masters`，构建从 `art/runtime` 内嵌七个压缩 GLB。不要单独复制 demo/solo 目录构建。检查模型时从根目录执行 `node art/src/gallery.mjs`。
 
@@ -152,10 +168,12 @@ npm run build
 
 ### 提交前
 
-从 `main` 新建分支，在 `demo/solo` 运行 `npm test`、`npm run build`。v0.20.0 有 55 个测试文件。仅使用仓库资源时，310 项通过，53 项因缺少可选人物素材跳过。使用完整本地素材时，363 项全部通过。用 [Pull Requests](https://github.com/TianruiDai/Let-sTank/pulls) 提交时，写清修改前后的操作、实测结果和仍未验证的平台。按改动范围选做以下手动检查。
+从 `main` 新建分支，在 `demo/solo` 运行 `npm test`、`npm run build`。记录本次测试输出中的通过、失败和跳过数量，并注明是否备有可选角色素材。仅使用仓库资源时，部分依赖本地素材的测试会跳过。用 [Pull Requests](https://github.com/TianruiDai/Let-sTank/pulls) 提交时，写清修改前后的操作、实测结果和仍未验证的平台。按改动范围选做以下手动检查。
 
 | 场景 | 操作与预期 |
 | --- | --- |
+| 移动与持枪 | 第三人称起跑、转身、急停和蹲起。练枪房快速连切四把枪，交替瞄准、开火、换弹。检查肘部弯曲、手腕与握把的接触，切回第一人称复查 |
+| 鸭子坐与恢复 | 按住 **Q** 选「呜呜呜」，先看完三秒动作，再试中途移动打断。确认能重新行走和持枪，队友看到的坐姿与起身时间一致 |
 | 驾驶与补油 | 走到驾驶台，低处按 **C**。接手停车后在训练菜单演练缺油，开到熄火。离座后找到油桶和加油口，倒入燃油后能重新点火。离开驾驶位油量隐藏 |
 | 维修与物品 | 走到工具箱，**Tab** 开工坊，模拟左履带损坏。拿扳手用数字键收好，经舱盖出去，取出扳手修理。移开准星应中断，重新修满后可以行驶 |
 | 交战与爆风 | 观察敌炮预警与实弹命中，在训练菜单中 停火，在训练菜单中选择复原后仍停火。引爆红桶，核对人员与车体近处受损、墙后受保护 |
@@ -166,12 +184,12 @@ npm run build
 
 #### 网页试玩
 
-游戏仓库保存源码，线上页面由[个人主页仓库](https://github.com/TianruiDai/TianruiDai.github.io)单独发布。本次 v0.20.0 仅同步游戏仓库，网页试玩保持原版本。桌面构建和本地启动均无需更改主页。
+游戏仓库保存源码，线上页面由[个人主页仓库](https://github.com/TianruiDai/TianruiDai.github.io)单独发布。v0.22.0 用于本地开发和试玩，网页试玩保持原版本。桌面构建和本地启动均无需更改主页。
 
 #### Windows 独立版
 
-安装 Go 1.22 或以上版本，在 `demo/solo` 执行 `npm run build:win`。交接版本产物为 `dist/LetsTank-v0.20.0-win-x64.exe`。桌面宿主使用 WebView2，支持 **Ctrl + W** 蹲走。`dist/desktop.html` 用于嵌入 EXE，网页发布只取 `dist/index.html`。构建产物与依赖目录由 [.gitignore](../demo/solo/.gitignore) 排除。
+安装 Go 1.22 或以上版本，在 `demo/solo` 执行 `npm run build:win`。交接版本产物为 `dist/LetsTank-v0.22.0-win-x64.exe`。桌面宿主使用 WebView2，支持 **Ctrl + W** 蹲走。`dist/desktop.html` 用于嵌入 EXE，网页发布只取 `dist/index.html`。构建产物与依赖目录由 [.gitignore](../demo/solo/.gitignore) 排除。
 
 - [Windows 工作流](../.github/workflows/solo-windows.yml) 只在推送到 `main` 且改动 `demo/solo/windows/**` 或工作流本身时自动触发。纯 JS 改动要验证 Windows 时，在 [Actions](https://github.com/TianruiDai/Let-sTank/actions/workflows/solo-windows.yml) 手动选择 **Run workflow**。
 - 在工作流的 Artifacts 中下载 `LetsTank-win-x64` 测试程序，并查看 `Windows-game-frame` 里的车舱首帧。白屏时先对照网页版，再检查 WebView2、WebGL 2 和启动日志。正常顺序为 `cabin:page` → `cabin:frame`，消息两端在 `src/main.js` 和 [windows/main.go](../demo/solo/windows/main.go)。
-- 升版时同步 `package.json`、`package-lock.json`、`src/index.html`、`windows/winres.json`、两份 README 和本文基线。特别核对 `OriginalFilename` 与 EXE 文件名，[Windows 构建脚本](../demo/solo/windows/build.mjs) 会检查两者。
+- 升版时同步 `package.json`、`package-lock.json`、`src/index.html`、`windows/winres.json`、`build.mjs` 中的本地版标识、`assets/readme/hero.svg`、三份 README 和本文基线。特别核对 `OriginalFilename` 与 EXE 文件名，[Windows 构建脚本](../demo/solo/windows/build.mjs) 会检查两者。

@@ -1,3 +1,4 @@
+import {adaptCrewCry} from './crewCry.js';
 import {cast,member,handId} from './cast.js';
 // Geometry is bundled with the page so local HTML and the WebView never need a file server.
 // Keep the parametric version as a fallback for unavailable features or corrupt files.
@@ -38,6 +39,7 @@ export async function loadModels(){
       }
       const raw=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
       const {scene,animations}=await loader.parseAsync(raw,'');
+      if(id==='crew')adaptCrewCry({scene,animations});
       const nodes=new Map();
       let skinned=false;
       scene.traverse(o=>{if(o.name)nodes.set(o.name,o);if(o.isSkinnedMesh)skinned=true;});

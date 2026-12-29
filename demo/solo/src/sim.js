@@ -25,7 +25,16 @@ const countdown=(remaining,dt)=>finished(dt,remaining)?0:remaining-dt;
 export const workNames={refuel:'正在加油',load:'推入炮膛',repair:'修复履带',refill:'补充弹架'};
 export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
   const s={}, keys=new Set(), views=Array.from({length:6},()=>[0,0,false]);
+  // The countdown is shared by the hull, but only the gunner who started
+  // a change at the sight can interrupt it. A belt fitted at the box is
+  // independent of anyone entering or leaving a station.
+  let gunnerReload=false;
+  function cancelBelt(){
+    if(gunnerReload)s.mgReload=0;
+    gunnerReload=false;
+  }
   function reset(africa=false,combat=false,drill=false){
+    gunnerReload=false;
     keys.clear();views.forEach(v=>v.fill(0));
     Object.assign(s,{
       combatLive:false,automatic:false,downed:false,range:drill?createRange(true,true):africa?createRange(combat):null,x:0,z:0,yaw:0,speed:0,rpm:0,steer:0,throttle:0,brake:false,engine:false,...createDamage(),...createFuel(),...createHealth(),emote:'idle',emoteTime:0,
@@ -53,6 +62,7 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
   function clear(){if(!s.crewMember)clearHandling(s);s.melee=null;fuel.cancel();health.stop();s.kit.aiming=false;repair.cancel();hands.cancel();keys.clear();if(!s.crewMember||s.seat===1){s.throttle=s.steer=0;s.brake=true;}}
   function seat(n){
     if(s.external||s.climb||(n&&(s.holding||s.motion))||n===s.seat||!Number.isInteger(n)||n<0||n>4)return;
+    if(s.seat===2)cancelBelt();
     clear();
     views[s.seat]=[s.lookX,s.lookY,s.zoom];
     if(s.seat===1){s.speed=0;}
@@ -154,11 +164,12 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     kick(s,type);sound(kind);
   }
   function machineGun(carry=0){
-    if(!s.hullHP||s.damage.mg)return;
-    if(s.mgReload>0||s.mgDelay>0)return;
-    if(s.belt<=0)return;
+    if(!s.hp||!s.hullHP||s.damage.mg)return;
+    if(s.mgReload>0)return;
+    if(s.belt<=0)return use('belt');
+    if(s.mgDelay>0)return;
     s.belt--;s.flash=1;s.mgDelay=s.weapons.interval-Math.min(carry,s.weapons.interval*.5);discharge('mg','mg');
-    if(!s.belt)notify('弹带用尽 · 按 R 换带');
+    if(!s.belt)use('belt');
   }
   function recenter(){
     if(s.seat===3)centerTurret(s);
@@ -184,7 +195,12 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     }
     keys.add(code);
     if(s.seat===2){
-      if(code==='Space'){if(s.damage.mg)notify('机枪损坏 · 到车头右上检修');else machineGun();}
+      if(code==='Space'){
+        if(s.damage.mg)return notify('机枪损坏 · 到车头右上检修');
+        // Only a new trigger press interrupts a partial belt change.
+        if(s.belt)cancelBelt();
+        machineGun();
+      }
       if(code==='KeyR')use('belt');
     }
     if(s.seat===3){
@@ -230,8 +246,11 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     if(id==='traverse'){aimTurret(s,.10*direction,0);sound('switch');}
     if(id==='elevate'){aimTurret(s,0,.025*direction);sound('switch');}
     if(id==='belt'&&!s.mgReload){
+      if(!s.hp)return;
       if(s.damage.mg)return notify('先检修车首机枪');
-      if(s.belt===100)notify('弹带已满');else{s.mgReload=1.4;sound('clunk');}
+      if(s.belt===100)return notify('弹带已满');
+      gunnerReload=s.seat===2;
+      s.mgReload=1.4;sound('clunk');
     }
     if(/^slot[0-3]$/.test(id))select(Number(id[4]));
     if(id==='breech')breech();
@@ -255,6 +274,7 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
   }
   function stepBody(dt){
     health.step(dt);
+    if(gunnerReload&&(!s.hp||!s.mgReload))cancelBelt();
     if(s.emoteTime>0){
       s.emoteTime=countdown(s.emoteTime,dt);
       if(!s.emoteTime)s.emote='idle';

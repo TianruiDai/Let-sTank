@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Box3,Matrix4,PerspectiveCamera,Scene} from 'three';
+import {Box3,Matrix4,PerspectiveCamera,Scene,Vector3} from 'three';
 import {createPerformer,gesturePose} from '../src/gestures.js';
 import {crewMates} from '../src/crewMates.js';
+import {crewLegs} from '../src/crewman.js';
 import {expressions} from '../src/expressions.js';
 
 test('every wheel choice animates the whole character and returns to rest',()=>{
@@ -67,6 +68,60 @@ test('remote gestures animate between packets and free both hands temporarily',(
   const start=torso.instanceMatrix.array.slice();
   assert.equal(frame(),0);
   assert.notDeepEqual(torso.instanceMatrix.array,start);
+  // A first packet received mid-sob should put every classic replica on
+  // the floor immediately, then restore the original stance and props.
+  for(const mate of mates)Object.assign(mate,{emote:'sad',emoteTime:1.67});
+  assert.equal(frame(),0);
+  const sitting=torso.instanceMatrix.array.slice();
   for(const mate of mates)Object.assign(mate,{emote:'idle',emoteTime:0});
   assert.equal(frame(),3);
+  for(let i=0;i<3;i++){
+    const y=16*i+13;
+    assert.ok(sitting[y]+.23<torso.instanceMatrix.array[y]);
+    assert.ok(Math.abs(start[y]-torso.instanceMatrix.array[y])<.08);
+  }
+});
+
+test('classic crew fold the legs outwards, sob into both gloves and push up from the ground',()=>{
+  const seated=gesturePose('sad',1.33),brace=gesturePose('sad',2.36);
+  for(const side of ['left','right']){
+    const glove=seated[side];
+    assert.equal(glove.hand,'fist');
+    assert.ok(Math.abs(glove.x)<.25&&glove.y>.7&&glove.z>.44);
+    assert.equal(brace[side].hand,'palm');
+    assert.ok(brace[side].y<0&&Math.abs(brace[side].x)>.48);
+  }
+  for(const peak of [.92,1.33,1.84]){
+    assert.ok(gesturePose('sad',peak).pitch<gesturePose('sad',peak+.21).pitch);
+  }
+  for(const detail of [false,true]){
+    const batches=[],base=new Matrix4();
+    const draw=crewLegs(geometry=>{
+      const transforms=[];
+      batches.push({geometry,transforms});
+      return m=>transforms.push(m.clone());
+    },1,detail);
+    const [thigh,boot]=batches;
+    let previous;
+    for(let frame=0;frame<=180;frame++){
+      thigh.transforms.length=boot.transforms.length=0;
+      draw(base.identity(),0,false,false,gesturePose('sad',frame/60));
+      const height=base.elements[13];
+      if(frame===0||frame===180)assert.ok(height>.59);
+      if(previous!=null)assert.ok(Math.abs(height-previous)<.046);
+      previous=height;
+      assert.equal(boot.transforms.length,2);
+      for(const [i,transform] of boot.transforms.entries()){
+        const bounds=boot.geometry.boundingBox.clone().applyMatrix4(transform);
+        assert.ok(Math.abs(bounds.min.y)<.001);
+        if(frame<45||frame>140)continue;
+        assert.ok(height<.23);
+        const knee=new Vector3().setFromMatrixPosition(transform);
+        const heel=new Vector3(0,-.30,0).applyMatrix4(transform);
+        assert.ok(knee.distanceTo(new Vector3(0,-.271,0).applyMatrix4(thigh.transforms[i]))<1e-6);
+        assert.ok(knee.z>base.elements[14]+.25&&heel.z<knee.z-.1);
+        assert.ok(heel.x*(i===0?-1:1)>.4);
+      }
+    }
+  }
 });

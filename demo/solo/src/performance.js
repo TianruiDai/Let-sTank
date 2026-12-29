@@ -3,6 +3,7 @@
 import * as T from 'three';
 import {footClear} from './range.js';
 import {hullScale} from './scale.js';
+import {cryTiming} from './cry.js';
 import {performerPool} from './gestures.js';
 
 // A crew member who has just dismounted usually faces the tracks. Turn the
@@ -42,12 +43,16 @@ export function actionCamera(){
     prevTime=inside?0:s.emoteTime;last=s.time;
     const u=t/3,arc=.20*Math.cos(Math.PI*u);
     const scale=inside?.77:1;
+    // Aim lower and look down into the W silhouette, including the toes.
+    // Use a slower arc than the pelvis to keep the sobs off the camera.
+    const seat=s.emote==='sad'?cryTiming(t).seat:0;
+    const drop=seat*(actor.isPlayer?.48:.21);
     const distance=(inside?1.93:3.19)*(1-.049*Math.sin(u*Math.PI));
     const side=Math.sin(yaw+arc),front=-Math.cos(yaw+arc);
     camera.aspect=aspect;
-    camera.fov=T.MathUtils.radToDeg(2*Math.atan(scale*(actor.isPlayer?Math.max(1.17,.84/aspect):Math.max(1.33,1.14/aspect))/distance));
-    camera.position.set(x+side*distance,scale*1.17,z+front*distance);
-    camera.lookAt(x,scale*1.01,z);
+    camera.fov=T.MathUtils.radToDeg(2*Math.atan(scale*(1-.225*drop/.48)*(actor.isPlayer?Math.max(1.17,.84/aspect):Math.max(1.33,1.14/aspect))/distance));
+    camera.position.set(x+side*distance,scale*(1.17+.32*seat),z+front*distance);
+    camera.lookAt(x,scale*(1.01-drop),z);
     camera.near=inside?distance*.55:.035;
     camera.updateProjectionMatrix();
     key.position.set(side-front,1.4,front+side);

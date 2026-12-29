@@ -28,7 +28,7 @@ function gallery(){
     cabin:['车舱设备','INTERIOR  /  STATIONS',[.9,1.75,-1],
       [['剖视','cut'],['完整舱体','all'],['驾驶台','drive'],['无线电','radio'],['炮尾','breech'],['车载机枪','mg'],['弹架','ammo'],['工具与燃油','tools']]],
     crew:['坦克兵','CREW  /  EXPRESSIONS',[.38,.13,1],
-      [['敬礼','salute'],['大笑','happy'],['生气','angry'],['吃惊','shock'],['哭泣','sad'],['点赞','wink'],['静立','neutral']]],
+      [['敬礼','salute'],['大笑','happy'],['生气','angry'],['吃惊','shock'],['呜呜呜','sad'],['点赞','wink'],['静立','neutral']]],
     hands:['双手与手套','GLOVES  /  GRIP RIG',[.47,1.65,-.8],
       [['连续动作','all'],['张开',2],['指向',3],['托弹',5],['握持',6],['手枪',7],['步枪',9],['驾驶',12],['机枪',13],['扣扳机',14]]],
     guns:['武器','ARMOURY  /  FIELD KIT',[-1,.22,.24],
@@ -98,6 +98,7 @@ function gallery(){
   function reset(){
     if(!model||category==='first')return;
     direction.fromArray(families[category][2]).normalize();
+    if(category==='crew'&&selected==='sad')direction.set(.18,.37,1).normalize();
     if(category==='opposition'&&selected==='plane')direction.set(-1,.62,1.2).normalize();
     if(category==='opposition'&&!['plane','tank'].includes(selected))direction.set(.48,.13,1).normalize();
     if(category==='cabin'){
@@ -226,10 +227,22 @@ function gallery(){
     const run=+(action==='run'),crouch=+(action==='crouch');
     const update=dt=>{
       time+=dt;
-      pose({time,walk:1,run,crouch,stride:time*(run?10.9:crouch?5.6:7.8)});
+      if(action==='sad'){
+        const elapsed=time%3;
+        pose({mood:action,time,elapsed});
+        // Follow the seat height without cancelling the user's orbit.
+        const drop=cryTiming(elapsed).seat;
+        rig.position.y=-center.y+.416*drop;
+        shadow.position.y=-size.y*.508+.416*drop;
+        cam.zoom=1+.249*drop;cam.updateProjectionMatrix();
+      }else pose({time,walk:1,run,crouch,stride:time*(run?10.9:crouch?5.6:7.8)});
     };
     update(0);
     return {update,stopAllAction(){
+      if(action==='sad'){
+        pose();
+        cam.zoom=1;cam.updateProjectionMatrix();
+      }
       for(const [o,p,q,weights] of snapshot){
         o.position.copy(p);o.quaternion.copy(q);
         if(weights)weights.forEach((value,j)=>o.morphTargetInfluences[j]=value);
@@ -262,7 +275,7 @@ function gallery(){
     if(mixer)mixer.stopAllAction();
     mixer=null;
     let active=category==='crew'?clips.filter(c=>c.name===selected):clips;
-    if(local&&category==='crew'&&['walk','run','crouch'].includes(selected)){
+    if(local&&category==='crew'&&['walk','run','crouch','sad'].includes(selected)){
       mixer=gait(mesh,selected);
     }else if(active.length){
       mixer=new T.AnimationMixer(mesh);
@@ -289,6 +302,7 @@ function gallery(){
     for(let i=0;i<bytes.length;i++)bytes[i]=binary.charCodeAt(i);
     const raw=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
     const result=await loader.parseAsync(raw,'');
+    if(key==='crew'&&!local)adaptCrewCry(result);
     if(key==='guns'){
       const blade=steel();blade.name='Knife';
       blade.rotation.set(0,Math.PI/2,Math.PI/2,'YZX');
@@ -329,7 +343,9 @@ function gallery(){
     }
     if(mixer)mixer.stopAllAction();
     el('picks').classList.toggle('fingerPoses',local&&['crew','hands','first'].includes(id));
-    category=id;if(!keep)index=id==='first'?families.first[3].findIndex(([,key])=>key==='AP'):0;
+    category=id;
+    if(!keep)index=id==='first'?families.first[3].findIndex(([,key])=>key==='AP'):
+      local&&id==='crew'?families.crew[3].findIndex(([,key])=>key==='sad'):0;
     model=null;rig.clear();shadow.visible=false;dirty=true;playback(false);mixer=null;
     el('play').hidden=true;
     const [name,subtitle,,options]=families[id];
@@ -367,13 +383,15 @@ function gallery(){
     else return;
     e.preventDefault();
   });
-  resize();requestAnimationFrame(draw);choose(local?ids.indexOf(detail?'hands':'first'):0);
+  resize();requestAnimationFrame(draw);choose(local?ids.indexOf(detail?'hands':'crew'):0);
 }
 const source=`import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {steel} from './src/knifeMesh.js';
 import {createPlayerPose} from './src/playerPose.js';
+import {cryTiming} from './src/cry.js';
+import {adaptCrewCry} from './src/crewCry.js';
 import {equipSwift,dressCabin} from './src/swift.js';
 ${local?`import {buildArms} from './src/arms.js';
 import {createKit,isGun} from './src/kit.js';

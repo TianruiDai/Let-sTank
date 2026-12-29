@@ -97,6 +97,7 @@ export function hatchRoute(sim,walk,notify=()=>{},sound=()=>{}){
     if(s.climb)return climb(dt);
     if(!s.external)return walk.step(dt);
     const p=s.outdoor,k=code=>+walk.keys.has(code),body=walk.body;
+    const wasRunning=body.running;
     body.begin(dt);
     const r=k('KeyD')-k('KeyA'),f=k('KeyW')-k('KeyS');
     const aim=s.kit.aim,pace=body.speed(2.7,4.75,1.48);
@@ -118,6 +119,9 @@ export function hatchRoute(sim,walk,notify=()=>{},sound=()=>{}){
     p.moveSpeed=dt>0?travel/dt:0;
     const moving=!body.airborne&&travel>.0001;
     body.finish(moving);
+    // An actual sprint start takes priority. Holding Shift while standing
+    // still, pushing against a wall or crouch-walking is not a sprint.
+    if(!wasRunning&&body.running&&(r||f))sim.kit.interrupt();
     if(moving)p.stride+=travel*4;
     if((Math.sin(prev)>0)!==(Math.sin(p.stride)>0))sound('step');
     // The gun projects beyond the tracks, even when the turret is broadside.

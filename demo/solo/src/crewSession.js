@@ -7,7 +7,7 @@ import {createCrewHost,crewCharacter,hullFields,label,mapNames,protocol,seatName
 import {createCrewLink} from './crewLink.js';
 import {applyRange} from './crewRange.js';
 import {refresh,parts} from './modules.js';
-import {createKit} from './kit.js';
+import {createKit,interruptReload,reserve} from './kit.js';
 import {wrap} from './sim.js';
 import {settleKick} from './weapons.js';
 
@@ -29,7 +29,7 @@ function store(key,val){try{sessionStorage.setItem(key,val);}catch{}}
 export function crewSession({sim,walk,world,ui,audio,look,begin,release,closeMenus}){
   const s=sim.s,panel=el('crewPanel'),message=el('crewStatus'),name=el('nickname');
   let owner=null,link=null,ready=false,id='',code='',mode='',hosting=false,active=false;
-  let roster=[],ops=[],seq=0,dx=0,dy=0,seatPending=0,connected=false,first=true;
+  let roster=[],ops=[],seq=0,dx=0,dy=0,seatPending=0,reloadPending=0,connected=false,first=true;
   let last=0,sent=0,broadcast=0,received=0,goal=null,stamp='';
   let status='',feedback='',feedbackTimer=0,timer=0,joining=false;
   const remote=new Set(),stats=crewStats(),meters=el('crewStats');
@@ -132,11 +132,12 @@ export function crewSession({sim,walk,world,ui,audio,look,begin,release,closeMen
     }
     // Flush before the input limit. Leave room for releases on a busy link.
     if(ops.length>=28&&!send()){
-      if(!['clear','up','cancelLoad','cancelFuel'].includes(op[0]))return;
+      if(!['clear','up','cancelLoad','cancelFuel','interrupt'].includes(op[0]))return;
       if(ops.length>=32){ops[31]=['clear'];return;}
     }
     ops.push(op);
     if(op[0]==='seat')seatPending=seq+1;
+    if(op[0]==='interrupt')reloadPending=seq+1;
   }
   function send(){
     if(!ready||!connected)return;
@@ -197,7 +198,12 @@ export function crewSession({sim,walk,world,ui,audio,look,begin,release,closeMen
     const aiming=s.kit.aiming;
     const kit=createKit();
     for(const key of Object.keys(kit))if(!['ammo','delay','aiming'].includes(key))kit[key]=a.kit[key];
-    kit.aiming=aiming&&!!a.hp&&!kit.reload;
+    // Preserve the local start or interruption while older frames are in
+    // flight. Only the host transfers rounds or changes the cooldown.
+    if(packet.ack>=reloadPending)reloadPending=0;
+    else if(!s.kit.reload||kit.active===s.kit.active)kit.reload=s.kit.reload;
+    // The button can stay down while the optic is lowered during a reload.
+    kit.aiming=aiming&&!!a.hp&&!a.bandage&&!a.melee&&!s.climb;
     s.kit=kit;
     for(const k of ['hp','hurt','bandage','holding','motion','extension','loadingTime','slot','work','period','progress','repairId','melee','lookX','lookY','zoom','drill','kick'])s[k]=a[k];
     for(const e of [...packet.audio,...packet.ear]){
@@ -237,7 +243,7 @@ export function crewSession({sim,walk,world,ui,audio,look,begin,release,closeMen
     // title screen before creating or joining the next room.
     const character=crewCharacter(getCharacter());
     id=host?'host':random(18);
-    active=joining=true;first=true;last=performance.now();seq=seatPending=0;
+    active=joining=true;first=true;last=performance.now();seq=seatPending=reloadPending=0;
     el('inviteText').hidden=true;
     if(host){owner=createCrewHost(mode);owner.join(id,nickname,character);}
     paint();banner(host?'正在建房…':'正在连接房主…');
@@ -268,7 +274,7 @@ export function crewSession({sim,walk,world,ui,audio,look,begin,release,closeMen
         if(!active||wire!==link)return;
         if(host){if(remote.delete(key))owner.disconnect(key);}
         else{
-          connected=false;ops=[];seatPending=0;dx=dy=0;release();paint();
+          connected=false;ops=[];seatPending=reloadPending=0;dx=dy=0;release();paint();
           ui.toast('暂时断线，正在重连…',3);
         }
       }
@@ -301,7 +307,11 @@ export function crewSession({sim,walk,world,ui,audio,look,begin,release,closeMen
       action(...args);
       if(preview===true||typeof preview==='function'&&preview(...args)){
         previewing=true;
-        try{return original(...args);}finally{previewing=false;}
+        const reloading=s.kit.reload;
+        try{return original(...args);}finally{
+          if(reloading!==s.kit.reload)reloadPending=seq+1;
+          previewing=false;
+        }
       }
     };
   }
@@ -329,7 +339,15 @@ export function crewSession({sim,walk,world,ui,audio,look,begin,release,closeMen
   route(sim.kit,'select',op('select'),true);
   route(sim.kit,'cancel',op('cancelKit'),true);
   route(sim.kit,'reload',op('reload'),true);
-  route(sim.kit,'trigger',()=>{if(s.kit.delay<=0&&!s.kit.reload)command('trigger');});
+  route(sim.kit,'interrupt',()=>command('interrupt'),true);
+  route(sim.kit,'trigger',()=>{
+    const k=s.kit;
+    if(k.ammo?k.delay>0:k.reload>0)return;
+    command('trigger');
+    // Predict only the interruption, never a second shot. The host applies
+    // fire and cancellation together against the current magazine.
+    if(interruptReload(s,false))reloadPending=seq+1;
+  },()=>!s.kit.ammo&&!s.kit.reload&&reserve(s.kit)>0);
   el('crewStart').onclick=el('crewFromHelp').onclick=el('crewBadge').onclick=open;
   el('makeCrew').onclick=()=>connect(true);
   el('joinCrew').onclick=()=>connect(false);

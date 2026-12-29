@@ -3,7 +3,10 @@ import test from 'node:test';
 import {existsSync,readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {Vector3,Quaternion} from 'three';
+import {Vector3,Quaternion,Group,PerspectiveCamera} from 'three';
+import {withPreviewHands} from '../src/models.js';
+import {buildArms} from '../src/arms.js';
+import {createKit,reloadPeriod} from '../src/kit.js';
 import {glovePair} from '../src/riggedHands.js';
 import {gunGrip} from '../src/gunGrip.js';
 
@@ -38,7 +41,8 @@ for(const id of ['hands','ceobeHands','tideHands','kokoroHands','miyabiHands']){
           assert.ok(index.y>-.037&&index.y<-.008,type+' index height '+index.y);
           assert.ok(index.z<-.027&&index.z>-.072,type+' index depth '+index.z);
         }else if(long){
-          assert.ok(knuckle.y<-.025&&knuckle.z<-.26);
+          const [front,rear]=type==='rifle'?[-.239,-.193]:[-.287,-.260];
+          assert.ok(knuckle.y<-.025&&knuckle.z>front&&knuckle.z<rear);
           assert.ok(point(8).x<-.026&&point(15).x>.026);
         }else{
           assert.ok(knuckle.x<-.032&&point(16).x>.019);
@@ -50,4 +54,44 @@ for(const id of ['hands','ceobeHands','tideHands','kokoroHands','miyabiHands']){
       }
     }
   });
+}
+
+// Exercise the shipping crew even without the optional avatar bundle.
+// All distances are in the unscaled first-person frame.
+for(const file of ['runtime/hands','local/hands','local/miyabiHands','local/kokoroHands','local/tideHands','local/ceobeHands']){
+  const source=new URL('../../../art/'+file+'.glb.gz',import.meta.url);
+  test(file+' maintains bent elbows during draw, reload, aim and swapping guns',
+    {skip:file.startsWith('local/')&&!existsSync(source)},async()=>{
+      globalThis.self=globalThis;
+      globalThis.createImageBitmap=async()=>({width:1,height:1});
+      const data=gunzipSync(readFileSync(source));
+      const asset=await new GLTFLoader().parseAsync(
+        data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength),'');
+      const camera=new PerspectiveCamera(76,1.78,.021,20);
+      const draw=withPreviewHands(asset,null,()=>buildArms(camera,()=>new Group()));
+      const k=createKit(),s={external:true,time:0,hp:100,seat:0,kit:k,
+        kick:{hand:{count:0,pitch:0,yaw:0}},outdoor:{x:0,y:1.59,z:0,yaw:0,pitch:0}};
+      k.active=0;
+      const wrists=['L','R'].map(id=>camera.getObjectByName('Sleeve_'+id).position);
+      const shoulder=[new Vector3(),new Vector3(.181,-.192,.039)];
+      for(const aspect of [1.78,.72])for(const item of ['smg','pistol','rifle','pistol2']){
+        const long=item==='smg'||item==='rifle';
+        shoulder[0].set(-.129,-.167,long?-.099:-.026);
+        camera.aspect=aspect;k.slots[0]=item;
+        const before=wrists.map(w=>w.clone());
+        for(let n=0;n<38;n++){
+          k.aim=n<19?0:n<25?(n-19)/6*(item==='rifle'?.7:1):0;
+          k.reload=n<26?0:(37-n)/11*reloadPeriod(k);
+          s.time+=1/60;draw(s,1/60,s.outdoor);
+          if(!n&&before[0].length()){
+            for(let j=0;j<2;j++)assert.ok(before[j].distanceTo(wrists[j])<.043,'first swap step');
+          }
+          for(let j=0;j<2;j++){
+            const span=wrists[j].distanceTo(shoulder[j]);
+            assert.ok(span<.54,item+' reach '+span+' frame '+n);
+          }
+          if(long&&n===18)assert.ok(wrists[0].z>-.58,'support wrist stays behind fore-end');
+        }
+      }
+    });
 }

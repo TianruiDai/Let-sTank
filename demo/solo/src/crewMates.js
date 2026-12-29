@@ -1,3 +1,4 @@
+import {moveCrew,itemTransition} from './crewMotion.js';
 import {member} from './cast.js';
 // Crew are visual replicas. Their meshes never enter device or weapon picking.
 // Both render passes read the same remote poses but have different unit scales.
@@ -57,6 +58,28 @@ function playerSlot(root,local){
   const cache=new Map();
   const right=vec(),left=vec(),holder=new T.Object3D();
   const grip={body:new T.Matrix4(),head:new T.Matrix4()};
+  // Classic crew use a wider tunic. These are local torso units, with the
+  // end of the forearm at the glove centre. Share one stock displacement
+  // between hands and solve both elbows without lengthening either sleeve.
+  const shoulderR=vec().set(-.286,.374,.02),shoulderL=vec().set(.286,.374,.02);
+  const elbowR=vec(),elbowL=vec(),ray=vec(),pole=vec();
+  const upper=.304,lower=.342;
+  function inset(wrist,shoulder,reach){
+    ray.subVectors(wrist,shoulder);
+    const over=ray.z-Math.sqrt(Math.max(0,reach*reach-ray.x**2-ray.y**2));
+    return over<-.02?0:over>.02?over:(over+.02)**2/.08;
+  }
+  function bend(elbow,wrist,shoulder,side){
+    ray.subVectors(wrist,shoulder);
+    const length=ray.length();
+    ray.normalize();
+    pole.set(side*.92,-1,-.22);
+    pole.addScaledVector(ray,-ray.dot(pole)).normalize();
+    const along=(upper*upper-lower*lower+length*length)/(2*length);
+    elbow.copy(shoulder).addScaledVector(ray,along)
+      .addScaledVector(pole,Math.sqrt(Math.max(0,upper*upper-along*along)));
+    return elbow;
+  }
   const tag=local?null:badge(root);
   let prop=null,held=null;
   function hide(){
@@ -65,7 +88,7 @@ function playerSlot(root,local){
   }
   function equip(m,angle,kick,action){
     grip.pitch=clamp(angle,-.42,.35)*.66;
-    grip.left=grip.right=null;
+    grip.left=grip.right=grip.rightElbow=grip.leftElbow=null;
     prop=held=null;
     if(!m.hp||m.climb||action)return grip;
     if(m.seat){
@@ -83,11 +106,21 @@ function playerSlot(root,local){
     if(armed){
       // The weapon points down local -Z. Its two hand sockets follow the
       // stock instead of sliding through it as the barrel rises.
-      holder.position.set(long?-.156:-.03,.362+.053*kick,(long?.442:.598)-.06*kick);
-      holder.rotation.set(clamp(angle,-.55,.44)+kick*.12,PI+(long?.24:.04),0,'YXZ');
+      const aim=this.aim??clamp(m.aim||0,0,1),pitch=clamp(angle,-.55,.44)+kick*.12;
+      const reload=Math.sin(PI*clamp(m.reload||0,0,1));
+      holder.position.set(long?-.14:-.024,.386+.048*aim+.069*pitch+.031*kick-.043*reload,
+        (long?.402:.472)+.034*aim-.027*kick);
+      holder.rotation.set(pitch-.09*(1-aim),PI+(long?.30:.04),0,'YXZ');
       holder.updateMatrix();
-      right.set(0,-.059,.012).applyMatrix4(holder.matrix);
-      left.set(.086,-.079,long?-.278:-.036).applyMatrix4(holder.matrix);
+      right.set(.035,-.059,.012).applyMatrix4(holder.matrix);
+      // Local negative X is the crew member's left after turning the gun
+      // around. Keep this hand on the near end of the fore-end.
+      left.set(-.062,-.069-.108*reload,long?-.205+.079*reload:-.041).applyMatrix4(holder.matrix);
+      const reach=(upper+lower)*(.908+.021*aim);
+      const retract=Math.max(inset(right,shoulderR,reach),inset(left,shoulderL,reach));
+      right.z-=retract;left.z-=retract;holder.position.z-=retract;
+      grip.rightElbow=bend(elbowR,right,shoulderR,-1);
+      grip.leftElbow=bend(elbowL,left,shoulderL,1);
     }else if(id==='knife'){
       const u=T.MathUtils.smoothstep(m.melee,.23,.57);
       holder.position.set(-.45+.68*u,.19+.13*Math.sin(PI*u),.56+.26*Math.sin(PI*u));
@@ -225,7 +258,8 @@ function makeReplica(scene,character,local,inside){
     if(wrist!==finger)out.lerp(finger.getWorldPosition(tmp),.84);
     return out.applyMatrix4(inverse);
   }
-  function draw(slot,m,x,y,z,yaw,duck,inside,action,time,angle){
+  const transition=itemTransition(avatar);
+  function draw(slot,m,x,y,z,yaw,duck,inside,action,time,angle,dt,reset){
     avatar.visible=true;
     const front=m.seat===1||m.seat===2;
     const size=inside?(front?.7:.78):1;
@@ -236,18 +270,20 @@ function makeReplica(scene,character,local,inside){
     avatar.scale.set(width,size,width);
     avatar.position.set(x,y+sole*size+(inside&&m.seat>=3?.36:0),z);
     avatar.rotation.set(1.42*slot.fall,PI-yaw,0,'YXZ');
-    const aim=m.gun&&slot.held?clamp(m.aim??1,0,1):0;
+    const aim=m.gun&&slot.held?slot.aim:0;
+    const blend=transition(slot.held,dt,reset||action||!m.hp||m.climb||m.seat||m.shot);
     const reload=clamp(m.reload||0,0,1),melee=clamp(m.melee||0,0,1);
     angle=T.MathUtils.lerp(angle,-1.15,m.clearance||0);
     pose({mood:action?m.emote:'idle',elapsed:action?slot.elapsed:0,time,
       walk:slot.walk,stride:slot.stride,crouch,seat:m.seat,held:slot.held||'',
-      aim,pitch:angle,kick:slot.kick,reload,melee,run:slot.run,
+      aim,pitch:angle,yaw:slot.lookYaw,kick:slot.kick,reload,melee,run:slot.run,brace:slot.brace,
       forward:slot.forward,strafe:slot.strafe,jump:slot.jump});
+    blend?.();
     if(!action&&m.hp&&!m.climb)fingers?.(slot.held==='knife'?'wrench':slot.held,m.seat,slot.kick,time,slot,crouch);
     if(slot.held&&wristL&&wristR){
       avatar.updateWorldMatrix(true,false);
       inverse.copy(avatar.matrixWorld).invert();
-      slot.attachToHands(avatar.matrix,palm(a,wristR,palmR),palm(b,wristL,palmL),angle,slot.kick,aim,slot.run,reload,melee,m.cycle||0);
+      slot.attachToHands(avatar.matrix,palm(a,wristR,palmR),palm(b,wristL,palmL),angle,slot.kick,aim,Math.min(slot.walk,slot.run)*(1-crouch),reload,melee,m.cycle||0);
     }
   }
   function label(out){
@@ -343,13 +379,12 @@ export function crewRenderer(root,inside,local=false){
           y=1.36;
         }
       }
-      const footY=inside?.077:0,eye=inside?1.36:1.59;
+      const footY=inside?.077:0;
       const fallen=!m.hp;
-      const fresh=slot.id!==m.id||slot.external!==m.external||slot.seat!==m.seat;
+      const fresh=slot.id!==m.id||slot.external!==m.external||slot.seat!==m.seat||!slot.initialized;
       const yawBase=inside?s.turret||0:s.yaw||0;
       if(fresh){
-        Object.assign(slot,{id:m.id,seat:m.seat,external:m.external,x,z,y,yaw,stride:0,kick:0,fall:0,
-          walk:0,mood:null,forward:1,strafe:0,run:0,base:yawBase,jump:0});
+        Object.assign(slot,{initialized:true,id:m.id,seat:m.seat,external:m.external,x,z,y,yaw,kick:0,fall:0,mood:null,base:yawBase});
       }
       // A rotating turret carries anyone standing on its deck. Outside, moving
       // the hull re-bases the walker's local position. Neither counts as a step.
@@ -363,31 +398,10 @@ export function crewRenderer(root,inside,local=false){
       const rate=local||dist>.7||m.climb?1:1-Math.exp(-dt*22);
       slot.x+=dx*rate;slot.z+=dz*rate;
       slot.y+=(y-slot.y)*rate;
-      slot.yaw+=Math.atan2(Math.sin(yaw-slot.yaw),Math.cos(yaw-slot.yaw))*rate;
+      moveCrew(slot,m,p,inside,local,dx,dz,dist,rate,yaw,dt,fresh);
       slot.kick=local?m.shot||0:m.shot?1:Math.max(0,slot.kick-dt*9);
       slot.fall+=((fallen?1:0)-slot.fall)*(1-Math.exp(-dt*7));
-      const crouchHeight=inside?.57:.67;
-      const duck=clamp((eye-slot.y-.017)/(crouchHeight-.034),0,1);
-      const airborne=m.airborne??p.airborne;
-      const baseEye=m.crouched&&airborne?eye-crouchHeight:eye;
-      const lift=Math.max(0,slot.y-baseEye-.019);
-      slot.jump=clamp(lift/(inside?.275:.53),0,1);
-      const stepLength=!inside&&Number.isFinite(p.moveSpeed)?p.moveSpeed*dt:dist*rate;
-      const moving=!m.seat&&!fallen&&!airborne&&stepLength>.0001&&dist<.7;
-      const speed=moving&&dt>0?stepLength/dt:0;
-      const gait=1-Math.exp(-dt*14);
-      slot.walk+=((moving?Math.min(1,speed/(inside?.59:1.25)):0)-slot.walk)*gait;
-      const running=T.MathUtils.smoothstep(speed,inside?1.17:2.92,inside?1.75:4.45);
-      slot.run+=(running-slot.run)*gait;
-      if(moving){
-        if(dist>1e-6){
-          const f=(dx*Math.sin(yaw)-dz*Math.cos(yaw))/dist;
-          const r=(dx*Math.cos(yaw)+dz*Math.sin(yaw))/dist;
-          const blend=slot.walk<.26?1:gait;
-          slot.forward+=(f-slot.forward)*blend;slot.strafe+=(r-slot.strafe)*blend;
-        }
-        slot.stride+=stepLength*(4.8+2*duck-1.25*slot.run)/(inside?.78:1);
-      }
+      const {duck,lift}=slot;
       const unit=inside?(m.seat?.573:.641):.885;
       const width=unit*(m.climb?.83:1);
       const height=(inside?.826:1.01)-.15*duck;
@@ -401,7 +415,7 @@ export function crewRenderer(root,inside,local=false){
       const distance=local?Infinity:Math.hypot(camera.position.x-x,camera.position.z-z);
       if(distance<(inside?.52:.83)&&Math.abs(camera.position.y-slot.y)<1.1)continue;
       const action=gesture(slot,m,dt);
-      const gear=slot.equip(m,p.pitch||0,slot.kick,action);
+      const gear=slot.equip(m,slot.pitch,slot.kick,action);
       // Roster indices can change when someone leaves. Never inherit the
       // previous occupant's appearance or finger rig just because a slot fits.
       const character=m.character===undefined?'player':m.character;
@@ -411,14 +425,13 @@ export function crewRenderer(root,inside,local=false){
         slot.replica=makeReplica(root,character,local,inside);
       }
       if(slot.replica){
-        const bend=m.crouched&&airborne?1:duck;
-        slot.replica.draw(slot,m,x,footY+lift,z,yaw,bend,inside,action,s.time+.86*color,p.pitch||0);
+        slot.replica.draw(slot,m,x,footY+lift,z,yaw,duck,inside,action,s.time+.86*color,slot.pitch,dt,fresh);
       }else{
         if(!body)setupClassic();
         base.makeRotationY(PI-yaw).setPosition(x,footY+lift,z);
         lower.copy(base).scale(scale.set(width,legHeight,width));
         localLegs.identity();
-        const swing=legs(localLegs,slot.stride,moving,!!m.seat,moving||m.seat?null:action);
+        const swing=legs(localLegs,slot.stride,slot.walk,!!m.seat,m.seat?null:action);
         const h=localLegs.elements[13]*legHeight;
         base.multiply(tmp.makeTranslation(0,h,localLegs.elements[14]*width));
         base.multiply(tmp.makeRotationX((m.seat?.105:.18*duck)+1.45*slot.fall));

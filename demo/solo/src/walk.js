@@ -134,11 +134,13 @@ export function traveler(sim,sound=()=>{}){
   }
   function press(code,time=performance.now()){
     if(s.climb||s.seat)return;
+    const jump=code==='Space'&&!body.airborne;
     if(code==='Space'){
       if(s.work||s.motion)return;
       goal=null;
     }
     body.press(code,time,s.external,!s.external&&lowAt(p));
+    if(jump&&s.external&&body.airborne)sim.kit.interrupt();
   }
   function release(code,time=performance.now()){body.release(code,time);}
   function canStep(q){

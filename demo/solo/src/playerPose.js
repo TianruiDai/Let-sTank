@@ -1,6 +1,7 @@
 // Runtime pose adapter for a Y-up MMD rig in its unrotated bind frame.
 // Everything is evaluated from time and the local player's replicated state.
 // Do not integrate frame deltas: a remote viewer may join halfway through a gesture.
+import {cryTiming,createFoldedSeat,tearDrops} from './cry.js';
 import {createStride} from './stride.js';
 import {Quaternion,Vector3,MathUtils} from 'three';
 
@@ -43,6 +44,7 @@ export function createPlayerPose(root){
   if(!unit)return null;
   const center=joints[2].position.clone();
   const placeFeet=createStride(joints,unit);
+  const sit=createFoldedSeat(joints,character),tears=tearDrops(joints[17],character);
   // In four of the imported rigs B13 is the *pelvis*. Rotating it like
   // the upper chest swings the standing foot below the floor.
   const spine=sharedFace&&joints[23]?[14,15,23]:[13,14,15];
@@ -80,8 +82,11 @@ export function createPlayerPose(root){
     // Solve a single two-handed frame. Shorter characters bring the stock
     // in until both wrists fit their arm spans, instead of letting a hand
     // slide away from the trigger when the other arm reaches its limit.
-    base.set(long?-.146-.024*abs(angle):-.043,(long?.012:.038)*aim-.127*rest-.104*change+.012*crouch,
-      (long?.292:.439)-.026*kick-.045*run*rest-.066*change);
+    base.set(long?-.125-.016*abs(angle):-.038,(long?.012:.038)*aim-.111*rest-.093*change+.012*crouch,
+      (long?.283:.39+.033*aim)-.024*kick-.041*run*rest-(long?.017:.055)*change);
+    // Keep the butt forward of the rib cage at a steep low-ready angle.
+    const steep=smoothstep(-angle,.17,.82);
+    base.y*=1-.86*steep;
     base.applyQuaternion(barrel);
     base.x+=.009*walk*sin(stride)*rest;
     base.y+=.022*kick+.012*walk*cos(2*stride)*rest;
@@ -106,8 +111,11 @@ export function createPlayerPose(root){
       // Project the wrist onto the shot axis. Retract the whole weapon
       // along that axis, keeping the elbow safely away from lockout.
       carrier.copy(arm.grip).applyAxisAngle(X,angle);
-      const limit=arm.l1+arm.l2-.008;
-      retract=max(retract,carrier.z-sqrt(max(0,limit*limit-carrier.x**2-carrier.y**2)));
+      // Reserve elbow flexion in proportion to each rig's measured reach.
+      // Ease into the limit over 4 cm to avoid a hard stop on a moving stock.
+      const limit=(arm.l1+arm.l2)*(.9+.028*aim-.037*run*rest*(1-steep)-.027*change);
+      const over=carrier.z-sqrt(max(0,limit*limit-carrier.x**2-carrier.y**2))-retract;
+      if(over>-.02)retract+=over>=.02?over:(over+.02)**2/.08;
     }
     carrier.set(0,0,-retract).applyQuaternion(barrel);
     for(const arm of arms){
@@ -194,13 +202,25 @@ export function createPlayerPose(root){
           forward=.88;fingerDir.set(.21*s,1,.16);spread=.28;
           flex=.025;thumbCurl=.06;roll=s*.87;
           break;
-        case 'sad':
-          if(s<0){
-            tx=.025-.026*pulse;ty=.069+.014*pulse;tz=.151;
-            forward=.84;fingerDir.set(.81,.52,-.045);roll=.12;spread=.1;
-            flex=.61;thumbCurl=.42;
-          }else{tx=.096;ty=-.47;tz=.111;flex=.37;}
+        case 'sad': {
+          const {cry,gasp,rock,shiver,palms}=params.sob;
+          // Rub under the eyes with opposite phases. Plant open hands
+          // beside the hips for the sit-down and the push back to standing.
+          const rub=sin(16*t+s*.84),cheek=cry*(1-.124*gasp);
+          tx=lerp(.115-.024*palms,-.026+.012*rub,cheek);
+          const plant=kokoro?.105:miyabi?.087:ceobe?.077:.092;
+          ty=lerp(-.307-plant*palms,.121+.014*rub+.006*shiver,cheek);
+          tz=lerp(.198-.036*palms,.148+.017*rock,cheek);
+          // Roll onto the edge of the palm before putting weight on it.
+          // The longer sleeves and shorter arms need different palm angles.
+          const brace=1-smoothstep(t,.52,.94)+smoothstep(t,1.99,2.335);
+          forward=cry+palms*(1-cry);
+          const down=kokoro?.80:miyabi?.60:ceobe?.43:.37;
+          fingerDir.set(s*lerp(-.45,.47,brace),lerp(.87,-down,brace),lerp(-.34,.78,brace)+.44*sin(PI*brace));
+          roll=-s*.39*cry;spread=.07+.15*gasp;
+          flex=lerp(.29,.86,cry)-.24*palms;thumbCurl=.21+.41*cry;
           break;
+        }
         case 'wink':
           if(s<0){
             tx=.029;ty=-.025+.035*pulse;tz=.43;
@@ -264,7 +284,7 @@ export function createPlayerPose(root){
     const sleeve=s===1?518:542;
     const drape=!sharedFace&&joints[sleeve];
     if(drape){
-      const fall=.051+.036*sin(time*2.5+s)+walk*.084+u*.031+(seat?.053:crouch*.123)
+      const fall=.051+.89*(params.sob?.seat??0)+.036*sin(time*2.5+s)+walk*.084+u*.031+(seat?.053:crouch*.123)
                  +max(0,.21-armDir.x*s)*.63;
       drape.quaternion.copy(swing).invert().multiply(twist.setFromAxisAngle(Z,s*fall));
       // Fold the fabric behind a seated wearer so it clears adjacent stations.
@@ -279,17 +299,22 @@ export function createPlayerPose(root){
             .multiply(twist.setFromAxisAngle(X,.285+.046*sin(time*2.8)))
             .multiply(twist.setFromAxisAngle(Z,-.648+.053*step));
         }
-      }else joints[451]?.quaternion.copy(drape.quaternion);
+      }else{
+        joints[451]?.quaternion.copy(drape.quaternion)
+          .multiply(twist.setFromAxisAngle(Z,-.159*(params.sob?.seat??0)));
+      }
       for(const n of [4,9,15,21])
-        turn(sleeve+n,-.026*step+.014*sin(time*1.9+s-n*.24),0,.026*sin(time*2.3-n*.3+s));
+        turn(sleeve+n,-.026*step+.014*sin(time*1.9+s-n*.24),0,.026*sin(time*2.3-n*.3+s)+.154*s*(params.sob?.seat??0));
     }
   }
 
   return function pose({mood='idle',elapsed=0,time=0,walk=0,stride=0,crouch=0,seat=0,held='',aim=0,yaw=0,pitch=0,
-    run=0,forward=1,strafe=0,kick=0,reload=0,jump=0,melee=0}={}){
+    run=0,forward=1,strafe=0,kick=0,reload=0,jump=0,melee=0,brace}={}){
     const t=clamp(elapsed,0,3),rise=(a,b)=>smoothstep(t,a,b);
     const bell=(a,b,c)=>rise(a,b)-rise(b,c);
-    const u=gestures.has(mood)?rise(.05,.43)-rise(2.38,2.96):0;
+    const u=gestures.has(mood)&&!seat?rise(.05,.43)-rise(2.38,2.96):0;
+    const sob=mood==='sad'&&!seat?cryTiming(t):null;
+    tears(t,sob?.cry??0);
     const breath=sin(2.26*time),h=seat?1:clamp(+crouch,0,1);
     walk=seat?0:clamp(+walk,0,1);
     let pulse=0,bend=0,lean=0,nod=0,turnHead=0,tilt=0,twirl=0,dip=0;
@@ -320,8 +345,13 @@ export function createPlayerPose(root){
         morph[8]=u;morph[9]=.67*u;morph[18]=.85*u;morph[24]=.85*u;
         break;
       case 'sad':
-        pulse=.5+.5*cos(t*10);bend=.092*u;tilt=.092*u;nod=.118*u;dip=.089*u;
-        morph[11]=.85*u;morph[14]=u;morph[32]=.84*u;morph[25]=.28*u;
+        if(!sob)break;
+        pulse=sob.gasp;
+        bend=.37*sob.fold+.108*sob.seat-.127*pulse+.033*sob.shiver;
+        lean=.053*sob.rock;twirl=.058*sob.rock;
+        tilt=-.075*sob.rock;nod=.17*sob.fold+.094*sob.cry-.284*pulse;
+        morph[11]=.85*u;morph[14]=u;morph[32]=.66*u;
+        morph[0]=.94*sob.cry;morph[25]=.22*u;morph[20]=(.51+.42*pulse)*sob.cry;
         break;
       case 'wink':
         pulse=bell(.56,.88,1.16)+.46*bell(1.52,1.81,2.05);
@@ -345,7 +375,8 @@ export function createPlayerPose(root){
         case 'shock':
           morph[7]=u;morph[37]=.73*u;morph[10]=.68*u;morph[16]=.88*u;break;
         case 'sad':
-          morph[34]=.96*u;morph[8]=.65*u;morph[30]=.88*u;morph[14]=.4*u;break;
+          morph[34]=.96*u;morph[8]=.33*u;morph[30]=.46*u;
+          morph[0]=.94*(sob?.cry??0);morph[21]=(.54+.43*pulse)*(sob?.cry??0);break;
         case 'wink':
           morph[2]=u;morph[35]=.54*u;morph[26]=.8*u;break;
       }
@@ -353,14 +384,15 @@ export function createPlayerPose(root){
     const armed=held==='rifle'||held==='smg'||held==='pistol'||held==='pistol2';
     const long=held==='rifle'||held==='smg';
     const gait=sin(stride)*walk;
-    const hip=(seat?1.34:.91*h)+dip;
+    const hip=(seat?1.34:.91*h)+dip+1.77*(sob?.seat??0);
     jump=seat?0:clamp(jump,0,1);
     run=Math.min(walk,clamp(run,0,1))*(1-h);
     const speed=max(1,Math.hypot(forward,strafe));
     forward/=speed;strafe/=speed;
     joints[2].position.copy(center);
-    placeFeet(joints[2].position,{stride,walk,run,crouch:h,forward,strafe,jump,dip,seat,armed:+armed});
-    const motion={walk,run,stride,crouch:h,seat,held,aim,pitch,time,mood,u,t,pulse,
+    placeFeet(joints[2].position,{stride,walk,run,crouch:h,forward,strafe,jump,dip,seat,armed:brace??+armed});
+    if(sob?.seat)sit(joints[2].position,center,sob.seat);
+    const motion={walk,run,stride,crouch:h,seat,held,aim,pitch,time,mood,u,t,pulse,sob,
       forward,strafe,jump,melee,armed,kick,reload};
     const attack=held==='knife'?sin(melee*2*PI)*.301:0;
     const torsoPitch=(seat?.12:.322*h)+bend+.052*walk+.147*run+.058*jump+
@@ -376,6 +408,7 @@ export function createPlayerPose(root){
     tilt+=1.49*shoulderBrace-.67*(bank-lean);
     turn(16,-.4*torsoPitch+nod*.41-.21*pitch,turnHead*.33+yaw*.24,tilt*.35);
     turn(17,-.34*torsoPitch+nod*.59-.49*pitch+.01*cos(time*1.76),turnHead*.67+.46*yaw+.02*sin(time*1.57),tilt*.65);
+    const settle=smoothstep(sob?.seat??0,.13,.97);
     if(sharedFace){
       // Ear and tail bases are part of the head and pelvis in this rig.
       // Their movement is evaluated from the avatar clock for remote joins.
@@ -393,15 +426,16 @@ export function createPlayerPose(root){
       }
       if(!miyabi)for(let j=0;j<6;j++){
         const k=time*(2.7+4.8*joy)-.39*j;
-        if(kokoro)turn(322+3*j,.013*cos(k)+.042*h, .04*sin(k),.013*gait);
-        else turn(662+4*j,.028*cos(k)-.055*seat, (.058+.075*joy)*sin(k),.019*gait);
+        if(kokoro)turn(322+3*j,.013*cos(k)+.042*h+[.62,.36,.083,-.13,0,0][j]*settle, .04*sin(k),.013*gait);
+        else turn(662+4*j,.028*cos(k)-.055*seat+[.32,.25,.105,-.021,-.064,-.041][j]*settle, (.058+.075*joy)*sin(k),.019*gait);
       }
       if(miyabi||kokoro){
         // Long hair follows a head turn with a small counter-rotation to
         // stay behind the shoulder, especially when bending to aim.
         for(const j of kokoro?[272]:[324,343]){
           turn(j,-.68*nod+.07*h+.32*pitch+.017*sin(time*2.1),-.6*turnHead,-.46*tilt+.03*gait);
-          turn(j+6,-.19*nod+.01*sin(time*2.2),0,.024*sin(time*1.8)+.04*gait);
+          turn(j+11,.47*settle);
+          turn(j+6,-.19*nod+.01*sin(time*2.2)+(kokoro?.36:.255)*settle,0,.024*sin(time*1.8)+.04*gait);
         }
       }
     }else{
@@ -409,8 +443,9 @@ export function createPlayerPose(root){
       for(const s of [-1,1]){
         const i=s===1?0:88;
         turn(183+i,.017*sin(time*1.9+s)-.11*nod,0,.019*sin(time*2.8+s));
-        turn(187+i,-.28*nod+.063*h+walk*.064+.31*pitch,-.58*turnHead,.047*sin(time*1.35+s)-lean*.22);
-        turn(191+i,.033*sin(time*1.63+s)-.031*h,0,.032*sin(time*1.48+s));
+        turn(187+i,.235*settle-.28*nod+.063*h+walk*.064+.31*pitch,-.58*turnHead,.047*sin(time*1.35+s)-lean*.22);
+        turn(195+i,.38*settle);
+        turn(191+i,.28*settle+.033*sin(time*1.63+s)-.031*h,0,.032*sin(time*1.48+s));
         turn(178+i,0,0,.045*sin(time*3+s));
       }
       for(let i=0;i<16;i++){
@@ -418,17 +453,18 @@ export function createPlayerPose(root){
         // Bend the cloth at the top of each leg instead of rotating the
         // whole panel from the waist. Leave the back panel hanging.
         const forwardHip=hip*sqrt(forward)*(seat?(i===0?.66:.84):.63);
-        const lift=-forwardHip+.213*gait*side;
-        turn(566+i,lift*.23+.015*sin(time*2.1+angle),0,.045*side*h);
+        const trail=max(0,-cos(angle));
+        const lift=-forwardHip+.213*gait*side+.86*trail*settle;
+        turn(566+i,lift*.23+.015*sin(time*2.1+angle),0,side*(.045*h+.278*settle));
         turn(598+i,lift*.49);
         turn(614+i,lift*.28);
       }
       // The mesh binds the tail to the back three skirt chains, not
       // the unweighted helper chain. Curl it clear of the floor.
       for(let j=653;j<=655;j++){
-        turn(j,.16*h+.018*walk, .06*sin(time*1.78),0);
-        turn(j+16,.12*h,.064*sin(time*1.78-.59),0);
-        turn(j+32,.068*h,.047*sin(time*1.78-.89),0);
+        turn(j,.16*settle+.16*h+.018*walk, .06*sin(time*1.78),0);
+        turn(j+16,.08*settle+.12*h,.064*sin(time*1.78-.59),0);
+        turn(j+32,.06*settle+.068*h,.047*sin(time*1.78-.89),0);
       }
     }
     if(armed)holdWeapon(motion);

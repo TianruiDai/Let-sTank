@@ -33,7 +33,7 @@ const postcard=local?'':(await readFile('src/postcard.webp')).toString('base64')
 let template=(await read('src/index.html')).replace('<!-- MODELS -->',()=>blocks);
 if(local){
   template=template.replace(' src="data:image/webp;base64,/* POSTCARD */"','')
-    .replace('V 0.20.0','V 0.20.0　·　本地版');
+    .replace('V 0.22.0','V 0.22.0　·　本地版');
   template=template.replace('<!-- CAST -->',cast.map(({id,label,look})=>
     '<button data-character="'+id+'" aria-pressed="false" title="'+label+' · '+look+'" aria-label="'+label+' · '+look+'"><img alt=""><strong>'+label+'</strong><span aria-hidden="true">✓</span></button>').join(''));
   for(const {label,look,credit} of cast){

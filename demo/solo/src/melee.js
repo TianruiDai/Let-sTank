@@ -1,19 +1,21 @@
 // The knife is always carried. No inventory transfer happens during the swing.
 import {footPosition,strike,traceRange} from './range.js';
 import {traceVehicle} from './impacts.js';
+import {interruptReload} from './kit.js';
 
 const contactTime=.20, duration=.56, reach=1.35, halfArc=32*Math.PI/180;
 const ready=s=>s.external&&!s.climb&&!s.seat&&s.hp>0&&!s.bandage&&!s.motion&&
-  !s.work&&!s.kit.reload&&(!s.holding||s.holding==='wrench');
+  !s.work&&(!s.holding||s.holding==='wrench');
 
 export function slash(s,sound,notify){
   if(s.melee)return false;
   if(!ready(s)){
     if(s.external&&!s.climb&&s.hp>0&&!s.bandage&&!s.work)
-      notify(s.kit.reload?'换弹中':'先收好手中的物品',.85);
+      notify('先收好手中的物品',.85);
     return false;
   }
-  s.kit.aiming=false;s.kit.aim=0;
+  interruptReload(s);
+  s.automatic=false;s.kit.aiming=false;s.kit.aim=0;
   s.melee={elapsed:0,duration};
   sound('slash');
   return true;

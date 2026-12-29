@@ -62,7 +62,7 @@ test('ceasefire leaves enemies moving, combat resumes and incoming shots hurt th
 test('unlimited reserve still requires a magazine swap, death restores the current weapon',()=>{
   const {s,d,r,kit,run,health}=practice();
   kit.select(1);
-  s.kit.spares.smg=0;s.kit.loaded.smg=1;kit.trigger();kit.reload();
+  s.kit.spares.smg=0;s.kit.loaded.smg=1;kit.trigger();assert.equal(s.kit.reload,1.75);
   run(1);assert.equal(s.kit.ammo,0);
   run(.8);assert.equal(s.kit.ammo,30);
   health.hurt(100);run(2.1);assert.equal(s.hp,0);

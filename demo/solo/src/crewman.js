@@ -260,8 +260,12 @@ export function crewRig(pool,count,portrait=false){
         pose=(s<0?right:left)[target.hand];roll=target.roll;yaw=target.yaw;
       }else if(grip){
         c.copy(grip);
-        b.lerpVectors(a,c,.46);
-        b.x+=s*.135;b.y-=.163;
+        const elbow=s<0?gear.rightElbow:gear.leftElbow;
+        if(elbow)b.copy(elbow);
+        else{
+          b.lerpVectors(a,c,.46);
+          b.x+=s*.135;b.y-=.163;
+        }
       }else if(mood==='salute'&&s===-1){
         b.set(-.528,.53,.116);c.set(-.437,.762,.341);
         pose=salute;roll=.41;
@@ -288,7 +292,7 @@ export function crewLegs(pool,count,detail=false){
     round(0x5c6035,0,-.234,.012,.136,.092,.144);
     tube(0x80844d,0,-.18,0,.136,.034,.134);
   },detail),count*2);
-  const boot=pool(sculpt(({pad,tube,round})=>{
+  const bootShape=sculpt(({pad,tube,round})=>{
     tube(0x543226,0,-.134,0,.122,.233,.111);
     tube(0x87573b,0,-.068,0,.139,.071);
     round(0x6a3d25,0,-.217,.077,.129,.091,.164);
@@ -300,11 +304,34 @@ export function crewLegs(pool,count,detail=false){
       tube(0x45261b,0,-.038,0,.143,.018);
       for(const x of [-1,1])pad(brass,x*.132,-.065,0,.021,.051,.062,.005);
     }
-  },detail),count*2);
+  },detail);
+  bootShape.computeBoundingBox();
+  const sole=-bootShape.boundingBox.min.y,front=bootShape.boundingBox.max.z;
+  const boot=pool(bootShape,count*2),shin=new T.Matrix4();
+  // Fold the rigid legs into a W, with both thighs forward and the heels
+  // sweeping outwards. The boot rolls from its sole onto its toe, so use
+  // that moving support point to set the hip height throughout the turn.
+  function folded(base,flex){
+    const turn=T.MathUtils.smoothstep(flex,.18,.97);
+    const hip=-.088-1.589*flex,foot=1.562*flex*flex;
+    const kneeY=-.271*Math.cos(hip),kneeZ=-.271*Math.sin(hip);
+    const toe=sole*Math.cos(foot)+front*Math.sin(foot);
+    base.elements[13]=toe-kneeY;
+    base.elements[14]=-.096*flex-.081*Math.sin(pi*flex);
+    shin.makeRotationX(foot);
+    for(const side of [-1,1]){
+      const x=side*(.149+.059*turn),z=.031*side*(1-turn);
+      thigh(m.makeRotationX(hip).setPosition(x,0,z).premultiply(base));
+      boot(m.makeRotationY(-side*1.09*turn).multiply(shin)
+        .setPosition(x,kneeY,z+kneeZ).premultiply(base));
+    }
+    return 0;
+  }
   const m=new T.Matrix4();
   return function draw(base,stride,moving,seated=false,action=null){
-    const swing=moving ? .46*Math.sin(stride) : 0;
-    const step=action?action.step:moving?Math.cos(stride):0;
+    if(action?.seat>0&&!seated)return folded(base,action.seat);
+    const swing=moving?.46*moving*Math.sin(stride):0;
+    const step=action?action.step:moving?moving*Math.cos(stride):0;
     const restHip=-.088-(action?.knees||0);
     const kick=action ? .97 : .33,ankle=action ? .21 : .49;
     // Push the hips back as the knees bend, keeping the planted soles fixed.

@@ -100,7 +100,9 @@ test('pistol elbows open independently without moving the hand socket',()=>{
   for(const side of [-1,1]){
     const solve=elbowSolver(side),p=new Vector3(.057*side,-.12,-.379),start=p.clone();
     const rest=solve(p,new Vector3()),aim=solve(p,new Vector3(),true);
-    assert.ok(aim.x*side>rest.x*side);
+    // Compare angles separately from the newly bounded sleeve length.
+    assert.ok(aim.length()<=.39&&aim.length()<rest.length());
+    assert.ok(aim.x*side/aim.length()>rest.x*side/rest.length());
     assert.ok(aim.y<0&&aim.z>0);
     assert.ok(start.equals(p));
   }

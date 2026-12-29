@@ -357,7 +357,7 @@ export function panel(s,walk,audio){
     const busy=s.work||s.mgReload||s.kit.reload||s.bandage;
     el('work').hidden=!busy;
     if(busy){
-      set('worktitle',s.work==='refuel'?'正在加油　'+itemName(s.holding)+' 剩 '+canLabel(s.cans[s.holding]):s.bandage?'包扎中 · 按住 Y':s.work==='repair'?'修复'+trackName(s)+'　'+Math.floor(s.progress*100)+'%':s.work?workNames[s.work]:s.mgReload?'正在换带':kitNames[s.kit.slots[s.kit.active]]+'换弹');
+      set('worktitle',s.work==='refuel'?'正在加油　'+itemName(s.holding)+' 剩 '+canLabel(s.cans[s.holding]):s.bandage?'包扎中 · 按住 Y':s.work==='repair'?'修复'+trackName(s)+'　'+Math.floor(s.progress*100)+'%':s.work?workNames[s.work]:s.mgReload?'正在换带':kitNames[s.kit.slots[s.kit.active]]+' · 换弹中');
       el('work').lastElementChild.style.width=100*(s.bandage?s.bandage/2:s.work?s.progress:s.mgReload?1-s.mgReload/1.4:1-s.kit.reload/reloadPeriod(s.kit))+'%';
     }
   }

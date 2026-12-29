@@ -33,8 +33,11 @@ function setup(canvas){
       actor.head.getWorldPosition(point);
       camera.position.set(point.x*.6,point.y+.078,3);
       camera.zoom=actor.id==='player'?1.92:1.66;
-      camera.updateProjectionMatrix();
+    }else{
+      camera.position.set(0,mood==='sad'?1.01:1.397,3);
+      camera.zoom=1;
     }
+    camera.updateProjectionMatrix();
     renderer.render(scene,camera);
   };
 }

@@ -76,6 +76,9 @@ function prepare(hand,right,type,pressed){
       pose.push([bone,bone.quaternion.clone()]);
     }
   }
+  // Keep the whole pose, thumb included, on the rear part of the
+  // fore-end. The box magazine limits rearward travel on the SMG.
+  if(!right)mount.z+=type==='rifle'?.071:type==='smg'?.015:0;
   mount.sub(new Vector3((right?1:-1)*(.019+radius),0,0).applyQuaternion(q));
   return {q,mount,pose};
 }

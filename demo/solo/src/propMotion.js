@@ -9,7 +9,7 @@ export function propMotion(s,pose={}){
   pose.aim=pose.gun?k.aim:undefined;
   pose.reload=pose.gun&&k.reload?1-k.reload/reloadPeriod(k):undefined;
   pose.cycle=undefined;
-  if(pose.gun==='rifle'&&k.delay>0){
+  if(pose.gun==='rifle'&&!k.reload&&k.delay>0){
     const t=1.1-k.delay;
     pose.cycle=Math.max(0,Math.min(1,(t-.22)*7,(.82-t)*6.2));
   }

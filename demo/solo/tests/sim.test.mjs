@@ -144,7 +144,7 @@ test('dismount cancels held inputs, parks the hull and preserves each sight sett
   assert.deepEqual([s.turret, s.pitch], [0, -2 * rad]);
 });
 
-test('MG stops on dismount, consumes one round per shot and reloads when unattended', () => {
+test('MG stops on dismount and automatically starts a belt change on the last shot', () => {
   const { s, press, release, tap, use, seat, advance, shots } = rig();
   use('belt');
   assert.equal(s.mgReload, 0);
@@ -159,24 +159,65 @@ test('MG stops on dismount, consumes one round per shot and reloads when unatten
   assert.equal(shots.length, count);
   seat(2);
   press('Space');
-  advance(16);
+  for(let n=0;n<900&&s.belt;n++)advance(1/60);
   release('Space');
   assert.equal(s.belt, 0);
   assert.deepEqual(shots, Array(100).fill('mg'));
-  tap('KeyR');
+  close(s.mgReload,1.4);
   advance(.5);
+  tap('KeyR');
   tap('Space');
   assert.equal(shots.length, 100);
-  seat(0);
-  use('belt'); // A second activation must not restart the reload.
-  advance(1);
+  close(s.mgReload,.9);
+  advance(.9);
   assert.equal(s.belt, 100);
-  seat(2);
   tap('Space');
   assert.equal(s.belt, 99);
   assert.equal(shots.length, 101);
   assert.equal(s.round, null);
   assert.deepEqual(s.slots, fullRack);
+});
+
+test('gunner changes cancel on dismount, a belt installed at the box can finish unattended',()=>{
+  const {s,seat,advance,tap,shots,use}=rig();
+  s.belt=1;seat(2);
+  tap('Space');seat(0);
+  assert.deepEqual([s.belt,s.mgReload],[0,0]);
+  seat(2);tap('Space'); // Still in the last shot's cooldown.
+  close(s.mgReload,1.4);
+  advance(1.3);seat(0);advance(2);
+  assert.deepEqual([s.belt,s.mgReload,shots.length],[0,0,1]);
+  use('belt');advance(.5);use('belt');
+  seat(2);seat(0);advance(.9);
+  assert.deepEqual([s.belt,s.mgReload],[100,0]);
+});
+
+test('partial belt changes can be interrupted by a fresh trigger press, empty ones resume held fire',()=>{
+  const {s,seat,advance,tap,shots,press,release}=rig(120);
+  s.belt=3;seat(2);tap('KeyR');advance(.6);
+  tap('Space');
+  assert.deepEqual([s.belt,s.mgReload,shots.length],[2,0,1]);
+  advance(1.5);
+  assert.equal(s.belt,2);
+  tap('KeyR');advance(.2);seat(0);advance(1.5);
+  assert.deepEqual([s.belt,s.mgReload],[2,0]);
+  seat(2);press('Space');advance(.2);
+  assert.ok(s.mgReload>0);
+  assert.deepEqual([s.belt,shots.length],[0,3]);
+  advance(1.35);release('Space');
+  assert.deepEqual([s.belt,s.mgReload,shots.length],[99,0,4]);
+});
+
+test('losing the gunner or the gun stops auto-loading without granting a new belt',()=>{
+  for(const destroyed of [true,false]){
+    const {s,seat,advance,tap,health,hit}=rig();
+    s.belt=1;seat(2);tap('Space');advance(.6);
+    assert.ok(s.mgReload>0);
+    if(destroyed)hit('mg',s.modules.mg.hp);
+    else health.hurt(100);
+    advance(2);
+    assert.deepEqual([s.belt,s.mgReload],[0,0]);
+  }
 });
 
 test('the empty chamber needs a hand-carried round; occupied slots and other controls stay safe', () => {

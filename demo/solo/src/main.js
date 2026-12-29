@@ -46,7 +46,6 @@ function startGame(){
   const walk=traveler(sim,audio.play),ui=panel(s,walk,audio);
   const wheel=createWheel(s,audio),locker=createLocker(sim,audio);
   const actor=actionCamera();
-  let automatic=false;
   const hatch=hatchRoute(sim,walk,ui.toast,audio.play);
   const up=new T.Vector3(0,1,0);
   const mouse={x:0,y:0,in:false};
@@ -130,6 +129,7 @@ function startGame(){
   const chart=createChart(()=>showChart(false));
   function showChart(open){
     if(paused||s.range?.drill||s.climb||open===mapped)return;
+    if(open&&s.external)sim.kit.interrupt();
     releaseAll();mapped=open;
     if(open)chart.open(s);else chart.close();
     audio.play('switch');
@@ -151,7 +151,7 @@ function startGame(){
     press:centerPress,
     release:button=>{
       if(button===2)s.kit.aiming=false;
-      if(button===0){sim.repair.cancel();s.automatic=automatic=false;}
+      if(button===0){sim.repair.cancel();s.automatic=false;}
       if(button!==0||!drag||drag.source==='key')return;
       if(drag.load)sim.hands.cancel();
       if(drag.pour)sim.fuel.cancel();
@@ -183,7 +183,7 @@ function startGame(){
   function stopAction(){s.emoteTime=0;s.emote='idle';}
   function releaseAll(){
     stopAction();
-    guide(false);s.automatic=automatic=false;
+    guide(false);s.automatic=false;
     wheel.close(false);locker.releasePointer();
     physical.clear();sim.clear();walk.cancel();drag=null;room.highlight(null);ui.hint('');mouse.in=false;
   }
@@ -325,7 +325,7 @@ function startGame(){
       e.preventDefault();
       if(!e.repeat){
         audio.wake();
-        if(sim.press(code))automatic=false;
+        s.automatic=false;sim.press(code);
       }
       return;
     }
@@ -340,6 +340,7 @@ function startGame(){
     if(!s.hp||s.bandage)return;
     if(code==='KeyQ'&&!s.seat&&atDesk(walk,s)!=='radio'){
       if(!e.repeat&&!s.work&&!s.motion&&!walk.body.airborne){
+        if(s.external)sim.kit.interrupt();
         releaseAll();ui.toast('');wheel.open();
       }
       return;
@@ -357,7 +358,7 @@ function startGame(){
     if(code==='KeyM'){if(!e.repeat)showChart(true);return;}
     if(!s.seat&&!e.repeat){
       const slot=/^(Digit|Numpad)([1-4])$/.exec(code);
-      if(slot){automatic=false;sim.kit.select(+slot[2]-1);return;}
+      if(slot){s.automatic=false;sim.kit.select(+slot[2]-1);return;}
       if(!s.external&&!s.holding&&!s.motion&&!s.work&&!walk.body.airborne){
         const desk=atDesk(walk,s);
         if(desk==='fuel'&&code==='KeyF'){sim.use('resupply');return;}
@@ -367,7 +368,10 @@ function startGame(){
           if(code==='KeyB'){sim.use('mic');return;}
         }
       }
-      if(s.external&&code==='KeyR'){automatic=false;sim.kit.reload();return;}
+      if(s.external&&code==='KeyR'){
+        if(!s.kit.reload){s.automatic=false;sim.kit.reload();}
+        return;
+      }
     }
     if(!gameKey(code))return;
     e.preventDefault();
@@ -379,7 +383,7 @@ function startGame(){
     }
     if(code==='Space'&&drag)return;
     if(s.external&&code==='KeyE'){
-      if(nearGate(s)&&!s.work&&!s.holding&&!walk.body.airborne){if(crew.ready)crew.command('gate');else toggleGate(s);audio.play('clunk');}
+      if(nearGate(s)&&!s.work&&!s.holding&&!walk.body.airborne){sim.kit.interrupt();if(crew.ready)crew.command('gate');else toggleGate(s);audio.play('clunk');}
       else hatch.interact();
     }
     else if(!s.external&&code==='KeyF'&&hatch.under()&&s.hatch)hatch.interact(true);
@@ -512,8 +516,14 @@ function startGame(){
       if(s.holding){ui.toast('按 1–4 收纳手中物品');return;}
     }
     if(armed(s)){
-      if(button===2&&!s.kit.reload)s.kit.aiming=true;
-      if(button===0){automatic=s.kit.slots[s.kit.active]==='smg';sim.kit.trigger();}
+      if(button===2){
+        if(s.kit.ammo&&s.kit.reload)sim.kit.interrupt();
+        s.kit.aiming=true;
+      }
+      if(button===0){
+        sim.kit.trigger();
+        s.automatic=s.kit.slots[s.kit.active]==='smg';
+      }
       return;
     }
     if(button===2){
@@ -652,7 +662,6 @@ function startGame(){
     // pointer lock, or the player has switched tabs to read the manual.
     s.combatLive=!paused&&!prefs.visible&&!!s.range?.combat&&look.active()&&document.hasFocus()&&!mapped&&!wheel.active&&!locker.active;
     let life=s.range?.drill?.lives;
-    s.automatic=automatic&&armed(s)&&s.kit.slots[s.kit.active]==='smg';
     for(let left=s.atTitle?0:dt;left>0;left-=1/60){
       const d=Math.min(left,1/60);if(crew.ready)crew.advance(d);else sim.tick(d);
       if(!s.hp&&!s.downed){
@@ -661,10 +670,10 @@ function startGame(){
         if(mapped)showChart(false);
       }else if(s.hp)s.downed=false;
       if(life!==s.range?.drill?.lives){
-        life=s.range.drill.lives;walk.reset();sim.keys.clear();automatic=false;
+        life=s.range.drill.lives;walk.reset();sim.keys.clear();s.automatic=false;
       }
       if(!s.range?.drill||s.hp)hatch.step(d);
-      if(automatic&&(!armed(s)||!s.kit.ammo))automatic=s.automatic=false;
+      if(s.automatic&&(!armed(s)||s.kit.slots[s.kit.active]!=='smg'||(!s.kit.ammo&&!s.kit.reload)))s.automatic=false;
     }
     if(s.emoteTime&&(s.hurt>.82||!s.hp||s.climb||s.seat||s.work||s.motion||s.bandage||s.melee||walk.body.airborne))stopAction();
     audio.update(s,!document.hasFocus());

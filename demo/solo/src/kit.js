@@ -25,18 +25,30 @@ export const reloadPeriod=k=>guns[active(k)]?.reload??pistol.reload;
 export const weaponFov=k=>76-(76-(guns[active(k)]?.sight??76))*k.aim;
 export function createKit(){
   return {slots:[null,null,null,null],rounds:[0,0,0,0],active:-1,loaded:filled(),spares:spares(),
-    cooldown:{pistol:0,pistol2:0,rifle:0,smg:0},kick:0,reload:0,aim:0,aiming:false,
+    cooldown:{pistol:0,pistol2:0,rifle:0,smg:0},kick:0,reload:0,first:0,aim:0,aiming:false,
     get ammo(){return this.loaded[active(this)]??this.loaded.pistol;},
     get delay(){return this.cooldown[active(this)]??0;}};
 }
 const incapacitated=s=>s.hp===0||!!s.bandage;
-export const armed=s=>!s.melee&&!incapacitated(s)&&s.external&&!s.climb&&!s.holding&&!s.work&&isGun(active(s.kit));
+export const armed=s=>!s.melee&&!s.emoteTime&&!incapacitated(s)&&s.external&&!s.climb&&!s.holding&&!s.work&&isGun(active(s.kit));
 export const reserve=(k,type=active(k))=>k.spares[type]??k.rounds.reduce((sum,n)=>sum+n,0);
+const supplied=s=>!!s.range?.drill||reserve(s.kit)>0;
+
+// The reserve is charged only when the animation finishes. A cancellation
+// must never refund rounds or clear the cooldown of the previous shot.
+export function interruptReload(s,stopTrigger=true){
+  const k=s.kit;
+  if(!k.reload)return false;
+  k.reload=0;k.first=0;
+  if(stopTrigger)s.automatic=false;
+  return true;
+}
 
 export function kitActions(s,notify,sound,fire){
   function cancel(){
     const k=s.kit;
-    k.aiming=false;k.aim=0;k.reload=0;k.kick=0;
+    interruptReload(s);
+    k.aiming=false;k.aim=0;k.kick=0;
   }
   function take(type){
     if(incapacitated(s)||s.external||s.climb||s.seat||s.holding||s.work||s.motion||!(isGun(type)||type==='mag'))return;
@@ -93,6 +105,7 @@ export function kitActions(s,notify,sound,fire){
     }
     cancel();k.active=index;
     if(!s.external)notify(kitNames[item]+' · 出舱后使用',1.15);
+    else if(!k.ammo&&supplied(s))reload();
     else sound('latch');
   }
   function replenish(){
@@ -105,19 +118,29 @@ export function kitActions(s,notify,sound,fire){
   function reload(index=0){
     const k=s.kit;
     if(!armed(s)||k.reload||k.ammo>=magSize(active(k)))return;
-    if(!s.range?.drill&&!reserve(k))return notify('没有备弹 · 回到车内的枪架补给');
-    k.aiming=false;k.first=index;k.reload=reloadPeriod(k);sound('clunk');
+    if(!supplied(s))return notify('没有备弹 · 回到车内的枪架补给');
+    // Keep the physical aim button state. step() lowers the sights until
+    // the magazine seats, and only raises them if the button is still held.
+    k.first=index;k.reload=reloadPeriod(k);sound('clunk');
   }
   function trigger(){
     const k=s.kit,type=active(k);
-    if(!armed(s)||k.delay>0||k.reload)return;
+    if(!armed(s))return;
     if(!k.ammo){
+      if(k.reload)return;
+      if(supplied(s))return reload();
+      if(k.delay>0)return;
       // Debounce the click while an empty automatic is held down.
       k.cooldown[type]=.36;sound('switch');
-      return notify(s.range?.drill||reserve(k)?'弹匣已空 · R 换弹':'弹药用尽 · 回车补给',1.3);
+      return notify('弹药用尽 · 回车补给',1.3);
     }
+    if(k.delay>0)return;
+    interruptReload(s,false);
     k.loaded[type]--;k.cooldown[type]=guns[type].delay;k.kick=1;
     sound(type);fire(type);
+    // Start on the last shot, never just because the magazine happens
+    // to be empty. A cancelled exchange must stay cancelled.
+    if(!k.ammo&&supplied(s))reload();
   }
   function step(dt){
     const k=s.kit,type=active(k);
@@ -128,7 +151,8 @@ export function kitActions(s,notify,sound,fire){
     }
     k.kick=Math.max(0,k.kick-dt*(type==='smg'?10:5.5));
     if(!armed(s)){cancel();return;}
-    if(s.automatic&&type==='smg'&&!k.reload&&!k.delay&&k.ammo){
+    const reloading=k.reload>0;
+    if(s.automatic&&type==='smg'&&!reloading&&!k.delay&&k.ammo){
       trigger();
       if(smg>0)k.cooldown.smg-=Math.min(.05,Math.max(0,dt-smg));
     }
@@ -142,7 +166,7 @@ export function kitActions(s,notify,sound,fire){
     const raise=k.aiming&&!k.reload&&!cycling;
     const rate=!raise?24:type==='rifle'?13:type==='pistol2'?14:type==='smg'?17:21;
     k.aim+=((raise?1:0)-k.aim)*(1-Math.exp(-dt*rate));
-    if(!k.reload)return;
+    if(!reloading)return;
     k.reload=Math.max(0,k.reload-dt);
     if(k.reload<1e-8){
       k.reload=0;
@@ -159,8 +183,8 @@ export function kitActions(s,notify,sound,fire){
         const used=Math.min(k.spares[type],magSize(type)-k.ammo);
         k.spares[type]-=used;k.loaded[type]+=used;
       }
-      sound('latch');
+      k.first=0;sound('latch');
     }
   }
-  return {select,replenish,take,putAway,trigger,reload,step,cancel};
+  return {select,replenish,take,putAway,trigger,reload,step,cancel,interrupt:()=>interruptReload(s)};
 }

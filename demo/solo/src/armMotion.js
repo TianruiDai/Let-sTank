@@ -72,7 +72,12 @@ export function elbowSolver(side){
   const axis=new Vector3(),pole=new Vector3();
   const shoulder=new Vector3(.181*side,-.192,.039);
   const upper=.294,lower=.256;
-  return (wrist,out,sidearm=false)=>{
+  return (wrist,out,sidearm=false,long=false)=>{
+    // A braced stance advances the support shoulder and draws the
+    // shooting elbow behind the receiver. Keep the butt tucked in.
+    const armed=long||sidearm;
+    shoulder.set(.181*side,-.192,.039);
+    if(armed&&side<0)shoulder.set(-.129,-.167,long?-.099:-.026);
     axis.subVectors(shoulder,wrist);
     const d=Math.max(.00001,axis.length());
     axis.multiplyScalar(1/d);
@@ -92,6 +97,17 @@ export function elbowSolver(side){
     // A two-handed pistol stance folds the support elbow farther out.
     // This controls the sleeve only. Both palms stay locked to the grip.
     if(sidearm)out.x+=side*(side<0?.081:.056);
+    if(armed){
+      // Keep the support elbow flexed below the stock. Roll the upper
+      // arm down as a magazine comes up into the field of view.
+      const cradle=long&&side<0;
+      out.y-=.028+.068*raised+(cradle?.041:0);
+      if(cradle)out.x+=.018;
+      out.z=Math.max(out.z,.056);
+      // The wrist guide has 286 mm of cloth at scale 1. Its 350 mm
+      // reference vector maps 388 mm here to a maximum of 317 mm.
+      return out.setLength(.388);
+    }
     out.z=Math.max(out.z,.061);
     out.normalize();
     const endDepth=clamp((-.025-wrist.z)/Math.max(.12,out.z),.34,.90);

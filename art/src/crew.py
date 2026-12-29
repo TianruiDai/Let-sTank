@@ -493,6 +493,23 @@ print("Scout geometry",len(mesh.vertices),len(mesh.polygons),len(rig.bones))
 def clamp(k):return max(0,min(k,1))
 def smooth(a,b,t):
     u=clamp((t-a)/(b-a));return u*u*(3-2*u)
+# Rigid leg segments fold about the original joints. Sample the lower
+# envelope of their geometry so contact transfers from soles to seat.
+leg_names=('Thigh.L','Shin.L','Boot.L')
+leg_points={n:[B.transposed()@verts[i]-anchors[n] for i in groups[n]] for n in leg_names}
+def folded_leg(s,k):
+    return (spin(-1.785*k),spin(1.20*k,-s*.996*k),spin(0,s*2.41*k**1.12)@spin(0,0,-s*1.57*k*k))
+def seat_drop(k):
+    a,b,c=folded_leg(1,k)
+    hip,knee,foot=(anchors[n] for n in leg_names)
+    joint=hip+a@(knee-hip)
+    ankle=joint+b@(foot-knee)
+    contact=min(p.y+min((r@v).y for v in leg_points[n])
+                for n,p,r in zip(leg_names,(hip,joint,ankle),(a,b,c)))
+    # Leave clearance for the arc swept by the rigid toes between baked keys.
+    margin=.00798*smooth(0,.16,k)*(1-smooth(.60,.97,k))
+    return min(.4,contact-.002-margin) if k else 0
+
 def pose_at(emote,t):
     def ramp(a,b):return smooth(a,b,t)
     def beat(a,b,c):return ramp(a,b)-ramp(b,c)
@@ -505,7 +522,6 @@ def pose_at(emote,t):
     stamp=beat(.39,.72,.94)-beat(1.29,1.59,1.83)
     impact=beat(.84,.973,1.28)+beat(1.68,1.84,2.14)
     leap=beat(.027,.345,.79);shiver=sin(24*t)*blend
-    wipe=ramp(.356,.79)-ramp(2.07,2.53);dab=beat(.86,1.06,1.36)+beat(1.45,1.68,1.99)
     push=beat(.305,.56,.93)+beat(1.53,1.84,2.21)
     thumb=ramp(.162,.553)-ramp(2.398,2.854)
     lift=shift=crouch=bend=lean=turn=pitch=yaw=tilt=0
@@ -522,37 +538,55 @@ def pose_at(emote,t):
         crouch=.036*blend+.013*leap;bend=-.107*blend-.104*leap;lift=.79*beat(.1,.26,.65)
         pitch=-.071*blend-.072*leap;yaw=.32*(beat(.65,.971,1.39)-beat(1.29,1.64,2.09));tilt=.079*sin(t*6)*blend
     elif sad:
-        crouch=.043*blend+.011*sin(t*14)*blend;bend=.073*blend;lean=.047*blend
-        pitch=.145*blend-.099*wipe+.02*sin(14*t)*blend;tilt=.073*blend;yaw=-.054*wipe
+        seat=ramp(.055,.74)-ramp(2.34,2.985)
+        cry=ramp(.54,.91)-ramp(2.02,2.38)
+        gasp=beat(.69,.92,1.13)+.78*beat(1.17,1.33,1.57)+beat(1.6,1.84,2.09)
+        brace=beat(.34,.64,.90)+ramp(2.02,2.33)-ramp(2.39,2.81)
+        rock=sin(t*10.6-.3)*cry
+        fold=beat(.135,.476,.80)+beat(2.09,2.46,2.91)
+        crouch=seat_drop(seat)
+        bend=.09*seat+.11*fold+.054*gasp
+        pitch=.14*cry+.124*gasp+.014*shiver
+        lean=.039*rock;tilt=.04*rock;yaw=.024*rock
     elif wink:
         crouch=.021*blend-.018*push;turn=.11*blend;lean=-.071*blend
         pitch=.134*beat(.4,.67,1.15)-.043*blend;tilt=-.203*thumb;yaw=-.17*blend
     result={}
     def pose(n,rot=Q(),move=T(),sc=(1,1,1)):
         result[n]=(rot,move,V(sc))
-    pose('Pelvis',move=T(shift,-crouch,0))
-    pose('Jacket',spin(bend,turn,lean))
+    pose('Pelvis',move=T(shift,-crouch,-.064*seat if sad else 0))
+    pose('Jacket',spin(bend,turn,lean),T(0,.023*gasp+.007*cry*sin(t*27) if sad else 0,0))
     pose('Head',spin(pitch,yaw,tilt))
     show=1 if blend>.39 else 0
     smile=show and (happy or wink)
     pose('Smile',move=T(0,0,-.145 if show and not salute else 0))
-    pose('Jaw',move=T(0,0,.145*smile))
+    pose('Jaw',move=T(0,0,.145*(smile or sad and show)),sc=(1,1+.23*gasp if sad else 1,1))
     pose('Gasp',move=T(0,0,.145*show*shock))
-    pose('Pout',move=T(0,0,.145*show*(angry or sad)))
+    pose('Pout',move=T(0,0,.145*show*angry))
     for s,suffix in [(-1,'.R'),(1,'.L')]:
         def part(n,*args,**kwargs):pose(n+suffix,*args,**kwargs)
         rising=max(0,s*lift)
-        part('Thigh',move=T(-shift*.6,.08*rising,.046*rising+.051*crouch))
-        part('Shin',move=T(-shift*.4,.65*crouch+.032*rising,-.016*rising))
-        part('Boot',spin(.175*rising),T(0,.35*crouch,-.03*rising-.051*crouch))
+        if sad:
+            upper,lower,shoe=folded_leg(s,seat)
+            part('Thigh',upper)
+            part('Shin',upper.inverted()@lower)
+            part('Boot',lower.inverted()@shoe)
+        else:
+            part('Thigh',move=T(-shift*.6,.08*rising,.046*rising+.051*crouch))
+            part('Shin',move=T(-shift*.4,.65*crouch+.032*rising,-.016*rising))
+            part('Boot',spin(.175*rising),T(0,.35*crouch,-.03*rising-.051*crouch))
         # Eyebrows and moustache tilt separately, with a thin brow/lid pause.
-        closed=show and (happy or (wink and s==1) or salute and 1.705<t<1.85)
+        closed=show and (happy or sad or (wink and s==1) or salute and 1.705<t<1.85)
         brow=.45 if angry else -.51 if sad else .182 if smile else -.1 if shock else 0
         rise=-.035 if angry else .009 if shock else -.012 if sad else 0
         part('Brow',spin(0,0,s*brow*blend),T(0,.018+rise*blend,.006*blend))
         part('Eye',move=T(0,0,-.145*closed-.006*shock*blend),sc=(1+.184*shock*blend,1+(.26*shock-.22*sad-.34*angry)*blend,1))
         part('Lid',move=T(0,0,.145*closed))
-        part('Tear',move=T(0,-.052*(.5+.5*sin(t*7+s))*blend*sad,.145*show*sad))
+        if sad:
+            drop=.5+.5*sin(t*12+s)
+            part('Tear',move=T((.14+.084*drop)*s*cry,-.115*drop*cry,.145*show+.115*cry),
+                 sc=(1+.34*cry,1+.25*cry,1))
+        else:part('Tear')
         part('Stache',spin(0,0,s*blend*(.205*smile-.334*sad-.081*angry)),
              T(0,.004*shiver*(angry or happy)+.009*smile,.013*blend))
         sh=anchors['Sleeve'+suffix]
@@ -579,11 +613,15 @@ def pose_at(emote,t):
             e=T(s*.497,.902+.097*leap,.16)
             h=T(s*(.569+.031*leap),1.143+.132*leap+s*.026*shiver,.309)
             roll=s*(2*pi-.23-.143*leap);twist=-s*.15;curl=.08
-        elif sad and s<0:
-            k=wipe
-            e=T(-.453,.99,.293)
-            h=T(-.212-.079*dab,1.306+.026*dab,.458)
-            roll=-.81;twist=.23
+        elif sad:
+            pivot=anchors['Head']
+            face=pivot+spin(pitch,yaw,tilt)@(T(.201*s,H-.083+.015*sin(18*t+s),.48)-pivot)
+            e=T(.461*s,.746,.128).lerp(T(.378*s,1.115+.012*gasp,.325),cry)
+            h=T(.444*s,.625,.144).lerp(face,cry)
+            h=h.lerp(T(.568*s,.629,.204),brace)
+            h.x+=.08*s*sin(pi*cry)
+            e=e.lerp(T(.49*s,.745,.164),brace)
+            roll=s*(2.94-2.55*cry-brace);twist=-s*.21;curl=2.22-2.37*cry-1.5*brace
         elif wink and s<0:
             k=thumb
             e=T(-.504,.856,.258)

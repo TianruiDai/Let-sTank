@@ -105,7 +105,9 @@ export function createCrewHost(map='battle'){
     if(!s.seat){
       // The actual climb animation runs locally. A change of side is only
       // accepted during a transit through an open, stationary hatch.
-      if(!s.climb&&m.c&&ship.hatch&&!s.work&&!s.holding&&Math.abs(ship.speed)<.05)s.climb=true;
+      if(!s.climb&&m.c&&ship.hatch&&!s.work&&!s.holding&&Math.abs(ship.speed)<.05){
+        s.climb=true;p.sim.kit.cancel();
+      }
       if(s.climb&&body&&!!m.e!==s.external){
         s.external=!!m.e;
         if(!s.external)s.kit.active=-1;
@@ -120,8 +122,9 @@ export function createCrewHost(map='battle'){
         s.outdoor=body;
       }
     }
-    s.automatic=!!m.auto&&s.external;
-    s.kit.aiming=!!m.scope&&s.external&&s.hp>0;
+    const free=s.external&&!s.climb&&s.hp>0&&!s.bandage&&!s.melee;
+    s.automatic=!!m.auto&&free;
+    s.kit.aiming=!!m.scope&&free;
     s.emote=['happy','salute','angry','shock','sad','wink'].includes(m.face)?m.face:'idle';
     s.emoteTime=s.emote==='idle'?0:Math.max(0,number(m.faceLeft??3,3));
     if(!s.emoteTime)s.emote='idle';
@@ -171,9 +174,10 @@ export function createCrewHost(map='battle'){
         if(s.seat||s.external&&a==='KeyF')sim.press(a);break;
       case 'use':use(p,a,b);break;
       case 'select':sim.kit.select(a);break;
-      case 'return':if(Number.isInteger(a)&&a>=0&&a<4){s.kit.active=a;sim.kit.putAway();}break;
+      case 'return':if(!s.external&&Number.isInteger(a)&&a>=0&&a<4){s.kit.active=a;sim.kit.putAway();}break;
       case 'trigger':sim.kit.trigger();break;
       case 'reload':sim.kit.reload();break;
+      case 'interrupt':sim.kit.interrupt();break;
       case 'cancelKit':sim.kit.cancel();break;
       case 'repair':if(a)sim.repair.begin();else sim.repair.cancel();break;
       case 'shove':sim.hands.shove(number(a,160));break;

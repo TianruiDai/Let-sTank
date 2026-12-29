@@ -1,3 +1,4 @@
+import {cryTiming} from './cry.js';
 import * as T from 'three';
 import {createPlayerPose} from './playerPose.js';
 import {instantiate,getCharacter} from './models.js';
@@ -89,18 +90,29 @@ export function gesturePose(emotion,t){
       break;
     }
     case 'sad': {
-      const wipe=rise(.385,.865)-rise(1.965,2.5);
-      const dab=beat(.82,1.07,1.4)+beat(1.46,1.74,2.05);
-      const sob=sin(t*14)*action;
-      p.bend=.087*action;
-      p.knees=.366*action;
-      p.bob=.011*sob;
-      p.lean=.058*action;
-      p.pitch=.18*action-.094*wipe+.02*sob;
-      p.tilt=.081*action;
-      p.yaw=-.074*wipe;
-      arm(-1,wipe,-.431,.39,.299,-.249-.068*dab,.702+.027*dab,.433,-.54);
-      arm(1,action,.412,.08,.11,.366,-.037,.237,.08);
+      // Classic crew and optional outfits use the same three sobs. Plant
+      // both gloves beside the hips before raising them past the cheeks.
+      const {seat,cry,gasp,palms,rock,shiver,fold}=cryTiming(t);
+      p.seat=seat;
+      p.bend=.075*seat+.071*fold+.026*cry-.054*gasp;
+      p.pitch=.149*seat+.117*fold-.227*gasp+.023*shiver;
+      p.bob=.015*gasp+.004*shiver;
+      p.lean=.022*rock;
+      p.tilt=-.089*rock+.021*shiver;
+      p.yaw=.045*rock;
+      for(const s of [-1,1]){
+        const reach=rise(.54+s*.023,.89+s*.023)-rise(2.01+s*.022,2.34+s*.022);
+        const arc=sin(reach*Math.PI);
+        const rub=.029*sin(t*17+s*.83)*cry;
+        const ex=s*(.433+.064*palms+.086*arc-.045*reach);
+        const ey=.178-.026*palms+reach*(.247+.036*gasp+.012*shiver);
+        const ez=.108-.123*palms+reach*.197+arc*.17;
+        const x=s*(.426+.146*palms+.078*arc-reach*(.237+rub));
+        const y=lerp(.026-.102*palms,.737+.083*gasp+rub,reach);
+        const z=lerp(.15-.19*palms,.482+.026*gasp,reach)+arc*.204;
+        arm(s,action,ex,ey,ez,x,y,z,-s*(.19+1.36*palms+.27*reach),
+          palms>.68&&reach<.25?'palm':'fist',-s*(.124+.267*reach));
+      }
       break;
     }
     case 'wink': {

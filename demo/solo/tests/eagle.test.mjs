@@ -39,8 +39,10 @@ test('rapid clicks cannot bypass the heavy slide cycle or magazine exchange',()=
   kit.select(0);kit.select(3);kit.trigger();assert.equal(s.kit.ammo,6);
   frames(11);kit.trigger();assert.equal(s.kit.ammo,5);
   kit.reload();near(s.kit.reload,1.5);
-  frames(89);kit.trigger();assert.equal(s.kit.ammo,5);
-  frames(1);assert.equal(s.kit.ammo,7);
+  frames(89);kit.trigger();assert.equal(s.kit.ammo,4);
+  assert.equal(s.kit.reload,0);
+  frames(1);assert.equal(s.kit.ammo,4);
+  kit.reload();frames(90);assert.equal(s.kit.ammo,7);
 });
 
 test('the Eagle kicks harder than the M1911, and a moving aimed shot follows the sight before recoil',()=>{
@@ -88,7 +90,7 @@ test('the Eagle has its own geometry and cycles an independent slide, large case
   near(rack.getObjectByName('sidearm.slide').position.z,0);
   frames(30);draw();assert.ok(!spent.visible);
   near(slide.position.z,.05);
-  kit.reload();frames(45);draw();assert.ok(mag.position.y<-.14);
+  near(s.kit.reload,1);frames(15);draw();assert.ok(mag.position.y<-.14);
   frames(45);draw();near(mag.position.y,0);near(slide.position.z,0);
   kit.select(0);draw();
   assert.ok(!gun.visible&&camera.getObjectByName('sidearm').visible);

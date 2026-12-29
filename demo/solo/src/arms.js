@@ -85,7 +85,7 @@ function makeHand(parent,side,geometry,material,rig){
   const sleeve=rig?.sleeve??new T.Mesh(geometry.jacket,material);parent.add(sleeve);
   const bracelet=sleeve.getObjectByName(side>0?'Bracelet_R':'Bracelet_L');
   const origin=V(),end=V(),elbow=V(side*.47,-.535,-.058),inv=Q();
-  const elbowTarget=rig?.fit?elbowSolver(side):null;
+  const elbowTarget=elbowSolver(side);
   return function place(pos,rot,grip,radius,point,gun=0,trigger=0,flex=0,brace=0,press=0){
     joint.position.copy(pos);joint.quaternion.copy(rot);
     const offset=lerp(rig?.pmx ? .039 : .049,radius+(rig?.pmx ? .019 : .026),grip);
@@ -93,18 +93,20 @@ function makeHand(parent,side,geometry,material,rig){
     skin.position.z=rig?.pmx&&!gun?grip*(1-press)*((skin.userData.shellInset??0)
       +.009*(1-smoothstep(radius,.044,.069))):0;
     bend(grip*(1-press),radius,point,gun,trigger,flex,brace,side);
+    const sidearm=gun==='pistol'||gun==='pistol2',long=gun==='rifle'||gun==='smg';
     if(rig?.fit){
       // Exact centre of the shared skin ring. The hand and forearm have
       // the same parent-space frame, bend and reach happen inside the rig.
       origin.set(offset*side,-.010,.067+skin.position.z).applyQuaternion(rot).add(pos);
       sleeve.position.copy(origin);
       sleeve.quaternion.copy(rot);
-      elbowTarget(origin,end,gun==='pistol'||gun==='pistol2').applyQuaternion(inv.copy(rot).invert());
+      elbowTarget(origin,end,sidearm,long).applyQuaternion(inv.copy(rot).invert());
       rig.fit(end,end.length()/.35);
       return;
     }
     origin.set((offset-.002)*side,-.010,.067).applyQuaternion(rot).add(pos);
-    end.copy(elbow).sub(origin);
+    if(gun)elbowTarget(origin,end,sidearm,long);
+    else end.copy(elbow).sub(origin);
     sleeve.position.copy(origin);
     sleeve.scale.z=end.length()/.35;
     // Scale cloth through the reach, keep solid beads round at the wrist.
@@ -148,6 +150,8 @@ export function buildArms(camera,makeItem){
   const grips=gunGrip(pair);
   const gunPose=Q(),gunLocal=Q();
   let draw=0,carried=null,shotCount=0;
+  let exchange=0,pull=0,cycling=false,lastFrame=0;
+  const pickup=hands.map(()=>({point:V(),rotation:Q(),grip:0,radius:.069,ready:false}));
   const held=V(-.86,.118,-.497).normalize(),wrench=V(-.10,.965,-.23).normalize();
   const jaw=V(),torque=V();
   let repairReach=0,turn=0,lift=0;
@@ -224,9 +228,23 @@ export function buildArms(camera,makeItem){
     const weapon=kit?.slots[kit.active],armed=!active&&kit&&(gunReady(s)||s.external&&!!s.melee&&isGun(weapon));
     const sniping=weapon==='rifle',automatic=weapon==='smg',long=sniping||automatic;
     const heavy=weapon==='pistol2',gun=sniping?rifle:automatic?smg:heavy?eagle:pistol;
-    if(carried!==weapon)draw=0;
+    if(!armed||!draw||carried!==weapon){exchange=pull=0;cycling=false;}
+    // An empty click has a cooldown too. Only a real shot leaves a case
+    // to extract when the bolt opens, including just before a reload.
+    cycling=armed&&sniping&&kit.delay>0&&(cycling||fresh);
+    if(armed&&(!draw||carried!==weapon)){
+      draw=0;
+      // Snapshot the last visible pose once, including a half-finished
+      // switch. Never chase a target with a frame-dependent percentage.
+      for(let i=0;i<2;i++){
+        const from=pickup[i],prev=last[i];
+        from.point.copy(prev.point);from.rotation.copy(prev.rotation);
+        from.grip=prev.grip;from.radius=prev.radius;from.ready=prev.ready;
+      }
+    }
     carried=weapon;
-    draw=armed?Math.min(1,draw+dt*4.2):0;
+    draw=armed?Math.min(1,draw+dt/.273):0;
+    const latch=smoothstep(draw,0,.44);
     if(knife(s,hands,narrow,depth)){
       brass(s,null);
       rifle.visible=smg.visible=pistol.visible=eagle.visible=flare.visible=false;
@@ -234,10 +252,13 @@ export function buildArms(camera,makeItem){
       for(const hand of last)hand.ready=false;
       return;
     }
-    const aim=armed?(kit.aim||0):0;
+    // Blend the sight path without changing its endpoint or shot axis.
+    // The rifle's scope cut and the simulation use the original timer.
+    const optic=armed?(kit.aim||0):0;
+    const aim=lerp(optic,smoothstep(optic,0,1),.64);
     // Show an impulse even when a slow frame has outlasted the muzzle flash.
     // The barrel rises about the grip, checks, then settles with a small dip.
-    const pulse=fresh&&!kit.reload&&kit.delay>(sniping?.86:0);
+    const pulse=armed&&fresh&&kit.delay>(sniping?.86:0);
     const kick=armed?Math.max(kit.kick||0,pulse?.84:0):0;
     const age=1-kick;
     const snap=(.22+.78*smoothstep(age,0,.18))*(1-smoothstep(age,.18,.79));
@@ -245,31 +266,40 @@ export function buildArms(camera,makeItem){
     const shoulder=climb*(1-.55*aim),wrist=climb*(1-(heavy?.68:.85)*aim);
     const twist=Math.sin(2.17*count)*wrist;
     const cycle=armed&&kit.reload>0?clamp(1-kit.reload/reloadPeriod(kit),0,1):0;
-    const exchange=smoothstep(cycle,.02,.31)*(1-smoothstep(cycle,.70,1));
-    const pull=smoothstep(cycle,.13,.38)*(1-smoothstep(cycle,.55,.76));
+    // The magazine seats just ahead of the support hand. On interruption
+    // limit only their return speed. Include frames spent in third person.
+    const elapsed=Math.max(dt,t-lastFrame);
+    lastFrame=t;
+    exchange=Math.max(exchange-elapsed/.145,smoothstep(cycle,.02,.31)*(1-smoothstep(cycle,.70,1)));
+    pull=Math.max(pull-elapsed/.117,smoothstep(cycle,.13,.38)*(1-smoothstep(cycle,.55,.76)));
     // The optic overlay takes over once the shooter's eye reaches the lens.
-    if(armed&&sniping&&aim>.75){brass(s,null);group.visible=false;return;}
+    if(armed&&sniping&&optic>.75){brass(s,null);group.visible=false;return;}
     rifle.visible=armed&&sniping;smg.visible=armed&&automatic;
     pistol.visible=armed&&gun===pistol;eagle.visible=armed&&heavy;
     flare.visible=armed&&age<.28;
-    const action=armed&&sniping&&!cycle?1-kit.delay/1.10:1;
-    const lever=smoothstep(action,.15,.32)*(1-smoothstep(action,.63,.75));
+    // Reloading and cycling share one physical bolt. Never add their
+    // displacements or eject a second case when returning to the grip.
+    const action=cycling?1-kit.delay/1.10:1;
+    const lever=Math.max(exchange,smoothstep(action,.15,.32)*(1-smoothstep(action,.63,.75)));
     const travel=smoothstep(action,.29,.45)*(1-smoothstep(action,.49,.65));
-    const liftHand=smoothstep(action,.035,.18)*(1-smoothstep(action,.76,.92));
+    const slideBack=Math.max(exchange,travel);
+    const liftHand=Math.max(exchange,smoothstep(action,.035,.18)*(1-smoothstep(action,.76,.92)));
     if(armed){
-      const rise=1-smoothstep(draw,0,1);
+      // Drop the grip towards the chest before bringing the barrel up.
+      // A small lateral arc clears the support wrist during a quick swap.
+      const lift=smoothstep(draw,.12,1),rise=1-lift,arc=Math.sin(lift*Math.PI);
       const rest=1-aim;
       if(long){
         const stock=sniping?1:.62;
         gun.position.set(
-          ((pmx?.18:.165)+swayX+.006*march*Math.sin(phase))*rest-.06*exchange+.007*twist,
-          (sniping?-.091:-.077)+(-.070+swayY+bob*.75)*rest-.251*rise+.022*wrist*stock+.027*exchange,
-          (pmx?-.39+.024*aim:-.406)+.057*shoulder*stock-.05*exchange-depth*.65);
-        gunPose.setFromEuler(angles.set(.089*rest+.149*wrist*stock-.36*rise+.16*exchange,
-          .204*rest+.196*exchange-.012*twist,-.115*rest-.63*exchange+.042*twist,'YXZ'));
+          ((pmx?.154:.139)+swayX+.006*march*Math.sin(phase))*rest-.06*exchange+.007*twist+.019*arc,
+          (sniping?-.091:-.077)+(-.070+swayY+bob*.75)*rest-.207*rise+.022*wrist*stock+.027*exchange,
+          -.319-.008*aim+.107*rise+.045*shoulder*stock+(sniping?.022:-.012)*exchange-depth*.14);
+        gunPose.setFromEuler(angles.set(.089*rest+.149*wrist*stock-.486*rise+.16*exchange,
+          .204*rest+.196*exchange-.012*twist,-.115*rest-.63*exchange-.13*arc+.042*twist,'YXZ'));
         stick.position.set(-.023*pull,-.205*pull,.025*pull);
-        bolt.position.z=.093*(travel+exchange);
-        bolt.rotation.z=.99*(lever+exchange);
+        bolt.position.z=.093*slideBack;
+        bolt.rotation.z=.99*lever;
       }else{
         const {slide,mag}=pistols[heavy?1:0];
         // Align the centre of the rear notch to each barrel's front bead.
@@ -277,9 +307,9 @@ export function buildArms(camera,makeItem){
         gun.position.set(
           ((pmx?.161:.155)+swayX+.006*march*Math.sin(phase))*rest-.061*exchange+.009*twist,
           -sight+(-.087+swayY+bob*.75)*rest-.235*rise+(heavy?.035:.024)*wrist+.041*exchange,
-          (pmx?-.387+.039*aim:-.443-.046*aim)+(heavy?.085:.068)*shoulder+.058*exchange-depth*.6);
+          (pmx?-.368+.023*aim:-.406-.005*aim)+.049*rise+(heavy?.085:.068)*shoulder+.058*exchange-depth*.6);
         gunPose.setFromEuler(angles.set(.025*rest+(heavy?.4:.251)*wrist-.44*rise+.27*exchange,
-          .206*rest+.118*exchange-.014*twist,-.075*rest-.64*exchange+(heavy?.117:.064)*twist,'YXZ'));
+          .206*rest+.118*exchange-.014*twist,-.075*rest-.64*exchange-.156*arc+(heavy?.117:.064)*twist,'YXZ'));
         // An empty pistol locks back until the new magazine seats.
         const locked=kit.ammo===0?1-smoothstep(cycle,.77,.91):0;
         slide.position.z=(heavy?.05:.036)*Math.max(locked,smoothstep(kick,.39,.90));
@@ -306,12 +336,12 @@ export function buildArms(camera,makeItem){
         grip=1;
         if(i&&sniping){
           // Lift, draw back, close and rotate the bolt before settling the hand.
-          const hand=liftHand+exchange;
+          const hand=liftHand;
           // The unpadded palm rests higher on the sloping wooden stock.
           if(pmx)p.set(.022,-.032,.027);
           else p.set(.004,-.030,.012);
-          target.set(.072,.001,.033+.094*(travel+exchange));
-          target.y+=.069*(lever+exchange);
+          target.set(.072,.001,.033+.094*slideBack);
+          target.y+=.069*lever;
           p.lerp(target,hand);
           if(pmx)angles.set(lerp(.52,-.07,hand),lerp(-.32,-.16,hand),lerp(.27,-.65,hand),'YXZ');
           else angles.set(.85-.92*hand,-.16,-.03-.62*hand,'YXZ');
@@ -322,8 +352,11 @@ export function buildArms(camera,makeItem){
           const cradle=pmx&&sniping;
           if(cradle)p.set(-.004,-.043,-.31);
           else p.set(-.003,-.008,-.30);
+          if(!pmx)p.z+=sniping?.086:.058;
           if(automatic)target.set(-.01-.022*pull,-.13-.17*pull,-.16+.023*pull);
-          else target.set(-.049,.053+.096*pull,-.074-.031*pull);
+          // Load next to the receiver so the sleeve stays below the
+          // camera even when the hand is highest over the open bolt.
+          else target.set(-.049,.048+.049*pull,-.064-.008*pull);
           p.lerp(target,exchange);
           if(cradle)angles.set(lerp(1.30,.18,exchange),lerp(-.52,-.6,exchange),lerp(.49,-.34,exchange)-.25*pull,'YXZ');
           else angles.set(1.28-1.1*exchange,-.42-.18*exchange,-.34-.25*pull,'YXZ');
@@ -339,7 +372,7 @@ export function buildArms(camera,makeItem){
         }
         if(pmx)p.z-=.012*(1-exchange);
         if(grips){
-          gunWeight=i?(sniping?1-liftHand-exchange:1):1-exchange;
+          gunWeight=i?(sniping?1-liftHand:1):1-exchange;
           grips.mount(weapon,i,p,gunLocal,gunWeight);
         }
         p.applyQuaternion(gunPose).add(gun.position);
@@ -390,6 +423,13 @@ export function buildArms(camera,makeItem){
       // The object follows its world anchor exactly. Hands reach to it on
       // pickup and ease back after the object changes owner.
       const prior=last[i],radius=can?(i?.067:.014):armed?(i?.019:.031)+(heavy?.004:0):tool ? .017 : .069;
+      const from=pickup[i],acquiring=armed&&latch<1&&from.ready;
+      if(acquiring){
+        p.lerp(from.point,1-latch);
+        rot.slerp(from.rotation,1-latch);
+        grip=lerp(from.grip,grip,latch);
+        gunWeight*=latch;
+      }
       const changing=!armed&&(active ? s.motion&&!s.motion.reverse : prior.grip>.002);
       if(changing&&prior.ready){
         const lag=Math.exp(-(active?32:19)*dt);
@@ -399,7 +439,7 @@ export function buildArms(camera,makeItem){
       }
       prior.point.copy(p);prior.rotation.copy(rot);
       prior.grip=grip;prior.ready=true;
-      if(active||armed)prior.radius=radius;
+      if(active||armed)prior.radius=acquiring?lerp(from.radius,radius,latch):radius;
       hands[i](p,rot,grip,prior.radius,extend,armed&&weapon,kick,flex,i?press:contact,press);
       if(gunWeight)grips.curl(weapon,i,gunWeight,kick);
     }

@@ -98,8 +98,11 @@ test('trigger cooldown, empty fire and timed reload conserve ammunition',()=>{
   kit.trigger();
   assert.equal(k.ammo,0);
   assert.equal(s.field.effects.length,0);
+  const remaining=k.reload;
+  assert.ok(remaining>0&&remaining<.5);
   kit.reload();
-  advance(.6);
+  assert.equal(k.reload,remaining);
+  advance(.25);
   assert.ok(k.reload>0);
   kit.trigger();
   assert.equal(k.ammo,0);

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#162823">
-<title>雨燕号 · 四人车组 v0.20.0 | Let’s Tank</title>
+<title>雨燕号 · 四人车组 v0.22.0 | Let’s Tank</title>
 <style>/* STYLE */</style>
 </head>
 <body><main id="game">
@@ -41,7 +41,7 @@
    <!-- CAST -->
   </div>
  </section>
- <div class="build">V 0.20.0</div><div class="unit"><b>★</b> M4A3　/　雨燕号</div>
+ <div class="build">V 0.22.0</div><div class="unit"><b>★</b> M4A3　/　雨燕号</div>
 </section>
 <div id="actionLabel" hidden><b></b><span>移动或单击结束</span><i></i></div>
 <dialog id="settings" aria-labelledby="prefTitle">
@@ -193,7 +193,8 @@
    <div class="leafTop"><button id="backLeaf" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H4m7-7-7 7 7 7"/></svg></button><h2 id="leafTitle"></h2><small><kbd>Esc</kbd> 返回</small></div>
    <div id="manual" hidden>
   <details name="guide"><summary>练枪房 · 移动射击</summary>
-  <div><b>换枪</b>1 手枪、2 汤普森、3 栓狙、4 沙漠之鹰，重复按收枪。右键瞄准，左键开火，R 换弹。备弹无限，换弹和拉栓仍需时间。</div>
+  <div><b>换枪</b>1 手枪、2 汤普森、3 栓狙、4 沙漠之鹰，重复按收枪。右键瞄准，左键开火。备弹无限，打空自动换弹，按 R 可以提前换。按住左键时，冲锋枪换好弹会继续射击。</div>
+  <div><b>中断换弹</b>切枪、挥刀、起跑或跳跃都能打断。还有子弹时，单击开火或重新按下瞄准也能打断。空枪按左键或 R 重新换弹。走路和蹲下不影响换弹。</div>
   <div><b>练习</b>打两侧圆靶查看弹孔和环数。连射会抬高弹着点，蹲下或开镜可减小后坐力。三条靶道的敌兵会还击，按 Esc 进入「训练选项」可切换停火。</div>
   <div><b>记分</b>命中率按枪械命中步兵或靶板的发数计算。按住 Y 包扎，倒地后自动返回射击线。「训练选项」可重置分数并补满枪械。</div></details>
   <details name="guide"><summary>北非 · 绿洲机场</summary>
@@ -212,7 +213,7 @@
   <div><b>驾驶与油量</b>朝车首左侧走向驾驶台，遇到低矮通道点按 C，再点驾驶台接手。只有驾驶员能看油表。怠速、行驶和转向会耗油，熄火后停止消耗。单人停车时可在「训练选项」中选择缺油演练，试开到耗尽。</div>
   <div><b>转向</b>A / D 压住转向，速度越快弯越大。松开会再转一小段，反打先减速，空格制动。</div>
   <div><b>车内加油</b>离座后走到电台下方，点油桶。手持油桶对准红盖加油口，按住左键倾倒，松开即停。车辆会自动熄火，油桶留在手上。点油桶架放回，或按 1–4 收纳。空手在架前按 F 补满架上两只油桶。回驾驶位按 E 点火，或按 W 起步。</div>
-  </details><details name="guide"><summary>机枪与主炮</summary><div><b>车首右侧</b>蹲下走到车首机枪旁。左键接手，鼠标转动机枪，按住左键或空格连射。C 回正，Z 变倍，R 换带。</div>
+  </details><details name="guide"><summary>机枪与主炮</summary><div><b>车首右侧</b>蹲下走到车首机枪旁。左键接手，鼠标转动机枪，按住左键或空格连射。C 回正，Z 变倍。打空自动换带，按 R 可提前换带，离座会打断。</div>
   <div><b>点射</b>机枪连射时枪口上扬、弹着范围扩大。松开约一秒恢复精度。大幅转动炮塔时持续移动鼠标或按住 A / D，靠近目标提前松开。</div>
   <div><b>右侧炮瞄</b>按住左键转动手轮，点瞄具后移动鼠标瞄准，单击试射。滚轮或 Z 变倍，C 归中。</div>
   <div><b>左侧弹架</b>看向左下方，点一枚炮弹，转身对准中央炮尾，按住左键推进。鼠标前推可加快，松手可收回。空手点炮尾可退弹，点弹架底座可补给。</div>
@@ -225,8 +226,8 @@
   </details><details name="guide"><summary>通讯与装备</summary><div><b>车载电台</b>走到炮塔后方，点机身或电源开机。点旋钮、用滚轮或 Q / R 换台。停留约一秒收听友军位置。点观察镜可环视，F 对准炮塔。</div>
   <div><b>地图与增援</b>按 M 或点电台上方的地图。收到通报后，地图才会揭开该区域。收报后点话筒或在电台前按 B 呼叫增援。地图中可看行进进度。</div>
   <div><b>车载枪架</b>走到右侧枪架旁，点枪架打开面板。点选取枪或归还，Tab 收起或重新打开。也可直接点枪架上的物品。1–4 选格，枪架前 X 归还选中装备。</div>
-  <div><b>车外近战</b>贴近步兵或木箱，面向目标点按 F 挥刀。匕首不占格，收刀后自动切回枪或扳手。换弹或维修时先完成动作。</div>
-  <div><b>车外试射</b>枪械只能在车外使用。按对应数字拔枪或收枪，右键瞄准，左键射击，R 换弹。冲锋枪可按住连射，栓狙单发后自动拉栓。沙漠之鹰为跨时代试验枪，两把手枪共用随身备用弹匣。</div>
+  <div><b>车外近战</b>贴近步兵或木箱，面向目标点按 F 挥刀。匕首不占格，收刀后自动切回枪或扳手。挥刀会打断换弹，维修时请先松开左键。</div>
+  <div><b>车外试射</b>枪械只能在车外使用。按对应数字拔枪或收枪，有备弹时打空自动换弹，按 R 提前换弹。中途取消不消耗备弹。冲锋枪可按住连射，栓狙单发后自动拉栓。沙漠之鹰为跨时代试验枪，两把手枪共用随身备用弹匣。</div>
   </details><details name="guide"><summary>舱盖与离座</summary><div><b>进出坦克</b>空手走到炮塔右后方的舱盖下，或按 V 自动走近。点舱盖打开，再点舱口爬出，也可按两次 E。车外走近车身侧面，按 E 攀回舱口。回舱后按 F 关盖。</div>
   <p>右键离开工位，仍留在车内。操作设备时空格保留制动、射击或呼叫功能。点击 Esc 菜单中的扬声器开关音效。</p>
   </details>
