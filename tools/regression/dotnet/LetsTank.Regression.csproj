@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RuntimeSource>../../../Unity/Assets/LetsTank/Runtime</RuntimeSource>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Link the production tick and wire protocol. No copied game logic. -->
+    <Compile Include="$(RuntimeSource)/Simulation/*.cs" Link="Simulation/%(Filename)%(Extension)" />
+    <Compile Include="$(RuntimeSource)/Battlefield/*.cs" Exclude="$(RuntimeSource)/Battlefield/*View*.cs" Link="Battlefield/%(Filename)%(Extension)" />
+    <Compile Include="$(RuntimeSource)/Networking/CrewRoom.cs" Link="Networking/CrewRoom.cs" />
+  </ItemGroup>
+</Project>

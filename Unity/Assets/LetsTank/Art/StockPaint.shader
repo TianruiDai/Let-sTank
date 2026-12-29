@@ -1,0 +1,155 @@
+// The stock Blender exports paint surfaces in linear COLOR_0, without UVs.
+// Keep skinned and rigid pieces on the same double-sided palette.
+Shader "LetsTank/Stock Paint"
+{
+    Properties
+    {
+        [MainColor] _BaseColor ("Tint", Color) = (1, 1, 1, 1)
+        _Smoothness ("Smoothness", Range(0,1)) = 0.28
+        _Metallic ("Metallic", Range(0,1)) = 0.08
+    }
+    SubShader
+    {
+        Tags { "RenderType"="Opaque" "Queue"="Geometry" "RenderPipeline"="UniversalPipeline" }
+        Cull Off
+        HLSLINCLUDE
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+        CBUFFER_START(UnityPerMaterial)
+            half4 _BaseColor;
+            half _Smoothness;
+            half _Metallic;
+        CBUFFER_END
+        struct Attributes
+        {
+            float3 positionOS : POSITION;
+            half3 normalOS : NORMAL;
+            half4 color : COLOR;
+            UNITY_VERTEX_INPUT_INSTANCE_ID
+        };
+        ENDHLSL
+
+        Pass
+        {
+            Name "StockForward"
+            Tags { "LightMode"="UniversalForwardOnly" }
+            HLSLPROGRAM
+            #pragma target 3.0
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma multi_compile_instancing
+            #pragma multi_compile_fog
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float3 positionWS : TEXCOORD0;
+                half3 normalWS : TEXCOORD1;
+                half3 tint : TEXCOORD2;
+                half fog : TEXCOORD3;
+                half3 localLights : TEXCOORD4;
+            };
+            Varyings Vert(Attributes input)
+            {
+                UNITY_SETUP_INSTANCE_ID(input);
+                Varyings output;
+                output.positionWS = TransformObjectToWorld(input.positionOS);
+                output.positionCS = TransformWorldToHClip(output.positionWS);
+                output.normalWS = TransformObjectToWorldNormal(input.normalOS);
+                output.tint = input.color.rgb * _BaseColor.rgb;
+                #if defined(UNITY_COLORSPACE_GAMMA)
+                    output.tint = LinearToSRGB(output.tint);
+                #endif
+                output.fog = ComputeFogFactor(output.positionCS.z);
+                output.localLights = VertexLighting(output.positionWS, output.normalWS);
+                return output;
+            }
+            half4 Frag(Varyings input, FRONT_FACE_TYPE face : FRONT_FACE_SEMANTIC) : SV_Target
+            {
+                half3 n = normalize(input.normalWS) * IS_FRONT_VFACE(face, 1.0h, -1.0h);
+                half3 v = GetWorldSpaceNormalizeViewDir(input.positionWS);
+                Light sun = GetMainLight(TransformWorldToShadowCoord(input.positionWS));
+                half3 sky = max(SampleSH(n), half3(0.24h, 0.23h, 0.245h));
+                half diffuse = saturate(dot(n, sun.direction));
+                // A soft break in the midtones keeps the hand-painted material
+                // readable in the turret while retaining a crisp desert silhouette.
+                half band = lerp(diffuse, smoothstep(0.24h, 0.37h, diffuse), 0.27h);
+                half3 direct = sun.color * (sun.shadowAttenuation * sun.distanceAttenuation);
+                half3 extra = input.localLights;
+                #if defined(_ADDITIONAL_LIGHTS)
+                    uint count = GetAdditionalLightsCount();
+                    for (uint i = 0u; i < count; ++i)
+                    {
+                        Light lamp = GetAdditionalLight(i, input.positionWS);
+                        extra += lamp.color * (saturate(dot(n, lamp.direction)) * lamp.distanceAttenuation);
+                    }
+                #endif
+                half3 lit = input.tint * (sky + direct * band + extra);
+                half spec = pow(saturate(dot(n, SafeNormalize(sun.direction + v))), 24.0h + 52.0h * _Smoothness);
+                lit += direct * spec * diffuse * (0.12h * _Smoothness + 0.4h * _Metallic);
+                return half4(MixFog(lit, input.fog), 1);
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "ShadowCaster"
+            Tags { "LightMode"="ShadowCaster" }
+            ColorMask 0
+            ZWrite On
+            HLSLPROGRAM
+            #pragma target 3.0
+            #pragma vertex ShadowPosition
+            #pragma fragment NoColour
+            #pragma multi_compile_instancing
+            #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
+            float3 _LightDirection;
+            float3 _LightPosition;
+            float4 ShadowPosition(Attributes input) : SV_POSITION
+            {
+                UNITY_SETUP_INSTANCE_ID(input);
+                float3 p = TransformObjectToWorld(input.positionOS);
+                float3 n = TransformObjectToWorldNormal(input.normalOS);
+                #if defined(_CASTING_PUNCTUAL_LIGHT_SHADOW)
+                    float3 light = normalize(_LightPosition - p);
+                #else
+                    float3 light = _LightDirection;
+                #endif
+                float4 pos = TransformWorldToHClip(ApplyShadowBias(p, n, light));
+                #if UNITY_REVERSED_Z
+                    pos.z = min(pos.z, pos.w * UNITY_NEAR_CLIP_VALUE);
+                #else
+                    pos.z = max(pos.z, pos.w * UNITY_NEAR_CLIP_VALUE);
+                #endif
+                return pos;
+            }
+            half4 NoColour() : SV_Target { return 0; }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode"="DepthOnly" }
+            ColorMask R
+            ZWrite On
+            HLSLPROGRAM
+            #pragma vertex DepthPosition
+            #pragma fragment DepthFragment
+            #pragma multi_compile_instancing
+            float4 DepthPosition(Attributes input) : SV_POSITION
+            {
+                UNITY_SETUP_INSTANCE_ID(input);
+                return TransformObjectToHClip(input.positionOS);
+            }
+            half DepthFragment(float4 positionCS : SV_POSITION) : SV_Target { return positionCS.z; }
+            ENDHLSL
+        }
+    }
+    FallBack "Hidden/Universal Render Pipeline/FallbackError"
+}

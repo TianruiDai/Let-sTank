@@ -6,3 +6,10 @@
 /先读我.txt
 /LetsTank-v*-win-x64.exe
 /LetsTank-v*-Local-Project.zip
+
+# Build outputs for the portable C# regression runner.
+/tools/regression/dotnet/bin/
+/tools/regression/dotnet/obj/
+/tools/regression/rules/bin/
+/tools/regression/rules/obj/
+**/TestResults/

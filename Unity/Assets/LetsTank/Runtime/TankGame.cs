@@ -1,0 +1,304 @@
+using System;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace LetsTank
+{
+    // One owner for simulation time. All transient local controls are sampled
+    // in Update, and consumed exactly once at the next 60 Hz step.
+    public sealed partial class TankGame : MonoBehaviour
+    {
+        enum Panel { Hangar, Flight, Pause, Settings, Net, Connecting, Workshop, Guide, Map }
+        Panel panel=Panel.Hangar;
+        Panel back=Panel.Hangar;
+        Camera eye;
+        VehicleView vehicle;
+        FirstPerson hands;
+        FieldView field;
+        CrewView[] bodies;
+        Foley audioBus;
+        WorldState world;
+        readonly InputFrame[] frames=new InputFrame[4];
+        CrewRoom room;
+        const float Step=1f/60;
+        float elapsed,sensitivity;
+        int chosen=1, local, bind=-1;
+        bool third, wheel, locked, suppressFire;
+        Vector2 wheelPoint;
+        string focus="", message="", address="127.0.0.1", invite="";
+        bool Owner => room==null || room.IsHost;
+        bool Playing => panel==Panel.Flight;
+        bool Menu => panel==Panel.Hangar || panel==Panel.Net || panel==Panel.Connecting ||
+            (panel==Panel.Settings && back==Panel.Hangar);
+        CrewState Me => world.players[local];
+        TankState Tank => world.tank;
+        static readonly KeyCode[] Defaults={KeyCode.W,KeyCode.S,KeyCode.A,KeyCode.D,KeyCode.LeftControl,
+            KeyCode.LeftShift,KeyCode.Space,KeyCode.E,KeyCode.R,KeyCode.F,KeyCode.M,KeyCode.B,KeyCode.Q};
+        static readonly string[] KeyNames={"前进","后退","向左","向右","蹲下","冲刺","跳跃 / 刹车","操作","装弹","近战","地图","包扎","表情"};
+        readonly KeyCode[] keys=(KeyCode[])Defaults.Clone();
+
+        void Awake()
+        {
+            Application.runInBackground=true;
+            Application.targetFrameRate=120;
+            sensitivity=PlayerPrefs.GetFloat("lt.look",2.15f);
+            third=PlayerPrefs.GetInt("lt.third",0)==1;
+            for (int i=0;i<keys.Length;i++) keys[i]=(KeyCode)PlayerPrefs.GetInt("lt.bind."+i,(int)Defaults[i]);
+            eye=Art.Group("Pilot eyes",transform).gameObject.AddComponent<Camera>();
+            eye.tag="MainCamera";
+            eye.gameObject.AddComponent<AudioListener>();
+            eye.nearClipPlane=.018f; eye.farClipPlane=520;
+            eye.clearFlags=CameraClearFlags.SolidColor; eye.backgroundColor=new Color(.5f,.762f,.86f);
+            var sun=Art.Group("Late afternoon",transform).gameObject.AddComponent<Light>();
+            sun.type=LightType.Directional; sun.shadows=LightShadows.Soft;
+            sun.color=new Color(1,.89f,.75f); sun.intensity=1.7f;
+            sun.transform.rotation=Quaternion.Euler(42,-41,0);
+            RenderSettings.sun=sun;
+            RenderSettings.ambientMode=AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor=new Color(.79f,.85f,.96f);
+            RenderSettings.ambientEquatorColor=new Color(.57f,.55f,.50f);
+            RenderSettings.ambientGroundColor=new Color(.48f,.36f,.32f);
+            RenderSettings.fog=true; RenderSettings.fogMode=FogMode.ExponentialSquared;
+            RenderSettings.fogDensity=.0063f; RenderSettings.fogColor=new Color(.93f,.81f,.68f);
+            if (!Resources.Load<GameObject>("Stock/cabin"))
+            {
+                Debug.LogError("Missing native prefabs. Run Lets Tank > Prepare project.");
+                enabled=false;
+                return;
+            }
+            world=Sim.Create(1);
+            vehicle=new VehicleView(transform);
+            bodies=new CrewView[4];
+            for (int i=0;i<bodies.Length;i++) bodies[i]=new CrewView(transform);
+            hands=new FirstPerson(eye.transform);
+            field=new FieldView(transform);
+            audioBus=new Foley(gameObject);
+            Switch(Panel.Hangar);
+        }
+        void Switch(Panel to)
+        {
+            panel=to; locked=Playing;
+            Cursor.lockState=locked?CursorLockMode.Locked:CursorLockMode.None;
+            Cursor.visible=!locked;
+            wheel=false; bind=-1; focus=""; suppressFire=true;
+            frames[local]=default;
+        }
+        void StartSession(bool host)
+        {
+            try
+            {
+                if (host) room=new CrewRoom();
+                local=0;
+                world=Sim.Create(chosen);
+                Array.Clear(frames,0,4);
+                message=""; elapsed=0;
+                Switch(Panel.Flight);
+            }
+            catch (Exception e) { ReturnHome("建房失败 · "+e.Message); }
+        }
+        void Connect()
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(address)) throw new ArgumentException("请输入房主地址");
+                room=new CrewRoom(address,invite);
+                message="";
+                Switch(Panel.Connecting);
+            }
+            catch (Exception e) { ReturnHome(e.Message); }
+        }
+        void ReturnHome(string hint="")
+        {
+            room?.Dispose(); room=null;
+            world=Sim.Create(1); local=0;
+            message=hint; Switch(Panel.Hangar);
+        }
+        void OnDestroy()
+        {
+            room?.Dispose(); room=null;
+            Cursor.lockState=CursorLockMode.None; Cursor.visible=true;
+            audioBus?.Dispose();
+            Sim.ResetAnchors();
+            if (survey) Destroy(survey);
+            if (face) Destroy(face);
+        }
+        void OnApplicationFocus(bool active)
+        {
+            if (!active && Playing) Switch(Panel.Pause);
+        }
+        void ToggleView() { third=!third; PlayerPrefs.SetInt("lt.third",third?1:0); }
+        void Update()
+        {
+            double now=Time.realtimeSinceStartupAsDouble;
+            if (room!=null)
+            {
+                try { room.Poll(ref world,now); }
+                catch (Exception e) { ReturnHome("连接失败 · "+e.Message); return; }
+                if (room.Lost) { ReturnHome("连接超时 · 核对房间码、IPv4 和本机防火墙"); return; }
+                if (panel==Panel.Connecting && room.Player>0)
+                {
+                    local=room.Player;
+                    Switch(Panel.Flight);
+                }
+            }
+            if (bind<0 && Input.GetKeyDown(KeyCode.Escape))
+            {
+                if (Playing) Switch(Panel.Pause);
+                else if (panel==Panel.Map || panel==Panel.Pause) Switch(Panel.Flight);
+                else if (panel==Panel.Connecting || panel==Panel.Net) ReturnHome();
+                else if (panel==Panel.Settings) Switch(back);
+                else if (!Menu) Switch(Panel.Pause);
+            }
+            else if ((Playing || panel==Panel.Map) && Input.GetKeyDown(keys[10]))
+                Switch(Playing?Panel.Map:Panel.Flight);
+            if (Menu) return;
+            if (Playing && locked)
+            {
+                if (Input.GetMouseButtonDown(2)) ToggleView();
+                if (!Input.GetMouseButton(0)) suppressFire=false;
+                CrewRoom.Merge(ref frames[local],ReadControls());
+            }
+            if (!Owner) { room.Submit(ref frames[local],now); return; }
+            if (room==null && !Playing && panel!=Panel.Map) return;
+            elapsed+=Mathf.Min(.16f,Time.unscaledDeltaTime);
+            while (elapsed>=Step)
+            {
+                room?.BeforeTick(frames,now);
+                Sim.Step(world,frames,Step);
+                for (int i=0;i<4;i++) CrewRoom.Consume(ref frames[i]);
+                elapsed-=Step;
+            }
+            room?.Broadcast(world,now);
+        }
+        int Wedge()
+        {
+            if (wheelPoint.magnitude<22) return 0;
+            float degrees=Mathf.Atan2(wheelPoint.x,wheelPoint.y)*Mathf.Rad2Deg;
+            return 1+(Mathf.RoundToInt(degrees/60)+6)%6;
+        }
+        InputFrame ReadControls()
+        {
+            Vector2 mouse=new Vector2(Input.GetAxisRaw("Mouse X"),Input.GetAxisRaw("Mouse Y"));
+            if (Input.GetKeyDown(keys[12]) && Me.seat==0) { wheel=true; wheelPoint=Vector2.zero; }
+            if (wheel)
+            {
+                wheelPoint=Vector2.ClampMagnitude(wheelPoint+mouse*18,117);
+                if (Input.GetKey(keys[12])) return default;
+                wheel=false;
+                return new InputFrame{emote=Wedge()};
+            }
+            var f=new InputFrame {
+                x=(Input.GetKey(keys[3])?1:0)-(Input.GetKey(keys[2])?1:0),
+                z=(Input.GetKey(keys[0])?1:0)-(Input.GetKey(keys[1])?1:0),
+                dx=mouse.x*sensitivity*(Me.aiming ? .53f:1), dy=mouse.y*sensitivity*(Me.aiming ? .53f:1),
+                crouch=Input.GetKey(keys[4]),run=Input.GetKey(keys[5]),jump=Input.GetKeyDown(keys[6]),
+                brake=Input.GetKey(keys[6]),use=Input.GetKeyDown(keys[7]),reload=Input.GetKeyDown(keys[8]),
+                melee=Input.GetKeyDown(keys[9]),heal=Input.GetKeyDown(keys[11]),
+                target=focus,fire=!suppressFire&&Input.GetMouseButton(0),click=!suppressFire&&Input.GetMouseButtonDown(0),
+                aim=Input.GetMouseButton(1),leave=Input.GetMouseButtonDown(1) && Me.seat!=0,
+                channel=Math.Sign(Input.mouseScrollDelta.y)
+            };
+            for (int i=0;i<4;i++) if (Input.GetKeyDown(KeyCode.Alpha1+i)) f.slot=i+1;
+            return f;
+        }
+
+        void LateUpdate()
+        {
+            var t=Tank; var p=Me;
+            bool climb=p.work=="climb", cabin=!Menu && p.seat==0 && (climb ? Sim.Feet(world,local).y<1.37f : !p.outside);
+            bool act=p.emoteTime>0, chase=(third || act) && !climb && p.seat==0 && !p.aiming;
+            field.Draw(world);
+            vehicle.Draw(world,cabin);
+            for (int i=0;i<4;i++)
+            {
+                var q=world.players[i];
+                bool show=!Menu && (i==local ? chase : q.outside!=cabin && q.seat==0);
+                bodies[i].Draw(world,i,show);
+            }
+            hands.Draw(p,!Menu && !chase && !climb && p.seat==0 && p.hp>0,world.time);
+            Vector3 origin=Sim.Eye(world,local);
+            Vector3 dir=Sim.Aim(world,local);
+            float fov=p.aiming?44:72;
+            if (Menu)
+            {
+                float orbit=Time.unscaledTime*.037f;
+                Vector3 aim=t.position+Vector3.up*1.54f;
+                origin=aim+Quaternion.Euler(0,11*Mathf.Sin(orbit),0)*new Vector3(6.7f,2.4f,7.15f);
+                dir=Quaternion.Euler(0,-11,0)*(aim-origin);
+                fov=42;
+            }
+            else if (p.seat!=0)
+            {
+                var yaw=Quaternion.Euler(0,t.yaw,0);
+                if (p.seat==3) { origin=t.position+Vector3.up*2.64f+dir*4.22f; fov=31; }
+                if (p.seat==2) { origin=t.position+yaw*new Vector3(.78f,1.51f,2.98f)+dir*1.12f; fov=61; }
+                if (p.seat==1) { origin=t.position+yaw*new Vector3(-.65f,1.96f,3.61f); fov=76; }
+                if (p.seat==4) { origin=t.position+Vector3.up*3.84f; fov=67; }
+            }
+            else if (chase)
+            {
+                var aim=origin-Vector3.up*(act?.49f:.22f);
+                if (act) dir=Quaternion.Euler(14,156,0)*dir;
+                var follow=Quaternion.LookRotation(dir);
+                float distance=cabin?.72f:(act?2.55f:2.05f);
+                origin=aim+follow*new Vector3(act?0:cabin?.21f:.44f,.27f,-distance);
+                if (!cabin)
+                {
+                    var route=origin-aim;
+                    var inv=Quaternion.Euler(0,-t.yaw,0);
+                    int n=1;
+                    for (;n<14;n++)
+                    {
+                        var point=aim+route*(n/14f);
+                        var q=inv*(point-t.position);
+                        if ((Mathf.Abs(q.x)<1.73f && Mathf.Abs(q.z)<3.5f && q.y<3.1f) ||
+                            Battlefield.Blocked(world,point,.12f)) break;
+                    }
+                    origin=aim+route*Mathf.Clamp((n-.6f)/14f,.12f,1);
+                }
+                dir=(act?aim:Sim.Eye(world,local)+dir*(cabin?.84f:12))-origin;
+                fov=cabin?88:63;
+            }
+            eye.transform.SetPositionAndRotation(origin,Quaternion.LookRotation(dir));
+            eye.fieldOfView=Mathf.Lerp(eye.fieldOfView,fov,1-Mathf.Exp(-Time.unscaledDeltaTime*16));
+            focus=Playing && !wheel && p.seat==0 ? Target() : "";
+            audioBus.Update(world,local,!Menu && (Playing || room!=null));
+        }
+        string Target()
+        {
+            string best="";
+            float cost=float.MaxValue;
+            var p=Me;
+            void Consider(string key)
+            {
+                var point=Sim.Marker(Tank,key);
+                var v=eye.WorldToViewportPoint(point);
+                if (v.z<=.01f) return;
+                float error=new Vector2((v.x-.5f)*eye.aspect,v.y-.5f).magnitude;
+                float radius=key=="hatch"||key.StartsWith("fix",StringComparison.Ordinal)?.18f:.112f;
+                if (error>radius) return;
+                float score=error+v.z*.009f+(Sim.Near(world,local,key)?0:.17f);
+                if (score>=cost) return;
+                best=key;cost=score;
+            }
+            if (p.outside)
+            {
+                if (world.mode==3) return "";
+                foreach (var k in Sim.Services) if (k=="enter" || Sim.Available(world,k)) Consider(k);
+            }
+            else
+            {
+                // Exact collider intersections take priority over the small-screen aim assist.
+                if (Physics.Raycast(eye.transform.position,eye.transform.forward,out RaycastHit hit,2.4f,
+                    Physics.DefaultRaycastLayers,QueryTriggerInteraction.Collide))
+                {
+                    var marker=hit.collider.GetComponent<InteractionAnchor>();
+                    if (marker && marker.key!="armory" && Sim.Near(world,local,marker.key)) return marker.key;
+                }
+                foreach (var k in Sim.Targets) if (k!="armory") Consider(k);
+                foreach (var k in Sim.GunKeys) Consider(k);
+            }
+            return best;
+        }
+    }
+}
