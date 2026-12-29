@@ -174,4 +174,7 @@ if __name__=='__main__':
     for key in (sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else ['sherman','cabin','opposition','oasis']):
         parts,frames,parents=readforms(key)
         enrich(key,parts,frames,parents,Part)
+        if key in ("opposition","oasis"):
+            from fieldwork import detailing
+            detailing(key,parts)
         save(key,parts,frames,parents)

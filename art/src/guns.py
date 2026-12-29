@@ -171,6 +171,53 @@ def hammer(y,z):
     disk(gray,0,y,z,7,16,0)
     disk(black,0,y,z,4,17,0)
     for j in range(-2,3):block('Hammer tooth',gray,0,y+j*2.6,z+10-.5*j*j,15,1.2,1.4)
+# Visual language shared by the crew's kit: milled flutes, winged ochre inlay,
+# rolled leather edging. The grip, sight line and moving datums remain fixed.
+bronze=mat('Oxidised brass','805334',.62,.15)
+brown=mat('Bridle edge','552D20',.8,.025)
+tan=mat('Saddle leather','AE6133',.73,.02)
+teal=mat('Annealed inset','126571',.38,.21)
+pearl=mat('Old ivory','FFE9B5',.56,.07)
+
+def wings(s,x,y,z,scale):
+    # A three feather wing and a kite-shaped brass stud. Kept out of the sight picture.
+    for hand in (-1,1):
+        for i in range(3):
+            def p(a,b):return (z+scale*hand*a,y+scale*b)
+            a=6-i*.7;b=5.3-i*3.7;w=14-i*2.4
+            profile('Cut feather',flash if i==0 else gold,s*x,.57,
+                [p(a,b-1.4),p(a+.7,b+.7),p(a+w,b+2.4),p(a+w-3,b-.4)])
+    profile('Kite badge',gold,s*x,.76,[(z+scale*a,y+scale*b) for a,b in [(0,6),(5,1),(0,-6),(-5,1)]])
+    profile('Kite inset',teal,s*(x+.44),.41,[(z+scale*a,y+scale*b) for a,b in [(0,3),(2.1,1),(0,-3),(-2.1,1)]])
+
+def rear(y,z,dark,light,width):
+    # Rearward surfaces are the most visible part of each sidearm in play.
+    for hand in (-1,1):
+        x=hand*width
+        block('Extracted bevel',light,x,y,z,1.3,17,1.4)
+        for j in range(3):block('Rear flute',dark,x-hand*1.9,y-5+j*5,z+.4,3.2,1,1.5)
+    block('Service notch',dark,0,y-8,z+.1,14,1.5,1.2)
+
+def bridle(s,x,y,z):
+    # Folded buckle on a bridle strap.
+    for k in (-1,1):
+        stripe('Buckle rim',gold,s*x,y+10*k,z,3,26,0,2.5)
+        stripe('Buckle rim',gold,s*x,y,z+11*k,19,3,0,2.5)
+    stripe('Buckle tongue',flash,s*(x+.5),y+4,z,13,2.8,0,2.7)
+    stripe('Bridle keeper',brown,s*x,y-19,z,5,21,0,3)
+
+def handguard(z):
+    # Woven wrap with an overlapping diagonal seam and a folded edge.
+    for j in range(6):
+        zz=z+j*10.5
+        block('Canvas wrap',hide if j%2 else tan,0,-1,zz,51,48,11.1,4,.075)
+        for s in (-1,1):
+            stripe('Raised welt',brown,s*25.5,-.5,zz+4,37,1.25,.075,1)
+            if j<5:stripe('Lacing',seam,s*26,-4+4*(j%2),zz+4,2.4,13,.66 if j%2 else -.66,1.4)
+    for zz in [z-4,z+57]:
+        block('Leather trim',deep,0,-1,zz,52,49,4,3,.075)
+
+
 def service():
     model('M1911',335,-137);section('frame')
     profile('Frame',blue,0,34,[(-141,10),(-141,-5),(-127,-8),(-25,-11),(-7,-21),(29,-22),(39,-8),(52,-5),(56,1),(35,3),(27,10)],2,2)
@@ -199,6 +246,16 @@ def service():
         for i in range(8):stripe('Slide serration',coal,s*18.3,21,31-i*4.7,18,2.4,.185,1.4)
         block('Proof mark',gold,s*18.2,22,-104,1,6,9,.4)
         line('Index',ash,s*18.3,1,[(-176,14),(-117,14),(-111,18)],2)
+        # Blue-on-blue scallop and contrasting lip above the slide flat.
+        profile('Slide scallop',ash,s*18.41,.86,[(-99,18),(-90,27),(-16,27),(-23,18)])
+        stripe('Cut lip',iron,18.94*s,18,-58,1.4,68)
+        wings(s,19.07,22.7,-58,.69)
+        for i in range(4):
+            stripe('Forward serration',ash,s*18.44,21,-172+i*6,13,3,.22,1)
+            stripe('Rolled groove',iron,s*18.96,21,-170+i*6,13,1,.22,.47)
+    rear(22,39,coal,iron,12)
+    block('Chamber index',iron,4,39.21,-63,15,1,2)
+    block('Loaded indicator',gold,4,39.48,-57,8,.91,3)
     sight(44,18,-174)
     mag(False)
 def eagle():
@@ -222,6 +279,13 @@ def eagle():
         block('Lock lever',slate,d*22,1,-32,5,10,43,1.7)
         block('Thumb latch',blue,d*25,1,-29,4,8,24,1.2)
         screw(d,21,-.3,36,4.7)
+        # Cut silver banding and a recessed crest on the forward housing.
+        profile('Inset',blue,d*23.71,.68,[(-191,19),(-179,27),(-122,27),(-111,19)])
+        wings(d,24.22,22.98,-151,.68)
+        line('Nickel shoulder',gray,d*21.68,.56,[(-176,-4),(-104,-4),(-97,1)],1.6)
+        for i in range(3):
+            stripe('Forward nick',ash,d*23.4,23,-227+i*5,11,2.9,-.26,1)
+        stripe('Lock relief',iron,d*21.73,-5,-84,2,19,0,1.03)
     section('slide')
     P=[(-24,10),(-24,33),(-13,48),(13,48),(24,33),(24,10)]
     loft('Slide',gray,2,[(-68,P),(48,P)],1.5)
@@ -238,6 +302,16 @@ def eagle():
         disk(red,s*28,32,6,2.45,3,0)
         block('Rear notch',rubber,s*12,56,35,14,16,13,1.5)
         disk(flash,s*11,59,42,2.65,1.5)
+        stripe('Machined lip',chrome,s*24.74,13,-31,1.43,56)
+        profile('Slide pocket',iron,s*24.8,.82,[(-60,18),(-53,26),(-15,26),(-21,18)])
+        stripe('Slide inlay',bright,s*25.34,22,-37,1.47,32)
+        block('Stop index',gold,s*31.86,33,24,1,3,10,0,-.24)
+    rear(26,50.59,coal,iron,11)
+    for x in [-14,14]:
+        block('Sight cap',blue,x,49,43,9,3,2)
+        for j in [-2,0,2]:block('Anti-glare',iron,x,54+j,41.65,6,.8,.83)
+    block('Nickel ejection scallop',bright,2,49.48,-43,20,.9,31,.43)
+    block('Chamber marker',gold,2,50.04,-51,13,.85,3)
     mag(True)
 
 def thompson():
@@ -260,6 +334,14 @@ def thompson():
         screw(s,21,-101,14,3.3)
         medallion(s,23,-78,265,13)
         screw(s,23,-29,123,3.8)
+        # Leather keeper on the wrist of the solid stock, plus narrow sapwood veins.
+        profile('Stock keeper',brown,s*23.9,3.24,[(187,-18),(207,-21),(201,-86),(180,-76)])
+        profile('Keeper inset',hide,s*25.58,1.3,[(190,-18),(204,-20),(198,-84),(183,-77)])
+        bridle(s,27,-42,194)
+        line('Figure',honey,s*23.35,.48,[(217,-33),(254,-29),(294,-33)],1.8)
+        line('Figure',hide,s*23.35,.49,[(252,-113),(276,-116),(294,-126)],1.4)
+    block('Keeper cap',brown,0,-18,197,48,5,21,1)
+    block('Keeper turn',brown,0,-81,191,49,6,22,1,-.46)
     block('Rear swivel',blue,0,-74,185,25,8,30,2,-.5)
     block('Rear swivel eye',ash,0,-82,180,33,10,5,2,-.5)
     block('Receiver bed',coal,0,21,-38,53,46,369,3)
@@ -278,6 +360,17 @@ def thompson():
             block('Selector',ash,s*33,5,z+7,4,7,20,1.7,.67)
             disk(gold,s*31,15,z+7,2,2,0)
         for i in range(5):stripe('Notch',ash,s*27.6,31,-142-i*8,14,3.5)
+        if s>0:wings(s,28.64,34,92,.96)
+        else:
+            for j in range(4):stripe('Cooling vent',ash,s*27.79,34,78+9*j,14,5,.177,.8)
+        stripe('Bronze pin line',bronze,s*27.61,19,87,2.2,93,0,.79)
+        for k in [-103,-91,-79,-67]:
+            stripe('Cooling slot',coal,s*27.5,21,k,5,7,0,1.7)
+    # A flush inspection cover on the left face bears the unit badge.
+    block('Port access plate',ash,-28,34,-28,3,25,117,1)
+    block('Port inset',iron,-29.4,34,-28,1.6,21,101,.66)
+    wings(-1,30.61,35,-28,1.14)
+    for z in [-67,11]:screw(-1,30.3,34,z,3.2)
     block('Bolt slot',coal,27.6,35,-34,3,18,146,1.5)
     block('Bolt edge',gray,28,30,-29,3,2,123)
     lathe('Charging handle',iron,27,35,-43,[(0,7),(15,7),(18,11),(31,11),(33,9)],0)
@@ -313,6 +406,10 @@ def thompson():
     disk(ash,0,31,146,16,8)
     disk(iron,0,31,151,10,3)
     block('End cap slot',coal,0,31,154,11,3,1)
+    for x in (-16,16):
+        block('Drawer guide',blue,x,59,-34,2.8,4,134)
+        for j in range(5):block('Knurled rear sight',iron,x,75+j*2,116,5,1,1)
+    for j in (-1,1):block('Breech edge',gray,j*19,32,145,3,32,2.4,.65)
     section('magazine')
     block('Stick magazine',blue,0,-97,-164,43,204,58,3.8)
     block('Magazine floor',ash,0,-199,-164,49,13,64,3)
@@ -358,6 +455,20 @@ def scope():
     disk(mat('Lens highlight','CBFFDE'),-15,105,155,3.7,1.2)
     disk(ash,0,91,84,29,8,2,16)
     disk(gray,0,91,89,30,4,2,16)
+    # Visible in first-person hip fire, concentric index track and zeroing witness.
+    for s in (-1,1):disk(iron,0,91,93+s*1.7,35.8,1.7,2,18,'Bezel')
+    for j in range(16):
+        a=j*pi/8
+        # Tangential rectangular mark aligned to the optical sleeve.
+        o=block('Index mark',gold if j%4==0 else bright,35.3*cos(a),91+35.3*sin(a),136,1.7,3,8 if j%4==0 else 4)
+        o.rotation_euler.y=-a
+    for j in [-1,1]:
+        disk(bright,0,91,-230+j*7,31.7,2.2,2,18,'Sunshade bevel')
+        wings(j,17.6,91,-99,.92)
+    disk(gold,0,132,-54,10.2,2.6,1,12,'Dial collar')
+    disk(ash,0,133.5,-54,7,1.6,1,12,'Adjustment')
+    block('Witness mark',flash,0,134.56,-54,1.7,.8,11)
+
 def scout():
     model('Scout',-345,210);section('body')
     profile('Rifle stock',nut,0,45,[(324,1),(140,4),(101,0),(69,-11),(27,6),(-107,10),(-592,13),(-592,-18),(-168,-27),(-86,-24),(-19,-15),(33,-43),(104,-65),(285,-123),(318,-124)],4,2)
@@ -390,6 +501,10 @@ def scout():
         line('Grain ribbon',honey,s*22.6,1,[(-537,-13),(-410,-11),(-342,-15),(-237,-14),(-113,-19)],2.2)
         for z in (85,-213,-493):screw(s,22.8,-9,z,3,gold)
         for z in (-304,-335,-366):stripe('Grasp band',deep,s*23,-9,z,29,7,.16,1.1)
+        line('Oil stain',deep,s*22.8,.42,[(-408,4),(-338,4),(-292,6)],2)
+        line('Sapwood',honey,s*23.3,.65,[(-560,13),(-485,11),(-448,12)],2)
+        bridle(s,28.46,-58,290)
+    handguard(-402)
     trigger(-74,-43,-10)
     profile('Guard return',blue,0,16,[(-21,-38),(-15,-41),(-8,-39),(-2,-28),(-3,-15),(6,-21),(7,-32),(-5,-45),(-20,-45)],1.4)
     block('Magazine well',blue,0,-29,-122,41,12,88,3)
@@ -412,6 +527,13 @@ def scout():
     lathe('Palm knob',blue,61,-47,23,[(-16,9),(-10,15),(-3,18),(4,18),(12,13),(17,8)],0)
     disk(gray,77,-47,23,9,4,0)
     disk(black,79,-47,23,4,2,0)
+
+    disk(ash,0,0,28,18.59,7,2,16,'Rear sleeve')
+    disk(gold,0,0,29,18.83,2.1,2,16,'Bolt witness')
+    for j in range(6):
+        a=pi*j/3
+        disk(bright,15*cos(a),15*sin(a),49.14,2.1,1.72,2,7,'Bolt tooth')
+    for j in range(3):disk(ash,57+4*j,-47,23,18.32,1.7,0,14,'Bolt knob rib')
 
 def gallery():
     env=bpy.data.collections.new('Armoury | Studio')

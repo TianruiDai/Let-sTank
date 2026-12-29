@@ -12,7 +12,7 @@ main,#world,#shade,#tags,#boot,#overlay{position:fixed;inset:0;width:100%;height
 #shade,header,footer,#tags,#hint,#toast,#dot,#work{pointer-events:none}
 #shade{background:radial-gradient(ellipse at center,transparent 57%,#09110f25),linear-gradient(#07110e77,transparent 15% 86%,#0a151344)}
 header{position:absolute;inset:0 0 auto;padding:var(--edge);display:flex;justify-content:space-between;align-items:flex-start;text-shadow:var(--text)}
-.brand,#utils,#instruments,#keys,.choices,#guideKey,#cue{display:flex;align-items:center}
+.brand,#utils,#instruments,#keys,#guideKey,#cue{display:flex;align-items:center}
 .brand{position:relative;gap:.36em;margin:-.35em 0 0 -.24em}
 #crew{width:4.18em;height:4.12em;transform:rotate(-5deg);filter:drop-shadow(0 2px 1px #07171388)}
 .plate{min-width:10.6em}
@@ -133,16 +133,8 @@ footer{position:absolute;inset:0;white-space:nowrap;text-shadow:var(--text)}
 
 /* Field guide */
 #overlay,#boot{background:#07130fc9;display:grid;place-items:center;z-index:3;font-weight:500;backdrop-filter:blur(4px)}
-.modal{width:min(43em,94vw);max-height:90dvh;overflow:auto;padding:1.4em 1.9em 1.65em;border-radius:1em;background:#172b27f7;box-shadow:var(--rim),0 12px 40px #030907ad;border:0;touch-action:pan-y;scrollbar-color:#c6a765 #18312a;scrollbar-width:thin}
-.modal *{touch-action:pan-y}
-.manualHeading{display:flex;align-items:center;justify-content:center;gap:1em;color:var(--sun)}
-.manualHeading i{font-style:normal}
-.manualHeading:before,.manualHeading:after{content:'';height:3px;flex:1;border-block:1px solid #c39d66b0}
 h2{margin:.26em 0;font-size:1.5em;font-weight:900;letter-spacing:.1em;color:var(--cream)}
-.modal p{color:#dde1c9;font-size:1.03em;line-height:1.68}
-#manual div{display:grid;grid-template-columns:6.5em 1fr;padding:.65em 0;line-height:1.52;border-top:1px solid #e1eac829}
 b{color:var(--sun)}
-.choices{justify-content:flex-end;gap:.75em;padding-top:.75em}.choices button{min-width:8em}
 #boot{background:radial-gradient(ellipse at center,#344d41,#12201e);align-content:center;gap:1em;text-align:center}#boot strong{font-size:2.4em;letter-spacing:.18em;color:var(--sun)}
 
 #manual details{border-top:1px solid var(--line)}

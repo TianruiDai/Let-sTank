@@ -110,17 +110,13 @@
 #contact{position:absolute;left:50%;top:62%;transform:translateX(-50%);font-weight:800;font-size:1.06em;text-shadow:var(--text);color:#ffedae;pointer-events:none;background:#192621ad;border-radius:.42em;padding:.33em .78em}
 #contact.next{top:auto;bottom:13%;font-size:.98em;color:#ffefcc}
 #game.browsing #contact{display:none}
-#maps{display:flex;align-items:center;gap:.8em;margin:.95em 0;flex-wrap:wrap}
-#maps span{font-size:.88em;color:#c9d7cb}
-#maps button{box-shadow:none}
-#maps #desert{color:#302514;background:var(--sun);font-weight:bold}
 @media(max-height:430px){#entry{bottom:17%}#contact.next{bottom:21%}}
 
 /* The range remains a safe target sandbox. Ochre marks the live option. */
 #entry{width:max-content;max-width:96%;justify-content:center;flex-wrap:wrap}
 #entry button{white-space:nowrap}
-#entry #combat,#maps #combatMap{height:3.2em;border:1px solid #ffbf72;background:linear-gradient(#ab4929,#7e311c);color:#fff3ca;padding:0 1.35em;font-weight:850;pointer-events:auto}
-#entry #combat:hover,#maps #combatMap:hover{background:#bb5028}
+#entry #combat{height:3.2em;border:1px solid #ffbf72;background:linear-gradient(#ab4929,#7e311c);color:#fff3ca;padding:0 1.35em;font-weight:850;pointer-events:auto}
+#entry #combat:hover{background:#bb5028}
 #battleAlert{position:absolute;pointer-events:none;top:25%;left:50%;transform:translateX(-50%);padding:.37em 1.3em;color:#ffdfac;font-size:.96em;font-weight:800;letter-spacing:.065em;white-space:nowrap;background:linear-gradient(90deg,transparent,#5b231eee 17%,#5b231eee 83%,transparent);text-shadow:0 1px 3px #281917}
 #battleAlert:before{content:'▲';font-size:.76em;margin-right:.64em;color:#ff8c58}
 #battleAlert.hold{color:#fef2c1;background:linear-gradient(90deg,transparent,#19332cd9 17%,#19332cd9 83%,transparent)}
@@ -130,8 +126,8 @@
 @media(max-height:480px){#battleAlert{top:29%;font-size:.86em}}
 
 /* Three shooting lanes. Keep the centre clear for iron sights. */
-#entry #practice,#maps #practiceMap{height:3.2em;color:#d9ffdd;font-weight:800;border:1px solid #a6dbb0aa;background:linear-gradient(#35695a,#173d34);padding:0 1.35em}
-#entry #practice:hover,#maps #practiceMap:hover{background:#42735f}
+#entry #practice{height:3.2em;color:#d9ffdd;font-weight:800;border:1px solid #a6dbb0aa;background:linear-gradient(#35695a,#173d34);padding:0 1.35em}
+#entry #practice:hover{background:#42735f}
 .practice :is(#bearing,#mapKey,#outside,#guideKey span:first-child),.aiming #drillScore,.guiding #drillScore{display:none}
 #drillScore{position:absolute;top:calc(var(--edge) + .35em);left:50%;transform:translateX(-50%);color:#e3e8d6;display:flex;align-items:center;white-space:nowrap;background:linear-gradient(90deg,transparent,#152825cf 10%,#152825cf 90%,transparent);padding:.62em 2em;pointer-events:none;font-size:.96em;text-shadow:0 1px 3px #15201c}
 #drillScore span{padding:0 .88em;line-height:1.1}
@@ -150,7 +146,7 @@
 @media(max-height:480px){#drillScore{font-size:.8em;top:var(--edge)}.practice #battleAlert{top:20%}}
 
 /* Crew room • enamel panels and brass lettering */
-#entry #crewStart,#maps #crewFromHelp{height:3.2em;border:1px solid #e7ca86;color:#ffe39e;font-weight:850;background:linear-gradient(#314943,#182c28);pointer-events:auto;padding:0 1.32em}
+#entry #crewStart{height:3.2em;border:1px solid #e7ca86;color:#ffe39e;font-weight:850;background:linear-gradient(#314943,#182c28);pointer-events:auto;padding:0 1.32em}
 #crewPanel{position:fixed;inset:0;display:grid;place-items:center;z-index:95;background:radial-gradient(ellipse at 50% 35%,#1728226e,#071311cd);backdrop-filter:blur(5px);pointer-events:auto;overflow:auto;padding:1em}
 .crewBox{width:min(35.5em,95vw);padding:1.7em 1.85em;color:#fff6de;background:linear-gradient(150deg,#2a4038,#172623 70%);border:1px solid #99a18c;border-radius:1.1em;box-shadow:0 1.5em 6em #040a09aa,inset 0 0 0 4px #1225206b;letter-spacing:.015em;text-align:left}
 .crewBox small,.squadCount,.crewBox label{font:700 .9em/1.25 var(--mono);letter-spacing:.055em;color:#b9cbbd}

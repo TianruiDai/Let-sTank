@@ -6,8 +6,9 @@ const source='../../art/runtime/';
 for(const file of (await readdir(source)).sort()){
   if(file.endsWith('.glb.gz'))assets[file.slice(0,-7)]=(await readFile(source+file)).toString('base64');
 }
-const css = await read('src/style.css')+'\n'+await read('src/crew-ui.css')+'\n'+await read('src/hud.css')+'\n'+await read('src/menu.css');
-const template = await read('src/index.html');
+const css = await read('src/style.css')+'\n'+await read('src/crew-ui.css')+'\n'+await read('src/hud.css')+'\n'+await read('src/menu.css')+'\n'+await read('src/field.css');
+const postcard=(await readFile('src/postcard.webp')).toString('base64');
+const template=(await read('src/index.html')).replace('/* POSTCARD */',postcard);
 const license = await read('node_modules/three/LICENSE');
 await mkdir('dist',{recursive:true});
 

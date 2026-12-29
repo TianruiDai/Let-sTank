@@ -1,9 +1,9 @@
 // A click only captures the mouse. Equipment requires a subsequent click.
 // Use relative mousemove deltas: clientX/Y freeze during pointer lock.
-export function mouseLook(canvas,{reset,move,press,release,notice}){
+export function mouseLook(canvas,{reset,move,press,release,notice,unlocked}){
   const doc=canvas.ownerDocument;
   let state='ready', edgeX=0, edgeY=0;
-  let unlockTime=-Infinity;
+  let unlockTime=-Infinity,late=false;
   // Some hosts emit (0,0) instead of the frozen lock point on every warp.
   // Remember the click even if it went to a menu button instead of the canvas.
   let lockX,lockY;
@@ -28,7 +28,7 @@ export function mouseLook(canvas,{reset,move,press,release,notice}){
     try{canvas.requestPointerLock()?.catch(failed);}catch{failed();}
   }
   function exit(){
-    if(state==='pending'||state==='free')set('ready');
+    if(state!=='ready')set('ready');
     if(doc.pointerLockElement===canvas)doc.exitPointerLock();
   }
   doc.addEventListener('pointerlockerror',failed);
@@ -37,7 +37,9 @@ export function mouseLook(canvas,{reset,move,press,release,notice}){
       if(state!=='pending'&&state!=='locked'){exit();return;}
       set('locked');
     }else if(state==='locked'){
-      unlockTime=performance.now();
+      unlockTime=performance.now();late=true;
+      // Tell the menu about any open wheel before reset clears that wheel.
+      unlocked?.();
       set('ready');
     }
   });
@@ -79,6 +81,10 @@ export function mouseLook(canvas,{reset,move,press,release,notice}){
   });
   doc.addEventListener('mouseup',e=>{if(active())release(e.button);});
   return {get state(){return state;},active,request,exit,step,
+    lateEscape(){
+      const duplicate=late&&performance.now()-unlockTime<180;
+      late=false;return duplicate;
+    },
     // An Esc handled by the browser may arrive just after pointerlockchange.
     consumeEscape(){
       if(state==='ready')return performance.now()-unlockTime<180;

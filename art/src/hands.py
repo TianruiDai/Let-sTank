@@ -42,6 +42,7 @@ buff=0xFFCD88
 welt=0x9B502D
 band=0x673729
 buckle=0xF5AD47
+bronzetone=0xB6782A
 shadow=0x45291F
 seam=0xFFDA91
 twill=0x788653
@@ -77,6 +78,13 @@ class Cloth:
             if opening and 1<=i<5:continue
             j=(i+1)%len(a)
             self.faces.append((a[i],a[j],b[j],b[i]))
+    def gusset(self,a,b):
+        # Transition from the shared web to split seam edges on each finger.
+        assert len(a)*2==len(b)
+        for i in range(len(a)):
+            j=(i+1)%len(a)
+            self.faces.append((a[i],b[2*i],b[2*i+1]))
+            self.faces.append((a[i],b[2*i+1],b[2*j],a[j]))
     def cap(self,a,p,col,bone='Wrist'):
         k=self.add(p,col,bone)
         for i in range(0,len(a),2):
@@ -116,7 +124,7 @@ class Cloth:
             else:self.faces.append(a[::-1])
             prev=a
         self.faces.append(a)
-    def cord(self,curve,r,col,n=6):
+    def cord(self,curve,r,col,n=6,bind=None):
         v=list(map(V,curve))
         prev=None
         for i,p in enumerate(v):
@@ -124,7 +132,7 @@ class Cloth:
             if i==0:u=aim.orthogonal().normalized()
             w=aim.cross(u).normalized()
             u=w.cross(aim).normalized()
-            a=[self.add(p+r*(u*cos(j*2*pi/n)+w*sin(j*2*pi/n)),col) for j in range(n)]
+            a=[self.add(p+r*(u*cos(j*2*pi/n)+w*sin(j*2*pi/n)),col,bind[i] if bind else "Wrist") for j in range(n)]
             if prev:self.join(prev,a)
             else:self.faces.append(a[::-1])
             prev=a
@@ -207,7 +215,14 @@ def build_glove(side,rig):
             if opening and 1<j<5:out.append(None)
             else:
                 tint=blend(rust,honey,max(0,min(1,.41+.58*u+.18*v)))
-                out.append(c.add((u*rx*(1.23-.29*v*v),v*ry*(1.075-.11*u*u)+dy,z),tint))
+                x=u*rx*(1.23-.29*v*v)
+                y=v*ry*(1.075-.11*u*u)+dy
+                # Ease the back into its cuff instead of letting the two
+                # outer knuckles break through the wrist strap.
+                if x>0 and z<=36:
+                    x*=1-(.08 if opening else .225)*(.34+.66*abs(v))
+                    if z>1:y*=.92
+                out.append(c.add((x,y,z),tint))
         return out
     mid=ring(1,39,72,0,True)
     heel=ring(36,37,62,-4);wrist=ring(71,31,44,-10)
@@ -215,24 +230,51 @@ def build_glove(side,rig):
     c.cap(wrist,(0,-10,71),rust)
     for i,d in enumerate(digits):
         prev=roots[i]
+        # Corded edge between the ochre knuckle panel and the paler grip
+        # leather. All folds are formed in the skinned surface itself.
         for t,w,clr in [
-          (.107,1.04,honey),(.217,1.08,honey),(.34,1.04,honey),(.407,.985,rust),
-          (.468,1.017,honey),(.620,1.027,soft),(.729,.99,honey),(.807,.99,soft),
-          (.897,.823,soft),(.960,.546,buff),(.987,.275,buff)]:
+          (.10,1.02,honey),(.183,1.045,0xD78B43),(.274,1.07,honey),
+          (.344,1.036,soft),(.38,1.018,honey),(.408,.977,0xB86130),
+          (.447,1.02,honey),(.525,1.034,soft),(.604,1.035,soft),
+          (.668,1.01,honey),(.706,.991,0xB76B38),(.737,1.,0xE99D4B),
+          (.802,.977,soft),(.89,.838,soft),(.95,.59,buff),(.986,.30,buff)]:
             p=finger(i,t)
             r=widths[i]*w
             a=[]
-            for k in range(8):
-                phase=k*pi/4
+            for k in range(16):
+                phase=k*pi/8
+                fade=smooth((t-.11)/.184)*smooth((.99-t)/.15)
+                piping=k in [3,4,5,11,12,13]
+                if piping:
+                    center=4 if k<8 else 12
+                    phase+=(center-k)*.218*fade
+                pad=max(0,cos(phase))**3
+                # A bevel around the overlay and a curved tip turn-in.
+                offset=(1.94 if k in [4,12] else -.81 if piping else 0)*fade
+                if t<.39:offset+=1.68*pad
+                if t>.74:offset+=.78*fade*(1-pad)
+                r2=r+offset
+                pos=p+V((1.045*r2*cos(phase),r2*sin(phase),-2*fade*pad))
                 shade=blend(rust,clr,.87+.13*cos(phase))
-                if k==3 and t<.75:shade=blend(nut,clr,.52)
-                if k==7 and t<=.82:shade=blend(rust,clr,.81)
-                a.append(c.add(p+V((1.06*r*cos(phase),r*sin(phase),0)),shade,weights(d,t)))
-            c.join(prev,a);prev=a
+                if k in [4,12]:shade=blend(clr,0x914220,.90*fade)
+                elif k in [3,13]:shade=blend(clr,buff,.87*fade)
+                elif k in [5,11]:shade=blend(clr,0xa35632,.45*fade)
+                elif k in [0,1,2,14,15] and .10<t<.38:shade=blend(clr,0xb85925,.35)
+                # Contrast-coloured curved back panel with a matching seam.
+                if k in [0,1,15] and t<=.38:
+                    shade=blend(0xA14C23,clr,.48 if t<.34 else .72)
+                if k in [0,1,15] and .445<t<.672:
+                    shade=blend(0xD07A31,clr,.58)
+                a.append(c.add(pos,shade,weights(d,t)))
+            if len(prev)==8:c.gusset(prev,a)
+            else:c.join(prev,a)
+            prev=a
         c.cap(prev,finger(i,1),buff,d+'3')
     prev=[*rim[1:6],mid[5],*heel[1:6][::-1],mid[1]]
-    for t,r,clr in [(.17,35,rust),(.32,34,honey),(.455,32,honey),(.586,30,soft),
-                      (.684,28,honey),(.77,27,soft),(.84,25.2,soft),(.921,19,buff),(.974,10,buff)]:
+    topstitch=[]
+    for t,r,clr in [(.17,35,rust),(.32,34,honey),(.407,32,honey),(.455,31,0xD9893E),(.51,31,honey),(.6,30,soft),
+                      (.675,28,honey),(.703,27,0xB96131),(.74,27,honey),(.8,26,soft),
+                      (.84,25.2,soft),(.921,19,buff),(.974,10,buff)]:
         v=(thumb(t+.001)-thumb(t-.001)).normalized()
         u=V((-v.y,v.x,0)).normalized();w=v.cross(u).normalized()
         a=[]
@@ -242,14 +284,24 @@ def build_glove(side,rig):
             phase=(j+7)*pi/6
             seam_fade=smooth((t-.18)/.28)*smooth((.99-t)/.14)
             if j in [8,10]:phase+=(9-j)*seam_fade*.291
-            seam_height=(2.2 if j==9 else .3 if j in [8,10] else 0)
+            seam_height=(2.7 if j==9 else -.45 if j in [8,10] else 0)
             p=thumb(t)+(r+seam_fade*seam_height)*(u*cos(phase)+w*sin(phase))
             shade=blend(rust,clr,.94+.06*sin(phase)) if j not in [5,6] else blend(nut,clr,.62)
-            if j==9:shade=blend(welt,clr,1-.82*seam_fade)
+            if j==9:shade=blend(0x7B3921,clr,1-.96*seam_fade)
+            if j in [6,7,8] and t<.74:shade=blend(0xC96A30,clr,.27)
+            if j in [1,2]:shade=blend(0xC37134,clr,.66)
             if j==10:shade=blend(buff,clr,1-.72*seam_fade)
+            if j==8 and .3<t<.93:
+                # A narrow dashed stitch follows the suede edge. Reuse the
+                # skinning ramp so the seam follows the thumb through a curl.
+                ac=phase+.089
+                topstitch.append((t,thumb(t)+(r-.2)*(u*cos(ac)+w*sin(ac))))
             a.append(c.add(p,shade,weights('Thumb',t)))
         c.join(prev,a);prev=a
     c.cap(prev,thumb(1),buff,'Thumb3')
+    for (ta,a),(tb,b) in zip(topstitch,topstitch[1:]):
+        c.cord([a.lerp(b,t) for t in [.07,.83]],.92,0xFFD88D,4,
+               [weights('Thumb',ta+(tb-ta)*t) for t in [.07,.83]])
     name='Glove_'+('R' if side==1 else 'L')
     return c.build(name,rig,1)
 
@@ -265,8 +317,35 @@ def wriststrap(side,rig):
             a=i*.22
             curve=[(-1+rx*cos(a+t),dy+ry*sin(a+t),z) for t in [0,.07,.14]]
             c.cord(curve,1.23,seam,4)
+    # Topstitch the inside arc too. As the palm rolls inward this edge
+    # becomes the upper rim behind the loose thumb.
+    for z,rx,ry,dy in [(26,49,73,-4),(65,44.5,64.5,-9)]:
+        for i in range(13,28):
+            curve=[(-1+rx*cos(i*.22+t),dy+ry*sin(i*.22+t),z) for t in [0,.14]]
+            c.cord(curve,1.13,0xE1AC69,4)
+    # A narrow leather closure with a raised lip and contrast piping.
+    for z,rx,ry,c0 in [(32,49.6,73.6,0xB45A2B),(57,46.1,67.7,0xA34B28)]:
+        c.cord([(-1+rx*cos(i*pi/15),(-5 if z<40 else -7)+ry*sin(i*pi/15),z) for i in range(31)],1.1,c0,5)
+    # Rain Swift star embossed into the snap. Elevations share the local
+    # axis of the turned metal below.
+    axis=V((.84,.53,0)).normalized()
+    center=V((34,36,45))
+    spoke=V((0,0,1))
+    flank=axis.cross(spoke)
+    rows=[]
+    for h,r,col in [(13,9.4,shadow),(14.8,8.7,0xFFE69B)]:
+        ring=[]
+        for j in range(10):
+            a=2*pi*j/10
+            delta=(spoke*cos(a)+flank*sin(a))*r*(.48 if j%2 else 1)
+            ring.append(c.add(center+axis*h+delta,col))
+        rows.append(ring)
+    for i in range(2):
+        k=c.add(center+axis*(13 if i==0 else 15.7),shadow if i==0 else gold)
+        for j in range(10):c.faces.append((rows[i][j],rows[i][(j+1)%10],k))
+    c.join(*rows)
     c.rivet((34,36,45),(.84,.53,0),[(-10,15,band),(-4,20,nut),(3,20,band),(6,18,welt),(6.5,14,shadow),
-                                              (8,12,band),(9,12,buckle),(12,10.5,gold),(13,8,buckle),(14,4,0xB76F26)])
+                                              (8,12,band),(9,12,buckle),(12,11,gold),(13,10,bronzetone),(13.3,8,0x99501e)])
     return c.build('Strap_'+('R' if side==1 else 'L'),rig)
 
 def sleeve(side):
@@ -276,15 +355,40 @@ def sleeve(side):
         z=8+i*12;r=56+i*1.45
         c.loft([(z-6,r-4,r-4,rib),(z-3,r,r,tube),(z,r+1,r+1,0x798657),
             (z+4,r,r,tube),(z+7,r-3,r-3,rib)],20)
-    c.loft([(42,53,53,0x37422c),(44,66,65,0x4A552E),(51,72,72,0x67773E),
-        (60,76,75,twill),(72,78,77,0x818E55),(84,78,78,twill),(119,81,83,twill),
-        (159,83,84,twill),(173,81,80,0x626E42),(177,79,79,0x546436),(189,86,82,twill),
-        (241,94,94,twill),(302,100,101,twill),(350,97,101,twill),(410,84,84,rib)],28)
+    # Twill sleeves gather over the knitted cuff. Angular phase offsets
+    # keep each crease oblique, with the colour deepening in the valleys.
+    prev=None
+    for z,r,clr,shift in [
+        (42,53,0x37422c,0),(45,66,0x4A552E,1),(51,72,0x67773E,2),
+        (58,76,0x899853,3),(65,76,0x73834A,5),(70,75,0x526035,6),
+        (78,78,twill,4),(90,79,0x7E8D50,3),(120,81,twill,3),(134,82,twill,5),
+        (150,85,0x849452,11),(161,85,twill,12),(172,81,0x626E42,15),
+        (177,79,0x47532E,16),(187,85,twill,12),(199,87,0x839056,9),
+        (241,94,twill,6),(302,100,twill,2),(350,98,twill,0),(410,84,rib,0)]:
+        ring=[]
+        for i in range(28):
+            a=i*pi/14
+            wave=.61*sin(3*a+.022*z)+.39*cos(7*a+.016*z)
+            r2=r+wave*min(4,.25*shift)
+            ring.append(c.add((r2*cos(a),r2*sin(a),z+shift*sin(a-.72)),blend(clr,rib,(1-wave)*.113)))
+        if prev:c.join(prev,ring)
+        else:c.faces.append(ring[::-1])
+        prev=ring
+    c.faces.append(prev)
+    for i in range(28):
+        curve=[(77*cos(a),77*sin(a),62+4*sin(a-.72)) for a in (i*pi/14,i*pi/14+.125)]
+        c.cord(curve,.95,0xBEBD79,4)
     for z in [97,123]:
         for y0,w,clr in [(-3,7,rib),(2,5,gold)]:
             c.cord([(x,y0+82-x*x*.0062+.046*(z-111),z+abs(x)*.46) for x in [-32,-16,-5,0,5,16,32]],w,clr,8)
     for x in [-1,1]:
-        c.cord([(x*66,38,63),(x*71,40,128),(x*72,41,162),(x*68,38,175),(x*77,42,200)],1.7,0x55633A)
+        seamline=[]
+        for z,r,k in [(66,76,4),(89,79,3),(120,81,3),(152,85,11),(161,85,12),(177,79,16),(187,85,12),(199,87,9),(241,94,6),(302,100,2)]:
+            a=.53 if x==1 else pi-.53
+            dy=(.61*sin(3*a+.022*z)+.39*cos(7*a+.016*z))*min(4,.25*k)
+            seamline.append(((r+dy)*cos(a),(r+dy)*sin(a),z+k*sin(a-.72)))
+        c.cord(seamline,2.1,0x506037)
+        c.cord([(a,b+1.45,z) for a,b,z in seamline],1.16,0xB4B777)
     return c.build('Sleeve_'+('R' if side==1 else 'L'),None)
 
 def rig(side):

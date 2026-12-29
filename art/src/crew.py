@@ -92,6 +92,12 @@ def rope(c,points,r,n=7,closed=False):
         elif not closed:faces.append(tuple(reversed(b)))
         a=b
     if not closed:faces.append(tuple(b))
+def thread(c,points,r=.0024):
+    # Run the stitches at a fixed fraction of the curve tessellation so
+    # each visible segment has a little bit of breathing room.
+    for start,end in zip(points[:-1],points[1:]):
+        start,end=V(start),V(end)
+        rope(c,[start.lerp(end,.13),start.lerp(end,.76)],r,4)
 def stud(c,o,r=.012,deep=None):
     orb(c,o,(r,r,deep or r*.69),n=7,m=4)
 
@@ -120,14 +126,19 @@ for s,t in [(-1,'.R'),(1,'.L')]:
     orb(leather,(x,.224,.018),(.145,.124,.159),q=.61)
     orb(saddle,(x,.254,.021),(.152,.054,.162),q=.55)
     pad(brass,(x+s*.079,.243,.17),(.065,.047,.033),(0,.58*s,0))
+    # Folded cuff with a leather keeper and brass tongue.
+    pad(leather,(x+s*.08,.244,.187),(.043,.026,.009),(0,.58*s,0))
+    pad(gold,(x+s*.083,.244,.192),(.021,.008,.009),(0,.58*s,0))
     bone('Boot'+t,(x,.12,0),'Shin'+t,(x,.083,.255))
     for y,w,h,d,col in [(.047,.308,.09,.476,0x28212a),(.09,.307,.045,.47,0x5f3925)]:
         pad(col,(x,y,.084),(w,h,d),(0,.08*s,0))
     orb(leather,(x,.137,.081),(.15,.088,.228),(0,.08*s,0),14,7,.54)
     orb(0x80472d,(x,.138,.212),(.151,.079,.121),(0,.08*s,0),14,7,.64)
+    rope(0x5E3023,[(x+.117*sin(i*pi/12),.126,.23+.096*cos(i*pi/12)) for i in range(-7,8)],.007,5)
+    thread(0xc8884c,[(x+.108*sin(i*pi/12),.145,.23+.094*cos(i*pi/12)) for i in range(-7,8)])
     for j in range(3):
         pad(0x251a1d,(x,.027,.289-j*.066),(.315,.034,.03),(0,.08*s,0))
-        pad(edges,(x,.211-.012*j,.146+j*.028),(.119,.01,.014),(0,.08*s,(-1)**j*.07))
+        rope(edges,[(x-.06,.211-.009*j,.139+.027*j),(x,.219-.009*j,.16+.027*j),(x+.06,.211-.009*j,.147+.027*j)],.008,5)
 
 bone('Jacket',(0,.59,0),'Pelvis',(0,1.045,0))
 # Barrel torso with a tailored waist and a slightly forward belly.
@@ -160,6 +171,27 @@ for s in [-1,1]:
     pad(trim,(s*.316,.979,.097),(.158,.091,.17),(.18,.18*s,-.3*s))
     pad(drab,(s*.313,1.008,.117),(.137,.043,.154),(.18,.18*s,-.3*s))
     stud(gold,(s*.286,1.03,.164))
+    # A contrasting rolled edge on each of the two front pockets.
+    thread(0xc8cb75,[(s*(.051+.027*j),.848,.359-.006*j) for j in range(4)],.0027)
+    for j in [-1,1]:
+        rope(0xB49D65,[(s*(.193+.019*j),.948,.281),(s*(.181+.019*j),.911,.314),
+             (s*(.176+.019*j),.87,.325)],.003,5)
+    # Canvas seams and an inset buckle strap on the field pack.
+    thread(cotton,[(s*.185,.973-.023*i,-.5) for i in range(5)])
+    pad(0xb76534,(s*.184,.767,-.491),(.04,.121,.014))
+    stud(brass,(s*.184,.74,-.5),.01)
+    # Sun disk with embroidered swing wings on the rear flap.
+    for j in range(3):
+        rope(cotton,[(s*(.032-.006*j),.902-j*.016,-.476),
+                     (s*(.062-.007*j),.911-j*.016,-.476),
+                     (s*(.102-.014*j),.926-j*.017,-.475)],[.005,.008,.003],5)
+    if s==1:
+        stud(0x725335,(0,.893,-.475),.034)
+        stud(brass,(0,.893,-.493),.026)
+        stud(gold,(0,.893,-.506),.018)
+    # Blanket spiral is visible on either end of the rolled kit.
+    rope(drab,[(s*.311,1.006+(.061-i*.00235)*sin(i*.64),-.353+(.061-i*.00235)*cos(i*.64)) for i in range(19)],.005,5)
+    rope(0x695f31,[(s*.263,.691,-.324),(s*.259,.757,-.43),(s*.259,.908,-.47)],.009,5)
 # Field belt, pockets, latches and center buckle.
 orb(leather,(0,.65,.017),(.368,.107,.317),n=24,m=8,q=.81)
 orb(saddle,(0,.657,.02),(.369,.081,.319),n=24,m=7,q=.8)
@@ -174,8 +206,18 @@ for s in [-1,1]:
     pad(burn,(s*.247,.705,.289),(.186,.105,.114),a)
     pad(leather,(s*.284,.671,.34),(.048,.064,.018),a)
     stud(gold,(s*.29,.663,.35),.014)
+    # Raised flap edging follows the tangent frame of the leather pouch.
+    axis=spin(*a)
+    thread(0xe1a365,[T(.247*s,.673,.289)+axis@T(i*.028,.006*abs(i),.058) for i in range(-3,4)])
+    rope(0x61311D,[T(.247*s,.658,.289)+axis@T(i*.027,.004*abs(i),.054) for i in range(-3,4)],.004,5)
     for j in range(3):stud(0x462e23,(s*(.081+j*.019),.661,.339-.006*j),.005)
-for i in range(4):stud(brass,(0,.758+.052*i,.34-.001*i*i),.014)
+rope(hem,[(0,.725,.328),(0,.805,.331),(0,.858,.329),(0,.943,.31)],.018,6)
+for i in range(4):
+    stud(bronze,(0,.758+.052*i,.345-.001*i*i),.016)
+    stud(gold,(-.003,.762+.052*i,.354-.001*i*i),.008)
+# Sewn hem of the field jacket. The centre hangs a little lower at the front.
+rope(trim,[(.345*sin(i*pi/16),.559-.005*cos(2*i*pi/16),.293*cos(i*pi/16)) for i in range(32)],.006,5,True)
+thread(0xb2b869,[(.347*sin(i*pi/14),.572-.005*cos(2*i*pi/14),.295*cos(i*pi/14)) for i in range(29)],.003)
 # Knotted scarf, folds in the tail.
 orb(orange,(0,1.012,.062),(.321,.103,.319),n=20,m=8)
 orb(sun,(0,1.053,.069),(.319,.091,.321),n=20,m=8)
@@ -184,6 +226,13 @@ pad(sun,(.109,.864,.378),(.094,.208,.046),(.13,.13,.1))
 pad(gold,(.115,.796,.394),(.095,.02,.05),(.13,.13,.1))
 orb(orange,(.115,.984,.38),(.079,.071,.061))
 orb(sun,(.106,.997,.398),(.069,.059,.053))
+# Twisted sun-yellow scarf with a raised rolled edge and a stitched tail.
+rope(0xf09a24,[(.319*sin(i*pi/22),1.016+.016*sin(i*pi/13),.069+.311*cos(i*pi/22)) for i in range(-14,15)],.009,7)
+rope(gold,[(-.272,1.072,.231),(-.227,1.066,.296),(-.163,1.061,.346),(-.083,1.055,.379),(.026,1.047,.388),(.126,1.043,.363)],[.003,.009,.011,.01,.008,.003],6)
+rope(orange,[(.148,.976,.424),(.132,.923,.404),(.127,.858,.402),(.138,.799,.392)],.006,5)
+rope(gold,[(.069,.969,.431),(.074,.906,.407),(.081,.839,.401),(.08,.805,.392)],.005,5)
+thread(orange,[(.067+.02*i,.795+.002*i,.423-.003*i) for i in range(6)],.003)
+rope(gold,[(.065,.974,.43),(.08,.99,.45),(.096,1.016,.448),(.117,1.037,.427)],[.002,.008,.009,.002],6)
 
 H=1.45
 bone('Head',(0,1.273,0),'Jacket',(0,1.793,0))
@@ -197,18 +246,33 @@ lathe(hide,[(H+.136,0,0,-.038),(H+.159,.424,.412,-.038),
     (H+.466,.228,.213,-.031),(H+.503,.141,.139,-.028),
     (H+.518,.087,.083,-.026),(H+.528,0,0,-.025)],28)
 # Broad jaw, a continuous full cheek silhouette, soft under-chin shading.
+face_first=len(verts)
 lathe(skin,[(H-.338,0,0,.11),(H-.328,.139,.144,.106),(H-.301,.224,.22,.097),
             (H-.263,.294,.258,.088),(H-.206,.348,.294,.079),(H-.163,.375,.317,.073),
             (H-.112,.389,.332,.07),(H-.065,.386,.348,.064),(H+.001,.375,.352,.061),
             (H+.066,.361,.344,.06),(H+.122,.342,.315,.056),(H+.178,.313,.286,.05),
-            (H+.234,.27,.25,.044),(H+.275,.216,.194,.046),(H+.321,0,0,.056)],32,shade=.40)
+            (H+.234,.27,.25,.044),(H+.275,.216,.194,.046),(H+.321,0,0,.056)],48,shade=.40)
+# Warm bounce from the scarf, soft rose on the cheeks, a shallow helmet shadow.
+# Baked in vertex colours so these tones continue to work in the tiny portrait.
+for i in range(face_first,len(verts)):
+    x,y,z=(B.transposed()@verts[i])
+    cheek=max(0.,1-((abs(x)-.238)/.135)**2-((y-H+.085)/.092)**2)*min(1,max(0,(z-.182)*9))
+    ambient=min(1,max(0,(y-H-.068)/.056))*min(1,max(0,z*2.6))
+    tint[i]=tuple(a*(1-.32*ambient)*(1-.67*cheek)+b*.67*cheek for a,b in zip(tint[i],color(0xF27358)))+(1,)
 for s in [-1,1]:
     # Headphone shells, slotted metal outer plates, leather helmet seams.
     orb(saddle,(s*.389,H+.006,-.005),(.098,.189,.16))
-    orb(steel,(s*.429,H+.009,-.007),(.084,.168,.14))
+    orb(steel,(s*.429,H+.009,-.007),(.084,.168,.14),n=16,m=9)
     orb(0x252c36,(s*.478,H+.007,-.012),(.048,.132,.108),q=.65)
     orb(0x53707b,(s*.507,H+.009,-.01),(.034,.091,.077),q=.65)
-    orb(brass,(s*.534,H+.014,-.013),(.018,.04,.035),n=9,m=5)
+    orb(brass,(s*.534,H+.014,-.013),(.018,.04,.035),n=12,m=6)
+    rope(0x729094,[(s*.505,H+.008+.102*cos(j*pi/10),-.011+.087*sin(j*pi/10)) for j in range(20)],.005,5,True)
+    rope(dark,[(s*.552,H-.001,-.025),(s*.552,H+.028,.001)],.0045,5)
+    for i in [-1,1]:
+        for j in [-1,1]:
+            stud(0xbbc5a3,(s*.516,H+.008+.073*i,-.009+.061*j),.009)
+        for j in [-1,0,1]:
+            rope(0x283843,[(s*.536,H+.003+.017*j,.033*i),(s*.532,H+.009+.017*j,.051*i)],.0048,5)
     rope(dark,[(s*.498,H-.068,-.04),(s*.497,H-.19,-.105),(s*.464,H-.262,-.126),
                (s*.374,H-.293,-.139),(s*.278,H-.241,-.173),(s*.206,H-.205,-.222)],.016)
     # Curved leather channel with a raised center seam.
@@ -217,11 +281,28 @@ for s in [-1,1]:
         (.099,.46,-.235),(.112,.396,-.319),(.12,.303,-.386),(.128,.179,-.437)]
     rope(leather,[(x*s,H+y,z) for x,y,z in curve],.019)
     rope(bronze,[(x*s,H+y+.016*(y-.16)/.35,z+.041*z) for x,y,z in curve],.006)
+    # Padded leather ear flaps, piping and saddle stitching.
+    topSeam=[T((x-.018)*s,H+y+.014*(y-.16)/.35,z+.035*z) for x,y,z in curve]
+    thread(0xe2a366,[a.lerp(b,j*.25) for a,b in zip(topSeam,topSeam[1:]) for j in range(4)],.0026)
+    # The side panel is traced on the actual cap profile so the whole
+    # double welt follows the volume, including the back of the skull.
+    capArc=[(.179,.43,.416,-.038,.936),(.217,.431,.41,-.038,.87),
+        (.267,.413,.397,-.038,.708),(.32,.383,.374,-.035,.558),
+        (.361,.349,.341,-.033,.397),(.39,.325,.318,-.032,.218)]
+    seam2=[(x*cos(a),y,z*sin(a)+offset) for y,x,z,offset,a in capArc]
+    seam2+=[(.313,.403,-.032)]
+    seam2+=[(x*cos(a),y,-z*sin(a)+offset) for y,x,z,offset,a in capArc[::-1]]
+    rope(0x623323,[(s*x,H+y,z) for x,y,z in seam2],.011,7)
+    rope(0xc17a41,[(s*x*1.018,H+y+.005,z*1.017) for x,y,z in seam2],.0048,6)
     orb(0x7b402b,(s*.33,H+.042,.188),(.082,.137,.098),(0,.21*s,.24*s))
     orb(leather,(s*.359,H-.032,.165),(.062,.115,.092),(.03,.24*s,.23*s))
     rope(leather,[(s*.296,H+.238,.265),(s*.414,H+.199,.105),(s*.422,H+.158,-.079),
          (s*.317,H+.14,-.304),(s*.171,H+.133,-.417),(0,H+.126,-.449)],.055,8)
     pad(brass,(s*.402,H+.186,.148),(.041,.103,.082),(0,-.24*s,.17*s))
+    pad(leather,(s*.426,H+.185,.149),(.021,.077,.052),(0,-.24*s,.17*s))
+    pad(gold,(s*.438,H+.188,.147),(.011,.016,.063),(0,-.24*s,.17*s))
+    for j in [-1,1]:
+        stud(gold,(s*.196,H+.145+j*.024,-.45),.009)
     # Turned copper bezels, amber edge highlights and curved blue glass.
     o=T(s*.181,H+.266,.321)
     angle=(-.197,.32*s,.115*s)
@@ -234,28 +315,49 @@ for s in [-1,1]:
     loop=None
     for k,(z,rx,ry,c) in enumerate(rows):
         ring=[]
-        for i in range(26):
-            a=tau*i/26
+        for i in range(36):
+            a=tau*i/36
             p=T(rx*cos(a),ry*sin(a),z)
             j=vertex(o+front@p,c)
             if k>=9:
                 h=p.y/.116
                 a=min(1,max(0,(h+.061)*1.875))
-                top=color(0x4dd5df)
-                low=color(0x0c344b)
-                tint[j]=tuple((a*f+(1-a)*b)*(.55+.45*(k-9)/5) for f,b in zip(top,low))+(1,)
+                # Sky, warm low horizon and a cooler lower field.
+                top=color(0x46cbd9)
+                low=color(0x0b3049)
+                glow=max(0.,1-abs((h-.021-.195*p.x)/.087))**2
+                tint[j]=tuple(((a*f+(1-a)*b)*(.61+.39*(k-9)/5))*(1-.45*glow)+.37*g*glow for f,b,g in zip(top,low,color(0x91cab9)))+(1,)
             ring.append(j)
         if loop:link(loop,ring)
         loop=ring
-    p=o+front@T(-.034,.024,.144)
-    orb(0xa7fff8,p,(.019,.068,.011),(-.18,.31*s,-.62),8,5)
-    p=o+front@T(.014,.049,.14)
-    orb(0x89dfe5,p,(.009,.047,.009),(-.22,.3*s,-.62),8,5)
-    stud(ivory,o+front@T(-.076,.055,.124),.014)
+    for j in range(12):
+        a=(j+.5)*pi/6
+        rope(0x91582e,[o+front@T(.173*cos(a),.138*sin(a),.059),
+            o+front@T(.168*cos(a),.134*sin(a),.074)],.003,4)
+    # Follow the curved glass with three thin overlaid glints. A flat strip
+    # would poke through the frame when seen in profile.
+    def shine(x,y,rx,ry,angle,col):
+        def glass(dx,dy):
+            u=x+dx*cos(angle)-dy*sin(angle)
+            v=y+dx*sin(angle)+dy*cos(angle)
+            t=sqrt((u/.144)**2+(v/.115)**2)
+            for idx in range(9,len(rows)-1):
+                z0,r0=rows[idx][:2]
+                z1,r1=rows[idx+1][:2]
+                if t*.144>=r1:
+                    return o+front@T(u,v,z0+.0021+((r0-.144*t)/(r0-r1))*(z1-z0))
+        last=None
+        for step in range(4,-1,-1):
+            ring=[vertex(glass(rx*cos(a*tau/16)*step/4,ry*sin(a*tau/16)*step/4),col) for a in range(16)] if step else [vertex(glass(0,0),col)]*16
+            if last:link(last,ring)
+            last=ring
+    shine(-.035,.024,.017,.066,-.62,0xacfff9)
+    shine(.01,.046,.007,.048,-.62,0x86e6ef)
+    shine(-.073,.049,.011,.014,0,ivory)
     for a in [-2.35,-.78,.78,2.35]:
         stud(gold,o+front@T(.165*cos(a),.133*sin(a),.082),.007)
     # Flush across the cheeks and a cluster of three freckles.
-    orb(rose,(s*.243,H-.091,.332),(.087,.041,.02),(.05,s*.68,s*.066))
+    orb(0xff9969,(s*.243,H-.091,.33),(.068,.033,.019),(.05,s*.68,s*.066),n=14,m=7)
     for x,y,z in [(.206,-.095,.381),(.23,-.084,.366),(.242,-.106,.357)]:
         stud(0xca6544,(s*x,H+y,z),.0075)
 pad(leather,(0,H+.267,.406),(.09,.068,.044))
@@ -270,10 +372,13 @@ for s,t in [(-1,'.R'),(1,'.L')]:
     rope(0x653224,[(s*.074,H+.067,.405),(s*.117,H+.074,.394),
         (s*.162,H+.083,.378),(s*.193,H+.084,.362),(s*.223,H+.074,.344)],[.012,.024,.023,.017,.008])
     bone('Eye'+t,(x,H+.001,.394),'Head')
-    orb(ink,(x,H+.001,.392),(.043,.067,.031),(.0,s*.385,0),12,7)
+    orb(ink,(x,H+.001,.392),(.044,.068,.032),(.0,s*.385,0),16,10)
+    orb(0x794427,(x+.003,H-.011,.402),(.038,.047,.025),(.0,s*.385,0),16,8)
     orb(0x211a23,(x-.002,H+.012,.4),(.04,.05,.029),(0,s*.385,0),10,6)
     stud(ivory,(x-.013,H+.032,.428+s*.005),.014)
     stud(0xe7a868,(x+.005,H-.039,.416-s*.004),.009)
+    stud(0xffd59c,(x+.014,H+.01,.429-s*.006),.006)
+    rope(0x251925,[(x-.036,H+.041,.404+s*.016),(x-.022,H+.061,.394+s*.008),(x,H+.068,.393),(x+.016,H+.064,.391-s*.007),(x+.043,H+.031,.394-s*.016)],[.002,.006,.007,.006,.002],5)
     bone('Lid'+t,(x,H+.002,.391),'Head')
     rope(ink,[(s*.086,H-.014,.405),(s*.111,H+.006,.402),(s*.144,H+.014,.395),
               (s*.175,H+.008,.383),(s*.209,H-.013,.365)],[.01,.015,.016,.015,.01])
@@ -287,6 +392,8 @@ for s,t in [(-1,'.R'),(1,'.L')]:
          [.026,.05,.043,.031,.017,.004],10)
     rope(0x5e3323,[(s*.051,H-.082,.428),(s*.094,H-.09,.429),(s*.126,H-.108,.42)],
          [.005,.008,.003],6)
+    rope(0x673420,[(s*.043,H-.119,.452),(s*.089,H-.129,.445),(s*.125,H-.142,.426),(s*.162,H-.146,.398),(s*.193,H-.133,.377)],
+         [.002,.005,.005,.004,.001],5)
 bone('Smile',(0,H-.185,.381),'Head')
 rope(ink,[(-.064,H-.178,.376),(-.038,H-.2,.37),(0,H-.21,.365),(.038,H-.2,.37),(.064,H-.178,.376)],.012)
 bone('Jaw',(0,H-.186,.371),'Head')
@@ -312,13 +419,21 @@ for s,t in [(-1,'.R'),(1,'.L')]:
     rope(hem,[v(sh,elbow,i) for i in [.58,.68,.78]],[.13,.139,.125],14)
     # A little raised chevron patch on the arm.
     pad(trim,(s*.473,.884,.083),(.038,.095,.119),(.125,0,s*.42))
-    rope(cotton,[(s*.504,.864,.052),(s*.493,.895,.091),(s*.502,.866,.121)],.009)
+    for j in range(2):
+        rope(gold,[(s*(.5+j*.012),.866-j*.024,.05),(s*(.488+j*.012),.895-j*.024,.091),(s*(.5+j*.012),.866-j*.024,.13)],.008,5)
     bone('SleeveEnd'+t,elbow,'Jacket',hand)
     rope(hem,[v(elbow,hand,i) for i in [-.27,-.04,.27,.51,.83]],
          [.069,.113,.118,.103,.086],14)
     rope(coat,[v(elbow,hand,i) for i in [.011,.25,.33,.47]],[.115,.124,.126,.107],12)
     rope(leather,[v(elbow,hand,.545),v(elbow,hand,.891)],[.119,.108],14)
     rope(burn,[v(elbow,hand,.614),v(elbow,hand,.77)],[.12,.117],14)
+    # Edge cords follow both turns of the leather cuff.
+    for k in [.605,.803]:
+        a=(hand-elbow).normalized()
+        b=T(1,0,0)
+        c=a.cross(b).normalized()
+        b=c.cross(a)
+        rope(edges,[v(elbow,hand,k)+(b*cos(i*pi/9)+c*sin(i*pi/9))*(.119 if k<.7 else .113) for i in range(18)],.004,5,True)
     bone('Glove'+t,hand,'Jacket',hand+T(0,.092,0))
     orb(0xa8562c,hand,(.103,.104,.081),q=.68)
     orb(glove,hand+T(0,.011,.019),(.1,.09,.072),q=.73)

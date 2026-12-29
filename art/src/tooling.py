@@ -1,4 +1,4 @@
-"""Author the second modelling pass in Blender. Coordinate inputs follow play space."""
+"""Author mechanical detailing in Blender. Coordinate inputs follow play space."""
 from math import pi,cos,sin,tau,atan2
 from mathutils import Matrix,Vector
 import numpy as np
@@ -53,7 +53,10 @@ def tracks(d,mat,parents,Part):
     link.box('454849',0,0,0,.45,.086,.124,.013)
     for s in [-1,1]:
         link.box('827762',s*.194,.004,0,.047,.104,.132,.006)
-        link.box('353935',0,.046*s,0,.315,.018,.064)
+        # Chevron shoe, raised grouser, and a short, visible connecting pin.
+        link.box('343839',s*.078,.044,.006,.173,.023,.067,ry=s*.354)
+        link.box('666354',s*.078,.057,.006,.17,.008,.023,ry=s*.354)
+        link.box('a8946f',s*.222,.005,.015,.012,.041,.047)
     # Links use the same pitch and centre line as the gameplay breakaway belt.
     mat['Link']=translation(-1.115,1.10,0)
 def chassis(p):
@@ -78,7 +81,10 @@ def chassis(p):
             p.box(gold,1.378*s,1.48,1.974+k*.219,.014,.081,.068)
         # Shovel and pick strapped to the sponson.
         p.tube('a66b38',(s*1.261,1.487,-1.844),(s*1.261,1.487,-.314),.035,10)
-        p.box(steel,s*1.263,1.488,-1.773,.071,.264,.355,.034,ry=s*pi*.5)
+        p.box(steel,s*1.282,1.488,-1.773,.355,.24,.065,.059,ry=s*pi*.5)
+        p.tube('5d5b4d',(s*1.304,1.487,-1.809),(s*1.304,1.487,-1.532),.042,8,.036)
+        p.strap(steel,[(s*1.261,1.487,-.315),(s*1.261,1.566,-.234),(s*1.261,1.406,-.234),(s*1.261,1.487,-.315)],.018,6)
+        p.tube('aa6130',(s*1.261,1.558,-.234),(s*1.261,1.414,-.234),.025,8)
         for z in [-1.42,-.53]:
             p.box(dark,s*1.302,1.491,z,.056,.152,.064)
             p.box('bda575',s*1.332,1.49,z,.013,.059,.058)
@@ -128,12 +134,7 @@ def sherman(d,f,par,Part):
     for s in [-1,1]:
         p.box('738944',.393*s,0,-.475,.201,.415,.102,.058)
         for y in [-.126,.126]:pin(p,(s*.399,y,-.541),(0,0,-1),.027,.019,'b5ac6f')
-    p=d['Cannon']
-    p.tube('526439',(0,0,-.93),(0,0,-1.137),.146,20,.129)
-    p.rim(olive,(0,0,-2.479),Z,.12,.021,24,7)
-    p.tube('1a2226',(0,0,-2.484),(0,0,-2.502),.088,24)
-    for x in [-1.995,-2.114]:
-        p.tube('e8d799',(0,0,x),(0,0,x-.039),.132,20)
+    castSteel(d)
     for k in range(8):
         z=-.151-k*.071;d['BowGun'].tube('505449',(0,0,z),(0,0,z-.038),.045,10)
     for k in range(7):
@@ -146,10 +147,12 @@ def enrich(key,d,f,parents,Part):
         for s in [-1,1]:
             p=d['Turret']
             p.star((s*1.046,.445,.096),(s,.104,0),.237)
-            segmentText(d['Hull'],'3046217',s*1.241,1.424,.49,.069,.125,'e5d5a8',s)
+            segmentText(d['Hull'],'3046217',s*1.252,1.424,.49,.069,.125,'e5d5a8',s)
     elif key=='opposition':enemy(d,f)
     elif key=='oasis':village(d,f)
-    elif key=='cabin':cabin(d)
+    elif key=='cabin':
+        cabin(d)
+        stationHardware(d)
 
 def enemy(d,f):
     f['Axis_plane_body']=translation(0,0,-4.8)
@@ -336,3 +339,345 @@ def cabin(d):
         for y in [-.041,.13]:pin(p,(x,y,.095),Z,.007,.009,brass)
     p.box('aa7947',0,-.117,.078,.14,.045,.009,.008)
     for j in [-1,0,1]:p.box('443526',j*.031,-.116,.084,.012,.024,.006)
+
+# A turned section in each local gun frame. The profile runs inwards from
+# the trunnions to the lip and returns through the actual open bore.
+def barrelProfile(p,profile,n=24):
+    pts=[];faces=[]
+    for k,(r,z,col) in enumerate(profile):
+        pts.extend((r*cos(j*tau/n),r*sin(j*tau/n),z) for j in range(n))
+        if k==0:continue
+        faces=[]
+        for j in range(n):
+            a=(k-1)*n+j;b=(k-1)*n+(j+1)%n
+            faces.append((a,a+n,b+n,b))
+        p.solid(col,pts,faces)
+
+def castSteel(d):
+    # Replace the flat cap with concentric sleeves, a steel wear band and a bore.
+    gun=d['Cannon'];gun.V=[];gun.C=[]
+    barrelProfile(gun,[
+        (.13,-.59,None),(.13,-.86,olive),(.15,-.89,'89995b'),(.15,-.949,'77854b'),
+        (.138,-.965,'454c30'),(.138,-1.042,'4a5b36'),(.126,-1.07,'798648'),
+        (.115,-1.942,'677f40'),(.115,-1.978,'556533'),(.115,-2.012,'f7e8b4'),
+        (.114,-2.069,'677f40'),(.114,-2.103,'f7e8b4'),(.11,-2.344,'617644'),
+        (.127,-2.378,'94a063'),(.127,-2.451,'40502d'),(.14,-2.464,'aaa270'),
+        (.14,-2.486,'6f7352'),(.133,-2.498,'a7a684'),(.097,-2.498,'626658'),
+        (.087,-2.488,'2d3235'),(.087,-2.38,'272928'),(.086,-2.035,'141917')])
+    gun.tube('151a19',(0,0,-2.01),(0,0,-2.036),.088,20)
+    p=d['Mantlet']
+    # Dust boot and stamped steel clamp around the elevating 75 mm tube.
+    for i in range(5):
+        z=-.597-.049*i
+        p.tube('918059' if i%2==0 else '78613f',(0,0,z),(0,0,z-.049),.209-.011*i,16,.184-.01*i)
+    p.tube('414c39',(0,0,-.825),(0,0,-.863),.163,16)
+    for s in (-1,1):
+        p.tube('869253',(s*.487,0,-.277),(s*.53,0,-.277),.229,12,.189)
+        pin(p,(s*.524,0,-.277),(s,0,0),.085,.022,'636650')
+        for j in range(4):
+            a=tau*j/4
+            pin(p,(s*.528,sin(a)*.146,-.277+.146*cos(a)),(s,0,0),.023,.016,'b7ae7b')
+    p=d['Hull']
+    # A sheet-metal lip running over each track, with tabs, stamped corner
+    # suppressors and a stowed tow cable, separated from the moving shoes.
+    for s in (-1,1):
+        for z in (-2.722,2.722):
+            p.box('525e35',s*1.181,1.102,z,.537,.189,.12,.027,rx=.31*(1 if z<0 else -1))
+            p.box('726f42',s*1.181,1.044,z*1.025,.526,.037,.039)
+            for x in (.966,1.386):
+                pin(p,(s*x,1.156,z*1.017),(0,0,1 if z>0 else -1),.021,.029,'cfb775')
+        for j in range(7):
+            z=-2.16+j*.72
+            p.box('83904e',s*1.417,1.207,z,.045,.015,.639,.005)
+            p.box('37452a',s*1.442,1.144,z,.012,.016,.618)
+        # Side appliqué with a rolled weld and a fabric tool sling.
+        p.box('495d34',s*1.227,1.408,.478,.954,.355,.031,.044,ry=s*pi/2)
+        p.box('6c8248',s*1.237,1.414,.478,.916,.308,.017,.039,ry=s*pi/2)
+        for z in (.083,.873):
+            for y in (1.313,1.523):
+                pin(p,(s*1.24,y,z),(s,0,0),.016,.014,'c7b896')
+        # Deep amber side lamps with splash protection and split headlamp grille.
+        p.box('3e4833',s*1.351,1.299,-2.48,.123,.18,.167,.026)
+        p.tube('a86e33',(s*1.344,1.314,-2.571),(s*1.344,1.314,-2.601),.057,8)
+        p.tube('f7be5a',(s*1.344,1.314,-2.595),(s*1.344,1.314,-2.613),.041,8,.033)
+        for i in range(-1,2):p.box('636949',s*.98,1.43+.046*i,-2.634,.188-.033*abs(i),.009,.018)
+        p.box('797847',s*.98,1.427,-2.641,.013,.185,.015)
+        # Engine access covers, can retaining bail, exhaust and blackout tail lamps.
+        for j in range(5):
+            p.box('444831',s*.829,1.096+j*.04,2.714,.426,.025,.052,rx=.431)
+        for j in (-1,1):
+            p.tube('5b6040',(s*.938+j*.126,1.722,1.748),(s*.938,1.899,1.76),.014,5)
+            p.tube('5b6040',(s*.938+j*.126,2.006,1.748),(s*.938,1.899,1.76),.014,5)
+        p.box('484735',s*1.125,1.419,2.649,.132,.234,.152,.022)
+        p.tube('b83a24',(s*1.128,1.465,2.717),(s*1.128,1.465,2.75),.053,10,.039)
+        p.box('d39952',s*1.125,1.357,2.733,.088,.035,.018)
+        # Tow cable hangs from the side rail and remains clear of both fenders.
+        q=[(s*1.314,1.331,-1.885),(s*1.334,1.275,-1.486),
+           (s*1.342,1.258,-1.116),(s*1.327,1.294,-.543),
+           (s*1.313,1.33,-.286)]
+        p.strap('544933',q,.026,7)
+        for z in (-1.891,-.283):p.rim('928362',(s*1.32,1.338,z),X,.06,.012,11,4)
+        for z in (-1.373,-.633):p.box('ba9158',s*1.338,1.278,z,.058,.078,.064)
+        # Distinctive late-war supports on the vertical volute spring bogies.
+        t=d['SuspensionR' if s>0 else 'SuspensionL']
+        for z in (-1.36,0,1.36):
+            t.box('353d2a',s*1.421,.705,z,.299,.252,.017,.039,ry=s*pi/2)
+            for j in range(4):
+                t.box('a0a962',s*1.435,.614+.05*j,z,.018,.024,.21)
+            for dz in (-.237,.237):
+                t.box('6a7c43',s*1.409,.634,z+dz,.048,.456,.096,.021,rx=-dz*1.576)
+                pin(t,(s*1.431,.501,z+1.19*dz),(s,0,0),.051,.023,'838c57')
+                pin(t,(s*1.451,.501,z+1.19*dz),(s,0,0),.024,.01,'c1ac72')
+    stowage(d['Turret'])
+
+def stowage(p):
+    # Wrapped canvas and leather lashing, paired pockets over the bustle.
+    for s in [-1,1]:
+        x=s*.926
+        for j in range(2):
+            z=.843+j*.277
+            p.box('534327',s*.891,.516,z,.232,.371,.118,.036,ry=s*pi/2)
+            p.box('927447',x,.535,z,.214,.313,.101,.043,ry=s*pi/2)
+            p.box('c4a568',s*.948,.626,z,.221,.129,.095,.038,ry=s*pi/2)
+            p.box('63422d',s*.995,.551,z,.024,.203,.054,.009)
+            p.box('d6a354',s*1.009,.53,z,.021,.077,.078,.007)
+            p.box('704721',s*1.021,.53,z,.009,.046,.046)
+            p.tube('c29f67',(s*.886,.301,z-.112),(s*.886,.301,z+.135),.072,8)
+        for y in (.257,.602):
+            p.tube('654a30',(s*.754,y,1.403),(s*.804,y,1.403),.153,10,.127)
+            p.tube('b38d4b',(s*.802,y,1.403),(s*.809,y,1.403),.098,10)
+            pin(p,(s*.808,y,1.403),(s,0,0),.054,.008,'604b33')
+        # Armoured pistol port cover and its swing stop.
+        p.box('3b4729',s*.918,.429,-.404,.309,.352,.105,.044,ry=s*(pi/2+.309))
+        p.box('788847',s*.949,.428,-.417,.269,.288,.092,.045,ry=s*(pi/2+.309))
+        p.box('2f3629',s*.999,.449,-.424,.181,.047,.032,.011,ry=s*(pi/2+.309))
+        p.box('9da55f',s*.997,.498,-.429,.231,.043,.064,.011,ry=s*(pi/2+.309))
+        p.tube('3e492c',(s*.981,.303,-.517),(s*1.046,.303,-.317),.026,8)
+        # Port and starboard roof rails bound the top-plane silhouette.
+        p.strap('8e9c59',[(s*.627,.765,-.538),(s*.738,.917,-.464),(s*.816,.917,-.269),(s*.814,.723,-.175)],.024)
+    # Raised cupola sight and commander's headset stowage strap.
+    p.box('454c32',-.421,1.013,.051,.335,.149,.182,.041)
+    p.box('63753f',-.421,1.084,.051,.38,.05,.226,.016)
+    p.box('223439',-.421,1.022,-.045,.254,.073,.027,.014)
+    p.box('528f95',-.421,1.036,-.06,.173,.021,.007)
+    p.strap('597039',[(-.5,.963,.236),(-.5,1.03,.255),(-.347,1.03,.255),(-.347,.963,.236)],.014)
+    p.box('495632',-.498,1.219,.757,.221,.215,.258,.019)
+    p.box('75794c',-.5,1.327,.757,.24,.044,.274,.013)
+    for j in range(7):
+        z=.685-.059*j
+        p.box('644828',-.457,1.194,z,.069,.052,.045)
+        p.tube('cb9a53',(-.467,1.213,z),(-.341,1.213,z),.017,6,.013)
+
+def stationHardware(d):
+    # The dials, legends and indicators are illuminated in game. The printed
+    # scale and brass features underneath remain readable in the standalone asset.
+    on=lambda key:d['Station_'+key]
+    blue='46595b';alloy='9eada1';smoke='263232';linen='ecdfb1'
+    p=on('drive_3')
+    p.box('728049',0,.207,.099,.928,.032,.172,.012)
+    p.box('adac75',0,.222,.168,.895,.009,.027)
+    for s in [-1,1]:
+        x=.215*s
+        p.tube('242e2a',(x,0,.1218),(x,0,.12257),.129,32)
+        for j in range(31):
+            a=(.75-.05*j)*pi
+            # Short ticks alternate with the major divisions. Faces sit below
+            # each live gauge overlay, so the gameplay needle remains unobstructed.
+            p.box('ff7848' if j<4 else linen,x+.112*cos(a),.112*sin(a),.1231,.017 if j%5==0 else .008,.004,.0005,rz=a)
+        p.box('b8bfa6',x,-.047,.123,.071,.013,.0004)
+        p.box(smoke,x,-.056,.1231,.067,.007,.0004)
+        for i in range(6):
+            p.box('899967',s*.573,-.109+i*.028,.063,.158,.007,.029,rx=.3)
+        for j in [-1,1]:
+            p.box('394728',s*.573+.104*j,-.058,.049,.009,.193,.019)
+            pin(p,(s*.573+.104*j,-.137,.059),Z,.009,.005,alloy)
+        # Brass bezel and leather face around the two hand controls.
+        grip=on(('left' if s<0 else 'right')+'_0')
+        grip.tube('9d7043',(0,.874,0),(0,.887,0),.078,12)
+        grip.tube('91623a',(0,.689,0),(0,.704,0),.082,12)
+        grip.tube('b9af7e',(0,.63,0),(0,.645,0),.07,12)
+        grip.box('653021',0,.787,.074,.036,.157,.012,.011)
+        for j in range(6):grip.box('e5a564',0,.727+.024*j,.082,.022,.006,.005,rz=-.35)
+        for j in (-1,1):
+            grip.tube(steel,(j*.064,.118,0),(j*.076,.118,0),.032,8)
+        # Raised stitching around the edges of the seat cushions.
+        pad=on('drive_0' if s<0 else 'mg_0')
+        for k in [-1,1]:
+            for j in range(12):
+                pad.box('e7b46b',-.209+j*.038,.566,k*.172,.021,.004,.005)
+            for j in range(9):
+                pad.box('e7b46b',k*.231,.566,-.144+j*.036,.005,.004,.021)
+
+    p=on('radio_0')
+    # Rolled carrying handle, wear marks, screened side vents and isolation mounts.
+    for s in [-1,1]:
+        p.strap('5c653a',[(s*.573,.255,-.069),(s*.573,.341,-.06),(s*.365,.344,-.059),(s*.365,.251,-.073)],.019,7)
+        for j in range(5):
+            p.box('383f29',s*.996,-.115+j*.061,0,.01,.026,.239)
+            p.box('839353',s*1.008,-.092+j*.061,-.005,.033,.011,.234)
+        for k in [-1,1]:
+            p.box('3c432f',s*.938,k*.227,.184,.086,.072,.036,.013)
+            pin(p,(s*.939,k*.227,.202),Z,.018,.015,'b3a873')
+            p.box('636f46',s*.949,k*.28,0,.079,.027,.303)
+    p.box('9a945a',0,.255,.183,1.735,.012,.035)
+    p.box('4f5d38',0,-.261,.183,1.744,.021,.036)
+    # Two-tone bronze trim leaves the LCD channel and button targets clear.
+    for j in [-1,1]:
+        p.box('c0a159',-.207,.037+j*.085,.235,.358,.011,.021)
+        p.box('867043',-.207+j*.183,.037,.235,.01,.18,.021)
+        p.box('826f3e',-.659+j*.203,0,.246,.018,.138,.015,.006)
+        for k in [-1,1]:
+            pin(p,(-.207+j*.181,.037+k*.083,.242),Z,.006,.006,linen)
+    p.box('26403a',-.207,.037,.2334,.333,.142,.0004)
+    for i in range(19):
+        p.box('fed682' if i%3==0 else 'b6ba84',-.356+.0165*i,.065,.234,.005,.059 if i%3==0 else .029,.0003)
+    p.box('9f9a61',-.207,.021,.234,.307,.004,.0003)
+    p.box('e5572c',-.184,.039,.2344,.008,.124,.0003)
+    p.box('b59954',-.651,-.005,.273,.04,.097,.022,.013)
+    pin(p,(-.651,-.004,.28),Z,.035,.015,olive)
+    pin(p,(-.651,-.004,.294),Z,.021,.006,brass)
+    # Lower speaker rib and cloth cable relief support the mouthpiece body.
+    mic=on('mic_0')
+    mic.tube('575d50',(0,-.166,0),(0,-.222,0),.049,9,.032)
+    for j in range(4):
+        mic.tube('292d2e',(0,-.184-.015*j,0),(0,-.192-.015*j,0),.049-.004*j,10)
+    for j in [-1,1]:mic.box('96957b',j*.108,.021,.079,.008,.205,.021,.003)
+
+    # Distinct pressure plate, indexing marks, breech-status bezel, and two
+    # roller strips below the opening. Keep the 87 mm bore clearance.
+    p=on('breech_0')
+    for j in range(16):
+        a=tau*j/16
+        p.box('dbb767' if j%4==0 else '616a61',.117*cos(a),.117*sin(a),.003,.012,.009,.011,rz=a)
+    for s in [-1,1]:
+        p.box('303d3b',s*.212,.013,-.045,.031,.165,.028,.013)
+        p.box('a1a696',s*.213,.018,-.026,.011,.113,.012,.004)
+        for j in range(4):
+            p.box('455252',s*.158,-.137-.033*j,-.038,.028,.017,.011,.004,rz=s*.367)
+        p.box('1b2929',s*.182,.163,-.159,.112,.112,.179,.031)
+        p.box('667365',s*.182,.163,-.063,.089,.092,.028,.022)
+        pin(p,(s*.182,.163,-.048),Z,.032,.012,'293339')
+        pin(p,(s*.182,.163,-.034),Z,.023,.013,'a7a78f')
+        p.box('666a55',s*.182,.163,-.019,.032,.006,.004,rz=s*.712)
+        p.box('414c42',s*.223,.102,-.291,.047,.145,.114,.012)
+        p.tube('67735b',(s*.246,.096,-.271),(s*.284,.096,-.271),.052,10,.042)
+        pin(p,(s*.282,.096,-.271),(s,0,0),.027,.023,'a09a73')
+        # Feed pipes take the shape of the recoil cylinders under the mounting yoke.
+        p.strap('7d7450',[(s*.247,-.08,-.201),(s*.276,-.096,-.256),
+                            (s*.263,-.141,-.457),(s*.207,-.13,-.507),(s*.207,-.08,-.507)],.013)
+    p.rim('a78249',(-.173,.021,.009),Z,.026,.004,16,5)
+    p.box('d3bf7e',0,.206,-.036,.181,.004,.009)
+    # Retaining pin, return coil and grip cap follow the original handle pivot.
+    p=on('breech_1')
+    p.rim('ad894a',(0,0,.015),Z,.032,.005,12,5)
+    for j in range(4):p.tube('48544d',(0,.053+.021*j,0),(0,.063+.021*j,0),.022,8)
+    p.tube('873f20',(0,.262,0),(0,.281,0),.032,10,.026)
+    pin(p,(0,.28,0),Y,.016,.006,'ddaf6d')
+    p=on('breech_2')
+    for s in [-1,1]:
+        for k in [-1,1]:
+            p.box('344747',s*.091,k*.067,.029,.029,.026,.011,.007)
+            pin(p,(s*.091,k*.067,.035),Z,.008,.005,'c1ac6d')
+        p.box('d7ab5d',0,s*.094,.022,.134,.007,.008,.003)
+    p.rim('8a683c',(0,0,.053),Z,.063,.003,16,5)
+    # Two brackets and pawls along the sight yoke.
+    p=on('scope_0')
+    for j in range(8):
+        a=j*tau/8
+        p.box('566157',.326*cos(a),.326*sin(a),.134,.055,.043,.102,.01,rz=a)
+        pin(p,(.323*cos(a),.323*sin(a),.184),Z,.013,.008,'b9ad83')
+    p=on('fire_0')
+    p.rim('be8d50',(0,0,.043),Z,.089,.008,16,5)
+    p.tube('d4572b',(0,0,.11),(0,0,.118),.063,12,.058)
+    p=on('mg_1')
+    for s in [-1,1]:
+        for j in range(6):p.box('626e63',s*.136,1.161,-.135+j*.069,.011,.034,.03,.005)
+        p.box('b2a671',s*.108,1.106,.385,.009,.118,.006,.003)
+    p=on('trigger_0')
+    for j in range(5):
+        p.box('d89952',0,-.057-j*.038,.074,.04,.006,.008,rz=.26)
+
+    # Raised webbing, equipment latches, and the pinned loops stay on the
+    # storage fixtures. Mobile objects keep the same pickup and drop transforms.
+    p=on('tools_0')
+    p.box('813a25',0,.394,.05,.396,.067,.203,.008)
+    for s in [-1,1]:
+        p.box('542d1c',s*.172,.344,.181,.066,.063,.039,.009)
+        p.box('c29a59',s*.172,.351,.202,.045,.04,.019,.006)
+        pin(p,(s*.172,.35,.211),Z,.009,.006,smoke)
+        for j in range(4):
+            p.box('bb5433',s*.112,.867-j*.017,.029,.093,.007,.012)
+    for j in range(5):p.box('673a26',-.106,.49+j*.021,.084,.041,.008,.009,rz=-.27)
+    p.box('344843',.11,.73,.045,.051,.102,.034,.009)
+    for i in [-1,1]:p.box('9eaa94',.11+i*.013,.73,.067,.012,.064,.022,.004)
+    p.tube('c38836',(.11,.686,.073),(.11,.773,.073),.009,7)
+    pin(p,(.11,.769,.068),Z,.014,.015,alloy)
+
+    p=on('rack_0')
+    for s in [-1,1]:
+        p.box('405331',s*.387,.514,.011,.044,.552,.046,.008)
+        for j in range(3):pin(p,(s*.388,.344+j*.204,.035),Z,.012,.009,'9ca388')
+        p.box('c7974d',s*.367,.871,-.03,.056,.028,.027,.005)
+        p.box('244347',s*.29,.14,.148,.061,.069,.021,.006)
+        pin(p,(s*.29,.14,.159),Z,.015,.012,alloy)
+    for i in range(4):
+        p=on('slot%d_0'%i)
+        for s in [-1,1]:
+            for y in [.364,.615]:
+                p.box('876039',s*.075,y,.019,.017,.03,.059,.005)
+                p.box('c49552',s*.078,y,.071,.024,.023,.012,.005)
+    for name in ['canA','canB']:
+        p=on(name+'_0')
+        for s in [-1,1]:
+            p.box('445129',s*.096,.147,.072,.014,.206,.008,.003)
+            for y in (.042,.239):pin(p,(s*.096,y,.075),Z,.006,.006,'a8aa68')
+        p.box('c79d50',0,.037,.073,.08,.008,.004)
+
+    # These etched legends are part of the physical asset. In game the
+    # electronic legends cover the same metal plate one millimetre in front.
+    def stamp(p,x,y,z,caption,h,tint=linen):
+        strokes={
+          '0':'abcdef','3':'abgcd','5':'afgcd','6':'afgcde','7':'abc',
+          'B':'fegcdab','C':'afed','L':'fed','P':'fabge','H':'fgebc','E':'afged',
+          'R':'fagebh','T':'ai','X':'jk','+':'gi','-':'g',
+          'M':'femnbc',' ':'',
+        }
+        lines={'a':(-.33,.5,.33,.5),'b':(.33,.5,.33,0),'c':(.33,0,.33,-.5),
+               'd':(.33,-.5,-.33,-.5),'e':(-.33,-.5,-.33,0),'f':(-.33,0,-.33,.5),
+               'g':(-.33,0,.33,0),'h':(0,0,.33,-.5),'i':(0,.5,0,-.5),
+               'j':(-.33,.5,.33,-.5),'k':(-.33,-.5,.33,.5),'l':(-.33,.5,0,-.5),
+               'm':(-.33,.5,0,.045),'n':(0,.045,.33,.5)}
+        for i,ch in enumerate(caption):
+            cx=x+h*(i-(len(caption)-1)*.5)*1.048
+            for mark in strokes[ch]:
+                u,v,a,b=lines[mark]
+                p.box(tint,cx+h*(u+a)/2,y+h*(v+b)/2,z,
+                      h*(((a-u)**2+(b-v)**2)**.5+.068),h*.122,.00052,rz=atan2(b-v,a-u))
+    radio=on('radio_0')
+    stamp(radio,-.205,.171,.22,'BC-603',.041)
+    stamp(radio,-.207,-.135,.215,'RX + TX',.037,'adbc95')
+    stamp(radio,.144,-.157,.215,'CH',.039)
+    stamp(radio,.402,-.157,.215,'P',.037)
+    p=on('gun_0')
+    stamp(p,0,.293,.19,'75 MM',.048)
+    stamp(p,0,.171,.191,'HE',.049,brass)
+    for s in [-1,1]:
+        stamp(p,s*.49,-.246,.194,'-  +',.051)
+        wheel=on(('elevate' if s<0 else 'traverse')+'_0')
+        wheel.rim('826242',(0,0,.019),Z,.188,.008,28,5)
+        for i in range(3):
+            a=tau*(i+.75)/3
+            wheel.box('9c7653',.188*cos(a),.188*sin(a),.012,.048,.054,.036,.009,rz=a)
+            pin(wheel,(.188*cos(a),.188*sin(a),.03),Z,.009,.005,'513b21')
+    # The live reticle is a separate, emissive set of meshes. A recessed glass
+    # element gives the offline display its own tint and interior silhouette.
+    p=on('scope_0')
+    p.tube('194349',(0,0,.116),(0,0,.129),.276,28)
+    p.rim('3f7771',(0,0,.131),Z,.233,.006,24,4)
+    for i in range(12):
+        a=i*tau/12
+        p.box('b6bc98',.211*cos(a),.211*sin(a),.131,.025,.006,.002,rz=a)
+    for s in [-1,1]:
+        p.box('bed19b',s*.107,0,.134,.158,.006,.003)
+    p.box('bed19b',0,-.107,.134,.006,.158,.003)
+    p.box('9fc4ba',-.125,.138,.134,.105,.014,.002,rz=.74)

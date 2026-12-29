@@ -254,7 +254,7 @@ export function panel(s,walk,audio){
       const locked=look==='locked'||look==='free';
       el('game').dataset.look=look;
       el('dot').hidden=(s.external&&(!locked||(!sidearm&&!s.fault&&!s.holding)))||!!s.climb||(s.seat!==0&&(!locked||s.seat===2||s.seat===3));
-      el('leave').querySelector('kbd').textContent=locked?'右键':'Esc';
+      el('leave').querySelector('kbd').textContent='右键';
       el('capture').hidden=look!=='ready'||!!s.climb;
       set('capture',drill?'单击进入练枪房':s.range&&s.seat===3?'单击接管主炮':'点击恢复鼠标环视');
       let hints=shortcuts[s.external?5:s.seat];
@@ -288,7 +288,7 @@ export function panel(s,walk,audio){
       if(s.bandage)hints=[['松开 Y','中断包扎']];
       if(drill)hints=[['1','手枪'],['2','冲锋枪'],['3','栓狙'],['4','沙鹰'],['右键','瞄准'],['R','换弹'],[crouchKey,'蹲下'],['Y','包扎']];
       hints=hints.map(hint=>[...hint]);
-      if(locked&&(!s.seat||look==='free'))hints=[...hints,['Esc','释放鼠标']];
+      if(locked&&(!s.seat||look==='free'))hints=[...hints,['Esc','菜单']];
       if(locked&&!s.external&&s.seat===2)hints[1]=['左键','连射'];
       if(s.range?.combat)hints.push(['O',s.range.ceasefire?'恢复交战':'敌军停火']);
       if(!s.seat&&desk!=='radio'&&!s.work&&s.hp&&!s.bandage)hints.push(['Q','动作']);

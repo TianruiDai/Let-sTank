@@ -1,3 +1,4 @@
+import {pauseMenu} from './pause.js';
 import {loadModels} from './models.js';
 import {crewSession} from './crewSession.js';
 import * as T from 'three';
@@ -134,6 +135,10 @@ function startGame(){
   }
   const look=mouseLook(canvas,{
     reset:releaseAll,notice:ui.toast,
+    unlocked(){
+      // Browser-reserved Escape sometimes only delivers pointerlockchange.
+      if(!paused&&!prefs.visible&&!s.atTitle&&!crew.opened)escapeMenu();
+    },
     move:(dx,dy)=>{
       if(wheel.active){if(look.state==='locked')wheel.move(dx,dy);return;}
       if(locker.active){if(look.state==='locked')locker.move(dx,dy);return;}
@@ -163,11 +168,12 @@ function startGame(){
   }
   el('capture').onclick=()=>{if(s.atTitle)title(false);audio.wake();look.request();};
   el('enterCabin').onclick=el('capture').onclick;
-  el('menuHome').onclick=()=>{begin(false,false);ui.toast('');title(true);};
+
 
   let refreshWorld=true;
   function resize(){
     refreshWorld=true;
+    if(paused&&!crew.ready)return;
     walk.view.aspect=innerWidth/innerHeight;
     const density=Math.min(devicePixelRatio,1.45,Math.sqrt(2073600/(innerWidth*innerHeight)))*quality;
     world.resize(innerWidth,innerHeight,density);
@@ -189,14 +195,19 @@ function startGame(){
   function modal(mode){
     locker.close();
     if(mapped)showChart(false);
-    if(mode)look.exit();
-    releaseAll();paused=!!mode;el('overlay').hidden=!mode;
-    if(!mode){document.activeElement?.blur();return;}
-    el('manual').hidden=mode!=='help';el('confirm').hidden=el('confirmText').hidden=mode!=='reset';
-    el('title').textContent=mode==='help'?'雨燕号 · 操作指南':s.range?.drill?'重新开始练枪？':'让雨燕号回到起点？';
-    el('confirmText').textContent=s.range?.drill?'回到射击线，重新计分并补满弹药。':'坦克将回到原点，模块、设备、弹药和场景都会复位。';
-    el('close').textContent=mode==='help'?'继续':'取消';
-    el('close').focus({preventScroll:true});
+    const wasPaused=paused;
+    paused=!!mode;
+    if(paused)look.exit();
+    releaseAll();menu.open(mode);prev=0;
+    if(wasPaused&&!paused&&refreshWorld)resize();
+  }
+  function escapeMenu(){
+    if(mapped){showChart(false);return;}
+    if(wheel.active||locker.active){wheel.close(false);locker.close();return;}
+    modal('pause');
+  }
+  function resume(){
+    modal(null);audio.wake();look.request();
   }
   function leave(){
     releaseAll();walk.leave();ui.toast('自由走动',.85);
@@ -216,19 +227,17 @@ function startGame(){
     }
     refreshWorld=true;
     if(shared){ui.toast('');return;}
-    ui.toast(drill?'练枪房　1 手枪　2 冲锋枪　3 栓狙　4 沙鹰　O 停火':combat?'北非交战　　O 敌军停火　　H 暂停':africa?'北非 · 绿洲机场　　左键开火　P 复原场景':'雨燕号已复位',3);
+    ui.toast(drill?'练枪房　1 手枪　2 冲锋枪　3 栓狙　4 沙鹰　O 停火':combat?'北非交战　　O 敌军停火　　Esc 暂停':africa?'北非 · 绿洲机场　　左键开火　P 复原场景':'雨燕号已复位',3);
     if(capture){audio.wake();look.request();}
   }
-  el('confirm').onclick=()=>begin(!!s.range,true,!!s.range?.combat,!!s.range?.drill);
-  el('practiceMap').onclick=el('practice').onclick=()=>begin(true,true,true,true);
-  el('combatMap').onclick=el('combat').onclick=()=>begin(true,true,true);
-  el('desert').onclick=el('africa').onclick=()=>begin(true);
-  el('empty').onclick=()=>begin(false);
-  el('help').onclick=()=>crew.ready?crew.open():modal('help');
-  el('close').onclick=()=>modal(null);
-  el('overlay').onclick=e=>{if(e.target===el('overlay'))modal(null);};
+  const menu=pauseMenu({s,audio,online:()=>crew.ready,resume,room:crew.open,begin,
+    home(){begin(false,false);ui.toast('');title(true);}
+  });
+  el('practice').onclick=()=>begin(true,true,true,true);
+  el('combat').onclick=()=>begin(true,true,true);
+  el('africa').onclick=()=>begin(true);
+  el('help').onclick=()=>modal('pause');
   el('leave').onclick=leave;
-  const unmount=()=>paused?modal(null):s.seat?leave():modal('help');
   let recapture=false;
   const guideText=[];
   const nodes=document.createTreeWalker(el('manual'),NodeFilter.SHOW_TEXT);
@@ -237,6 +246,7 @@ function startGame(){
     enter(){recapture=look.active();releaseAll();look.exit();},
     leave(){if(recapture&&!crew.opened&&!paused&&!s.atTitle)look.request();prev=0;},
     refresh(input){
+      menu.shortcuts(input);
       ui.bindings(input);
       for(const [node,original] of guideText)node.nodeValue=input.hint(original);
       for(const tag of tags)tag.tag.textContent=input.hint(tag.title);
@@ -245,7 +255,7 @@ function startGame(){
       crew.refreshKeys();
       el('mapKey').title=input.hint('战地态势图 M');
       el('sound').title=input.hint('音效 N');
-      el('help').title=input.hint('操作指南 H');
+      el('help').title='游戏菜单 Esc';
     }
   });
   addEventListener('keydown',e=>{
@@ -254,6 +264,8 @@ function startGame(){
     if(!acceptsKey(e))return;
     if(e.code==='Comma'&&!e.repeat){e.preventDefault();prefs.open();return;}
     if(s.atTitle)return;
+    if(e.code==='Escape'&&look.lateEscape()){e.preventDefault();return;}
+    if(paused){menu.key(e);return;}
     const code=prefs.input.resolve(e.code);
     if(!code){e.preventDefault();return;}
     if(e.code==='Tab'||code==='Tab')e.preventDefault();
@@ -271,8 +283,8 @@ function startGame(){
       }
       return;
     }
-    if(code==='Escape'){if(!e.repeat&&!look.consumeEscape())unmount();return;}
-    if(code==='KeyH'){if(!e.repeat)modal(paused?null:'help');return;}
+    if(code==='Escape'){e.preventDefault();if(!e.repeat)escapeMenu();return;}
+    if(code==='KeyH'){if(!e.repeat)modal('help');return;}
     if(paused||s.climb)return;
     if(s.range?.drill){
       if(['KeyM','KeyV','KeyE','KeyU'].includes(code))return;
@@ -389,7 +401,7 @@ function startGame(){
     else walk.press(code,e.timeStamp);
   });
   addEventListener('keyup',e=>{
-    if(crew.opened||prefs.visible||s.atTitle)return;
+    if(crew.opened||prefs.visible||s.atTitle||paused)return;
     const code=prefs.input.resolve(e.code);
     if(code==='Tab')guide(false);
     if(code==='KeyQ')wheel.close(true);
@@ -461,7 +473,7 @@ function startGame(){
       ui.toast('双手正忙 · 右键放下物品',1);return;
     }
     if(held[id]||['drive','mg','gun','scope','observe'].includes(id)){
-      if(!s.seat){if(!walk.enter(rig))return;ui.toast(look.active()?'右键退出操作':'右键或 Esc 退出操作',1.65);}
+      if(!s.seat){if(!walk.enter(rig))return;ui.toast('右键离座 · Esc 菜单',1.65);}
       if(held[id]){
         sim.press(held[id]);
         if(drag)drag.hold=held[id];else sim.release(held[id]);
@@ -637,14 +649,14 @@ function startGame(){
   let probes=0;
   function frame(now){
     const dt=prev?clamp((now-prev)/1000,0,.25):.016;prev=now;
-    if(paused||document.hidden||prefs.visible&&!crew.ready||s.atTitle&&!refreshWorld){audio.update(s,true);requestAnimationFrame(frame);return;}
+    if((paused||prefs.visible)&&!crew.ready||document.hidden||s.atTitle&&!refreshWorld){audio.update(s,true);requestAnimationFrame(frame);return;}
     if(dt>.066)slow++;else slow=Math.max(0,slow-1);
     if(slow>9&&quality>.6){quality*=.82;slow=0;resize();}
     if(!mapped&&!wheel.active&&!locker.active)look.step(dt);
     if(s.work==='refuel'&&['KeyW','KeyS','KeyA','KeyD'].some(k=>walk.keys.has(k)))sim.fuel.cancel();
     // Keep the opening shot fair even when the game is still waiting for
     // pointer lock, or the player has switched tabs to read the manual.
-    s.combatLive=!prefs.visible&&!!s.range?.combat&&look.active()&&document.hasFocus()&&!mapped&&!wheel.active&&!locker.active;
+    s.combatLive=!paused&&!prefs.visible&&!!s.range?.combat&&look.active()&&document.hasFocus()&&!mapped&&!wheel.active&&!locker.active;
     let life=s.range?.drill?.lives;
     s.automatic=automatic&&armed(s)&&s.kit.slots[s.kit.active]==='smg';
     for(let left=s.atTitle?0:dt;left>0;left-=1/60){
@@ -704,12 +716,17 @@ function startGame(){
       report('frame');
     }
     el('boot').hidden=true;
+    if(previewPause){
+      previewPause=false;
+      if(!crew.opened&&!crew.ready&&!s.atTitle&&!look.active()&&!paused)modal('pause');
+    }
     requestAnimationFrame(frame);
   }
   canvas.addEventListener('webglcontextlost',e=>{
     e.preventDefault();el('boot').hidden=false;el('boot').lastElementChild.textContent=__WINDOWS_APP__?'图形设备已暂停，请重新打开游戏。':'图形设备已暂停，请刷新页面重试。';
   });
-  const map=new URLSearchParams(location.search).get('map');
+  const query=new URLSearchParams(location.search),map=query.get('map');
+  let previewPause=query.get('pause')==='1';
   if(map==='practice')begin(true,false,true,true);
   else if(map==='africa'||map==='battle')begin(true,false,map==='battle');
   else if(map!=='cabin')title(true);

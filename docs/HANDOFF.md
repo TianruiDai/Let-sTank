@@ -1,8 +1,10 @@
 # Let’s Tank · 雨燕号开发交接
 
-交接基线为 [车组试玩 v0.15.0](../demo/solo/package.json)，核对日期为 2026 年 12 月 29 日。后续开发在 [Let-sTank](https://github.com/TianruiDai/Let-sTank) 的 `main` 基础上继续。
+交接基线为 [车组试玩 v0.16.0](../demo/solo/package.json)，核对日期为 2026 年 12 月 29 日。后续开发在 [Let-sTank](https://github.com/TianruiDai/Let-sTank) 的 `main` 基础上继续。
 
 **模型维护**　先读 [Blender 资产库](../art/README.md)。母版位于 `art/masters`，构建从 `art/runtime` 内嵌七个压缩 GLB。不要单独复制 demo/solo 目录构建。检查模型时从根目录执行 `node art/src/gallery.mjs`。
+
+**v0.16.0 暂停菜单**　[直达预览](https://tianruidai.github.io/lets-tank/?map=cabin&pause=1)。`main.js` 管单人暂停和恢复，`mouselook.js` 区分浏览器主动解锁与设置、房间主动释放。`pause.js` 管子页面、确认和随工位变化的按键提示，`field.css` 管菜单布局。联机仍执行车组同步，房内隐藏重开与切换场景选项。
 
 **新入口**　[主菜单](https://tianruidai.github.io/lets-tank/)由 `showcase.js`、`menu.css` 和 `main.js` 共同绘制。启动时只画一帧，窗口尺寸变化时重绘。场景入口保留直达 URL。
 
@@ -59,7 +61,7 @@ npm run build
 
 1. `main.js` 的 `boot()` 调用 `startGame()`，创建模拟器、移动控制器、舱盖、内外景、音效和界面。键盘、鼠标事件先按当前工位和面板状态分派。**F** 在车外挥刀，在北非主炮位空膛时快装榴弹，在驾驶位停车长按则演练缺油。
 2. `frame(now)` 把单帧时间限制在 0.25 秒以内，再拆成每步最多 1/60 秒。各子步依次调用 `sim.tick(d)`、`hatch.step(d)`，然后处理按住扳机的冲锋枪。最后一步可以更短，高刷新率下模拟步长也会变短。
-3. 通常先执行 `world.render`、`room.render`，再更新提示和 `ui.paint`。帮助或复位弹窗、标签页隐藏会暂停模拟。地图、表情盘和装备面板打开时，车辆模拟仍在推进，交战逻辑暂停。
+3. 通常先执行 `world.render`、`room.render`，再更新提示和 `ui.paint`。单人打开 Esc 菜单、指南、设置或复位确认时会暂停模拟。隐藏标签页会暂停本地渲染。地图、表情盘和装备面板打开时，车辆模拟仍在推进，交战逻辑暂停。
 
 ### 改动前先分清的状态
 
@@ -94,7 +96,7 @@ npm run build
 
 - `controls.js` 将物理按键映射到游戏原有的逻辑码，按下与松开走同一套规则。配置只留在本机。更改允许键名时，同步 Windows 的 `cleanControls` 校验。按逗号打开 `settings.js`，全屏由网页或 WebView2 宿主处理。HUD 的覆盖样式在 `hud.css`。
 - `expressions.js` 负责 Q 转盘，`gestures.js` 驱动骨架，`performance.js` 负责独立的三维演出镜头。舱内用前景裁切保住人物轮廓，舱外按车体和地物选择角度。演出不改变玩家朝向和瞄准。动作剩余时间从 `faceLeft` 传到房主，再由 `roster[].emoteTime` 分发，仍兼容原有协议。
-- 回归时验证按键冲突、改键后松开、重启读取、恢复默认、全屏切换、H 返回主菜单。分别在舱内、履带边、练枪房触发动作，验证取消后可以移动、开火，队友动作与道具恢复正常。
+- 回归时验证按键冲突、改键后松开、重启读取、恢复默认、全屏切换、Esc 打开菜单、设置返回和退出确认。检查浏览器用 Esc 解除鼠标锁定只打开一次菜单，继续时保留当前工位。分别在舱内、履带边、练枪房触发动作，验证取消后可以移动、开火，队友动作与道具恢复正常。
 
 ## 连射与移动手感
 
@@ -121,7 +123,7 @@ npm run build
 
 ### 提交前
 
-从 `main` 新建分支，在 `demo/solo` 运行 `npm test`、`npm run build`。交接基线有 43 个测试文件、282 项通过。用 [Pull Requests](https://github.com/TianruiDai/Let-sTank/pulls) 提交时，写清修改前后的操作、实测结果和仍未验证的平台。按改动范围选做以下手动检查。
+从 `main` 新建分支，在 `demo/solo` 运行 `npm test`、`npm run build`。交接基线有 44 个测试文件、287 项通过。用 [Pull Requests](https://github.com/TianruiDai/Let-sTank/pulls) 提交时，写清修改前后的操作、实测结果和仍未验证的平台。按改动范围选做以下手动检查。
 
 | 场景 | 操作与预期 |
 | --- | --- |
@@ -139,7 +141,7 @@ npm run build
 
 #### Windows 独立版
 
-安装 Go 1.22 或以上版本，在 `demo/solo` 执行 `npm run build:win`。交接版本产物为 `dist/LetsTank-v0.15.0-win-x64.exe`。桌面宿主使用 WebView2，支持 **Ctrl + W** 蹲走。`dist/desktop.html` 用于嵌入 EXE，网页发布只取 `dist/index.html`。构建产物与依赖目录由 [.gitignore](../demo/solo/.gitignore) 排除。
+安装 Go 1.22 或以上版本，在 `demo/solo` 执行 `npm run build:win`。交接版本产物为 `dist/LetsTank-v0.16.0-win-x64.exe`。桌面宿主使用 WebView2，支持 **Ctrl + W** 蹲走。`dist/desktop.html` 用于嵌入 EXE，网页发布只取 `dist/index.html`。构建产物与依赖目录由 [.gitignore](../demo/solo/.gitignore) 排除。
 
 - [Windows 工作流](../.github/workflows/solo-windows.yml) 只在推送到 `main` 且改动 `demo/solo/windows/**` 或工作流本身时自动触发。纯 JS 改动要验证 Windows 时，在 [Actions](https://github.com/TianruiDai/Let-sTank/actions/workflows/solo-windows.yml) 手动选择 **Run workflow**。
 - 在工作流的 Artifacts 中下载 `LetsTank-win-x64` 测试程序，并查看 `Windows-game-frame` 里的车舱首帧。白屏时先对照网页版，再检查 WebView2、WebGL 2 和启动日志。正常顺序为 `cabin:page` → `cabin:frame`，消息两端在 `src/main.js` 和 [windows/main.go](../demo/solo/windows/main.go)。
