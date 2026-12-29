@@ -15,7 +15,7 @@ namespace LetsTank
 {
     // The host owns simulation. UGS admits three guests and forwards encrypted
     // datagrams. Do not expose a LAN socket or serialize allocation credentials.
-    internal sealed class UnityRelay : ICrewRelay
+    internal sealed class UnityRelay : ICrewTransport
     {
         NetworkDriver driver;
         readonly List<NetworkConnection> peers = new List<NetworkConnection>(3);
@@ -23,6 +23,8 @@ namespace LetsTank
         bool connected;
         public string Code { get; }
         public object Server { get; }
+        public string Address => "Unity Relay";
+        public bool IsRelay => true;
         public bool Ready { get; private set; }
         public bool Lost { get; private set; }
 

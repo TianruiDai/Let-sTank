@@ -30,6 +30,42 @@ namespace LetsTank
             }
         }
 
+        static void SessionRules()
+        {
+            using var solo = CrewSession.Solo(0);
+            Check(solo.IsSolo && solo.IsHost && !solo.IsNetworked && solo.Player == 0, "Solo session roles");
+            Check(solo.Ready && !solo.Lost && solo.World.mode == 0, "Solo session state");
+            solo.Submit(new InputFrame { dx = 3f, fire = true }, 0);
+            solo.Advance(Dt, 0);
+            solo.Submit(new InputFrame { dx = 2f, fire = true }, Dt);
+            solo.Advance(Dt, Dt);
+            Check(Math.Abs(solo.World.players[0].yaw - 5f) < .01f, "Session merges held input deltas");
+            Check(Math.Abs(solo.World.time - 2f / 60f) < .001f, "Session advances fixed steps");
+
+            using var held = CrewSession.Solo(3);
+            int before = held.World.players[0].shotCount;
+            held.Submit(new InputFrame { click = true, fire = true }, 0);
+            held.ReleaseInput();
+            held.Advance(Dt, 0);
+            Check(held.World.players[0].shotCount == before, "ReleaseInput drops a pending click");
+
+            using var reset = CrewSession.Solo(2);
+            var oldWorld = reset.World;
+            reset.Advance(Dt, 0);
+            reset.ResetField();
+            Check(!ReferenceEquals(oldWorld, reset.World) && reset.World.mode == 2 && reset.World.time == 0,
+                "Solo ResetField owns a fresh world");
+
+            bool rejected = false;
+            try { using var invalid = CrewSession.Join("not-an-ip", "abcdefgh"); }
+            catch (ArgumentException) { rejected = true; }
+            Check(rejected, "LAN join rejects an invalid IPv4 address");
+            rejected = false;
+            try { using var invalid = CrewSession.Join("127.0.0.1", "short"); }
+            catch (ArgumentException) { rejected = true; }
+            Check(rejected, "LAN join rejects a room code that is not eight characters");
+        }
+
         static void Armament()
         {
             var w = Sim.Create(3);
@@ -92,7 +128,7 @@ namespace LetsTank
             for (int i = 0; i < 60; i++)
             {
                 Sim.Step(w, inputs, Dt);
-                for (int j = 0; j < 4; j++) CrewRoom.Consume(ref inputs[j]);
+                for (int j = 0; j < 4; j++) CrewInput.Consume(ref inputs[j]);
             }
             Check(w.tank.mainCount == 1 && w.tank.loaded == "", "Single shell consumption");
             Check(w.tank.turret > 0 && w.tank.position.z > 0 && w.tank.belt < 100, "Concurrent driver and gunners");
@@ -104,17 +140,16 @@ namespace LetsTank
 
         static void Loopback()
         {
-            // Time advances in deterministic simulation ticks. A short sleep also
-            // gives the local UDP stack time to service real per-client sockets.
-            using var host = new CrewRoom();
-            using var a = new CrewRoom("127.0.0.1", host.Code);
-            using var b = new CrewRoom("127.0.0.1", host.Code);
-            using var c = new CrewRoom("127.0.0.1", host.Code);
+            // Time advances through the session interface. A short sleep also gives the local
+            // UDP stack time to service real per-client sockets.
+            using var host = CrewSession.Host(1);
+            Check(host.IsNetworked && host.IsHost && !host.IsSolo && host.Player == 0 && host.Code.Length == 8,
+                "Host session roles and room code");
+            using var a = CrewSession.Join("127.0.0.1", host.Code);
+            using var b = CrewSession.Join("127.0.0.1", host.Code);
+            using var c = CrewSession.Join("127.0.0.1", host.Code);
             var clients = new[] { a, b, c };
-            var replicas = new WorldState[3];
-            var outgoing = new InputFrame[3];
-            var inputs = new InputFrame[4];
-            var w = Sim.Create(1);
+            var queued = new InputFrame[3];
             int frame = 0;
             void Pump(int ticks)
             {
@@ -123,45 +158,46 @@ namespace LetsTank
                     double now = frame++ / 60.0;
                     for (int j = 0; j < clients.Length; ++j)
                     {
-                        clients[j].Poll(ref replicas[j], now);
-                        clients[j].Submit(ref outgoing[j], now);
+                        clients[j].Poll(now);
+                        clients[j].Submit(queued[j], now);
+                        queued[j] = default;
                     }
-                    host.Poll(ref w, now);
-                    host.BeforeTick(inputs, now);
-                    Sim.Step(w, inputs, Dt);
-                    for (int i = 0; i < 4; i++) CrewRoom.Consume(ref inputs[i]);
-                    host.Broadcast(w, now);
+                    host.Poll(now);
+                    host.Advance(Dt, now);
                     Thread.Sleep(1);
                 }
             }
             Pump(90);
             Check(clients.Select(p => p.Player).Order().SequenceEqual(new[] { 1, 2, 3 }), "Distinct UDP player slots");
-            Check(w.players.All(p => p.active), "Four connected players");
-            for (int j = 0; j < clients.Length; ++j)
-                outgoing[j] = new InputFrame { dx = (j + 1) * 11 };
+            Check(host.World.players.All(p => p.active), "Four connected players");
+            for (int j = 0; j < clients.Length; ++j) queued[j] = new InputFrame { dx = (j + 1) * 11 };
             for (int k = 0; k < 3; ++k)
-                Battlefield.Shoot(w, 0, "smg", new Vector3(-5.18f, .6f, 9), Vector3.forward);
+                Battlefield.Shoot(host.World, 0, "smg", new Vector3(-5.18f, .6f, 9), Vector3.forward);
             Pump(80);
             for (int j = 0; j < clients.Length; ++j)
             {
                 int slot = clients[j].Player;
-                Check(Math.Abs(w.players[slot].yaw - (j + 1) * 11) < .005f, "Single consumption of input delta " + j);
-                var r = replicas[j];
-                Check(r != null && r.players.Length == 4 && !clients[j].Lost && w.time - r.time < .25f, "Snapshot freshness");
+                Check(Math.Abs(host.World.players[slot].yaw - (j + 1) * 11) < .005f,
+                    "Single consumption of input delta " + j);
+                var r = clients[j].World;
+                Check(!clients[j].Lost && host.World.time - r.time < .25f, "Snapshot freshness");
                 Check(r.field.hp[13] == 0 && r.field.hp[14] == 0, "Authoritative damage replicated");
                 Check(r.players.All(p => p.active), "Crew roster replicated");
                 for (int i = 1; i <= 3; ++i)
-                    Check(Math.Abs(w.players[i].yaw - r.players[i].yaw) < .005f, "Peer orientation replicated");
+                    Check(Math.Abs(host.World.players[i].yaw - r.players[i].yaw) < .005f, "Peer orientation replicated");
             }
         }
 
-        // Script only packet delivery. CrewRoom still owns the handshake, input
-        // window, compression, fragment reassembly and all timeout decisions.
-        sealed class RelayLink : ICrewRelay
+        // Script only packet delivery. CrewRoom still owns the handshake, input window,
+        // compression, fragment reassembly and all timeout decisions once CrewSession hands
+        // control to the transport seam.
+        sealed class RelayLink : ICrewTransport
         {
             public readonly List<(object source, byte[] packet)> Inbox = new();
             public object Server { get; }
             public string Code => Server != null || Ready ? "ABC123" : "";
+            public string Address => "Unity Relay";
+            public bool IsRelay => true;
             public bool Ready { get; private set; }
             public bool Lost { get; set; }
             public bool Connected, Closed;
@@ -189,34 +225,41 @@ namespace LetsTank
         {
             var server = new RelayLink();
             var links = Enumerable.Range(0, 3).Select(_ => new RelayLink(server)).ToArray();
-            using var host = new CrewRoom(server);
-            using var a = new CrewRoom(links[0]);
-            using var b = new CrewRoom(links[1]);
-            using var c = new CrewRoom(links[2]);
+            using var host = CrewSession.Host(1, server);
+            using var a = CrewSession.Join(links[0]);
+            using var b = CrewSession.Join(links[1]);
+            using var c = CrewSession.Join(links[2]);
             var clients = new[] { a, b, c };
-            var views = new WorldState[3];
-            var w = Sim.Create(1);
+            var queued = new InputFrame[3];
             void PollClients(double now)
             {
-                for (int i = 0; i < 3; ++i) clients[i].Poll(ref views[i], now);
+                for (int i = 0; i < clients.Length; ++i) clients[i].Poll(now);
+            }
+            void SubmitClients(double now)
+            {
+                for (int i = 0; i < clients.Length; ++i)
+                {
+                    clients[i].Submit(queued[i], now);
+                    queued[i] = default;
+                }
             }
 
             // Allocation takes longer than the in-game receive timeout.
-            host.Poll(ref w, 0);
             PollClients(0);
-            host.Poll(ref w, 11);
+            host.Poll(0);
             PollClients(11);
+            host.Poll(11);
             Check(!host.Ready && !host.Lost && clients.All(p => !p.Ready && !p.Lost), "Relay allocation gate");
             server.Connected = true;
             foreach (var link in links) link.Connected = true;
-            host.Poll(ref w, 11.1);
+            host.Poll(11.1);
             PollClients(11.1);
-            host.Poll(ref w, 11.1);
+            host.Poll(11.1);
             Check(host.IsRelay && host.IsHost && host.Ready && host.Code == "ABC123" &&
                 clients.All(p => p.IsRelay && !p.IsHost && p.Ready && p.Code == host.Code), "Relay roles and room code");
-            Check(w.players.All(p => p.active), "Four relay players");
+            Check(host.World.players.All(p => p.active), "Four relay players");
 
-            host.Broadcast(w, 11.1);
+            host.Advance(Dt, 11.1);
             foreach (var link in links)
             {
                 Check(link.Inbox.Count > 1, "Exercise fragmented relay snapshots");
@@ -224,21 +267,19 @@ namespace LetsTank
                 link.Inbox.Add(link.Inbox[0]); // A duplicate cannot fill the hole.
             }
             PollClients(11.11);
-            Check(views.All(v => v == null), "No partial relay snapshot applied");
-            host.Broadcast(w, 11.2);
+            Check(clients.All(p => p.Player < 0), "No partial relay snapshot applied");
+            host.Advance(Dt, 11.2);
             var stale = links[0].Inbox.ToArray();
             foreach (var link in links) link.Inbox.Reverse();
             PollClients(11.21);
             Check(clients.Select(p => p.Player).Order().SequenceEqual(new[] { 1, 2, 3 }) &&
-                views.All(v => v.players.All(p => p.active)), "Out-of-order snapshot restores roster");
+                clients.All(p => p.World.players.All(q => q.active)), "Out-of-order snapshot restores roster");
 
             for (int pass = 0; pass < 2; pass++)
             {
                 for (int i = 0; i < 3; i++)
-                {
-                    var f = new InputFrame { dx = pass == 0 ? 10 + i : -3, click = pass == 0 };
-                    clients[i].Submit(ref f, 11.3 + pass * .05);
-                }
+                    queued[i] = new InputFrame { dx = pass == 0 ? 10 + i : -3, click = pass == 0 };
+                SubmitClients(11.3 + pass * .05);
                 if (pass == 0)
                 {
                     Check(server.Inbox.Count == 3, "One initial command per guest");
@@ -247,58 +288,56 @@ namespace LetsTank
             }
             server.Inbox.Reverse(); // New commands arrive before the missing commands.
             server.Inbox.AddRange(server.Inbox.ToArray());
-            host.Poll(ref w, 11.4);
-            var inputs = new InputFrame[4];
-            for (int tick = 0; tick < 3; tick++)
-            {
-                host.BeforeTick(inputs, 11.4 + tick * Dt);
-                for (int i = 0; i < 3; i++)
-                {
-                    var f = inputs[clients[i].Player];
-                    Check(f.click == (tick == 0) && f.dx == (tick == 0 ? 10 + i : tick == 1 ? -3 : 0),
-                        "Relay command order and exactly-once delivery");
-                }
-                Sim.Step(w, inputs, Dt);
-                for (int i = 0; i < 4; i++) CrewRoom.Consume(ref inputs[i]);
-            }
-            host.Broadcast(w, 11.5);
+            host.Poll(11.4);
+            host.Advance(Dt, 11.4);
+            host.Advance(Dt, 11.4 + Dt);
+            host.Advance(Dt, 11.4 + 2 * Dt);
+            for (int i = 0; i < clients.Length; ++i)
+                Check(Math.Abs(host.World.players[clients[i].Player].yaw - (7 + i)) < .005f,
+                    "Relay command order and exactly-once delivery " + i);
+            host.Advance(0, 11.5);
             links[0].Inbox.AddRange(stale);
             PollClients(11.51);
-            for (int i = 0; i < 3; i++)
-                Check(views.All(v => v.time == w.time && Math.Abs(v.players[clients[i].Player].yaw - (7 + i)) < .005f),
-                    "Replicas keep the latest authoritative frame");
+            for (int i = 0; i < clients.Length; ++i)
+                Check(clients.All(v => v.World.time == host.World.time &&
+                    Math.Abs(v.World.players[clients[i].Player].yaw - (7 + i)) < .005f),
+                    "Replicas keep the latest authoritative frame " + i);
 
-            // Delay ACKs for 300 ms. The newest command still needs to arrive.
+            // Delay ACK snapshots: the newest command must still arrive while old gaps are repaired.
+            int left = a.Player;
             for (int i = 0; i < 12; i++)
             {
-                var f = new InputFrame { dx = 1 };
-                a.Submit(ref f, 11.55 + i * .025);
+                double t = 11.55 + i * .025;
+                a.Submit(new InputFrame { dx = 1 }, t);
                 Check(server.Inbox.Count <= 4, "Bounded input redundancy");
-                host.Poll(ref w, 11.55 + i * .025);
-                host.BeforeTick(inputs, 11.55 + i * .025);
-                Check(inputs[a.Player].dx == 1, "Fresh input while waiting for WAN acknowledgements");
-                CrewRoom.Consume(ref inputs[a.Player]);
+                host.Poll(t);
+                float before = host.World.players[left].yaw;
+                host.Advance(Dt, t);
+                Check(Math.Abs(Mathf.DeltaAngle(before, host.World.players[left].yaw) - 1f) < .005f,
+                    "Fresh input while waiting for WAN acknowledgements");
             }
-            int left = a.Player;
             a.Dispose();
-            host.Poll(ref w, 11.9);
-            Check(links[0].Closed && !w.players[left].joined, "Explicit relay leave releases the slot immediately");
-            c.Poll(ref views[2], 14.7); // Only C sends a heartbeat.
-            host.Poll(ref w, 14.7);
-            Check(!w.players[b.Player].active && w.players[b.Player].joined && w.players[c.Player].active,
-                "Silent relay guest keeps only its reconnect reservation");
+            host.Poll(11.9);
+            Check(links[0].Closed && !host.World.players[left].joined,
+                "Explicit relay leave releases the slot immediately");
+            c.Poll(14.7); // Only C sends a heartbeat.
+            host.Poll(14.7);
+            Check(!host.World.players[b.Player].active && host.World.players[b.Player].joined &&
+                host.World.players[c.Player].active, "Silent relay guest keeps only its reconnect reservation");
             links[2].Lost = server.Lost = true;
-            c.Poll(ref views[2], 14.8);
-            host.Poll(ref w, 14.8);
+            c.Poll(14.8);
+            host.Poll(14.8);
             Check(c.Lost && host.Lost, "Explicit relay transport loss is immediate on both ends");
-            b.Poll(ref views[1], 21.4);
+            b.Poll(21.4); // Drains the snapshots queued while B stopped polling.
             Check(!b.Lost, "Receive timeout starts with the most recent complete snapshot");
-            b.Poll(ref views[1], 21.6);
+            b.Poll(31.3);
+            Check(!b.Lost, "Receive timeout counts from the polled snapshot");
+            b.Poll(31.5);
             Check(b.Lost, "Guest times out without snapshots");
 
-            using var stalled = new CrewRoom(new RelayLink());
-            stalled.Poll(ref w, 22);
-            stalled.Poll(ref w, 37.1);
+            using var stalled = CrewSession.Host(0, new RelayLink());
+            stalled.Poll(22);
+            stalled.Poll(37.1);
             Check(stalled.Lost && !stalled.Ready, "Stalled relay allocation times out");
         }
 
@@ -306,7 +345,7 @@ namespace LetsTank
         {
             try
             {
-                foreach (Action test in new Action[] { Startup, Armament, FieldDamage, Vehicle, Loopback, Relay })
+                foreach (Action test in new Action[] { Startup, SessionRules, Armament, FieldDamage, Vehicle, Loopback, Relay })
                 {
                     test();
                     Console.WriteLine("PASS  " + test.Method.Name);

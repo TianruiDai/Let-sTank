@@ -21,7 +21,7 @@ namespace LetsTank
 
         async void BeginRelay(bool host,string profile=null)
         {
-            if (room!=null || relayRequest!=null) return;
+            if (session.IsNetworked || relayRequest!=null) return;
             if (!UnityRelay.Linked) { ReturnHome("本版本未绑定 Unity Cloud 项目，请使用局域网。"); return; }
             relayCode=relayCode.Trim().ToUpperInvariant();
             if (!host && !UnityRelay.ValidCode(relayCode))
@@ -36,10 +36,12 @@ namespace LetsTank
             {
                 var transport=await UnityRelay.Open(host,relayCode,profile,token);
                 if (token.IsCancellationRequested) { transport.Dispose(); return; }
-                room=new CrewRoom(transport);
-                if (host) world=Sim.Create(chosen);
-                Array.Clear(frames,0,frames.Length);
-                elapsed=0;
+                CrewSession next;
+                try { next=host ? CrewSession.Host(chosen,transport) : CrewSession.Join(transport); }
+                catch { transport.Dispose(); throw; }
+                var previous=session;
+                session=next;
+                previous?.Dispose();
             }
             catch (Exception ex)
             {

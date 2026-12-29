@@ -76,7 +76,7 @@ namespace LetsTank
             StartSession(false);
             yield return null;
             float start = world.time, yaw = Me.yaw;
-            CrewRoom.Merge(ref frames[local], new InputFrame { dx = 12f });
+            session.Submit(new InputFrame { dx = 12f }, Time.realtimeSinceStartupAsDouble);
             while (world.time < start + .15f && Playing) yield return null;
             yield return new WaitForEndOfFrame();
             if (!Playing || Me.outside || Me.seat != 0 || !GameObject.Find("Station_breech_0") ||
@@ -89,7 +89,7 @@ namespace LetsTank
             StartSession(false);
             yield return null;
             int shots = Me.shotCount;
-            CrewRoom.Merge(ref frames[local], new InputFrame { click = true, fire = true });
+            session.Submit(new InputFrame { click = true, fire = true }, Time.realtimeSinceStartupAsDouble);
             start = world.time;
             while (world.time < start + .15f && Playing) yield return null;
             yield return new WaitForEndOfFrame();
