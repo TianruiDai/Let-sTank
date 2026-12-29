@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="400" viewBox="0 0 1200 400" role="img" aria-labelledby="hero-title hero-desc">
-  <title id="hero-title">Let’s Tank · 等我上车！</title>
-  <desc id="hero-desc">M4A3(75)W 雨燕号：坐进炮塔，装填、开火、修车、发报。当前可玩车组试玩 v0.22.0，支持浏览器与 Windows；已支持 1–4 人联机。右侧为雨燕号俯视示意图，标出驾驶、主炮、机枪、电台和车外五个工位。</desc>
+  <title id="hero-title">雨燕号 · Let’s Tank</title>
+  <desc id="hero-desc">Unity 6.3 LTS 原生迁移预览 v0.30.0-preview.2。和朋友钻进同一辆谢尔曼：开车、转炮塔、搬炮弹、调无线电。Windows 成品与真实公网连接仍待实机验收。右侧为雨燕号俯视示意图，标出驾驶、主炮、机枪、电台和车外五个工位。</desc>
 
   <defs>
     <clipPath id="plate-clip">
@@ -25,19 +25,19 @@
 
   <!-- Title block -->
   <g id="title-block">
-    <text x="64" y="62" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="20" font-weight="700" letter-spacing="1.8" fill="#F3B13F">M4A3(75)W · 雨燕号 · 1944</text>
+    <text x="64" y="62" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="20" font-weight="700" letter-spacing="1.8" fill="#F3B13F">M4A3(75)W · 雨燕号 · UNITY 6.3 LTS</text>
     <text x="58" y="168" font-family="'Arial Black', 'Segoe UI Black', Impact, 'Microsoft YaHei', sans-serif" font-size="96" font-weight="900" letter-spacing="-1" fill="#F7EED6">LET’S TANK</text>
     <text x="64" y="224" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="46" font-weight="700" fill="#F3B13F">等我上车！</text>
-    <text x="64" y="276" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="27" font-weight="600" fill="#F5EBD3">坐进雨燕号的炮塔：装填、开火、修车、发报。</text>
-    <text x="64" y="310" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="24" font-weight="400" fill="#B5C49F">一个人，也能把整辆坦克开起来。</text>
+    <text x="64" y="274" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="27" font-weight="600" fill="#F5EBD3">和朋友钻进同一辆谢尔曼：</text>
+    <text x="64" y="307" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="24" font-weight="400" fill="#C4D1AC">开车、转炮塔、搬炮弹、调无线电。</text>
 
-    <g id="status-chips" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="20" font-weight="700">
-      <rect x="64" y="334" width="194" height="38" rx="8" fill="#F3B13F"/>
-      <text x="161" y="360" text-anchor="middle" fill="#10201B">车组试玩 v0.22.0</text>
-      <rect x="270" y="335.5" width="190" height="35" rx="8" fill="none" stroke="#F5EBD3" stroke-opacity="0.4" stroke-width="1.5"/>
-      <text x="365" y="360" text-anchor="middle" fill="#F5EBD3">浏览器 / Windows</text>
-      <rect x="472" y="335.5" width="242" height="35" rx="8" fill="none" stroke="#F3B13F" stroke-opacity="0.55" stroke-width="1.5"/>
-      <text x="593" y="360" text-anchor="middle" fill="#F3B13F">四人车组 · 可联机</text>
+    <g id="status-chips" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="19" font-weight="700">
+      <rect x="64" y="334" width="296" height="38" rx="8" fill="#F3B13F"/>
+      <text x="212" y="359" text-anchor="middle" fill="#10201B">Unity 预览 v0.30.0-preview.2</text>
+      <rect x="370" y="335.5" width="226" height="35" rx="8" fill="none" stroke="#F5EBD3" stroke-opacity="0.4" stroke-width="1.5"/>
+      <text x="483" y="359" text-anchor="middle" fill="#F5EBD3">Windows PC · 1–4 人</text>
+      <rect x="606" y="335.5" width="162" height="35" rx="8" fill="none" stroke="#F3B13F" stroke-opacity="0.55" stroke-width="1.5"/>
+      <text x="687" y="359" text-anchor="middle" fill="#F3B13F">成品待实机验收</text>
     </g>
   </g>
 
