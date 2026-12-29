@@ -1,0 +1,141 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="780" viewBox="0 0 1200 780" role="img" aria-labelledby="map-title map-desc">
+  <title id="map-title">雨燕号 · Let’s Tank 项目结构与运行入口</title>
+  <desc id="map-desc">主开发入口是 Unity 目录：Hangar 场景装配 TankGame，TankGame 经 CrewSession 提交输入、推进固定步进并读取 World。CrewSession 内部拥有 Simulation、Battlefield、CrewRoom 协议以及与 LanRelay、UnityRelay 两个 adapter 对接的 ICrewTransport seam；Presentation 负责 HUD、视图与音频，Editor 与 Tests 负责导入、打包和验收。art、tools、docs 支撑主工程，demo/solo 只作为 v0.22 回归对照。</desc>
+
+  <defs>
+    <clipPath id="map-clip">
+      <path d="M24 0H1176L1200 24V756L1176 780H24L0 756V24Z"/>
+    </clipPath>
+    <pattern id="map-grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#F5EBD3" stroke-opacity="0.035" stroke-width="1"/>
+    </pattern>
+    <radialGradient id="map-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#F3B13F" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#F3B13F" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <g clip-path="url(#map-clip)">
+    <rect width="1200" height="780" fill="#10201B"/>
+    <rect width="1200" height="780" fill="url(#map-grid)"/>
+    <circle cx="770" cy="430" r="430" fill="url(#map-glow)"/>
+  </g>
+  <path d="M24 1.5H1176L1198.5 24V756L1176 778.5H24L1.5 756V24Z" fill="none" stroke="#F3B13F" stroke-opacity="0.42" stroke-width="2"/>
+
+  <!-- Header -->
+  <g id="map-header">
+    <text x="56" y="54" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="18" font-weight="700" letter-spacing="1.6" fill="#F3B13F">PROJECT MAP · 项目结构与运行入口</text>
+    <text x="54" y="106" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="36" font-weight="700" fill="#F7EED6">从仓库到车舱：先找到入口，再改对地方</text>
+    <rect x="768" y="54" width="164" height="32" rx="8" fill="#F3B13F"/>
+    <text x="850" y="76" text-anchor="middle" font-family="Consolas, 'Cascadia Code', monospace" font-size="17" font-weight="700" fill="#10201B">main → Unity/</text>
+    <rect x="942" y="54" width="204" height="32" rx="8" fill="none" stroke="#A8B28A" stroke-opacity="0.55" stroke-width="1.5"/>
+    <text x="1044" y="76" text-anchor="middle" font-family="Consolas, 'Cascadia Code', monospace" font-size="16" fill="#C4D1AC">legacy → demo/solo/</text>
+  </g>
+
+  <!-- Top-level directories -->
+  <g id="top-level">
+    <text x="56" y="148" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="17" font-weight="700" letter-spacing="1.2" fill="#A8B28A">顶层目录 · WHERE THINGS LIVE</text>
+
+    <rect x="56" y="160" width="276" height="100" rx="14" fill="#1C3329" stroke="#F3B13F" stroke-opacity="0.82" stroke-width="2"/>
+    <text x="78" y="193" font-family="Consolas, 'Cascadia Code', monospace" font-size="25" font-weight="700" fill="#F3B13F">Unity/</text>
+    <text x="78" y="222" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="18" font-weight="600" fill="#F5EBD3">主开发入口 · Unity 6.3 LTS</text>
+    <text x="78" y="246" font-family="Consolas, 'Cascadia Code', monospace" font-size="16" fill="#B5C49F">Scenes · Runtime · Editor</text>
+
+    <rect x="56" y="272" width="276" height="72" rx="14" fill="#172B24" stroke="#F5EBD3" stroke-opacity="0.18" stroke-width="1.5"/>
+    <text x="78" y="301" font-family="Consolas, 'Cascadia Code', monospace" font-size="22" font-weight="700" fill="#F5EBD3">art/</text>
+    <text x="78" y="326" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="18" fill="#B5C49F">母版 · 运行时 GLB · 脚本</text>
+
+    <rect x="56" y="356" width="276" height="72" rx="14" fill="#172B24" stroke="#F5EBD3" stroke-opacity="0.18" stroke-width="1.5"/>
+    <text x="78" y="385" font-family="Consolas, 'Cascadia Code', monospace" font-size="22" font-weight="700" fill="#F5EBD3">tools/</text>
+    <text x="78" y="410" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="18" fill="#B5C49F">无头回归 · Windows 验收</text>
+
+    <rect x="56" y="440" width="276" height="72" rx="14" fill="#172B24" stroke="#F5EBD3" stroke-opacity="0.18" stroke-width="1.5"/>
+    <text x="78" y="469" font-family="Consolas, 'Cascadia Code', monospace" font-size="22" font-weight="700" fill="#F5EBD3">demo/solo/</text>
+    <text x="78" y="494" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="18" fill="#B5C49F">旧版 Three.js · 只做回归</text>
+
+    <rect x="56" y="524" width="276" height="72" rx="14" fill="#172B24" stroke="#F5EBD3" stroke-opacity="0.18" stroke-width="1.5"/>
+    <text x="78" y="553" font-family="Consolas, 'Cascadia Code', monospace" font-size="22" font-weight="700" fill="#F5EBD3">docs/</text>
+    <text x="78" y="578" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="18" fill="#B5C49F">技术说明 · 交接 · 设计稿</text>
+
+    <text x="56" y="634" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="18" font-weight="700" fill="#F5EBD3">先读：</text>
+    <text x="114" y="634" font-family="Consolas, 'Cascadia Code', monospace" font-size="17" fill="#F3B13F">docs/UNITY.md</text>
+    <text x="56" y="660" font-family="Consolas, 'Cascadia Code', monospace" font-size="17" fill="#B5C49F">CONTRIBUTING.md · GLOSSARY.md</text>
+    <text x="56" y="686" font-family="Consolas, 'Cascadia Code', monospace" font-size="17" fill="#B5C49F">docs/WINDOWS_RELAY.md</text>
+  </g>
+
+  <g id="runtime-map">
+    <text x="356" y="148" font-family="Consolas, 'Cascadia Code', monospace" font-size="17" font-weight="700" letter-spacing="1.0" fill="#A8B28A">Unity/Assets/LetsTank/ · RUNTIME MAP</text>
+
+    <!-- Entry row -->
+    <rect x="356" y="162" width="190" height="72" rx="12" fill="#172B24" stroke="#F5EBD3" stroke-opacity="0.22" stroke-width="1.5"/>
+    <text x="372" y="193" font-family="Consolas, 'Cascadia Code', monospace" font-size="21" font-weight="700" fill="#F5EBD3">Scenes/</text>
+    <text x="372" y="219" font-family="Consolas, 'Cascadia Code', monospace" font-size="18" fill="#B5C49F">Hangar.unity</text>
+
+    <path d="M552 198H572" stroke="#F3B13F" stroke-width="2" stroke-linecap="round"/>
+    <path d="M571 193L580 198L571 203Z" fill="#F3B13F"/>
+
+    <rect x="586" y="162" width="232" height="72" rx="12" fill="#172B24" stroke="#F5EBD3" stroke-opacity="0.22" stroke-width="1.5"/>
+    <text x="602" y="193" font-family="Consolas, 'Cascadia Code', monospace" font-size="21" font-weight="700" fill="#F5EBD3">TankGame.cs</text>
+    <text x="602" y="219" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="18" fill="#B5C49F">输入 · 相机 · 面板</text>
+
+    <path d="M824 198H842" stroke="#F3B13F" stroke-width="2" stroke-linecap="round"/>
+    <path d="M841 193L850 198L841 203Z" fill="#F3B13F"/>
+
+    <rect x="856" y="162" width="290" height="72" rx="12" fill="#172B24" stroke="#F5EBD3" stroke-opacity="0.22" stroke-width="1.5"/>
+    <text x="872" y="193" font-family="Consolas, 'Cascadia Code', monospace" font-size="21" font-weight="700" fill="#F5EBD3">Presentation/</text>
+    <text x="872" y="219" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="18" fill="#B5C49F">HUD · 视图 · 音频 · IMGUI</text>
+
+    <path d="M702 238V276" stroke="#F3B13F" stroke-width="2" stroke-linecap="round"/>
+    <path d="M697 275L702 284L707 275Z" fill="#F3B13F"/>
+    <text x="718" y="261" font-family="Consolas, 'Cascadia Code', monospace" font-size="17" font-weight="700" fill="#F3B13F">Submit · Advance · Observe</text>
+
+    <!-- CrewSession deep module -->
+    <rect x="356" y="286" width="790" height="340" rx="18" fill="#1A3129" stroke="#F3B13F" stroke-opacity="0.82" stroke-width="2"/>
+    <text x="380" y="324" font-family="Consolas, 'Cascadia Code', monospace" font-size="24" font-weight="700" fill="#F3B13F">CrewSession</text>
+    <text x="542" y="324" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="22" font-weight="600" fill="#F5EBD3">· 一次车组会话</text>
+    <text x="1122" y="324" text-anchor="end" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="17" fill="#B5C49F">60 Hz · world · 输入包络 · 生命周期</text>
+
+    <rect x="380" y="342" width="350" height="118" rx="12" fill="#0E1F1B" stroke="#A8B28A" stroke-opacity="0.35" stroke-width="1.5"/>
+    <text x="398" y="373" font-family="Consolas, 'Cascadia Code', monospace" font-size="21" font-weight="700" fill="#F5EBD3">Simulation/</text>
+    <text x="398" y="400" font-family="Consolas, 'Cascadia Code', monospace" font-size="18" fill="#B5C49F">Sim.cs · Tank.cs · Cabin.cs</text>
+    <text x="398" y="426" font-family="Consolas, 'Cascadia Code', monospace" font-size="18" fill="#B5C49F">Inventory.cs · CrewInput.cs</text>
+
+    <rect x="746" y="342" width="378" height="118" rx="12" fill="#0E1F1B" stroke="#A8B28A" stroke-opacity="0.35" stroke-width="1.5"/>
+    <text x="764" y="373" font-family="Consolas, 'Cascadia Code', monospace" font-size="21" font-weight="700" fill="#F5EBD3">Battlefield/</text>
+    <text x="764" y="398" font-family="Consolas, 'Cascadia Code', monospace" font-size="18" fill="#B5C49F">Battlefield.cs · FieldLayout.cs</text>
+    <text x="764" y="422" font-family="Consolas, 'Cascadia Code', monospace" font-size="18" fill="#B5C49F">FieldContacts.cs · Opposition.cs</text>
+    <text x="764" y="446" font-family="Consolas, 'Cascadia Code', monospace" font-size="18" fill="#B5C49F">FieldState.cs · FieldView.cs</text>
+
+    <rect x="380" y="476" width="350" height="106" rx="12" fill="#0E1F1B" stroke="#A8B28A" stroke-opacity="0.35" stroke-width="1.5"/>
+    <text x="398" y="508" font-family="Consolas, 'Cascadia Code', monospace" font-size="21" font-weight="700" fill="#F5EBD3">CrewRoom.cs</text>
+    <text x="398" y="535" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="18" fill="#B5C49F">协议 · 输入窗口 · 分片快照</text>
+    <text x="398" y="560" font-family="Consolas, 'Cascadia Code', monospace" font-size="18" fill="#B5C49F">只依赖 ICrewTransport</text>
+
+    <path d="M732 529H742" stroke="#F3B13F" stroke-width="2" stroke-linecap="round"/>
+    <path d="M741 524L750 529L741 534Z" fill="#F3B13F"/>
+
+    <rect x="752" y="476" width="372" height="106" rx="12" fill="#0E1F1B" stroke="#F3B13F" stroke-opacity="0.5" stroke-width="1.5"/>
+    <text x="770" y="508" font-family="Consolas, 'Cascadia Code', monospace" font-size="21" font-weight="700" fill="#F5EBD3">ICrewTransport</text>
+    <text x="1122" y="508" text-anchor="end" font-family="Consolas, 'Cascadia Code', monospace" font-size="16" fill="#F3B13F">seam · two adapters</text>
+    <rect x="770" y="519" width="132" height="30" rx="8" fill="#1D3329" stroke="#A8B28A" stroke-opacity="0.55" stroke-width="1.5"/>
+    <text x="836" y="540" text-anchor="middle" font-family="Consolas, 'Cascadia Code', monospace" font-size="17" fill="#F5EBD3">LanRelay.cs</text>
+    <rect x="914" y="519" width="144" height="30" rx="8" fill="#1D3329" stroke="#A8B28A" stroke-opacity="0.55" stroke-width="1.5"/>
+    <text x="986" y="540" text-anchor="middle" font-family="Consolas, 'Cascadia Code', monospace" font-size="17" fill="#F5EBD3">UnityRelay.cs</text>
+    <text x="770" y="570" font-family="Consolas, 'Cascadia Code', monospace" font-size="17" fill="#B5C49F">LAN UDP 28722 · Unity Relay DTLS</text>
+
+    <text x="751" y="610" text-anchor="middle" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="18" fill="#C4D1AC">TankGame 只经 CrewSession 提交输入、推进并读取 World；客机的 World 由完整快照替换。</text>
+
+    <!-- Editor / Tests rail -->
+    <rect x="356" y="646" width="382" height="74" rx="12" fill="#172B24" stroke="#F5EBD3" stroke-opacity="0.22" stroke-width="1.5"/>
+    <text x="374" y="676" font-family="Consolas, 'Cascadia Code', monospace" font-size="21" font-weight="700" fill="#F5EBD3">Editor/</text>
+    <text x="472" y="676" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="18" fill="#B5C49F">GLB → Prefab · 校验 · 打包</text>
+    <text x="374" y="702" font-family="Consolas, 'Cascadia Code', monospace" font-size="16" fill="#9BAE8E">StockArtImporter · ProjectSetup</text>
+
+    <rect x="754" y="646" width="392" height="74" rx="12" fill="#172B24" stroke="#F5EBD3" stroke-opacity="0.22" stroke-width="1.5"/>
+    <text x="772" y="676" font-family="Consolas, 'Cascadia Code', monospace" font-size="21" font-weight="700" fill="#F5EBD3">Tests/</text>
+    <text x="852" y="676" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="18" fill="#B5C49F">EditMode · PlayMode · v0.22 基准</text>
+    <text x="772" y="702" font-family="Consolas, 'Cascadia Code', monospace" font-size="16" fill="#9BAE8E">CrewRules · FieldRules · LegacyParity</text>
+
+    <text x="56" y="750" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="18" fill="#B5C49F">回归从 <tspan font-family="Consolas, 'Cascadia Code', monospace" fill="#F5EBD3">tools/regression/</tspan> 进入；Unity 内验收与 Windows 打包见 <tspan font-family="Consolas, 'Cascadia Code', monospace" fill="#F3B13F">docs/UNITY.md</tspan> 与 <tspan font-family="Consolas, 'Cascadia Code', monospace" fill="#F3B13F">docs/WINDOWS_RELAY.md</tspan>。</text>
+  </g>
+</svg>
