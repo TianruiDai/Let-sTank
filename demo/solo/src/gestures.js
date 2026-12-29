@@ -1,5 +1,6 @@
 import * as T from 'three';
-import {instantiate} from './models.js';
+import {createPlayerPose} from './playerPose.js';
+import {instantiate,getCharacter} from './models.js';
 import {crewLegs,crewRig} from './crewman.js';
 
 const {smoothstep,lerp}=T.MathUtils;
@@ -139,10 +140,41 @@ function shadow(){
 
 // Detailed actor for the local third-person shot. The caller controls the
 // root's world transform and visibility. Feet at y=0, facing local +Z.
+// Title shot, live wheel and the third-person camera share the selection,
+// but never a mutable skeleton or parent node. Cache at most one of each.
+export function performerPool(parent){
+  const actors=new Map();
+  let last;
+  return ()=>{
+    const id=getCharacter();
+    if(last?.id===id)return last;
+    last?.root.removeFromParent();
+    if(!actors.has(id)){
+      const actor=createPerformer(parent);
+      actor.id=id;
+      actors.set(id,actor);
+    }
+    last=actors.get(id);
+    if(last.root.parent!==parent)parent.add(last.root);
+    return last;
+  };
+}
 export function createPerformer(parent){
   const root=new T.Group();
   root.name='crew.performer';root.userData.nonBlocking=true;
   root.add(shadow());parent.add(root);
+  const id=getCharacter();
+  const player=id!=='crew'&&instantiate(id),pose=player&&createPlayerPose(player.root);
+  if(pose){
+    root.add(player.root);
+    root.traverse(o=>{o.raycast=()=>{};});
+    const perform=(mood,elapsed,time=elapsed)=>pose({mood,elapsed,time});
+    perform.root=root;
+    perform.isPlayer=true;
+    perform.head=player.root.getObjectByName('B17');
+    perform('idle',0);
+    return perform;
+  }
   const model=instantiate('crew');
   if(model?.clips.length){
     root.add(model.root);

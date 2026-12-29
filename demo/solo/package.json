@@ -1,10 +1,12 @@
 {
   "name": "lets-tank-solo",
-  "version": "0.16.0",
+  "version": "0.20.0",
   "private": true,
   "description": "Let’s Tank · 雨燕号1–4 人车组试玩",
   "type": "module",
   "scripts": {
+    "build:local": "node build.mjs --local",
+    "build:local:win": "node build.mjs --local --windows && node windows/build.mjs",
     "build": "node build.mjs",
     "build:win": "node build.mjs --windows && node windows/build.mjs",
     "test": "node --test tests/*.test.mjs"

@@ -27,7 +27,7 @@
 #hangar nav button small{margin-left:auto;font:700 .76em var(--mono);letter-spacing:0}
 #hangar nav small+i{margin-left:0}
 #hangar nav button:first-child{
- height:clamp(37px,7vh,90px);color:#142d29;
+ height:clamp(37px,7vh,90px);color:#1a2953;
  background:linear-gradient(105deg,#ffda83,#f9b345);border-color:#ffe09b;
  box-shadow:0 .19em #935b2e,0 .32em .34em #10161654;margin-bottom:.36em
 }
@@ -64,7 +64,7 @@
 #settings{padding:0;background:#122b28;color:#fff1d4;width:min(94vw,570px);max-height:95vh;overflow:hidden;
  border:1px solid #a3996c;border-radius:14px;box-shadow:0 12px 84px #03100fd9;font-size:clamp(13px,2.05vh,17px)}
 #settings::backdrop{background:#041718af;backdrop-filter:blur(6px)}
-#settings .config{display:flex;flex-direction:column;padding:1.38em 1.58em;max-height:94vh;gap:.9em;background:linear-gradient(125deg,#27453c,transparent 55%)}
+#settings .config{display:flex;flex-direction:column;padding:1.38em 1.58em;max-height:94vh;gap:.9em;background:linear-gradient(125deg,#2d4c78,transparent 55%)}
 .prefHead,.prefFooter,.screenMode,#settings label,.tabs{display:flex;align-items:center;gap:.83em}
 .prefHead span,.prefHead small{color:#f6c86d}
 .prefHead h2{margin:0;font-size:1.45em}
@@ -99,10 +99,61 @@
 #actionLabel b{font-size:1.14em;color:#ffce72}
 #actionLabel span{font-size:.85em;opacity:.89;white-space:nowrap}
 #actionLabel i{position:absolute;bottom:0;left:0;right:0;height:3px;background:#ffcc62;transform-origin:left}
-#game #moodDisc{background:radial-gradient(circle,#193530,#0d2422f5);box-shadow:0 0 0 1px #fcd58b,0 0 0 6px #13241fe6,0 12px 60px #04110ecc}
-#game #slices path{fill:#2a443be8;stroke:#71917d94}
-#game #slices path.chosen{fill:#b97837;stroke:#ffdd8a}
-#game.performing #shade{display:block;background:radial-gradient(ellipse at center,transparent 38%,#091715b5 100%)}
+#game #moodDisc{background:radial-gradient(circle,#233862,#101f44f5);box-shadow:0 0 0 1px #fcd58b,0 0 0 6px #172748e6,0 12px 60px #04110ecc}
+#game #slices path{fill:#254573e8;stroke:#85b6df94}
+#game #slices path.chosen{fill:#ce4970;stroke:#ffdd8a}
+#game.performing #shade{display:block;background:radial-gradient(ellipse at center,transparent 38%,#112654b5 100%)}
 #actionLabel{bottom:2.6%}
 #crewStats{color:#ffdf9b;font:700 .96em/1.8 var(--mono);letter-spacing:.035em;white-space:pre-wrap}
 .squadFooter{flex-wrap:wrap}
+
+/* Flight line. Keep the machine's silhouette and the selected actor clear. */
+#hangar{
+ --paper:#f5fbff;--gold:#ffcc62;--inset:5.7vw;
+ background:linear-gradient(100deg,#102043c9 0%,#18376f80 22%,transparent 52%),
+ linear-gradient(0deg,#29224b82,transparent 19%);
+}
+#hangar .logotype{filter:drop-shadow(0 .18em #183258) drop-shadow(0 .25em .42em #27335965)}
+#hangar .logotype g[fill]{fill:#fff}
+#hangar .logotype path[fill]{fill:#ffbd58}
+#hangar nav button,#hangar .menuActions button{
+ border-radius:.72em .21em .72em .21em;background:linear-gradient(98deg,#1a2f58f7,#234975dd);
+ color:white;border:1px solid #abecffb8;box-shadow:0 .18em #1429508c;
+}
+#hangar nav button{border-left:.29em solid #9ceffd}
+#hangar nav button:first-child{background:linear-gradient(118deg,#fa657e,#fb4774);color:#fff;
+ border:1px solid #ffc9dc;border-left:.29em solid #fff;box-shadow:0 .21em #ac3660,0 .31em .74em #332c5955}
+#hangar .subLogo{color:#ffecb9}
+#hangar nav button:is(:hover,:focus-visible),#hangar .menuActions button:hover{background:#285992;border-color:#fff}
+#hangar nav button:first-child:is(:hover,:focus-visible){background:#ff7093}
+#characterPicker{
+ position:absolute;bottom:3.25vh;right:3.45vw;width:clamp(270px,min(30vw,50vh),740px);
+ font-size:clamp(11px,min(1.1vw,1.89vh),23px);padding:.65em .83em .82em;
+ border-radius:1.16em .28em 1.16em .28em;background:linear-gradient(105deg,#18244df0,#1c436adf);
+ border:1px solid #c7f2ffb5;box-shadow:0 .24em .65em #232e5447;
+}
+#characterPicker h2{display:flex;align-items:center;gap:.7em;font-size:1.04em;color:#fff;margin:0 0 .51em;letter-spacing:.075em}
+#characterPicker h2 i{flex:1;height:1px;background:#adefff70}
+#characterPicker h2 output{font-size:.91em;color:#a6ebff;letter-spacing:.02em}
+#characterPicker>div{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.6em}
+#hangar #characterPicker button{border-radius:.56em .12em .56em .12em;overflow:hidden;
+ border:2px solid #c7f2ff90;background:linear-gradient(135deg,#669ec0,#b5effb);color:white;
+ height:auto;width:100%;aspect-ratio:1.1;transition:border-color .14s,transform .15s}
+#hangar #characterPicker button:nth-child(even){background:linear-gradient(130deg,#e197a8,#ffe5da)}
+#characterPicker img{width:100%;height:100%;object-fit:cover;display:block;transform:scale(1.15);pointer-events:none}
+#characterPicker strong{position:absolute;inset:auto 0 0;display:block;font-size:.95em;line-height:1.3;
+ padding-top:.71em;letter-spacing:.08em;background:linear-gradient(transparent,#162146da 56%);text-shadow:0 1px 3px #070e2c}
+#characterPicker span{display:none;position:absolute;right:0;top:0;font-size:.83em;line-height:1.38;width:1.38em;
+ border-radius:0 0 0 .55em;background:#ffec8d;color:#252d59;font-weight:1000}
+#hangar #characterPicker [aria-pressed=true]{border-color:#ffed89;box-shadow:0 0 .69em #ffb85288}
+#characterPicker [aria-pressed=true] span{display:block}
+#hangar #characterPicker button:is(:hover,:focus-visible){border-color:white;transform:translateY(-.2em)}
+#hangar #characterPicker button:disabled{opacity:.5;cursor:default}
+@media(max-height:541px) and (min-aspect-ratio:114/100){
+ #characterPicker{width:clamp(220px,49vh,313px);font-size:10px;bottom:2.7vh;padding:.55em .75em}
+}
+@media(max-aspect-ratio:113/100){
+ #hangar{--inset:5vw;background:linear-gradient(0deg,#122443 0%,#1a2f58dc 27%,transparent 57%,#12245564)}
+ #characterPicker{bottom:calc(10vh + clamp(114px,21vh,228px) + 2.65em);width:clamp(214px,56vw,331px);right:5vw;font-size:clamp(11px,2.45vw,14px)}
+}
+@media(max-height:510px) and (max-aspect-ratio:113/100){#characterPicker{width:217px;font-size:9px;bottom:calc(10vh + 141px)}}

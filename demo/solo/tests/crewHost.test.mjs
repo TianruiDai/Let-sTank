@@ -220,3 +220,29 @@ test('gestures keep their remaining time on the wire and clear on the next input
   send(0,[],{face:'unknown',faceLeft:2});
   assert.equal(read().emote,'idle');
 });
+
+test('character selection is per member, validated on join and preserved on reconnect',()=>{
+  const room=createCrewHost('empty');
+  room.join('host','车长','ceobe');
+  room.join('gunner','炮手','player');
+  room.join('legacy','老版'); // No appearance in a v0.17 greeting.
+  room.join('guest','驾驶员',{character:'ceobe'});
+  const roster=()=>json(room.snapshot()('host')).roster;
+  assert.deepEqual(roster().map(m=>m.character),['ceobe','player','player','crew']);
+  room.input('gunner',{seq:1,character:'ceobe',ops:[['seat',3],['character','ceobe']]});
+  const guest=json(room.snapshot()('gunner'));
+  assert.equal(guest.me.seat,3);
+  assert.equal(guest.roster[1].character,'player');
+  room.disconnect('gunner');
+  room.join('gunner','炮手','ceobe');
+  assert.equal(roster()[1].character,'player');
+  room.disconnect('gunner',true);
+  room.join('new','新炮手','ceobe');
+  assert.equal(roster().at(-1).character,'ceobe');
+  room.disconnect('new',true);
+  for(const value of ['bad-id','__proto__',null,123,['player'],'crew']){
+    room.join('new','新炮手',value);
+    assert.equal(roster().at(-1).character,'crew');
+    room.disconnect('new',true);
+  }
+});

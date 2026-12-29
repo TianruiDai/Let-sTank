@@ -62,7 +62,8 @@ test('remote gestures animate between packets and free both hands temporarily',(
   assert.equal(frame(),3);
   for(const mate of mates)Object.assign(mate,{emote:'shock',emoteTime:2.8});
   assert.equal(frame(),0);
-  const torso=scene.getObjectByName('crew.mates').children.find(o=>o.isInstancedMesh&&o.visible);
+  // The unlit contact shadow is static. The first opaque batch is the torso.
+  const torso=scene.getObjectByName('crew.mates').children.find(o=>o.isInstancedMesh&&o.visible&&!o.material.transparent);
   const start=torso.instanceMatrix.array.slice();
   assert.equal(frame(),0);
   assert.notDeepEqual(torso.instanceMatrix.array,start);

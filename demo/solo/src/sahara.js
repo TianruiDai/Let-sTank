@@ -34,7 +34,7 @@ function batch(root,name,decals=false){
         '#include <project_vertex>\nrangeM=length(mvPosition.xyz);');
       sh.fragmentShader='varying float rangeM;\n'+sh.fragmentShader.replace('#include <opaque_fragment>',decals?
         'diffuseColor.a*=1.-smoothstep(68.,200.,rangeM);\n#include <opaque_fragment>':
-        'outgoingLight=mix(outgoingLight,vec3(1.,.68,.42),.68*smoothstep(52.,350.,rangeM));\n#include <opaque_fragment>');
+        'outgoingLight=mix(outgoingLight,vec3(.99,.71,.75),.68*smoothstep(52.,350.,rangeM));\n#include <opaque_fragment>');
     };
     const mesh=new T.Mesh(g,m);
     mesh.name=name;
@@ -72,7 +72,7 @@ export function buildSahara(){
     }
     for(let i=0;i<n;i++){
       const {v:a,light}=rows[i],{v:b}=rows[(i+1)%n];
-      const shades=[0xffcb72,0xffac4e,0xffed9d,0xd97a41,0xe29b5e];
+      const shades=[0xffce95,0xf9ab85,0xfff1c6,0xca7785,0xf5988c];
       for(let j=0;j<5;j++){
         const c=shades[j];
         tri(a[j],b[j],b[j+1],c,light);
@@ -99,9 +99,9 @@ export function buildSahara(){
     let prev;
     const strata=.037*cos(x*.55);
     for(const [height,r,c] of [
-      [-.1,1.56,0],[.34,1.06,0xba6143],[.42,1,0xe09158],[.45,.87,0xffbd76],
-      [.64,.82,0xa95340],[.69,.83,0xc86a46],[.72,.78,0xffae65],[.91,.75,0xb95637],
-      [.92,.83,0x883e37],[.98,.81,0xe6844c],[1,.75,0xffbd6d]
+      [-.1,1.56,0],[.34,1.06,0xac6279],[.42,1,0xf29588],[.45,.87,0xffcea0],
+      [.64,.82,0xa35874],[.69,.83,0xce7380],[.72,.78,0xffb086],[.91,.75,0xbe6c80],
+      [.92,.83,0x8d5577],[.98,.81,0xe68888],[1,.75,0xffc693]
     ]){
       const row=outline.map(([u,v,y],i)=>{
         const bevel=.042*cos(i*7.5+y+height*9);
@@ -118,13 +118,13 @@ export function buildSahara(){
           const a=.14+.21*abs(sin(i+x+height*3)),b=a+.07+.10*abs(cos(x+i));
           const foot=at(b,.14+.32*cos(z+i)**2),lip=at(a,1),shadow=at(b,1);
           foot[0]+=u*w*.037;foot[2]+=v*d*.037;
-          tri(lip,foot,shadow,0x964b38,light);
-          tri(shadow,foot,at(b+.067,1),0xce7444,light);
+          tri(lip,foot,shadow,0x8c5472,light);
+          tri(shadow,foot,at(b+.067,1),0xc98188,light);
         }
       }
       prev=row;
     }
-    for(let i=0;i<n;i++)tri(prev[i],prev[(i+1)%n],[x,h,z],0xf7a660);
+    for(let i=0;i<n;i++)tri(prev[i],prev[(i+1)%n],[x,h,z],0xffbe98);
   }
   for(const [x,z,w,d,h] of [
     [-145,-198,59,24,45],[-92,-201,27,22,54],[-69,-197,10,13,32],
@@ -169,7 +169,7 @@ export function buildSahara(){
       const mid=p(.55,0,.34+b*.35),tip=p(1,0,b-.27);
       for(const side of [-1,1]){
         const leaf=p(.57,side*r*.19,.17+b*.35);
-        const c=side>0?0x3f6d41:0x789f39;
+        const c=side>0?0x268c88:0x81c477;
         tri(q,mid,leaf,c);
         tri(leaf,mid,p(.67,side*r*.066,.18+b*.44),c,1.07);
         tri(p(.77,side*r*.148,b*.65),mid,tip,c,1.19);
@@ -179,11 +179,20 @@ export function buildSahara(){
   function village(x,z){
     for(let i=0;i<20;i++){
       const X=x+(i%10-5)*4+random()*1.8,Z=z+(i<10?-3:3);
-      const h=between(2.8,6.5)+(i<10?3:0),w=between(1.6,3.4),c=pick([0xffedc4,0xfad9a8,0xe4a66e,0xfff7db]);
+      const h=between(2.8,6.5)+(i<10?3:0),w=between(1.6,3.4),c=pick([0xfff1ed,0xffd6ca,0xf49c99,0xfff3de]);
       box(X,0,Z,w,h,2.4,c);
       box(X,h-.38,Z,w+.17,.44,2.52,0xffedc9);
-      for(const s of [-1,1])box(X+s*.5*w,h-2,Z+2.42,.29,.95,.06,0x425452);
-      if(i%6===1)dome(X,h,Z,w*.83,0xfff5ce);
+      for(const s of [-1,1])box(X+s*.5*w,h-2,Z+2.42,.29,.95,.06,0x365285);
+      if(i%6===1)dome(X,h,Z,w*.83,0x42d5ce);
+      if(i>9){
+        for(const s of [-1,1]){
+          for(let k=-2;k<=2;k++){
+            const x0=X+s*w*.5+.163*k;
+            box(x0,h-1.03,Z+2.57,.085,.116,.235,k%2?0xff6685:0xfff6d2);
+          }
+          box(X+s*.5*w,h-2.2,Z+2.51,.514,.17,.152,0x41cacf);
+        }
+      }
     }
     box(x,0,z,1.6,13,1.6,0xffe4ad);
     box(x,12.6,z,1.95,.86,1.95,0xfff0bd);
@@ -193,6 +202,31 @@ export function buildSahara(){
     box(x,16,z,.075,2,.09,0x65513c);
     box(x+5,5,z,3.9,3,3.9,0xffefd2);dome(x+5,8,z,3.6,0x56a6a2);
   }
+  // Seven fluted observation balloons behind the playable airfield.
+  // All cloth gores, rigging and baskets share the existing scenery batch.
+  function balloon(x,y,z,r,tint){
+    const profile=[[.11,-1.38],[.23,-1.16],[.64,-.74],[.93,-.25],[1,.18],[.88,.58],[.56,.9],[.22,1.021],[0,1.033]];
+    const point=(j,k)=>{
+      const [w,h]=profile[k],a=j*turn/24,v=r*w*(j%2?.962:1);
+      return [x+sin(a)*v,y+r*h,z+cos(a)*v];
+    };
+    for(let j=0;j<24;j++){
+      const shade=.84+.16*cos(j*turn/24+1.14);
+      for(let k=0;k<profile.length-1;k++){
+        const swatch=k===0||k===6?0xffc261:(Math.floor(j/2)%2?tint:0xfff8e7);
+        quad(point(j,k),point(j+1,k),point(j+1,k+1),point(j,k+1),swatch,shade*(k<2?.76:k===2?.94:1));
+      }
+    }
+    for(const s of [-1,1]){
+      const a=point(s*5,1),b=[x+s*r*.176,y-r*1.61,z];
+      quad(a,[a[0]+.09,a[1],a[2]],b,[b[0]-.09,b[1],b[2]],0x553554);
+    }
+    box(x,y-r*1.82,z,.19*r,r*.245,.16*r,0x73415e);
+    box(x,y-r*1.61,z,.214*r,r*.06,.18*r,0xffbb70);
+  }
+  for(const p of [[-57,26,-139,5.2,0xff5881],[-45,31,-146,3.2,0x18bdbc],
+      [99,38,-114,6.2,0x4794dd],[-112,24,-62,4,0xee649a],
+      [128,30,75,5.3,0xff6186],[119,24,77,3.3,0x23c5c7],[-48,29,122,5.1,0xff8e5d]])balloon(...p);
   village(-30,-129);village(26,94);
   for(const [x,z,n] of [[-57,-115,10],[-12,-121,7],[61,-114,12],[114,-52,7],[-117,5,10],[9,89,11],[49,85,6]]){
     for(let j=0;j<n;j++)palm(x+between(-11,11),z+between(-4,4),between(5.5,13));
@@ -336,7 +370,7 @@ export function buildSahara(){
       const mid=[x+sin(a)*r*.63,tip[1]*.49,z+cos(a)*r*.63];
       for(const side of [1,-1]){
         const edge=ground(x+side*w*cos(a),z-side*w*sin(a));
-        const color=side>0?0x477747:0x91a440;
+        const color=side>0?0x2b998b:0xb1da73;
         tri(ground(x,z),mid,edge,color,.71);tri(mid,tip,edge,color,1.12);
       }
     }
@@ -363,7 +397,7 @@ export function buildSahara(){
   // split doors are silhouettes against the far ridge, outside playable bounds.
   function hangar(x,z,r,depth){
     const rib=(u,v,f)=>[x+u*cos(f),.83+u*sin(f),z-v];
-    const shade=[0xa29973,0x877e61,0x89856a,0x7f785d];
+    const shade=[0xaedce4,0x628aa2,0x618fad,0x77b2c1];
     box(x,0,z-depth*.5,r,.86,depth*.5,0x685c48);
     for(let i=0;i<18;i++){
       const a=i*PI/18,b=(i+1)*PI/18;
@@ -384,7 +418,7 @@ export function buildSahara(){
   }
   hangar(9,-98,9.5,18);hangar(45,-98,12,25);
   for(const [x,z] of [[-8,-99],[58,-108],[64,-105]]){
-    for(let i=0;i<11;i++)box(x,i*.94,z,.39,.945,.39,i%2?0xffe6c2:0xac5233);
+    for(let i=0;i<11;i++)box(x,i*.94,z,.39,.945,.39,i%2?0xffe6c2:0xed5b73);
     box(x,10.32,z,1.74,.14,.1,0x494339);
     box(x,10.77,z,.08,3.46,.08,0x494339);
   }

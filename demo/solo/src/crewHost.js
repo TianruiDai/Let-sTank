@@ -1,3 +1,5 @@
+import {propMotion} from './propMotion.js';
+import {member} from './cast.js';
 // One simulation owns the vehicle. Member simulations borrow those fields
 // by reference and only advance their own sight, hands, health and inventory.
 import {createSim,clamp,wrap} from './sim.js';
@@ -11,6 +13,9 @@ import {parts} from './modules.js';
 export const seatNames=['自由走动','驾驶员','机枪手','炮手','车长'];
 export const mapNames={battle:'北非交战',africa:'北非试验场',empty:'空白沙地'};
 export const protocol=13;
+// An additive identity field. A v0.17 peer omitted it and used the first
+// local model. Only these IDs may cross the network, never a path or URL.
+export const crewCharacter=(value='player')=>member(value)?value:'crew';
 export const hullFields=('x z yaw speed rpm steer throttle brake engine fuel cans modules faultSide lights hatch hatchTime time bowYaw bowPitch turret pitch recoil flash gunDelay belt mgDelay mgReload loaded round slots loose radio channel transmit echo intel').split(' ');
 const linked=[...hullFields,'field','range','handling','damage','hullHP','fault','drive','weapons','itemSeq','woundCrew','crewActors','combatLive'];
 const individual=('seat hp hurt bandage holding motion extension loadingTime slot work period progress repairId melee lookX lookY zoom drill').split(' ');
@@ -55,13 +60,13 @@ export function createCrewHost(map='battle'){
   ship.woundCrew=amount=>{
     for(const p of members.values())if(!p.s.external&&!p.s.climb)p.sim.health.hurt(amount);
   };
-  function join(id,name){
+  function join(id,name,character){
     if(members.has(id)){
       const p=members.get(id);p.online=true;p.away=0;p.idle=0;p.seq=0;return p;
     }
     if(members.size>=4)return null;
     const color=[0,1,2,3].find(i=>!all().some(p=>p.color===i));
-    const p={id,name:label(name)||('车组 '+(color+1)),color,online:true,idle:0,away:0,seq:0,
+    const p={id,name:label(name)||('车组 '+(color+1)),character:crewCharacter(character),color,online:true,idle:0,away:0,seq:0,
       view:{x:-.41+color*.2,y:1.36,z:.74,yaw:0,pitch:-.29},notice:'',personal:[]};
     const notify=msg=>note(p,msg);
     const audio=name=>{
@@ -230,9 +235,9 @@ export function createCrewHost(map='battle'){
     if(commander)commander.s.lookX=wrap(commander.s.lookX+before-ship.turret);
   }
   function snapshot(){
-    const roster=all().map(({id,name,color,view,s,online,shooting})=>({
-      id,name,color,online,view,seat:s.seat,climb:!!s.climb,external:s.external,outdoor:s.outdoor,
-      hp:+!!s.hp,emote:s.emote,emoteTime:s.emoteTime,holding:s.holding,gun:s.kit.slots[s.kit.active]||null,shot:!!shooting}));
+    const roster=all().map(({id,name,character,color,view,s,online,shooting})=>({
+      id,name,character,color,online,view,seat:s.seat,climb:!!s.climb,external:s.external,outdoor:s.outdoor,
+      hp:+!!s.hp,emote:s.emote,emoteTime:s.emoteTime,holding:s.holding,...propMotion(s),shot:!!shooting}));
     const common={kind:'state',version:protocol,map,roster,world:pick(ship,hullFields),
       range:captureRange(ship),fx:ship.field.effects,audio:effects.splice(0)};
     return id=>{

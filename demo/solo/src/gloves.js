@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {getCharacter} from './models.js';
 import {glovePair} from './riggedHands.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -94,8 +95,25 @@ function jacket(){
     }
   });
 }
-function upperSleeve(){
+// Continue the selected forearm's fabric when looking down at the pedals.
+const driverSleeves={
+  player:[0x81a2ac,0x354858,0xddad51,0x92adb6],
+  ceobe:[0x312c37,0x282433,0xf3b632,0x383342],
+  tide:[0xf8dfcf,0xf7dece,0xf6ddce,0xf7decf],
+  kokoro:[0x95a3c1,0x8394b4,0xcad0df,0xa1adc7],
+  miyabi:[0x353949,0x292c3d,0x575b70,0x363b4e]
+};
+function upperSleeve(pmx){
   return sculpt(({fold})=>{
+    if(pmx){
+      // The raised elbow joins the cropped forearm above the steering lever.
+      const [elbow,band,piping,cloth]=driverSleeves[getCharacter()]??driverSleeves.player;
+      fold(elbow,[[-.078,0],[-.05,.058],[-.02,.075],[.05,.078],[.124,.091],[.215,.088]]);
+      fold(band,[[.16,.091],[.177,.106],[.211,.108],[.229,.114],[.3,.12]]);
+      fold(piping,[[.184,.108],[.194,.112],[.201,.108]]);
+      fold(cloth,[[.229,.116],[.262,.125],[.41,.142],[.562,.143],[.65,.13],[.70,.031],[.71,0]]);
+      return;
+    }
     fold(field,[[-.139,0],[-.124,.085],[-.102,.123],[-.065,.152],[-.019,.169],
       [.032,.176],[.071,.174],[.092,.169],[.107,.17],[.139,.183],
       [.237,.19],[.48,.204],[.575,.197],[.638,.18],[.69,.147],[.725,.1],[.753,0]],1);
@@ -106,7 +124,7 @@ export function buildGloves(root){
   group.name='crew.gloves';group.visible=false;group.userData.nonBlocking=true;
   root.add(group);
   const pair=glovePair(),gunner=pair&&glovePair()?.[1];
-  const upper=upperSleeve();
+  const upper=upperSleeve(pair?.[0].pmx);
   const fallback=pair?null:{palm:fist(),arm:jacket(),short:thumb(false),long:thumb(true)};
   const axis=new T.Vector3(0,0,1),direction=new T.Vector3();
   const cloth=new T.MeshStandardMaterial({vertexColors:true,roughness:.89});
@@ -121,11 +139,16 @@ export function buildGloves(root){
     if(rig){
       // The front compartment and controls are drawn in a larger local frame.
       joint.add(rig.skin,rig.sleeve);
-      rig.skin.scale.set(2.18,1.58,2.19);
-      rig.skin.position.set(side*.100,mg?.012:0,.012);
+      if(rig.pmx)rig.skin.scale.setScalar(1.82);
+      else rig.skin.scale.set(2.18,1.58,2.19);
+      rig.skin.position.set(side*(rig.pmx?.084:.100),mg?.012:0,rig.pmx?-.005:.012);
       sleeve=rig.sleeve;
-      sleeve.scale.set(1.79,1.79,1.46);
-      sleeve.position.set(side*.100,-.018,.151);
+      if(rig.pmx)sleeve.scale.set(1.82,1.82,1.65);
+      else sleeve.scale.set(1.79,1.79,1.46);
+      const bracelet=sleeve.getObjectByName(side>0?'Bracelet_R':'Bracelet_L');
+      if(bracelet)bracelet.scale.z=sleeve.scale.x/sleeve.scale.z;
+      if(rig.pmx)sleeve.position.set(0,-.010,.067).multiplyScalar(1.82).add(rig.skin.position);
+      else sleeve.position.set(side*.100,-.018,.151);
     }else{
       joint.scale.x=side;
       mesh(fallback.palm,joint);
@@ -135,7 +158,12 @@ export function buildGloves(root){
     const mirror=rig?side:1;
     sleeve.rotation.order='YXZ';
     sleeve.rotation.set(.45,-.27*mirror,.08*mirror);
+    if(rig?.fit){
+      sleeve.scale.copy(rig.skin.scale);
+      sleeve.getObjectByName('Bracelet_'+(side>0?'R':'L'))?.scale.setScalar(1);
+    }
     const shoulder=new T.Vector3(-.88+side*.345,1.33,-1.54);
+    const rot=new T.Euler(0,0,0,'YXZ'),toward=new T.Vector3();
     const bicep=mg?null:mesh(upper,group);
     const control=root.getObjectByName('front.'+(mg?'trigger':side<0?'left':'right'));
     const gripHeight=mg?-.131:.787;
@@ -160,10 +188,16 @@ export function buildGloves(root){
       else if(mg)finger.rotation.x=.25-.39*s.flash;
       else finger.rotation.z=.028*Math.sin(s.time*2.1+side)-.13*tension;
       if(!mg)sleeve.rotation.z=mirror*(.08-.065*tension);
+      if(rig?.fit){
+        rot.set(sleeve.rotation.x,-.27*mirror,mirror*(.08-.065*tension),'YXZ');
+        toward.copy(axis).applyEuler(rot);
+        sleeve.quaternion.identity();
+        rig.fit(toward,1.0);
+      }
       // The driver can look down at the pedals. Connect each moving elbow
       // to its shoulder in the same local frame as the steering levers.
       if(bicep){
-        const elbow=bicep.position.set(0,0,.516).applyQuaternion(sleeve.quaternion)
+        const elbow=bicep.position.copy(rig?.fit?toward:axis).multiplyScalar(.516).applyQuaternion(sleeve.quaternion)
           .add(sleeve.position).multiply(joint.scale).applyQuaternion(joint.quaternion).add(joint.position);
         direction.subVectors(shoulder,elbow);
         bicep.scale.z=direction.length()/.58;

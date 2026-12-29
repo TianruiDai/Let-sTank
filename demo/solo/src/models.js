@@ -1,14 +1,41 @@
+import {cast,member,handId} from './cast.js';
 // Geometry is bundled with the page so local HTML and the WebView never need a file server.
 // Keep the parametric version as a fallback for unavailable features or corrupt files.
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone as skeletonClone} from 'three/addons/utils/SkeletonUtils.js';
 const library=new Map(),loader=new GLTFLoader();
 
+// A saved choice is valid only when both the body and its view model exist.
+// Asset keys are fixed here. A network message never becomes a URL.
+let selected='player';
+export const handModel=handId;
+export const canSelect=id=>!!member(id)&&library.has(id)&&library.has(handId(id));
+export function getCharacter(){
+  if(canSelect(selected))return selected;
+  return cast.find(c=>canSelect(c.id))?.id??cast.find(c=>library.has(c.id))?.id??'crew';
+}
+export function selectCharacter(id){
+  if(!canSelect(id))return false;
+  selected=id;
+  return true;
+}
+
 export async function loadModels(){
   if(typeof __ASSETS__==='undefined')return;
   await Promise.all(Object.entries(__ASSETS__).map(async ([id,data])=>{
     try{
-      const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));
+      // Game exports use non-executable data blocks. Drop source strings as
+      // they are consumed. Standalone tools can also supply inline base64.
+      const tag=data[0]==='#'?document.getElementById(data.slice(1)):null;
+      const encoded=tag?tag.textContent:data;
+      tag?.remove();
+      let bytes;
+      if(Uint8Array.fromBase64)bytes=Uint8Array.fromBase64(encoded);
+      else{
+        const binary=atob(encoded);
+        bytes=new Uint8Array(binary.length);
+        for(let i=0;i<bytes.length;i++)bytes[i]=binary.charCodeAt(i);
+      }
       const raw=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
       const {scene,animations}=await loader.parseAsync(raw,'');
       const nodes=new Map();
@@ -19,10 +46,39 @@ export async function loadModels(){
   }));
 }
 
+// The standalone turntable already decoded this pair of hands. Let the
+// view model clone it without loading a body or changing the saved player.
+export function withPreviewHands({scene,animations},guns,build){
+  const id=handId(getCharacter()),previous=library.get(id),weapons=library.get('guns');
+  library.set(id,{root:scene,clips:animations,skinned:true});
+  if(guns)library.set('guns',{nodes:new Map(guns.scene.children.map(o=>[o.name,o]))});
+  try{return build();}
+  finally{
+    if(previous)library.set(id,previous);else library.delete(id);
+    if(weapons)library.set('guns',weapons);else library.delete('guns');
+  }
+}
+
+// Read-only pose curves can be sampled by any camera or replica.
+export function modelClips(id){return library.get(id)?.clips;}
+export function hasModel(id){return library.has(id);}
 export function instantiate(id){
   const asset=library.get(id);
   if(!asset)return null;
-  return {root:asset.skinned?skeletonClone(asset.root):asset.root.clone(),clips:asset.clips};
+  const root=asset.skinned?skeletonClone(asset.root):asset.root.clone();
+  if(member(id)){
+    // The PMX meshes all use skin 0. Reuse one bone texture within each
+    // clone, never between players. Animated bounds must not hide a sleeve.
+    let shared;
+    root.traverse(o=>{
+      if(!o.isSkinnedMesh)return;
+      o.frustumCulled=false;
+      shared??=o.skeleton;
+      if(o.skeleton.bones.length===shared.bones.length&&
+         o.skeleton.bones.every((b,i)=>b===shared.bones[i]))o.skeleton=shared;
+    });
+  }
+  return {root,clips:asset.clips};
 }
 export function part(id,name){
   return library.get(id)?.nodes.get(name)?.clone()??null;

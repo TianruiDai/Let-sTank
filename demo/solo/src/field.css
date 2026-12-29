@@ -12,7 +12,7 @@
 #overlay svg,#settings .prefHead svg,#help svg{fill:none;stroke:currentColor;stroke-width:1.85;stroke-linejoin:round;stroke-linecap:round;width:1.25em;height:1.25em;flex:none}
 .field,#settings{
  border:1px solid #8c9875;border-radius:.92em;isolation:isolate;overflow:hidden;
- box-shadow:0 0 0 .21em #0e2223,0 1em 3em #020c0ba6,inset 0 1px #cddeb33d;
+ box-shadow:0 0 0 .21em #12213c,0 1em 3em #020c0ba6,inset 0 1px #cddeb33d;
  color:#fff4d8;background:#112c2a
 }
 .field{width:min(54.6em,94vw);position:relative;animation:arrive .17s ease-out both}
@@ -22,7 +22,7 @@
 .heading{padding:.02em .12em 1.5em}
 .serviceMark{display:flex;gap:.64em;align-items:center;font:italic 1000 .81em/1 Arial,sans-serif;letter-spacing:.14em;color:#ffc663}
 .serviceMark::after{content:"";height:1px;flex:1;background:linear-gradient(90deg,#fae5a888,transparent)}
-#title{display:flex;align-items:center;gap:.37em;letter-spacing:.06em;margin:.24em 0 0;font-weight:1000;font-size:2.16em;line-height:1.29;color:#fff3d1;transform:skewX(-5deg);text-shadow:0 .09em #091c1c;-webkit-text-stroke:.012em}
+#title{display:flex;align-items:center;gap:.37em;letter-spacing:.06em;margin:.24em 0 0;font-weight:1000;font-size:2.16em;line-height:1.29;color:#fff3d1;transform:skewX(-5deg);text-shadow:0 .09em #172452;-webkit-text-stroke:.012em}
 #title i{width:.58em;height:.71em;border-inline:.215em solid #ffcc66;transform:skewX(-4deg);filter:drop-shadow(0 .075em #0004)}
 .orders nav{display:flex;flex-direction:column;gap:.26em;flex:1}
 #overlay button{
@@ -94,7 +94,7 @@
 #overlay[data-view=help] .field{width:min(50em,93vw)}
 #overlay[data-view=modes] .field{width:min(40em,93vw)}
 #overlay[data-view=decision] .field{width:min(32em,93vw)}
-#manual,#modes,#decision{overflow:auto;scrollbar-color:#84a18a #0e2625;scrollbar-width:thin;overscroll-behavior:contain;margin-top:.9em;padding:.15em .68em .15em .14em}
+#manual,#modes,#training,#decision{overflow:auto;scrollbar-color:#84a18a #0e2625;scrollbar-width:thin;overscroll-behavior:contain;margin-top:.9em;padding:.15em .68em .15em .14em}
 #manual{height:29em;display:flex;flex-flow:column;gap:.37em}
 #manual details{background:#0d2724a8;box-shadow:inset 0 0 0 1px #cfe3be19;border-radius:.34em;border:none}
 #manual summary{padding:.74em 1em;letter-spacing:.035em}
@@ -138,18 +138,15 @@
 #settings input[type=range]{accent-color:#ffcb69;cursor:ew-resize}
 #settings::backdrop{backdrop-filter:blur(5px);background:#031412b5}
 #game.atRest:has(#settings[open]) #overlay{visibility:hidden}
-#hangar nav button:not(:first-child){background:linear-gradient(112deg,#193e37f2,#0c2826d9);border-color:#b8debb4f}
-#hangar nav button:not(:first-child):is(:hover,:focus-visible){background:#376457;border-color:#fbe1a3}
-#hangar nav button>i{color:#bcd9bc}
-#hangar nav button:first-child>i{color:#213633}
+#hangar nav button>i{color:#d2f4ff}
 #hangar nav button svg{stroke-width:1.9}
 #game #guideKey{background:linear-gradient(110deg,#102927bf,#102523cf);border:1px solid #fff3c940;border-radius:.41em;padding:.5em .78em;gap:.92em;font-size:.92em}
-#game #guideKey kbd{height:1.43em;color:#ffe6a2;background:#375143;border:1px solid #d1d8b246;box-shadow:none}
+#game #guideKey kbd{height:1.43em;color:#ffe6a2;background:#234e81;border:1px solid #d1d8b246;box-shadow:none}
 #game #guideKey #escCue kbd{background:#ffcf70;color:#162924;border:0}
-#game #belt>div.selected{background:linear-gradient(140deg,#704f24f2,#332e22ee);box-shadow:inset 0 -.23em #ffca67,0 .24em .46em #09181573}
-#game #belt>div.packed:not(.selected){border-color:#f8efc374;background:linear-gradient(145deg,#25443fe6,#0c221ff2)}
-#game #bearing>div{padding:.4em .93em;background:linear-gradient(90deg,#0d24228c,#102522de 25% 75%,#0d24228c)}
-#game #hint{border-radius:.42em;background:linear-gradient(135deg,#1d4138ed,#132923e8);border-color:#fbdf9259}
+#game #belt>div.selected{background:linear-gradient(140deg,#b83c69f2,#412441ee);box-shadow:inset 0 -.23em #ffca67,0 .24em .46em #09181573}
+#game #belt>div.packed:not(.selected){border-color:#f8efc374;background:linear-gradient(145deg,#2f5287e6,#101f43f2)}
+#game #bearing>div{padding:.4em .93em;background:linear-gradient(90deg,#101f448c,#18264cde 25% 75%,#101f448c)}
+#game #hint{border-radius:.42em;background:linear-gradient(135deg,#213f65ed,#192a50e8);border-color:#fbdf9259}
 #game #hint:empty{display:none}
 #game #help svg{width:1.22em}
 @media(max-width:900px){
@@ -200,3 +197,31 @@
  #overlay #pauseSound{top:.04em;right:.4em}
 }
 #pauseHints{flex-wrap:wrap}
+/* The same enamel, navy and coral swatches as the depot and vehicle. */
+.field,#settings{color:#f7fbff;background:#1e3256;border:1px solid #bdeaff;box-shadow:0 .8em 4em #09173791}
+#overlay{background:linear-gradient(114deg,#0c193998,#2d478883)}
+.orders,#settings .config{background:linear-gradient(145deg,#2c4d79,#192a50 75%)}
+#overlay .orders button,#settings button{color:#f3f8ff}
+#overlay .orders button>:first-child,#settings .prefHead svg{color:#a4eafd}
+#overlay .orders button:hover,#settings button:hover{background:#365780}
+#overlay .orders button:first-child{border-color:#ffaec2;background:linear-gradient(100deg,#f44b75,#fe7991);color:white;box-shadow:0 .15em #ac3660}
+#overlay .orders button:first-child svg{color:#fff}
+#overlay .orders button:first-child:hover{background:#ff7897}
+#overlay .heading #title{color:#fff;text-shadow:0 .09em #102244}
+#settings .povPref>div{display:flex;gap:.42em}
+#settings .povPref [aria-pressed=true]{background:#a5eff3;border-color:#bcfcfc;color:#172b49}
+#settings #povHint{margin:.8em 0 1.35em}
+#game[data-pov=third] #viewLabel{color:#a1f4f6}
+#game #viewCue[hidden]{display:none}
+@media(max-width:1090px){#game #guideKey>span:first-child{display:none}}
+@media(max-width:790px){#game #guideKey>span:nth-child(2){display:none}}
+@media(max-width:600px){#game #viewCue{display:none}}
+
+#overlay[data-view=training] .field{width:min(36em,93vw)}
+#training{display:grid;gap:.56em}
+#overlay #training button{display:grid;gap:.36em;justify-content:start;justify-items:start;
+ width:100%;height:auto;padding:1em 1.14em;text-align:left;white-space:normal;
+ color:#f4fbff;border:1px solid #84acdc4b;background:#111f3c85}
+#overlay #training button:is(:hover,:focus-visible):enabled{background:#345980;border-color:#a4eafd}
+#training small{font-weight:500;font-size:.84em;color:#cae4ff;line-height:1.54}
+#training button:disabled{opacity:.56;cursor:default}

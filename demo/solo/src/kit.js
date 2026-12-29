@@ -84,7 +84,7 @@ export function kitActions(s,notify,sound,fire){
     if(armed(s)&&index===k.active){
       cancel();k.active=-1;sound('latch');return notify('已收好'+kitNames[item],1);
     }
-    if(!item){notify(s.external?'空物品格 · 回车补给':'空物品格 · G 走到枪架',1);return;}
+    if(!item){notify(s.external?'空物品格 · 回车补给':'空物品格 · 去右侧枪架取枪',1);return;}
     if(s.external&&item==='mag'){
       const sidearm=isPistol(active(k))?k.active:k.slots.findIndex(isPistol);
       if(sidearm===-1)return notify('弹匣仅适用于手枪');

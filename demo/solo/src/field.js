@@ -18,9 +18,9 @@ function local(s,p){
   return {x:c*x+d*z,z:c*z-d*x};
 }
 
-// The same contact stops the tracer and, in a deliberate drill, hits a part.
-export function shootField(s,kind,onHit,sound){
-  if(!s.field||s.climb||!s.external||!isGun(kind))return false;
+// An over-the-shoulder lens sees a different ray from the shooter's eye.
+// Project this actual contact to the HUD without moving the ray to the camera.
+export function sightLine(s,kind){
   const p=s.outdoor,a={...world(s,p.x,p.z),y:p.y};
   const lift=handAxis(s);
   const yaw=s.yaw+p.yaw+(lift?.yaw||0),x=Math.sin(yaw),z=-Math.cos(yaw);
@@ -29,11 +29,18 @@ export function shootField(s,kind,onHit,sound){
   const range=Math.min(kind==='rifle'?220:kind==='smg'?85:65,slope<0?-a.y/slope:Infinity);
   const own=traceVehicle(s,a,end(range)),scenery=traceRange(s.range,a,end(range));
   const collision=scenery&&(!own||scenery.t<own.t)?scenery:own,stop=collision?.t??1;
+  return {x,z,end,range,own,collision,stop,contact:end(range*stop)};
+}
+
+// The same contact stops the tracer and, in a deliberate drill, hits a part.
+export function shootField(s,kind,onHit,sound){
+  if(!s.field||s.climb||!s.external||!isGun(kind))return false;
+  const {x,z,end,range,own,collision,stop,contact}=sightLine(s,kind);
   const alive=collision?.object?.hp>0;
-  if(collision?.object)strike(s.range,collision,end(range*stop),kind,sound);
+  if(collision?.object)strike(s.range,collision,contact,kind,sound);
   if(s.range?.drill)scoreShot(s.range,collision?.object,alive);
   if(s.testFire&&collision===own&&own?.id)onHit?.(collision.id,drillDamage);
-  const contact=end(range*stop),muzzle=end(Math.min(kind==='rifle'?.93:kind==='smg'?.74:.46,range*stop));
+  const muzzle=end(Math.min(kind==='rifle'?.93:kind==='smg'?.74:.46,range*stop));
   const offset=1-(s.kit?.aim||0);
   muzzle.y-=.14*offset;muzzle.x-=z*.11*offset;muzzle.z+=x*.11*offset;
   const effects=s.field.effects;

@@ -41,7 +41,7 @@ export function wrenchHint(s){
   if(slot!==-1)return '按 '+(slot+1)+' 取出扳手';
   if(s.holding==='wrench')return '扳手在手';
   if(s.loose.some(o=>o.type==='wrench'))return '扳手在车内地板上';
-  return s.external?'回舱拿扳手':'K 前往工具箱';
+  return s.external?'回舱拿扳手':'到工具箱拿扳手';
 }
 
 export function repairActions(s,notify,sound){

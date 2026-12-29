@@ -3,7 +3,7 @@
 import * as T from 'three';
 import {footClear} from './range.js';
 import {hullScale} from './scale.js';
-import {createPerformer} from './gestures.js';
+import {performerPool} from './gestures.js';
 
 // A crew member who has just dismounted usually faces the tracks. Turn the
 // pose towards a free patch for the cutaway without changing the player's aim.
@@ -29,10 +29,11 @@ export function actionCamera(){
   const scene=new T.Scene(),key=new T.DirectionalLight(0xffedd4,2.05);
   const rim=new T.DirectionalLight(0xffcf84,1.45);
   scene.add(new T.HemisphereLight(0xfff7e5,0xbba692,1.85),key,rim);
+  const current=performerPool(scene);
   let actor,prevTime=0,turn=0,last=-10;
   const camera=new T.PerspectiveCamera(44,1,.03,635);
   function frame(s,aspect,x,z,yaw){
-    actor??=createPerformer(scene);
+    actor=current();
     const inside=!s.external,t=3-s.emoteTime;
     if(!inside){
       if(s.emoteTime>prevTime||s.time-last>.3||prevTime===0)turn=clearAngle(s);
@@ -44,7 +45,7 @@ export function actionCamera(){
     const distance=(inside?1.93:3.19)*(1-.049*Math.sin(u*Math.PI));
     const side=Math.sin(yaw+arc),front=-Math.cos(yaw+arc);
     camera.aspect=aspect;
-    camera.fov=T.MathUtils.radToDeg(2*Math.atan(scale*Math.max(1.33,1.14/aspect)/distance));
+    camera.fov=T.MathUtils.radToDeg(2*Math.atan(scale*(actor.isPlayer?Math.max(1.17,.84/aspect):Math.max(1.33,1.14/aspect))/distance));
     camera.position.set(x+side*distance,scale*1.17,z+front*distance);
     camera.lookAt(x,scale*1.01,z);
     camera.near=inside?distance*.55:.035;

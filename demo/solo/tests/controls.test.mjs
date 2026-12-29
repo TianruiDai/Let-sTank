@@ -9,7 +9,7 @@ test('controls use the same logical codes on press and release and lock out dupl
   for(const [,group] of groups)for(const key in group)assert.equal(prefs.resolve(key),key);
   assert.match(prefs.bind('KeyW','KeyS'),/后退/);
   assert.match(prefs.bind('KeyQ','ControlLeft'),/字母/);
-  assert.equal(prefs.bind('KeyW','KeyN'),'N 已用于「声音」，请先改绑该项');
+  assert.equal(prefs.bind('KeyW','KeyN'),'');
   assert.equal(prefs.bind('KeyW','Digit7'),'');
   assert.equal(prefs.resolve('Digit7'),'KeyW');
   assert.equal(prefs.resolve('KeyW'),'');
@@ -75,4 +75,29 @@ test('room counters count rendered frames, full snapshots and input confirmation
   }
   stats.reset(1400);stats.received(60,1500);
   assert.deepEqual(stats.frame(2400),{fps:1,hz:1,ack:null});
+});
+
+test('removed station, debug and camera keys stay unbound even with a legacy layout',()=>{
+  const old=createBindings().serialize();
+  const retired=['Backquote','Comma',...[...'IJTGKLHNOPU'].map(c=>'Key'+c)];
+  for(const code of retired)old.bindings[code]=code;
+  [old.bindings.KeyI,old.bindings.KeyE]=['KeyE','KeyI'];
+  [old.bindings.KeyW,old.bindings.Backquote]=['Backquote','KeyW'];
+  const b=createBindings(old);
+  assert.equal(groups.reduce((n,[,items])=>n+Object.keys(items).length,0),11);
+  assert.equal(b.resolve('KeyI'),'KeyE');
+  assert.equal(b.resolve('KeyW'),'KeyW');
+  for(const code of retired){
+    assert.equal(createBindings().resolve(code),'');
+    assert.ok(!Object.hasOwn(b.serialize().bindings,code));
+    if(code!=='KeyI')assert.equal(b.resolve(code),'');
+    assert.ok(b.bind(code,'KeyJ'));
+  }
+  assert.ok(b.bind('KeyW','Backquote'));
+  assert.equal(b.bind('KeyW','KeyK'),'');
+  assert.equal(b.resolve('KeyK'),'KeyW');
+  assert.equal(b.bind('KeyM','KeyQ',true),'');
+  assert.equal(b.resolve('KeyQ'),'KeyM');
+  assert.equal(b.resolve('KeyM'),'KeyQ');
+  assert.equal(b.resolve('Escape'),'Escape');
 });

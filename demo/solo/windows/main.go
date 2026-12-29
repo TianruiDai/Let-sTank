@@ -72,19 +72,24 @@ func configure(view *edge.Chromium) error {
 
 const maxControls = 2048
 
-var bindingCode = regexp.MustCompile(`^(Key[A-Z]|Digit[0-9]|ShiftLeft|Tab|Space)$`)
+var bindingCode = regexp.MustCompile(`^(Key[A-Z]|Digit[0-9]|ShiftLeft|Tab|Space|Backquote)$`)
 
 // Accept the same physical codes and gain range as controls.js. Re-encode
 // only typed, validated fields, both at the message boundary and on startup.
 func cleanControls(raw []byte) string {
 	var prefs struct {
-		Look     float64           `json:"look"`
-		Aim      float64           `json:"aim"`
-		Bindings map[string]string `json:"bindings"`
+		Look        float64           `json:"look"`
+		Aim         float64           `json:"aim"`
+		Bindings    map[string]string `json:"bindings"`
+		Character   string            `json:"character,omitempty"`
+		ThirdPerson bool              `json:"thirdPerson,omitempty"`
 	}
 	if len(raw) > maxControls || json.Unmarshal(raw, &prefs) != nil ||
 		prefs.Look < .2 || prefs.Look > 3 || prefs.Aim < .2 || prefs.Aim > 3 || len(prefs.Bindings) == 0 {
 		return ""
+	}
+	if prefs.Character != "player" && prefs.Character != "ceobe" && prefs.Character != "crew" && prefs.Character != "tide" && prefs.Character != "kokoro" && prefs.Character != "miyabi" {
+		prefs.Character = ""
 	}
 	seen := make(map[string]bool)
 	for action, key := range prefs.Bindings {
@@ -426,7 +431,7 @@ func run() error {
 	}
 	log.Printf("LetsTank: viewport %+v", bounds)
 	view.Navigate(page)
-	timer := time.AfterFunc(30*time.Second, func() { w32.PostMessage(hwnd, checkStartup, 0, 0) })
+	timer := time.AfterFunc(75*time.Second, func() { w32.PostMessage(hwnd, checkStartup, 0, 0) })
 	defer timer.Stop()
 	if w32.GetForegroundWindow() == hwnd {
 		view.Focus()

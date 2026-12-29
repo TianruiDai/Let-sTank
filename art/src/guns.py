@@ -154,7 +154,7 @@ def grip(heavy):
                 z=11-.235*offset;y=-63+offset
                 profile('Diamond inlay',deep,22*s,.65,[(z+3,y-11),(z+8,y),(z-3,y+11),(z-8,y)])
                 screw(s,22.8,y,z,3.2)
-            medallion(s,22.6,-63,11,7.4)
+            disk(gold,22.4*s,-63,11,12.2,.85,0,18,"Cat pendant")
         disk(ash,s*(w/2),-9,-20,5,3,0)
         disk(gray,s*(w/2+1.5),-9,-20,3,2,0)
 def mag(heavy):
@@ -535,6 +535,117 @@ def scout():
         disk(bright,15*cos(a),15*sin(a),49.14,2.1,1.72,2,7,'Bolt tooth')
     for j in range(3):disk(ash,57+4*j,-47,23,18.32,1.7,0,14,'Bolt knob rib')
 
+def sweet_shop():
+    """Enamel inlays in part space. The slide, magazine and bolt remain independent."""
+    global root,joint,group
+    paper=mat('Milk glass','FFF5DD',.31,.08)
+    ink=mat('Blueberry ink','322445',.49,.04)
+    blush=mat('Peach blush','FF637F',.36,.08)
+    amber=mat('Apricot','FFB951',.36,.14)
+    sugar=mat('Lemon icing','FFF397',.31,.12)
+    colors={'M1911':('Strawberry cat','FF6592','973759','FFC9DC'),
+            'Eagle':('Moon rabbit','AD80FE','583998','EDCFFF'),
+            'Thompson':('Mint bear','38CDB3','196675','BEF4DB'),
+            'Scout':('Snow fox','62B7FF','344A95','D5F4FF')}
+    def enamel(side,x,y,z,size):
+        # A single drawing can be laid onto a side panel or the rear plate.
+        def stamp(m,uv,layer):
+            pts=[(u*size,v*size+y) for u,v in uv]
+            if side:
+                profile('Enamel / '+name,m,(x+.19*layer)*side,.24,[(u+z,v) for u,v in pts])
+            else:
+                loft('Enamel / '+name,m,2,[(z+.19*layer+d,pts) for d in (-.12,.12)])
+        return stamp
+    def oval(u,v,a,b,k=14):
+        return [(u+a*cos(2*pi*i/k),v+b*sin(2*pi*i/k)) for i in range(k)]
+    def sparkle(u,v,r):
+        return [(u+dx*r,v+dy*r) for dx,dy in [(0,1),(.24,.26),(.85,0),(.24,-.26),(0,-1),(-.24,-.26),(-.85,0),(-.24,.26)]]
+    def charm(side,x,y,z,size):
+        stamp=enamel(side,x,y,z,size)
+        face=amber if kind=='Thompson' else paper
+        for sign in (-1,1):
+            for layer,m,f in [(0,ink,1),(1,face,.84),(2,blush,.52)]:
+                if kind=='Thompson':
+                    ear=oval(.64*sign,.51,.35*f,.35*f)
+                elif kind=='Eagle':
+                    ear=[(sign*(u+.41+.18*(v-.84)),v) for u,v in oval(0,.84,.275*f,.68*f)]
+                else:
+                    tip=1.30 if kind=='Scout' else 1.03
+                    ear=[(sign*(.58+f*(u-.58)),.54+f*(v-.54)) for u,v in [(.10,.43),(.81,tip),(.91,.90),(.90,.02)]]
+                stamp(m,ear,layer)
+        stamp(ink,oval(0,0,1,.81,20),3)
+        stamp(face,oval(0,0,.91,.72,20),4)
+        if kind=='Scout':
+            stamp(tint,[(-.79,.35),(-.47,.55),(0,.71),(.47,.55),(.79,.35),(.31,.29),(0,.07),(-.31,.29)],5)
+        if kind=='Thompson':stamp(paper,oval(0,-.20,.36,.27),5)
+        for sign in (-1,1):
+            stamp(ink,oval(.388*sign,.024,.103,.155,10),6)
+            stamp(paper,oval(.388*sign-.024,.077,.044,.048,7),7)
+            stamp(blush,oval(.61*sign,-.19,.135,.075,9),6)
+            if kind=='M1911':
+                for v in (-.10,-.25):stamp(ink,[(sign*u,v+w) for u,w in [(.79,0),(1.1,.052),(1.1,.112),(.79,.055)]],6)
+            stamp(ink,[(sign*u,v) for u,v in [(0,-.16),(.097,-.221),(.20,-.16),(.19,-.253),(.098,-.304),(0,-.24)]],7)
+        stamp(ink,oval(0,-.117,.09,.065,8),7)
+        stamp(sugar,sparkle(-.61,.49,.182),8)
+    for root,parts in shapes.items():
+        group=root.users_collection[0];kind=root.name
+        name,base,dark,pink=colors[kind]
+        tint=mat(name+' / enamel',base,.32,.1)
+        edge=mat(name+' / piping',dark,.41,.17)
+        milk=mat(name+' / sherbet',pink,.39,.08)
+        palette={coal:ink,blue:tint,iron:milk,bright:paper,ash:edge,satin:tint,gray:amber,
+            chrome:paper,nut:tint,wood:milk,honey:paper,deep:edge,hide:paper,seam:amber,
+            rubber:edge,slate:milk,brown:edge,tan:milk,teal:edge,bronze:amber,gold:amber,flash:sugar}
+        for joint,pieces in parts.items():
+            for obj in pieces:
+                if any(t in obj.name.lower() for t in ('sight','notch','bore','lens','glass','blade','aperture')):continue
+                slots=obj.data.materials
+                slots[0]=palette.get(slots[0],slots[0])
+            part=joint.name.split('_')[-1]
+            # Each charm is below the sight line. The muzzle and optics stay clear.
+            panel={('M1911','frame'):(23.1,-63,11,13),('M1911','slide'):(18.93,22,-131,8.4),
+                ('Eagle','frame'):(24,19,-94,10),('Eagle','slide'):(25.72,21,-37,8.6),
+                ('Thompson','body'):(28.55,35,-103,13),('Thompson','magazine'):(24.1,-142,-164,18),
+                ('Scout','body'):(23.24,-2,-501,11)}.get((kind,part))
+            if not panel:continue
+            for s in (-1,1):
+                if part=='magazine':
+                    disk(edge,23*s,-142,-164,19.2,2.65,0,18,'Honey label')
+                    charm(s,24.55,-142,-164,18)
+                elif kind=='Thompson':
+                    disk(edge,28.8*s,35,-103,14.25,3.3,0,18,'Mint label')
+                    charm(s,30.69,35,-103,13)
+                else:charm(s,*panel)
+                x,y,z,r=panel
+                if kind=='Thompson' and part=='body':charm(s,23.77,-55,246,24)
+                if kind=='Eagle' and part=='frame':charm(s,29.56,-56,10,13)
+                if kind=='Scout':
+                    charm(s,29.2,-2,217,13)
+                    charm(s,23.68,-75,265,18)
+                if kind!='Thompson' and not (part=='frame' and kind=='M1911'):
+                    for j in (-1,1):
+                        stamp=enamel(s,x+.1,y,z+j*1.72*r,r)
+                        stamp(edge,sparkle(0,0,.51),2)
+                        stamp(sugar,sparkle(0,0,.386),3)
+                if kind=='Thompson' and part=='magazine':
+                    for i,m in enumerate((milk,amber,paper)):
+                        stripe('Honey stripe',m,s*24.1,-171-i*7,-164,5.5,48,0,.69)
+                if kind=='Scout':
+                    for i in range(3):
+                        stripe('Winter scarf',paper if i==1 else edge,s*22.97,-3,-451+i*12,25,8,.32,.81)
+            if part=='frame':
+                y,z=(23,59) if kind=='M1911' else (25,67)
+                disk(amber,0,y,z,8.4,2,2,16,'Hammer charm')
+                charm(0,0,y,z+1.15,7.9)
+            elif part=='body' and kind=='Thompson':charm(0,0,32,147.2,15)
+            elif kind=='Scout':
+                for s in (-1,1):
+                    for m,f,z in ((edge,1,134),(milk,.8,140),(blush,.52,142)):
+                        pts=[(s*(24+f*(u-24)),119+f*(v-119)) for u,v in [(10,121),(34,139),(36,138),(34,106),(28,108)]]
+                        loft('Fox ears',m,2,[(z-6 if f==1 else z-1,pts),(z+5 if f==1 else z+1,pts)])
+                    enamel(0,0,91,150,1)(sugar,sparkle(s*34,0,3.2),1)
+
+
 def gallery():
     env=bpy.data.collections.new('Armoury | Studio')
     scene.collection.children.link(env)
@@ -601,7 +712,7 @@ def export_runtime():
                              export_animations=False,export_apply=True,export_cameras=False,export_lights=False,
                              export_attributes=False)
 bpy.context.preferences.filepaths.save_version=0
-service();eagle();thompson();scout();gallery()
+service();eagle();thompson();scout();sweet_shop();gallery()
 print('Armoury pieces:',sum(len(v) for p in shapes.values() for v in p.values()))
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'guns.blend'),compress=True)
 export_runtime()

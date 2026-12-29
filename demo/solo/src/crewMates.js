@@ -1,3 +1,4 @@
+import {member} from './cast.js';
 // Crew are visual replicas. Their meshes never enter device or weapon picking.
 // Both render passes read the same remote poses but have different unit scales.
 import * as T from 'three';
@@ -7,6 +8,10 @@ import {makePistol} from './pistol.js';
 import {makeLongArm} from './longarm.js';
 import {makeItem} from './rack.js';
 import {hullScale} from './scale.js';
+import {handModel,hasModel,instantiate,modelClips} from './models.js';
+import {bindFingerPoses} from './riggedHands.js';
+import {createPlayerPose,weaponPitch} from './playerPose.js';
+import {steel as makeKnife} from './knifeMesh.js';
 
 const colors=[0xf5c869,0x62dad1,0x99beff,0xff937e];
 const clamp=T.MathUtils.clamp,PI=Math.PI;
@@ -48,12 +53,12 @@ function badge(root){
   return {sprite,paint};
 }
 
-function playerSlot(root){
+function playerSlot(root,local){
   const cache=new Map();
   const right=vec(),left=vec(),holder=new T.Object3D();
   const grip={body:new T.Matrix4(),head:new T.Matrix4()};
-  const tag=badge(root);
-  let prop=null;
+  const tag=local?null:badge(root);
+  let prop=null,held=null;
   function hide(){
     if(prop)prop.visible=false;
     if(tag)tag.sprite.visible=false;
@@ -61,7 +66,7 @@ function playerSlot(root){
   function equip(m,angle,kick,action){
     grip.pitch=clamp(angle,-.42,.35)*.66;
     grip.left=grip.right=null;
-    prop=null;
+    prop=held=null;
     if(!m.hp||m.climb||action)return grip;
     if(m.seat){
       // Rest both hands at the levers or wheels when not gesturing.
@@ -71,7 +76,7 @@ function playerSlot(root){
       }
       return grip;
     }
-    let id=m.holding||(m.external?m.gun:null);
+    let id=m.melee!=null?'knife':m.holding||(m.external?m.gun:null);
     if(id==='canB')id='canA';
     if(!id)return grip;
     const long=id==='rifle'||id==='smg',armed=long||id==='pistol'||id==='pistol2';
@@ -83,6 +88,11 @@ function playerSlot(root){
       holder.updateMatrix();
       right.set(0,-.059,.012).applyMatrix4(holder.matrix);
       left.set(.086,-.079,long?-.278:-.036).applyMatrix4(holder.matrix);
+    }else if(id==='knife'){
+      const u=T.MathUtils.smoothstep(m.melee,.23,.57);
+      holder.position.set(-.45+.68*u,.19+.13*Math.sin(PI*u),.56+.26*Math.sin(PI*u));
+      holder.rotation.set(.44,0,.43-u*1.61);
+      right.copy(holder.position);
     }else if(id==='wrench'){
       holder.position.set(-.372,.032,.344);
       holder.rotation.set(.28,0,.13);
@@ -97,14 +107,25 @@ function playerSlot(root){
       right.set(-.193,.113,.455);left.set(.189,.214,.455);
     }else return grip;
     grip.right=right;
-    if(id!=='wrench')grip.left=left;
+    if(id!=='wrench'&&id!=='knife')grip.left=left;
     if(!cache.has(id)){
-      const mesh=long?makeLongArm(id):armed?makePistol(id):makeItem(id);
-      mesh.traverse(o=>o.raycast=ignore);
+      const mesh=long?makeLongArm(id):armed?makePistol(id):id==='knife'?makeKnife():makeItem(id);
+      mesh.traverse(o=>{o.raycast=ignore;o.userData.nonBlocking=true;});
+      if(armed){
+        const bolt=mesh.getObjectByName('rifle.bolt');
+        const slide=mesh.getObjectByName('sidearm.slide');
+        const mag=mesh.getObjectByName(long?'smg.magazine':'sidearm.magazine');
+        const boltZ=bolt?.position.z,slideZ=slide?.position.z,magY=mag?.position.y;
+        mesh.userData.cycle=(kick,exchange,cycle)=>{
+          if(slide)slide.position.z=slideZ+.036*kick;
+          if(mag)mag.position.y=magY-(long?.167:.126)*exchange;
+          if(bolt){bolt.position.z=boltZ+.089*cycle;bolt.rotation.z=.86*cycle;}
+        };
+      }
       mesh.matrixAutoUpdate=false;root.add(mesh);
       cache.set(id,mesh);
     }
-    prop=cache.get(id);holder.updateMatrix();
+    held=id;prop=cache.get(id);holder.updateMatrix();
     return grip;
   }
   function attach(){
@@ -112,7 +133,40 @@ function playerSlot(root){
     prop.matrix.multiplyMatrices(grip.body,holder.matrix);
     prop.matrixWorldNeedsUpdate=true;prop.visible=true;
   }
-  return {hide,equip,attach,tag};
+  // The custom skeleton uses metres and local +Z. Keep the same prop meshes
+  // as the first-person hand rig, attached to the animated palms.
+  const anchor=vec(),direction=vec(),socket=vec(),up=vec().set(0,1,0);
+  function attachToHands(frame,main,other,angle,kick,aim,run,reload,melee,cycle){
+    if(!prop)return;
+    const long=held==='rifle'||held==='smg',gun=long||held==='pistol'||held==='pistol2';
+    anchor.copy(main);
+    if(gun){
+      const pitch=weaponPitch(angle,aim,kick,run,reload);
+      holder.rotation.set(pitch,PI,0,'YXZ');
+      socket.set(.024,held==='smg'?-.061:long?-.032:-.057,.012);
+      const exchange=T.MathUtils.smoothstep(reload,.18,.42)-T.MathUtils.smoothstep(reload,.49,.79);
+      prop.userData.cycle(kick,exchange,Math.max(cycle,exchange));
+    }else if(held==='knife'){
+      const sweep=T.MathUtils.smoothstep(melee,.23,.57);
+      holder.rotation.set(.56+.49*Math.sin(Math.PI*sweep),0,.49-sweep*1.73,'ZXY');
+      socket.set(0,.01,0);
+    }else if(held==='wrench'){
+      holder.rotation.set(.32,0,.13);socket.set(0,.148,0);
+    }else if(held==='canA'){
+      holder.rotation.set(0,0,0);socket.set(-.06,.35,0);
+    }else{
+      // Artillery rounds point along local +Y, with centres 30 cm above
+      // the base. Both support points move with walking and crouching.
+      direction.subVectors(other,main).normalize();
+      if(direction.lengthSq()<.5)direction.set(1,0,0);
+      holder.quaternion.setFromUnitVectors(up,direction);
+      anchor.lerp(other,.5);anchor.y+=.05;
+      socket.set(0,.286,0);
+    }
+    holder.position.copy(anchor).sub(socket.applyQuaternion(holder.quaternion));
+    holder.updateMatrix();grip.body.copy(frame);attach();
+  }
+  return {hide,equip,attach,attachToHands,tag,get held(){return held;}};
 }
 
 // The network sends the remaining time roughly every 50 ms. Advance the
@@ -138,8 +192,85 @@ function gesture(slot,m,dt){
   return gesturePose(m.emote,slot.elapsed);
 }
 
-function build(root,inside){
-  const slots=Array.from({length:3},()=>playerSlot(root));
+// Each active replica gets its own skeleton and expression weights. Geometry
+// and textures stay shared. Never add the live character to the picking pass.
+function makeReplica(scene,character,local,inside){
+  if(!member(character)||!hasModel(character))return null;
+  const avatar=instantiate(character).root;
+  const pose=createPlayerPose(avatar);
+  if(!pose)return null;
+  // Rest-pose soles extend below the shared ankle reference on these outfits.
+  const sole=character==='miyabi'?.018:character==='tide'?.003:0;
+  const clips=modelClips(handModel(character));
+  const fingers=clips&&bindFingerPoses(avatar,clips);
+  avatar.userData.character=character;
+  avatar.name='crew.player';
+  avatar.visible=false;
+  avatar.userData.nonBlocking=true;
+  avatar.traverse(o=>{
+    o.raycast=ignore;
+    if(local&&o.isMesh){o.castShadow=!inside;o.userData.nonBlocking=true;}
+    if(o.isSkinnedMesh){
+      // A rest-pose bound can lose an arm or the tail during a gesture.
+      o.boundingSphere=new T.Sphere(new T.Vector3(0,.94,0),1.58);
+    }
+  });
+  scene.add(avatar);
+  const head=avatar.getObjectByName('B17');
+  const wristR=avatar.getObjectByName('B138'),wristL=avatar.getObjectByName('B90');
+  const palmR=avatar.getObjectByName('B151')||wristR,palmL=avatar.getObjectByName('B103')||wristL;
+  const a=vec(),b=vec(),tmp=vec(),inverse=new T.Matrix4();
+  function palm(out,wrist,finger){
+    wrist.getWorldPosition(out);
+    if(wrist!==finger)out.lerp(finger.getWorldPosition(tmp),.84);
+    return out.applyMatrix4(inverse);
+  }
+  function draw(slot,m,x,y,z,yaw,duck,inside,action,time,angle){
+    avatar.visible=true;
+    const front=m.seat===1||m.seat===2;
+    const size=inside?(front?.7:.78):1;
+    const crouch=m.seat?0:Math.max(duck,slot.fall);
+    // Keep the boots on the deck. The high turret seats raise the hips,
+    // but the driver and hull gunner remain under the low front plate.
+    const width=size*(m.climb?.84:1);
+    avatar.scale.set(width,size,width);
+    avatar.position.set(x,y+sole*size+(inside&&m.seat>=3?.36:0),z);
+    avatar.rotation.set(1.42*slot.fall,PI-yaw,0,'YXZ');
+    const aim=m.gun&&slot.held?clamp(m.aim??1,0,1):0;
+    const reload=clamp(m.reload||0,0,1),melee=clamp(m.melee||0,0,1);
+    angle=T.MathUtils.lerp(angle,-1.15,m.clearance||0);
+    pose({mood:action?m.emote:'idle',elapsed:action?slot.elapsed:0,time,
+      walk:slot.walk,stride:slot.stride,crouch,seat:m.seat,held:slot.held||'',
+      aim,pitch:angle,kick:slot.kick,reload,melee,run:slot.run,
+      forward:slot.forward,strafe:slot.strafe,jump:slot.jump});
+    if(!action&&m.hp&&!m.climb)fingers?.(slot.held==='knife'?'wrench':slot.held,m.seat,slot.kick,time,slot,crouch);
+    if(slot.held&&wristL&&wristR){
+      avatar.updateWorldMatrix(true,false);
+      inverse.copy(avatar.matrixWorld).invert();
+      slot.attachToHands(avatar.matrix,palm(a,wristR,palmR),palm(b,wristL,palmL),angle,slot.kick,aim,slot.run,reload,melee,m.cycle||0);
+    }
+  }
+  function label(out){
+    if(head){
+      head.getWorldPosition(out);scene.worldToLocal(out);
+      out.y+=avatar.scale.y*.47;
+    }else{
+      out.copy(avatar.position);out.y+=avatar.scale.y*2.04;
+    }
+  }
+  function dispose(){
+    // Only the cloned bones own per-instance GPU data. The meshes and
+    // materials are still used by other players and the main menu.
+    avatar.removeFromParent();
+    const skeletons=new Set();
+    avatar.traverse(o=>{if(o.isSkinnedMesh)skeletons.add(o.skeleton);});
+    for(const skeleton of skeletons)skeleton.dispose();
+  }
+  return {avatar,draw,label,dispose};
+}
+
+export function crewRenderer(root,inside,local=false){
+  const slots=Array.from({length:local?1:3},()=>playerSlot(root,local));
   const meshes=[];
   const lit=new T.MeshLambertMaterial({vertexColors:true});
   const unlit=new T.MeshBasicMaterial({vertexColors:true});
@@ -147,7 +278,7 @@ function build(root,inside){
   const tint=new T.Color();
   function pool(geo,n,material=lit){
     const obj=new T.InstancedMesh(geo,material,n);
-    obj.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    obj.count=0;obj.instanceMatrix.setUsage(T.DynamicDrawUsage);
     obj.raycast=ignore;obj.frustumCulled=false;
     meshes.push(obj);root.add(obj);
     return (matrix,color)=>{
@@ -156,26 +287,32 @@ function build(root,inside){
       if(color!=null)obj.setColorAt(i,tint.setHex(color));
     };
   }
-  const body=crewRig(pool,3);
-  const insignia=pool(sculpt(({tube,line})=>{
-    for(const side of [-1,1])tube(0xffffff,side*.517,.026,-.015,.051,.011,.051,0,0,PI/2);
-    line(0xffffff,.027,[0,.49,.084],[0,.51,-.059],[0,.42,-.303],[0,.21,-.437],[0,.034,-.431]);
-  }),3,unlit);
   const shadow=inside?null:pool(new T.CircleGeometry(1,16).rotateX(-PI/2),3,ground);
   const base=new T.Matrix4(),localLegs=new T.Matrix4(),lower=new T.Matrix4(),tmp=new T.Matrix4();
   const scale=vec(),head=vec(),up=vec().set(0,1,0);
   // The shared boot solver returns a hip height in the rig's rest space.
   // Transform both feet relative to the deck before positioning the torso.
-  const legs=crewLegs((geo,n)=>{
-    const emit=pool(geo,n);
-    return matrix=>emit(tmp.multiplyMatrices(lower,matrix));
-  },3);
-  return function update(s,dt,camera){
+  let body,insignia,legs;
+  function setupClassic(){
+    body=crewRig(pool,3);
+    insignia=pool(sculpt(({tube,line})=>{
+      for(const side of [-1,1])tube(0xffffff,side*.517,.026,-.015,.051,.011,.051,0,0,PI/2);
+      line(0xffffff,.027,[0,.49,.084],[0,.51,-.059],[0,.42,-.303],[0,.21,-.437],[0,.034,-.431]);
+    }),3,unlit);
+    legs=crewLegs((geo,n)=>{
+      const emit=pool(geo,n);
+      return matrix=>emit(tmp.multiplyMatrices(lower,matrix));
+    },3);
+  }
+  return function update(s,dt,camera,members=s.mates){
     for(const mesh of meshes)mesh.count=0;
-    for(const slot of slots)slot.hide();
+    for(const slot of slots){
+      slot.hide();
+      if(slot.replica)slot.replica.avatar.visible=false;
+    }
     const cy=Math.cos(s.yaw),sy=Math.sin(s.yaw);
-    for(let i=0;i<Math.min(3,s.mates.length);i++){
-      const m=s.mates[i],color=colors[m.color]?m.color:i;
+    for(let i=0;i<Math.min(slots.length,members.length);i++){
+      const m=members[i],color=colors[m.color]?m.color:i;
       const slot=slots[i],p=m.external?m.outdoor:m.view;
       if(!p)continue;
       let x=p.x,z=p.z,y=p.y,yaw=p.yaw;
@@ -207,49 +344,92 @@ function build(root,inside){
         }
       }
       const footY=inside?.077:0,eye=inside?1.36:1.59;
-      const duck=clamp((eye-y)/(inside?.57:.67),0,1);
+      const fallen=!m.hp;
+      const fresh=slot.id!==m.id||slot.external!==m.external||slot.seat!==m.seat;
+      const yawBase=inside?s.turret||0:s.yaw||0;
+      if(fresh){
+        Object.assign(slot,{id:m.id,seat:m.seat,external:m.external,x,z,y,yaw,stride:0,kick:0,fall:0,
+          walk:0,mood:null,forward:1,strafe:0,run:0,base:yawBase,jump:0});
+      }
+      // A rotating turret carries anyone standing on its deck. Outside, moving
+      // the hull re-bases the walker's local position. Neither counts as a step.
+      const delta=yawBase-slot.base;
+      slot.base=yawBase;
+      if(inside&&delta&&Math.hypot(slot.x,slot.z)<1.05&&slot.z>=-.62&&!m.seat){
+        const sa=Math.sin(delta),ca=Math.cos(delta),px=slot.x;
+        slot.x=px*ca-slot.z*sa;slot.z=px*sa+slot.z*ca;slot.yaw+=delta;
+      }
+      const dx=x-slot.x,dz=z-slot.z,dist=Math.hypot(dx,dz);
+      const rate=local||dist>.7||m.climb?1:1-Math.exp(-dt*22);
+      slot.x+=dx*rate;slot.z+=dz*rate;
+      slot.y+=(y-slot.y)*rate;
+      slot.yaw+=Math.atan2(Math.sin(yaw-slot.yaw),Math.cos(yaw-slot.yaw))*rate;
+      slot.kick=local?m.shot||0:m.shot?1:Math.max(0,slot.kick-dt*9);
+      slot.fall+=((fallen?1:0)-slot.fall)*(1-Math.exp(-dt*7));
+      const crouchHeight=inside?.57:.67;
+      const duck=clamp((eye-slot.y-.017)/(crouchHeight-.034),0,1);
+      const airborne=m.airborne??p.airborne;
+      const baseEye=m.crouched&&airborne?eye-crouchHeight:eye;
+      const lift=Math.max(0,slot.y-baseEye-.019);
+      slot.jump=clamp(lift/(inside?.275:.53),0,1);
+      const stepLength=!inside&&Number.isFinite(p.moveSpeed)?p.moveSpeed*dt:dist*rate;
+      const moving=!m.seat&&!fallen&&!airborne&&stepLength>.0001&&dist<.7;
+      const speed=moving&&dt>0?stepLength/dt:0;
+      const gait=1-Math.exp(-dt*14);
+      slot.walk+=((moving?Math.min(1,speed/(inside?.59:1.25)):0)-slot.walk)*gait;
+      const running=T.MathUtils.smoothstep(speed,inside?1.17:2.92,inside?1.75:4.45);
+      slot.run+=(running-slot.run)*gait;
+      if(moving){
+        if(dist>1e-6){
+          const f=(dx*Math.sin(yaw)-dz*Math.cos(yaw))/dist;
+          const r=(dx*Math.cos(yaw)+dz*Math.sin(yaw))/dist;
+          const blend=slot.walk<.26?1:gait;
+          slot.forward+=(f-slot.forward)*blend;slot.strafe+=(r-slot.strafe)*blend;
+        }
+        slot.stride+=stepLength*(4.8+2*duck-1.25*slot.run)/(inside?.78:1);
+      }
       const unit=inside?(m.seat?.573:.641):.885;
       const width=unit*(m.climb?.83:1);
       const height=(inside?.826:1.01)-.15*duck;
       const legHeight=m.seat?(m.seat<=2?.876:1.16):(inside?1.012:1.182)-.65*duck;
-      const fallen=!m.hp;
-      if(slot.id!==m.id||slot.external!==m.external||slot.seat!==m.seat){
-        Object.assign(slot,{id:m.id,seat:m.seat,external:m.external,x,z,y,yaw,stride:0,kick:0,fall:0,mood:null});
-      }
-      const blend=1-Math.exp(-dt*22);
-      const dist=Math.hypot(x-slot.x,z-slot.z);
-      const rate=dist>.7||m.climb?1:blend;
-      slot.x+=(x-slot.x)*rate;slot.z+=(z-slot.z)*rate;
-      slot.y+=(y-slot.y)*rate;
-      slot.yaw+=Math.atan2(Math.sin(yaw-slot.yaw),Math.cos(yaw-slot.yaw))*rate;
-      slot.kick=m.shot?1:Math.max(0,slot.kick-dt*9);
-      slot.fall+=((fallen?1:0)-slot.fall)*(1-Math.exp(-dt*7));
-      const moving=!m.seat&&!fallen&&dist>.004&&dist<.7;
-      if(moving)slot.stride+=rate*dist*(inside?7.7:4.8);
       x=slot.x;z=slot.z;yaw=slot.yaw;
       if(!inside){
         const relativeX=x;
         x=s.x+cy*x-sy*z;z=s.z+sy*relativeX+cy*z;
         yaw+=s.yaw;
       }
-      const distance=Math.hypot(camera.position.x-x,camera.position.z-z);
+      const distance=local?Infinity:Math.hypot(camera.position.x-x,camera.position.z-z);
       if(distance<(inside?.52:.83)&&Math.abs(camera.position.y-slot.y)<1.1)continue;
-      const lift=Math.max(0,slot.y-eye-.02);
-      base.makeRotationY(PI-yaw).setPosition(x,footY+lift,z);
-      lower.copy(base).scale(scale.set(width,legHeight,width));
-      localLegs.identity();
       const action=gesture(slot,m,dt);
-      const swing=legs(localLegs,slot.stride,moving,!!m.seat,moving||m.seat?null:action);
-      const h=localLegs.elements[13]*legHeight;
-      base.multiply(tmp.makeTranslation(0,h,localLegs.elements[14]*width));
-      base.multiply(tmp.makeRotationX((m.seat?.105:.18*duck)+1.45*slot.fall));
-      base.scale(scale.set(width,height,width));
       const gear=slot.equip(m,p.pitch||0,slot.kick,action);
-      body(base,action?.elapsed??s.time+.86*color,fallen?'sad':m.emote,swing,gear,action);
-      slot.attach();insignia(gear.head,colors[color]);
+      // Roster indices can change when someone leaves. Never inherit the
+      // previous occupant's appearance or finger rig just because a slot fits.
+      const character=m.character===undefined?'player':m.character;
+      if(slot.character!==character){
+        slot.replica?.dispose();
+        slot.character=character;
+        slot.replica=makeReplica(root,character,local,inside);
+      }
+      if(slot.replica){
+        const bend=m.crouched&&airborne?1:duck;
+        slot.replica.draw(slot,m,x,footY+lift,z,yaw,bend,inside,action,s.time+.86*color,p.pitch||0);
+      }else{
+        if(!body)setupClassic();
+        base.makeRotationY(PI-yaw).setPosition(x,footY+lift,z);
+        lower.copy(base).scale(scale.set(width,legHeight,width));
+        localLegs.identity();
+        const swing=legs(localLegs,slot.stride,moving,!!m.seat,moving||m.seat?null:action);
+        const h=localLegs.elements[13]*legHeight;
+        base.multiply(tmp.makeTranslation(0,h,localLegs.elements[14]*width));
+        base.multiply(tmp.makeRotationX((m.seat?.105:.18*duck)+1.45*slot.fall));
+        base.scale(scale.set(width,height,width));
+        body(base,action?.elapsed??s.time+.86*color,fallen?'sad':m.emote,swing,gear,action);
+        slot.attach();insignia(gear.head,colors[color]);
+      }
       if(shadow&&!m.climb)shadow(tmp.makeScale(.41,1,.338).setPosition(x,.017,z));
       if(slot.tag&&!m.climb&&!s.zoom&&distance>(inside?.73:1.06)&&distance<42){
-        head.copy(up).multiplyScalar(.58).applyMatrix4(gear.head);
+        if(slot.replica)slot.replica.label(head);
+        else head.copy(up).multiplyScalar(.58).applyMatrix4(gear.head);
         const size=clamp(distance*Math.tan(camera.fov*PI/360)*.063,.064,inside?.122:.465);
         slot.tag.paint(m,color,size);
         slot.tag.sprite.position.copy(head);slot.tag.sprite.position.y+=size*.5;
@@ -274,7 +454,7 @@ export function crewMates(scene,inside){
     }
     if(!root){
       root=new T.Group();root.name='crew.mates';root.userData.nonBlocking=true;
-      scene.add(root);draw=build(root,inside);
+      scene.add(root);draw=crewRenderer(root,inside);
     }
     root.visible=true;draw(s,dt,camera);
   };

@@ -1,4 +1,6 @@
 // One tanker across all stations. The portrait shares the model's palette.
+import {getCharacter} from './models.js';
+import {badges,drawBadge} from './playerBadges.js';
 let lastPose='';
 export function drawCrew(canvas,s){
   const t=s.time,steer=s.steer||Math.sin(s.lookX+s.turret)*.4;
@@ -8,8 +10,12 @@ export function drawCrew(canvas,s){
     (happy?Math.abs(Math.sin(t*12))*5:angry?Math.sin(19*t)*2:0);
   const jolt=10*s.recoil+2*s.flash;
   const blink=t%4.7>4.54||s.recoil>.59,wide=surprise||mood==='idle'&&(s.fault||s.transmit);
-  const key=[mood,sad&&Math.round(t*10),Math.round(bob),Math.round(steer*12),blink,wide,Math.round(jolt)].join();
+  const key=[getCharacter(),mood,sad&&Math.round(t*10),Math.round(bob),Math.round(steer*12),blink,wide,Math.round(jolt)].join();
   if(lastPose===key)return;lastPose=key;
+  if(badges()){
+    if(!drawBadge(canvas,mood,bob,jolt))lastPose='';
+    return;
+  }
   const g=canvas.getContext('2d');
   g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,150,148);
   g.lineJoin='round';g.lineCap='round';

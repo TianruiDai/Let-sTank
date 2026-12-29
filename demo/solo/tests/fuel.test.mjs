@@ -46,21 +46,19 @@ test('stopped engine costs nothing, unattended idle burns less than driving or s
   }
 });
 
-test('low-fuel drill needs a continuous hold at the parked driver controls and cannot add fuel',()=>{
-  const {s,seat,press,release,advance}=rig();
-  function hold(seconds){
-    press('KeyF');advance(seconds);release('KeyF');
-  }
-  for(const n of [0,2,3,4]){seat(n);hold(2);}
-  seat(1);hold(.6);advance(.2);hold(.6);
+test('only the parked driver can start the low-fuel drill from the menu, never with F',()=>{
+  const {s,seat,press,release,advance,fuel}=rig();
+  for(const n of [0,2,3,4]){seat(n);assert.equal(fuel.drill(),false);}
+  seat(1);press('KeyF');advance(2);release('KeyF');
   assert.equal(s.fuel,60);
-  press('KeyW');advance(1);hold(2);
+  press('KeyW');advance(1);
+  assert.equal(fuel.drill(),false);
   assert.ok(s.fuel>50);
   seat(0);seat(1);
   if(s.engine)press('KeyE');
-  hold(2);assert.equal(s.fuel,1);
-  s.fuel=.15;hold(2);assert.equal(s.fuel,.15);
-  s.fuel=0;hold(2);assert.equal(s.fuel,0);
+  assert.equal(fuel.drill(),true);assert.equal(s.fuel,1);
+  s.fuel=.15;fuel.drill();assert.equal(s.fuel,.15);
+  s.fuel=0;fuel.drill();assert.equal(s.fuel,0);
 });
 
 test('running dry cuts power and prevents restarting or steering until a manual pour',()=>{

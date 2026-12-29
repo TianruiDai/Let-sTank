@@ -4,11 +4,11 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const pi=Math.PI,half=pi/2;
-const clay=0xb76239,ochre=0xe5ab69,ivory=0xffedc0,sand=0xe6bb7e;
-const wood=0x97562b,cedar=0xc88742,bark=0x633d2d,rope=0xe3bc76;
-const iron=0x465050,ink=0x242a2a,slate=0x73847e,gold=0xffbf51;
-const olive=0x838547,khaki=0xb5ab66,deep=0x434d31;
-const azure=0x2684ad,blue=0x17537b,shadow=0x173443;
+const clay=0xce6370,ochre=0xffb692,ivory=0xfff5f0,sand=0xffc8a0;
+const wood=0x92505c,cedar=0xdc9165,bark=0x603b51,rope=0xffd391;
+const iron=0x394063,ink=0x273353,slate=0x8da3ce,gold=0xffb851;
+const olive=0x4b9ca6,khaki=0x9ddbc8,deep=0x324060;
+const azure=0x38bfca,blue=0x2f6298,shadow=0x282b50;
 const v=(...a)=>new T.Vector3(...a);
 const painted=new T.MeshStandardMaterial({vertexColors:true,roughness:.91,flatShading:true,side:T.DoubleSide});
 const ground=new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:T.DoubleSide});
@@ -79,7 +79,7 @@ function model(){
 }
 
 function house({frame,add,box,soft,disc,beam,finish}){
-  const lime=0xffe6b4,white=0xfff2cd;
+  const lime=0xfff3ec,white=0xfffaf4;
   soft(ochre,0,.26,0,5.96,.52,4.72,.085);
   soft(lime,0,1.971,0,5.86,3.222,4.6,.091);
   box(sand,0,3.353,0,5.895,.111,4.634);
@@ -103,6 +103,20 @@ function house({frame,add,box,soft,disc,beam,finish}){
     }
     box(white,x,y-.739,.074,1.142,.127,.245);
   }
+  // Northern trading post. A tiled turquoise cupola, lantern and sail.
+  const curve=[[.74,0],[.78,.08],[.753,.17],[.635,.34],[.46,.529],[.25,.655],[.08,.798],[.001,.839]];
+  for(const s of [-1,1]){
+    disc(blue,s*1.66,3.88,-.47,.835,.09,20);
+    disc(white,s*1.66,3.99,-.47,.762,.167,20);
+    add(azure,new T.LatheGeometry(curve.map(p=>new T.Vector2(...p)),24),s*1.66,4.072,-.47);
+    for(let j=0;j<8;j++){
+      const a=j*pi/4;
+      const pt=([r,y])=>[s*1.66+Math.cos(a)*r,4.072+y,-.47+Math.sin(a)*r];
+      for(let i=1;i<curve.length;i++)beam(0x6ae4cf,pt(curve[i-1]),pt(curve[i]),.021);
+    }
+    disc(gold,s*1.66,4.957,-.47,.035,.34,8);
+    add(gold,new T.OctahedronGeometry(.114),s*1.66,5.122,-.47);
+  }
   // Flush plaster around the opening, recessed blue shutters, square joists.
   for(let i=0;i<4;i++){
     const side=i%2===1;
@@ -114,7 +128,21 @@ function house({frame,add,box,soft,disc,beam,finish}){
         box(wood,x,3.281,.211,.106,.108,.008);
       }
       for(const k of [-1,1]){
-        shutter(k*(side?1.18:1.84),1.903);
+        const sx=k*(side?1.18:1.84);
+        shutter(sx,1.903);
+        for(let m=-3;m<=3;m++){
+          const col=m%2?white:(side?0x27bdbf:0xff6d83);
+          box(col,sx+m*.197,2.718,.275,.198,.05,.575,.304);
+          box(col,sx+m*.197,2.568,.536,.197,.163,.051);
+          disc(col,sx+m*.197,2.491,.536,.097,.05,10,.097,half);
+        }
+        box(blue,sx,1.127,.21,1.14,.192,.385);
+        box(azure,sx,1.168,.218,1.184,.076,.401);
+        for(let j=-3;j<=3;j++){
+          const x=sx+j*.143;
+          add(j%2?0x169981:0x57be90,new T.IcosahedronGeometry(.143),x,1.226,.259);
+          add(j%2?0xff6781:0xffcf59,new T.IcosahedronGeometry(.075),x,1.31+.04*Math.cos(j*12.8),.333);
+        }
         for(let j=0;j<4;j++){
           const x=k*(span+.128-j*.425);
           box(j%2?sand:ochre,x,.526+.043*(j%3),.017,.339-j*.024,.189,.035);
@@ -166,7 +194,7 @@ function palm({frame,disc,triangles,beam,add,finish}){
   const crown=5.34;
   for(let i=0;i<21;i++){
     const t=i/21,r=.19+.075*(1-t)**3+.053*t**5;
-    disc([0x90552f,0xaa6937,0xa06031][i%3],.54*t*t,(i+.51)*crown/21+(i?0:.009),.19*t,
+    disc([0x77445d,0xbd7262,0xae6863][i%3],.54*t*t,(i+.51)*crown/21+(i?0:.009),.19*t,
       r+.027,i?.297:.277,9,r-.02);
   }
   for(let i=0;i<10;i++){
@@ -180,7 +208,7 @@ function palm({frame,disc,triangles,beam,add,finish}){
   }
   // Two serrated leaflets per station meet along a raised spine. Fronds
   // radiate in three layers and droop toward the points of the lowest tier.
-  const greens=[[0x486333,0x638337],[0x698b3c,0x87a343],[0x8ba84a,0xacbd57]];
+  const greens=[[0x21616c,0x288779],[0x3cb897,0x7ed59a],[0x83d88e,0xb6ef94]];
   for(let i=0;i<19;i++)frame(i*2.39996,.531,.19,()=>{
     const layer=i<8?0:i<15?1:2;
     const len=[2.411,2.721,1.89][layer]*(1+.093*Math.sin(i*72));
@@ -195,7 +223,7 @@ function palm({frame,disc,triangles,beam,add,finish}){
         const a=point(t),b=point(u),c=point(Math.min(1,t+.126),k),d=point(Math.min(1,u+.079),k);
         triangles(greens[layer][k<0?0:1],[a,b,c,c,b,d]);
       }
-      if(j<6)beam(0x919943,point(t),point(u),.037-j*.004);
+      if(j<6)beam(0x73bc82,point(t),point(u),.037-j*.004);
     }
   });
   return finish(1,1);
@@ -217,9 +245,9 @@ function wall({box,soft,finish}){
 
 function crate({box,disc,frame,triangles,finish}){
   box(bark,0,.588,0,1.099,1.176,1.099);
-  for(let i=-2;i<=2;i++)box(i%2?cedar:0xb97736,0,1.18,i*.214,1.117,.039,.201);
+  for(let i=-2;i<=2;i++)box(i%2?cedar:0xc87461,0,1.18,i*.214,1.117,.039,.201);
   for(let i=0;i<4;i++)frame(i*half,0,0,()=>{
-    for(let j=-2;j<=2;j++)box(j%2?0xbd7436:cedar,.21*j,.6,.549,.2,.918,.035);
+    for(let j=-2;j<=2;j++)box(j%2?0xc87461:cedar,.21*j,.6,.549,.2,.918,.035);
     for(const k of [-1,1]){
       box(0xe1a455,0,.6+k*.508,.571,1.137,.162,.058);
       box(0xd49349,k*.493,.6,.566,.142,.864,.066);
@@ -239,15 +267,21 @@ function crate({box,disc,frame,triangles,finish}){
       }
     }
   });
+  for(let i=0;i<4;i++)frame(i*half,0,0,()=>{
+    box(blue,0,.6,.601,.411,.411,.039,0,0,pi/4);
+    box(azure,0,.6,.625,.331,.331,.024,0,0,pi/4);
+    for(const s of [-1,1])box(ivory,s*.078,.6,.646,.178,.051,.022,0,0,.697*s);
+    box(gold,0,.696,.653,.063,.063,.02,0,0,.785);
+  });
   return finish(1.203,1.203);
 }
 
 function drum({disc,box,frame,add,finish}){
-  const red=0xd64327,rust=0x902919;
+  const red=0xec335b,rust=0x6f284b;
   disc(red,0,.558,0,.376,1.079,24);
   for(const y of [.038,.341,.779,1.077]){
     disc(rust,0,y-.009,0,.386,.056,24);
-    disc(y<.1||y>1?iron:0xee5733,0,y,0,.394,.044,24);
+    disc(y<.1||y>1?iron:0xff857b,0,y,0,.394,.044,24);
   }
   disc(rust,0,1.098,0,.37,.013,24);
   disc(red,0,1.105,0,.31,.009,24);
@@ -299,6 +333,12 @@ function canopy({box,beam},width,depth,base,top,tint,trim){
 
 function tower(b){
   const {box,beam,disc,frame,finish}=b;
+  // Two garlands of three-dimensional pennants above the sand.
+  for(const s of [-1,1])for(let i=-4;i<=4;i++){
+    const x=i*.223,y=4.724+.014*i*i;
+    box(i%2?0xff6e7e:ivory,x,y,1.201*s,.202,.195,.028,0,0,.785);
+    box(blue,x,y+.071,1.208*s,.229,.064,.044);
+  }
   const foot=1.236,top=1.074;
   for(const x of [-1,1])for(const z of [-1,1]){
     beam(wood,[foot*x,0,foot*z],[top*x,4.949,top*z],.203,.211);
@@ -334,6 +374,10 @@ function tower(b){
 function tent(b){
   const {box,beam,frame,triangles,finish}=b;
   const span=2.141;
+  for(const side of [-1,1]){
+    for(let i=-4;i<=4;i++)box(i%2?ivory:0xff6878,side*1.095,2.069,i*.417,2.584,.052,.382,0,0,-.518*side);
+    for(let i=-4;i<=4;i++)box(i%2?ivory:0xff6878,side*2.218,1.327,i*.417,.048,.202,.386);
+  }
   // A rolled fly, overlapping canvas panels and reinforced tie-downs.
   box(olive,0,.697,0,span*2,1.394,3.681);
   box(deep,0,.113,0,span*2+.018,.226,3.704);

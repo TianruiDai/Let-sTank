@@ -1,8 +1,11 @@
 import {refitVehicle} from './refit.js';
+import {equipSwift} from './swift.js';
 import {geometry} from './models.js';
 // Rain Swift • sky, sand, a single M4A3, and the marks it leaves.
 // +X is right, -Z is forward. Angles in the simulation increase clockwise.
 import {encampment,titleShot} from './showcase.js';
+import {createBody} from './body.js';
+import {createChase} from './perspective.js';
 import {crewMates} from './crewMates.js';
 import * as T from 'three';
 import {weapons,gunAxis,handAxis,barrelStroke} from './weapons.js';
@@ -41,9 +44,9 @@ function sandMap(){
       const u=(a[0]+b[0]+d[0])/size*TAU/3,v=(a[1]+b[1]+d[1])/size*TAU/3;
       const m=(a[2]+b[2]+d[2])/3-.5;
       const coast=Math.sin(u*2+Math.cos(v*3))*Math.cos(v*4)+Math.cos(u*4+v*2)*.43;
-      const shade=Math.floor(m*26+coast*12);
+      const shade=Math.floor(m*9+coast*9);
       const ochre=coast<-.47?4:0;
-      c.fillStyle=c.strokeStyle='rgb('+(232+shade)+','+(171+shade-ochre)+','+(90+shade-ochre)+')';
+      c.fillStyle=c.strokeStyle='rgb('+(243+shade)+','+(190+shade-ochre)+','+(150+shade-ochre)+')';
       c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.lineTo(d[0],d[1]);c.closePath();c.fill();c.stroke();
     };
     for(let i=-1;i<n;i++)for(let j=-1;j<n;j++){
@@ -52,7 +55,7 @@ function sandMap(){
     }
     for(let j=0;j<790;j++){
       const x=r()*size,y=r()*size,w=1+r()**3*8;
-      c.fillStyle=r()<.48?'#98502261':'#ffe598b8';
+      c.fillStyle=r()<.48?'#b8585448':'#fff8d6cc';
       c.beginPath();c.moveTo(x-w,y);c.lineTo(x-w*.17,y-w*.42);
       c.lineTo(x+w,y-w*.21);c.lineTo(x+w*.18,y+w*.44);c.closePath();c.fill();
     }
@@ -64,9 +67,9 @@ function sandMap(){
 // Model cloud banks in sky space. Flat faces, a cool underside, warm tops.
 function cloudBanks(){
   const random=rng(431),pieces=[];
-  const lo=new T.Color(0xbddde1),hi=new T.Color(0xfff8dd);
+  const lo=new T.Color(0xa5cafa),hi=new T.Color(0xfffcff);
   function tuft(x,y,z,w,h,d){
-    const geo=new T.IcosahedronGeometry(1,1);
+    const geo=new T.IcosahedronGeometry(1,3);
     geo.rotateY(random()*TAU).rotateZ((random()-.5)*.52);
     const a=geo.attributes.position,colors=[],color=new T.Color();
     for(let j=0;j<a.count;j+=3){
@@ -112,9 +115,9 @@ function plain(scene){
       vec3 d=normalize(v);
       float h=max(0.,d.y);
       float l=dot(d,lightVec);
-      vec3 haze=vec3(1.,.919,.71);
-      vec3 col=mix(haze,vec3(.256,.749,.94),1.-exp(-h*18.));
-      col=mix(col,vec3(.063,.426,.828),smoothstep(.0,.88,h));
+      vec3 haze=vec3(1.,.878,.854);
+      vec3 col=mix(haze,vec3(.369,.813,.992),1.-exp(-h*8.));
+      col=mix(col,vec3(.149,.363,.832),smoothstep(.0,.71,h));
       col+=vec3(1.,.82,.46)*(.29*pow(max(l,0.),12.)+.38*pow(max(l,0.),130.)+smoothstep(.9988,.999,l));
       gl_FragColor=vec4(col,1.);
     }`
@@ -133,7 +136,7 @@ function plain(scene){
       vec3 broad=texture2D(tone,vec2(uv.x-uv.y,uv.x+uv.y)*.008).rgb;
       diffuseColor.rgb=mix(small,broad,.22)*vec3(.94,.98,1.04);
     `).replace('#include <opaque_fragment>',`
-      vec3 dust=vec3(1.,.826,.477);
+      vec3 dust=vec3(1.,.759,.681);
       outgoingLight=mix(outgoingLight,dust,1.-exp(-max(0.,dst-4.)*.022));
       #include <opaque_fragment>
     `);
@@ -515,16 +518,18 @@ export function createWorld(canvas){
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(64,16/9,.035,635);
   camera.rotation.order='YXZ';
-  const sun=new T.DirectionalLight(0xffedcf,2.43);sun.castShadow=true;
+  const sun=new T.DirectionalLight(0xfff4ee,2.23);sun.castShadow=true;
   const radius=5*hullScale;
   Object.assign(sun.shadow.camera,{left:-radius,right:radius,bottom:-radius,top:radius,near:1,far:50});
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.00023;sun.shadow.normalBias=.019;
-  scene.add(new T.HemisphereLight(0xe2f1ff,0xffe7da,1.51),sun,sun.target);
-  const mates=crewMates(scene,false);
+  scene.add(new T.HemisphereLight(0xe0efff,0xf5ddff,1.73),sun,sun.target);
+  const mates=crewMates(scene,false),localBody=createBody(scene,false),chase=createChase();
+  let following=false;
   const infantry=buildInfantry(scene),desert=battlefield(scene);
-  const haze=new T.FogExp2(0xffdaa0,.0085);
+  const haze=new T.FogExp2(0xffd4ce,.0085);
   const surround=plain(scene),body=vehicle(scene),tracks=trails(scene),fx=effects(scene);
+  equipSwift(body);
   function resize(w,h,dpr=1){
     renderer.setPixelRatio(dpr);renderer.setSize(w,h,false);
   }
@@ -549,6 +554,7 @@ export function createWorld(canvas){
     if(s.atTitle){
       body.tower.rotation.y=.135;body.gun.rotation.x=.105;
       titleShot(camera,view.aspect);
+      camp.userData.frameActor?.(view.aspect);
     }else if(external){
       const p=s.outdoor;
       camera.position.set(x,p.y,z).addScaledVector(heading(yaw),-p.z).addScaledVector(heading(yaw+PI*.5),p.x);
@@ -577,6 +583,8 @@ export function createWorld(canvas){
       camera.fov=gunner?(s.zoom?13:34):mg?(s.zoom?28:68):station&&s.zoom?28:view.fov;
       camera.updateProjectionMatrix();
     }
+    following=chase.place(camera,s,dt);
+    localBody(s,dt,following,view);
     renderer.shadowMap.enabled=!!hull.visible;
 
     scene.fog=s.range?haze:null;desert(s);
@@ -587,5 +595,6 @@ export function createWorld(canvas){
     renderer.render(scene,lens);
     if(lens!==camera)actor.draw(renderer);
   }
-  return {resize,render,renderer,camera,shoot:fx.shoot,reset(){tracks.clear();fx.clear();body.bow.rotation.set(0,0,0);}};
+  return {resize,render,renderer,camera,get following(){return following;},aimPoint:chase.reticle,
+    shoot:fx.shoot,reset(){chase.reset();tracks.clear();fx.clear();body.bow.rotation.set(0,0,0);}};
 }

@@ -1,12 +1,27 @@
+import {getCharacter} from './models.js';
 import {createBindings,groups} from './controls.js';
 const key='lets-tank.controls.v1';
 const el=id=>document.getElementById(id);
+export function readPreferences(){
+  try{return __WINDOWS_APP__?window.swiftControls:JSON.parse(localStorage.getItem(key));}catch{return null;}
+}
 export function settings({enter,leave,refresh}){
-  let saved;
-  try{saved=__WINDOWS_APP__?window.swiftControls:JSON.parse(localStorage.getItem(key));}catch{}
+  const saved=readPreferences();
   const input=createBindings(saved),box=el('settings'),notice=el('prefNotice');
   const look=el('lookGain'),aim=el('aimGain'),buttons=new Map();
-  let recording=null,native=false;
+  let recording=null,pending=null,native=false;
+  let third=saved?.thirdPerson===true;
+  function cameraButtons(){
+    el('firstView').setAttribute('aria-pressed',!third);
+    el('thirdView').setAttribute('aria-pressed',third);
+    el('povHint').textContent='按鼠标中键可切换视角。开镜、就座和攀爬时使用第一人称。';
+  }
+  function changeView(enabled){
+    third=enabled;cameraButtons();publish();return third;
+  }
+  el('firstView').onclick=()=>changeView(false);
+  el('thirdView').onclick=()=>changeView(true);
+  cameraButtons();
   function readout(){
     for(const slider of [look,aim]){
       slider.nextElementSibling.textContent=(slider.value/100).toFixed(2)+'×';
@@ -15,7 +30,7 @@ export function settings({enter,leave,refresh}){
   }
   function publish(info='已保存到本机'){
     try{
-      const value=JSON.stringify(input.serialize());
+      const value=JSON.stringify({...input.serialize(),character:getCharacter(),thirdPerson:third});
       if(__WINDOWS_APP__)window.chrome.webview.postMessage('cabin:settings-'+value);
       else localStorage.setItem(key,value);
     }
@@ -24,12 +39,12 @@ export function settings({enter,leave,refresh}){
     refresh(input);
   }
   function record(k){
-    recording=k;
+    recording=k;pending=null;
     for(const [id,btn] of buttons){
       btn.classList.toggle('listen',id===k);
       btn.lastElementChild.textContent=id===k?'按键…':input.cap(id);
     }
-    notice.textContent=k?'按下新的键位，Esc 取消':'点击键位修改 · Esc 返回';
+    notice.textContent=k?'按下新的键位，Esc 取消':'点击改键 · Esc 取消录入';
   }
   function sliders(){
     look.value=Math.round(input.gain(0)*100);
@@ -52,7 +67,7 @@ export function settings({enter,leave,refresh}){
     slider.oninput=()=>{input.setSensitivity(look.value/100,aim.value/100);readout();publish();};
   }
   function tab(keys){
-    record(null);
+    record(null);cameraButtons();
     if(!keys)notice.textContent='调整后自动保存 · Esc 返回';
     el('bindings').hidden=!keys;el('screenPrefs').hidden=keys;
     el('tabKeys').setAttribute('aria-pressed',keys);
@@ -84,7 +99,7 @@ export function settings({enter,leave,refresh}){
   }
   function open(){
     if(box.open)return;
-    enter();sliders();tab(false);updateScreen();
+    enter();cameraButtons();sliders();tab(false);updateScreen();
     box.showModal();
   }
   function close(){
@@ -106,12 +121,20 @@ export function settings({enter,leave,refresh}){
     }else if(recording){
       e.preventDefault();
       if(!e.repeat&&!e.isComposing){
-        const err=e.ctrlKey||e.metaKey||e.altKey?'系统组合键不可绑定':input.bind(recording,e.code);
+        const combo=e.ctrlKey||e.metaKey||e.altKey;
+        const owner=!combo&&input.conflict(recording,e.code);
+        if(owner&&pending!==e.code){
+          pending=e.code;
+          notice.textContent='已用于「'+owner+'」，再按一次交换键位';
+          return true;
+        }
+        pending=null;
+        const err=combo?'系统组合键不可绑定':input.bind(recording,e.code,true);
         if(err)notice.textContent=err;
         else {record(null);publish();}
       }
     }
     return true;
   }
-  return {open,handle,input,get visible(){return box.open;}};
+  return {open,handle,input,saveCharacter:()=>publish(),get thirdPerson(){return third;},toggleView:()=>changeView(!third),get visible(){return box.open;}};
 }

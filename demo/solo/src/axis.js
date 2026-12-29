@@ -7,9 +7,9 @@ import {sculpt} from './crewman.js';
 import {attachMotion} from './axisMotion.js';
 
 const pi=Math.PI,half=pi/2,signs=[-1,1],V=(...a)=>new T.Vector3(...a);
-const canvas=0xb49961,sand=0xddad66,sun=0xf2c883,dust=0xa67c48,ochre=0x815632;
-const olive=0x71683d,khaki=0x8d814c,rubber=0x312e2b,iron=0x4a4840,ink=0x212327;
-const white=0xfff2d3,glass=0x264755,steel=0x798583,brass=0xd69739;
+const canvas=0x685985,sand=0x8980aa,sun=0xdad4f2,dust=0xad4160,ochre=0x40304d;
+const olive=0x372c50,khaki=0x514569,rubber=0x1b1c31,iron=0x323149,ink=0x211b33;
+const white=0xfff3ea,glass=0x344264,steel=0x8b9bbe,brass=0xffba5c;
 
 // Loft through hand-cut cross sections. Keep facets sharp at plate seams and
 // colour them independently, so wing camouflage follows the airfoil itself.
@@ -181,6 +181,24 @@ function panzer({box,tube,round,shell,rod,cross,plate},joint){
     box(sand,.484*side,2.339,1.023,.158,.16,.124);
     box(iron,.42*side,2.088,-1.387,.1,.459,.058);
   }
+  // Cheek armour and the patrol's two notched dorsal fins.
+  for(const s of signs){
+    for(let j=0;j<3;j++){
+      const z=-.74+j*.414;
+      box(ink,s*1.016,2.104,z,.113,.459,.404,.195,0,s*.196);
+      box(j===1?dust:canvas,s*1.045,2.125,z,.088,.396,.382,.195,0,s*.196);
+      box(j===1?white:0xff455c,s*1.094,2.129,z,.024,.085,.322,.195,0,s*.196);
+    }
+    rod(ink,.106,[s*.748,2.35,-.548],[s*.832,2.866,-.884],.024);
+    rod(0xff4b64,.06,[s*.781,2.532,-.649],[s*.843,2.825,-.838],.01);
+    box(iron,s*.755,2.044,.918,.346,.254,.207,.057,s*.771);
+    box(0xff425b,s*.811,2.073,.981,.287,.065,.121,.057,s*.771,s*.26);
+    for(let j=0;j<5;j++){
+      const z=-2.012+j*.913;
+      box(j%2?canvas:khaki,1.501*s,1.15,z,.128,.532,.842,.164,0,s*.176);
+      box(0xff4b64,1.578*s,1.136,z,.042,.079,.837,.164,0,s*.176);
+    }
+  }
   box(ochre,0,2.074,1.155,1.108,.541,.2);
   joint('mantlet',0,2.08,1.25,'turret');
   box(sand,0,2.08,1.306,.94,.469,.286);
@@ -211,7 +229,7 @@ function panzer({box,tube,round,shell,rod,cross,plate},joint){
 // A taildragger. The whole fuselage climbs toward the prop shaft;
 // wings taper and rise away from the root, including the painted markings.
 function fighter({box,tube,round,rod,shell,plate,cross},joint){
-  const sky=0x9dbec0,amber=0xffb128,green=0x555c37,blue=0x3f829f;
+  const sky=0xd1def1,amber=0xff4e64,green=0x372951,blue=0x6986cc;
   const axis=z=>1.436+.162*z;
   const stations=[[-4.53,.042,.086],[-4.18,.148,.217],[-3.72,.189,.282],[-3.19,.212,.337],[-2.866,.237,.364],
     [-2.522,.274,.39],[-1.98,.305,.411],[-1.016,.374,.46],[-.63,.401,.495],[.076,.454,.511],
@@ -310,6 +328,15 @@ function fighter({box,tube,round,rod,shell,plate,cross},joint){
   tube(ink,.547,2.159,2.753,.097,.026,.097,half);
   box(sky,0,1.467,2.769,.5,.252,.797,-.155);
   box(iron,0,1.53,3.159,.43,.178,.071,-.155);
+  // Raked winglets and a twin intake cowling distinguish the dive plane.
+  for(const s of signs){
+    shell(j=>j<2?amber:green,[[.27,0],[.54,.64]].map(([dz,h])=>
+      [[-.073,-.51],[.073,-.51],[.076,.38],[-.076,.41]].map(([u,v])=>
+      [s*(4.97+u+h*.34),1.5+h,1.36-dz+v*(1-h*.6)])));
+    rod(amber,.078,[s*.47,axis(3.03),3.02],[s*.412,axis(3.734),3.73],.039);
+    box(ink,s*.471,axis(3.27)-.097,3.264,.131,.156,.553,-.205,s*.145);
+    for(let i=0;i<4;i++)box(amber,s*.545,axis(3.09+i*.124)-.088,3.09+i*.124,.046,.119,.037,-.39,s*.142);
+  }
   const shaft=axis(3.805);
   joint('prop',0,shaft,3.805);
   tube(ink,0,shaft,3.839,.396,.223,.396,half);
@@ -327,11 +354,11 @@ function fighter({box,tube,round,rod,shell,plate,cross},joint){
 // Same stout proportions as the crew, with webbing, desert goggles on a
 // flared steel helmet, a red neck wrap and a wood-stock rifle across the body.
 function infantry({round,box,tube,rod,line,shell},joint,role){
-  const cloth=0xb7995e,trim=0x857247,boot=0x513326,leather=0x704128,skin=0xf1aa70;
-  const sniper=role==='sniper',gunner=role==='gunner',gloves=0x98502b;
-  const [rust,scarlet]=sniper?[0x454827,0x737444]:gunner?[0x33434a,0x596d6b]:[0xba4226,0xf3613d];
-  const helmet=gunner?[0x273136,0x465356,0x465356,0x556261,0x344241]:[olive,khaki,trim,canvas,canvas];
-  const camo=[0x454827,khaki,0x606533,dust,olive,0x3e482d,0xb9a061];
+  const cloth=0x494464,trim=0x2f2c4c,boot=0x33293f,leather=0x754058,skin=0xffdbc8;
+  const sniper=role==='sniper',gunner=role==='gunner',gloves=0x2f294a;
+  const [rust,scarlet]=sniper?[0x39345d,0x9692dc]:gunner?[0x411c40,0xff825a]:[0x9f2343,0xff405e];
+  const helmet=gunner?[0x272239,0x4c3e5f,0x4c3e5f,0x745777,0x2e253d]:[olive,khaki,trim,canvas,canvas];
+  const camo=[0x39345d,khaki,0x645f89,dust,olive,0x393754,0xa7a2d8];
   const stance=[[-.152,.077],[.167,-.094]];
   for(const [x,z] of stance){
     const foot=Math.sign(x),thigh=foot<0?'left':'right';
@@ -347,6 +374,14 @@ function infantry({round,box,tube,rod,line,shell},joint,role){
   }
   joint('body');
   round(olive,0,.601,0,.292,.124,.241);
+  // Split flared tunic with piped hem, over field trousers.
+  tube(cloth,0,.608,0,.267,.194,.337);
+  tube(scarlet,0,.529,0,.339,.02,.346);
+  tube(trim,0,.493,0,.345,.05,.359);
+  for(const s of signs){
+    box(scarlet,s*.157,1.054,.227,.17,.092,.05,0,s*.45,s*.326);
+    box(brass,s*.28,.969,.119,.045,.103,.077,0,s*.46,.08);
+  }
   round(cloth,0,.844,.014,.292,.332,.267);
   round(ochre,0,.699,.003,.315,.097,.278);
   round(boot,0,.705,.01,.317,.061,.28);
@@ -392,53 +427,70 @@ function infantry({round,box,tube,rod,line,shell},joint,role){
     }
   }
   joint('head',0,1.144,.04);
-  // Face planes and a furrowed brow leave a readable expression from afar.
-  round(0xca7243,0,1.334,-.002,.321,.27,.298);
-  round(skin,0,1.334,.046,.307,.261,.297);
-  for(const s of signs){
-    round(skin,s*.287,1.321,.095,.066,.086,.055);
-    round(0xf48356,s*.197,1.285,.264,.057,.028,.013,0,.62*s);
-    round(white,s*.115,1.36,.31,.059,.061,.022,0,.425*s);
-    round(ink,s*.104,1.353,.329,.032,.045,.016);
-    round(white,s*.104-.011,1.367,.346,.009,.012,.005);
-    round(boot,s*.111,1.411,.33,.081,.024,.018,0,.394*s,s*.258);
-    line(leather,.024,[s*.29,1.413,.13],[s*.243,1.231,.181],[s*.09,1.137,.196]);
+  // Frost patrol: layered fringe, enamel cap, iris, second catchlight,
+  // side locks and the headset move on the original head pivot.
+  const hair=gunner?0x4a2745:sniper?0x9592c6:0x632d51;
+  const lock=gunner?0x78415c:sniper?0xdad4f5:0xb34c6d;
+  const iris=sniper?0x6a59aa:gunner?0xbd443a:0x942447;
+  const amber=sniper?0x94edff:0xffae58;
+  round(hair,0,1.385,-.062,.338,.302,.316);
+  round(skin,0,1.345,.072,.292,.258,.261);
+  round(skin,0,1.246,.128,.247,.136,.178);
+  for(const side of signs){
+    const s=side;
+    round(0xff998e,s*.177,1.266,.279,.048,.017,.009,0,s*.52);
+    round(white,s*.116,1.334,.309,.076,.068,.019,0,s*.38);
+    round(ink,s*.11,1.337,.325,.051,.068,.015,0,s*.32);
+    round(iris,s*.11,1.33,.332,.044,.058,.015,0,s*.32);
+    round(amber,s*.108,1.302,.344,.034,.026,.008,0,s*.31);
+    round(ink,s*.111,1.342,.348,.022,.042,.008,0,s*.32);
+    round(0xffffff,s*.106-.014,1.363,.358,.016,.018,.007);
+    round(white,s*.11+.019,1.306,.355,.009,.008,.004);
+    line(ink,.012,[s*.047,1.368,.337],[s*.104,1.397,.33],[s*.17,1.39,.304],[s*.201,1.404,.28]);
+    line(hair,.009,[s*.057,1.405,.319],[s*.134,1.434,.302],[s*.175,1.434,.277]);
+    // Cheek framing locks, a faceted curl and two highlight ribbons.
+    round(hair,s*.271,1.336,.166,.071,.196,.121,-.28,s*.25,-s*.1);
+    rod(lock,.068,[s*.258,1.43,.223],[s*.285,1.157,.164],.006,9);
+    rod(hair,.097,[s*.275,1.42,.059],[s*.341,1.115,.036],.017,9);
+    rod(lock,.058,[s*.302,1.39,.099],[s*.325,1.147,.117],.008);
+    round(0xffb8ad,s*.257,1.373,.292,.032,.008,.009,0,s*.34);
+    // Squadron radio, red ear seal, brass earpiece.
+    tube(ink,s*.321,1.361,-.012,.116,.084,.116,0,0,half);
+    tube(scarlet,s*.367,1.36,-.012,.091,.017,.09,0,0,half);
+    tube(brass,s*.381,1.36,-.012,.049,.019,.049,0,0,half);
+    if(!sniper)for(let j=0;j<2;j++)
+      rod(hair,.077,[s*.221,1.37,-.173-j*.058],[s*(.385+j*.026),1.093+j*.06,-.223],.004);
   }
-  round(0xe87851,0,1.299,.338,.071,.063,.052);
-  round(0xffb178,-.014,1.319,.372,.039,.019,.021);
-  line(boot,.011,[-.078,1.215,.299],[0,1.232,.321],[.074,1.213,.299]);
-  // Flared helmet skirt dips at the ears and pulls up above the eyes.
-  const rings=[[.381,1.453,.136],[.375,1.49,.114],[.335,1.536,.078],[.314,1.665,.021],[.247,1.753,0],[.122,1.801,0]];
-  shell((j,i)=>helmet[i],rings.map(([r,y,dip])=>Array.from({length:16},(_,i)=>{
-    const a=i*pi/8;
-    return [r*Math.sin(a),y-dip*Math.min(1,1-Math.cos(a)),r*Math.cos(a)-.012];
-  })));
-  tube(boot,0,1.535,-.016,.346,.062,.351);
-  for(const s of signs){
-    round(boot,s*.125,1.583,.287,.145,.089,.062,0,.392*s);
-    round(ochre,s*.125,1.583,.307,.133,.082,.058,0,.392*s);
-    round(glass,s*.125,1.583,.323,.111,.063,.053,0,.392*s);
-    round(0x73afbb,s*.118,1.608,.354,.086,.028,.024,0,.392*s);
-    round(white,s*.089,1.602,.389,.013,.032,.006,0,.35*s,-.47);
-    round(iron,s*.324,1.609,0,.014,.021,.023);
+  line(0x773851,.007,[-.034,1.223,.306],[0,1.23,.312],[.034,1.222,.306]);
+  for(let i=-3;i<=3;i++){
+    const x=i*.06,z=.318-i*i*.0031;
+    rod(i%3?hair:lock,.081,[x,1.551,z-.064],[x+.04,1.402+(i===-1?-.05:i%2?.04:0),z+.04],.002,9);
   }
-  box(leather,0,1.587,.356,.062,.033,.017);
+  // Soft peaked beret on the scout, reinforced band on the gunner,
+  // long twin tails under the sniper's snow hood.
+  round(ink,0,1.537,-.003,.355,.091,.35,0,0,.055);
+  round(sniper?0x655989:gunner?0x40324d:0xa93155,-.03,1.623,-.04,.389,.181,.392,0,0,-.142);
+  round(ink,0,1.523,.228,.323,.034,.19,.048,0,.048);
+  round(scarlet,0,1.531,.229,.321,.034,.192,.048,0,.048);
+  for(const [r,d,col] of [[.075,.04,ink],[.061,.035,brass],[.047,.03,rust]])
+    tube(col,.107,1.63,.368-r*.63,r,d,r,half);
+  for(const a of [0,Math.PI*.5])box(white,.107,1.63,.369,.014,.061,.01,0,0,a+.78);
   if(sniper){
-    for(let i=0;i<23;i++){
-      const a=i*2*pi/23;
-      if(Math.cos(a)<.81)box(camo[i%7],.354*Math.sin(a),1.493,.358*Math.cos(a)-.01,
-        .119,.14+.06*Math.sin(4*i),.047,-.57,a,.18*Math.sin(i));
-      box(camo[(i+3)%7],.264*Math.sin(a),1.712+.039*Math.cos(6*i),.266*Math.cos(a)-.014,
-        .119,.197,.065,-1,a,.35*Math.cos(i));
+    for(const s of signs){
+      round(hair,s*.273,1.09,-.261,.127,.388,.147,.185,0,s*.21);
+      rod(lock,.099,[s*.266,1.217,-.32],[s*.41,.737,-.304],.007);
+      box(scarlet,s*.297,1.365,-.24,.201,.098,.085,0,.3,s*.36);
     }
   }else if(gunner){
-    tube(ink,0,1.495,0,.394,.084,.371);
-    tube(steel,0,1.465,0,.396,.019,.394);
     for(const s of signs){
-      box(iron,s*.338,1.372,.044,.077,.267,.266,-.035,0,-.105*s);
-      tube(steel,s*.382,1.374,.054,.078,.026,.078,0,0,half);
-      for(let j=1;j<4;j++)round(brass,s*.384*Math.sin(j*.48),1.507,.383*Math.cos(j*.48),.021,.021,.021);
+      round(ink,s*.136,1.642,.311,.131,.089,.044,0,s*.35);
+      round(0xf5805a,s*.136,1.642,.332,.109,.07,.043,0,s*.35);
+      round(0xffd579,s*.12,1.665,.362,.074,.026,.018,0,s*.35);
     }
+    box(iron,0,1.64,.357,.069,.041,.04);
+  }else{
+    for(const a of [.41,-.41])round(0xff4256,-.283+a*.093,1.571,.201,.113,.053,.047,0,-.34,a+.77);
+    round(brass,-.281,1.57,.251,.031,.031,.023);
   }
   // The support hand closes over the fore-end; the other sits at the trigger.
   const hold=t=>[-.451+t*.902,.764+t*.482,.316+t*.095];

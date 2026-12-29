@@ -1,3 +1,4 @@
+import {badges} from './playerBadges.js';
 import {createPortrait} from './portrait.js';
 
 export const expressions=[
@@ -29,7 +30,7 @@ export function createWheel(s,audio){
   const tiles=expressions.map(([id,name],i)=>{
     const a=i*Math.PI/3;
     const tile=document.createElement('div');
-    tile.innerHTML=emoji(id)+'<span>'+name+'</span>';
+    tile.innerHTML=(badges()?'<img alt="">':emoji(id))+'<span>'+name+'</span>';
     tile.style.left=50+35.7*Math.sin(a)+'%';tile.style.top=50-35.7*Math.cos(a)+'%';
     el('moods').appendChild(tile);
     const path=document.createElementNS('http://www.w3.org/2000/svg','path');
@@ -48,6 +49,8 @@ export function createWheel(s,audio){
     if(choice>=0)audio.play('switch');
   }
   function open(){
+    const faces=badges();
+    if(faces)tiles.forEach(({tile},i)=>{tile.querySelector('img').src=faces[expressions[i][0]];});
     x=y=0;wheel.hidden=false;preview.className='live';highlight(-1);
   }
   function close(confirm){

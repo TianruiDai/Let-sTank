@@ -4,6 +4,8 @@ import {readFile} from 'node:fs/promises';
 import {Scene,Group} from 'three';
 import {loadModels,instantiate,geometry} from '../src/models.js';
 import {vehicle} from '../src/world.js';
+import {equipSwift,dressCabin} from '../src/swift.js';
+import {createSim} from '../src/sim.js';
 import {buildHull} from '../src/hull.js';
 import {buildFront} from '../src/front.js';
 import {buildRack} from '../src/rack.js';
@@ -50,6 +52,31 @@ test('the vehicle retains elevation, azimuth, upgrades and 168 linked shoes',()=
   assert.ok(tower.getObjectByName('Turret')&&gun.getObjectByName('Cannon'));
   assert.ok(hull.children.some(o=>o.isInstancedMesh&&o.count===168&&o.geometry===geometry('sherman','Link')));
 });
+test('Swift fittings follow the six module pivots without repainting the source library',()=>{
+  const model=vehicle(new Scene()),{hull}=model,{s}=createSim();
+  const original=geometry('sherman','Hull');
+  equipSwift(model);equipSwift(model);
+  assert.equal(hull.children.filter(m=>m.name==='swift.body').length,1);
+  const enamel=hull.getObjectByName('Hull').geometry;
+  assert.equal(enamel.attributes.position,original.attributes.position);
+  assert.notEqual(enamel.attributes.color,original.attributes.color);
+  model.roll(0,s);
+  for(const id of ['barrel','mg','left','right','engine','armor']){
+    const root=hull.getObjectByName('module.'+id);
+    const badge={barrel:'long',mg:'HeavyMG'}[id]||id;
+    assert.ok(root.getObjectByName('swift.'+badge),id);
+    assert.equal(root.visible,false,id);
+    Object.assign(s.modules[id],{variant:'plus',hp:150});
+    model.roll(0,s);
+    assert.equal(root.visible,true,id);
+  }
+  assert.equal(hull.getObjectByName('stock.barrel').visible,false);
+  assert.equal(hull.getObjectByName('stock.mg').visible,false);
+  const {root}=instantiate('sherman');
+  equipSwift(root);
+  assert.ok(root.getObjectByName('Cannon').getObjectByName('swift.cannon'));
+  assert.ok(root.getObjectByName('Turret').getObjectByName('swift.turret'));
+});
 test('all cockpit castings fit their original interaction targets including movable controls',()=>{
   const root=new Group(),front=new Group(),tower=new Group();
   root.add(tower,front);
@@ -66,6 +93,15 @@ test('all cockpit castings fit their original interaction targets including mova
     count++;
   });
   assert.equal(count,70);
+  dressCabin(root);dressCabin(library);
+  for(const id of ['drive_3','breech_0','hatch_0','radio_0','armory_0']){
+    const detail=root.getObjectByName('swift.'+id);
+    assert.equal(detail.parent,before.get('Station_'+id),id);
+    assert.equal(detail.userData.nonBlocking,true);
+    const hits=[];detail.raycast(null,hits);
+    assert.deepEqual(hits,[]);
+    assert.ok(library.getObjectByName('Station_'+id).getObjectByName('swift.'+id),id);
+  }
 });
 test('every hostile pivot and all eight scenery pieces use Blender meshes',()=>{
   for(const key of ['tank','plane','rifle','sniper','gunner']){

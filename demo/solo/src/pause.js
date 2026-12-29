@@ -10,33 +10,61 @@ export function fieldNotes(s,online=false){
   const drill=s.range?.drill;
   const id=drill?'practiceMap':s.range?s.range.combat?'combatMap':'desert':'empty';
   const seat=s.external?'车外步行':['车内步行','驾驶台','车首机枪','主炮瞄具','观察镜'][s.seat];
-  let hints=[['I','驾驶台'],['T','无线电'],['V','舱盖']];
-  if(drill)hints=[['1–4','换枪'],['R','换弹'],['O',s.range.ceasefire?'恢复交战':'停火']];
+  let hints=[['E','互动'],['Tab','导览'],['V','舱盖']];
+  if(drill)hints=[['1–4','换枪'],['R','换弹'],['右键','瞄准']];
   else if(s.external)hints=[['E','登车'],['F','匕首'],['Y','包扎']];
   else if(s.seat===1)hints=[['W S','行驶'],['空格','制动'],['右键','离座']];
   else if(s.seat===2)hints=[['左键','连射'],['R','换带'],['右键','离座']];
   else if(s.seat===3)hints=[['左键','开火'],['Z','变倍'],['右键','离座']];
   else if(s.seat===4)hints=[['鼠标','环视'],['F','对准炮塔'],['右键','离座']];
-  else if(s.holding==='wrench')hints=[['V','舱盖'],['右键','放下'],['K','工具箱']];
-  else if(s.holding==='canA'||s.holding==='canB')hints=[['L','加油口'],['左键','倾倒'],['右键','放下']];
+  else if(s.holding==='wrench')hints=[['V','舱盖'],['右键','放下'],['1–4','收纳']];
+  else if(s.holding==='canA'||s.holding==='canB')hints=[['Tab','找加油口'],['按住左键','倾倒'],['右键','放下']];
   else if(s.holding)hints=[['滚轮','伸缩'],['左键','装填'],['右键','放下']];
   return {id,mode:maps[id][0],seat:online?'联机仍在进行':drill?'射击线':seat,hints};
 }
 
-export function pauseMenu({s,audio,online,resume,room,begin,home}){
+// Re-evaluate permissions at click time. Multiplayer doesn't stop behind the menu.
+export function trainingActions(s,shared,host,airborne){
+  const r=s.range,items=[];
+  if(shared&&!host)return items;
+  if(r?.combat)items.push(['cease',r.ceasefire?'恢复交战':'敌军停火',r.ceasefire?'敌军将重新开火。':'敌军仍会移动，停止攻击。']);
+  if(r?.drill)items.push(['restart','重置练习','重新计分，补满弹药，保留当前武器和停火状态。']);
+  else if(r)items.push(['restore','复原场景',shared?'全员回车后操作，保留车况和物品。':'恢复战场，保留车况、位置和物品。']);
+  if(!shared&&!r?.drill){
+    const canHurt=s.hp&&!s.seat&&!s.holding&&!s.climb&&!s.motion&&!s.work&&!s.bandage&&!airborne;
+    items.push(['hurt','模拟受伤',canHurt?'生命减少 25 点，按住 Y 包扎。':'步行时腾出双手，站稳后再操作。',!canHurt]);
+    const driver=s.seat===1;
+    const stopped=driver&&Math.abs(s.speed)<=.01&&!s.throttle&&!s.steer;
+    items.push(['fuel','缺油演练',!stopped?'在驾驶台停车后可用。':s.fuel<=1?'余油已不足或等于 1 升。':'将油量降至 1 升，练习手动加油。',!stopped||s.fuel<=1]);
+  }
+  return items;
+}
+export function pauseMenu({s,audio,online,hosting,airborne,train,resume,room,begin,home}){
   const box=get('overlay'),rest=get('rest'),leaf=get('leaf'),manual=get('manual');
   const dialog=box.querySelector('.field');
   let active=null,previous=null,target=null,keys;
   function sound(){
     get('pauseSound').setAttribute('aria-pressed',!audio.muted);
-    get('pauseSound').title=keys.hint((audio.muted?'开启':'关闭')+'音效 N');
+    get('pauseSound').title=(audio.muted?'开启':'关闭')+'音效';
   }
   get('pauseSound').onclick=()=>{audio.toggle();sound();};
   function shortcuts(input){
     keys=input;
-    get('pauseGuide').querySelector('kbd').textContent=input.cap('KeyH');
-    get('pauseRoom').querySelector('kbd').textContent=input.cap('KeyH');
     if(active==='pause')snapshot();
+  }
+  const actions=()=>trainingActions(s,online(),hosting(),airborne());
+  function training(){
+    get('training').replaceChildren(...actions().map(([id,name,info,disabled])=>{
+      const button=document.createElement('button'),detail=document.createElement('small');
+      button.dataset.training=id;
+      button.disabled=!!disabled;
+      detail.textContent=keys.hint(info);
+      button.append(name,detail);
+      button.onclick=()=>{
+        if(active==='training'&&actions().some(a=>a[0]===id&&!a[3]))train(id);
+      };
+      return button;
+    }));
   }
   function snapshot(){
     sound();
@@ -46,7 +74,7 @@ export function pauseMenu({s,audio,online,resume,room,begin,home}){
     get('pauseSeat').textContent=notes.seat;
     get('pauseSeat').classList.toggle('live',shared);
     get('pauseRoom').hidden=!shared;
-    get('pauseGuide').querySelector('kbd').hidden=shared;
+    get('pauseTraining').hidden=!actions().length;
     for(const id of ['pauseReset','pauseModes','menuHome'])get(id).hidden=shared;
     get('pauseHints').replaceChildren(...notes.hints.map(([key,text])=>{
       const item=document.createElement('span'),cap=document.createElement('kbd');
@@ -67,12 +95,15 @@ export function pauseMenu({s,audio,online,resume,room,begin,home}){
     if(front){
       snapshot();
       if(was==='help')focus='pauseGuide';
+      if(was==='training')focus='pauseTraining';
       if(was==='modes')focus='pauseModes';
       if(was==='decision')focus=target==='home'?'menuHome':'pauseReset';
     }else{
       manual.hidden=view!=='help';
+      get('training').hidden=view!=='training';
+      if(view==='training')training();
       get('modes').hidden=view!=='modes';get('decision').hidden=!confirm;
-      get('leafTitle').textContent=view==='help'?'操作指南':view==='modes'?'切换模式':'确认操作';
+      get('leafTitle').textContent=view==='training'?'训练选项':view==='help'?'操作指南':view==='modes'?'切换模式':'确认操作';
       focus=confirm?'no':'backLeaf';
       if(view==='modes'){
         for(const id of Object.keys(maps))get(id).classList.toggle('current',fieldNotes(s).id===id);
@@ -116,6 +147,7 @@ export function pauseMenu({s,audio,online,resume,room,begin,home}){
   get('close').onclick=resume;
   get('pauseRoom').onclick=room;
   get('pauseGuide').onclick=()=>select('help');
+  get('pauseTraining').onclick=()=>select('training');
   get('pauseModes').onclick=()=>select('modes');
   get('pauseReset').onclick=()=>decide('reset');
   get('menuHome').onclick=()=>decide('home');
@@ -127,17 +159,8 @@ export function pauseMenu({s,audio,online,resume,room,begin,home}){
   };
   for(const id of Object.keys(maps))get(id).onclick=()=>decide(id);
   function key(e){
-    const code=keys.resolve(e.code);
-    if(code==='KeyN'){
-      e.preventDefault();if(!e.repeat)get('pauseSound').click();return;
-    }
-    if(code==='Escape'||code==='KeyH'){
-      e.preventDefault();if(e.repeat)return;
-      if(code==='Escape')back();
-      else if(online())room();
-      else if(active==='help')resume();
-      else if(active==='pause')select('help');
-      return;
+    if(e.code==='Escape'){
+      e.preventDefault();if(!e.repeat)back();return;
     }
     // Only actual Tab moves focus. A custom game binding cannot hijack navigation.
     if(!['Tab','ArrowUp','ArrowDown'].includes(e.code))return;

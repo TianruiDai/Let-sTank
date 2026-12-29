@@ -50,7 +50,7 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
   const health=healthActions(s,notify,sound);
   const fuel=fuelActions(s,keys,sound,notify);
   reset();
-  function clear(){if(!s.crewMember)clearHandling(s);s.melee=null;s.drill=0;fuel.cancel();health.stop();s.kit.aiming=false;repair.cancel();hands.cancel();keys.clear();if(!s.crewMember||s.seat===1){s.throttle=s.steer=0;s.brake=true;}}
+  function clear(){if(!s.crewMember)clearHandling(s);s.melee=null;fuel.cancel();health.stop();s.kit.aiming=false;repair.cancel();hands.cancel();keys.clear();if(!s.crewMember||s.seat===1){s.throttle=s.steer=0;s.brake=true;}}
   function seat(n){
     if(s.external||s.climb||(n&&(s.holding||s.motion))||n===s.seat||!Number.isInteger(n)||n<0||n>4)return;
     clear();
@@ -116,7 +116,7 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     if(s.work||s.external||s.climb||s.motion||s.seat||s.bandage||!s.hp)return;
     if(s.holding==='wrench')return hands.pick('tools');
     if(s.holding)return;
-    // F is a quick track drill. The workshop can select several distinct failures.
+    // The toolbox starts a quick track drill. The workshop can select several distinct failures.
     if(!id&&!s.fault)id=s.faultSide===1?'left':'right';
     if(id&&!hit(id,s.modules[id]?.hp))return;
     const name=parts[id]?.name||trackName(s);
@@ -289,7 +289,7 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     const k=code=>+keys.has(code), axis=(l,r)=>k(r)-k(l);
     const turn=axis('KeyA','KeyD'),power=axis('KeyS','KeyW');
     s.steer=s.seat===1?turn:0;s.throttle=s.seat===1?power:0;
-    fuel.drill(dt);fuel.consume(dt);
+    fuel.consume(dt);
     s.brake=s.seat!==1||!s.engine||immobile(s)||!!k('Space');
     if(s.brake)s.speed=approach(s.speed,0,dt*14);
     else{
@@ -326,5 +326,5 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     stepField(s,dt,notify,sound);
     workStep(dt);
   }
-  return {s,keys,hands,slash:()=>slash(s,sound,notify),kit,repair,health,fuel,press,release(code){if(code==='KeyF')s.drill=0;keys.delete(code);},clear,seat,use,select,breech,fit,hit,impact,maintenance,aim,tick,reset,crewStep,repeatMG};
+  return {s,keys,hands,slash:()=>slash(s,sound,notify),kit,repair,health,fuel,press,release(code){keys.delete(code);},clear,seat,use,select,breech,fit,hit,impact,maintenance,aim,tick,reset,crewStep,repeatMG};
 }

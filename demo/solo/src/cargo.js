@@ -20,7 +20,7 @@ export function cargo(s,sound,notify){
   function take(type,anchor){
     s.holding=type;s.extension=0;
     motion(type,anchor);sound('clunk');
-    if(isCan(type))return notify(s.cans[type]?'L 对准加油口 · 按住左键加油':'空桶 · 放回架上后按 F 补给',2);
+    if(isCan(type))return notify(s.cans[type]?'对准红盖加油口 · 按住左键加油':'空桶 · 放回架上后按 F 补给',2);
     notify(itemName(type)+(type==='wrench'?' · 按 1–4 收进空格，V 找舱盖':' · 对准中央炮尾，按住左键推入'),2.0);
   }
   function put(anchor){

@@ -1,5 +1,6 @@
 import {pauseMenu} from './pause.js';
-import {loadModels} from './models.js';
+import {characterPicker} from './playerBadges.js';
+import {loadModels,selectCharacter} from './models.js';
 import {crewSession} from './crewSession.js';
 import * as T from 'three';
 import {createWorld} from './world.js';
@@ -11,11 +12,11 @@ import {gameKey,acceptsKey} from './movement.js';
 import {traveler,rigOf,maxReach,rotate,clearPath,lowAt} from './walk.js';
 import {panel,actionText,atDesk} from './panel.js';
 import {mouseLook} from './mouselook.js';
-import {settings} from './settings.js';
+import {settings,readPreferences} from './settings.js';
 import {actionCamera} from './performance.js';
 import {createWheel,expressions} from './expressions.js';
 import {createLocker} from './locker.js';
-import {isCan,onRack,fuelCans} from './fuel.js';
+import {isCan} from './fuel.js';
 import {armed} from './kit.js';
 import {createChart} from './chart.js';
 import {mounts} from './modules.js';
@@ -45,18 +46,18 @@ function startGame(){
   const walk=traveler(sim,audio.play),ui=panel(s,walk,audio);
   const wheel=createWheel(s,audio),locker=createLocker(sim,audio);
   const actor=actionCamera();
-  let automatic=false,visitRack=false;
+  let automatic=false;
   const hatch=hatchRoute(sim,walk,ui.toast,audio.play);
   const up=new T.Vector3(0,1,0);
   const mouse={x:0,y:0,in:false};
   // Keyboard and mouse may hold the same pedal or trigger simultaneously.
   const physical=new Set();
   const tags=[
-    ['drive','驾驶台 · I',-.625,.99,-2.34],['mg','车首机枪 · J',.625,1.035,-2.12],
+    ['drive','驾驶台',-.625,.99,-2.34],['mg','车首机枪',.625,1.035,-2.12],
     ['breech','炮尾',0,1.44,.09],['rack','待用弹架',-.96,.90,.05],
-    ['tools','工具箱 · K',-.78,.86,.56],['scope','主炮瞄具',.56,1.55,-.74],
-    ['canRack','油桶架 · L',.025,.78,1.006],['filler','加油口',.433,.735,.984],
-    ['radio','电台 · T',0,1.49,1.10],['armory','枪架 · G',1.115,1.432,.118],['hatch','舱盖',.46,1.94,.43]
+    ['tools','工具箱',-.78,.86,.56],['scope','主炮瞄具',.56,1.55,-.74],
+    ['canRack','油桶架',.025,.78,1.006],['filler','加油口',.433,.735,.984],
+    ['radio','电台',0,1.49,1.10],['armory','枪架',1.115,1.432,.118],['hatch','舱盖',.46,1.94,.43]
   ].map(([id,title,x,y,z])=>{
     const tag=document.createElement('div');tag.textContent=title;tag.className='tag';el('tags').append(tag);
     const point=new T.Vector3(x,y,z);
@@ -99,7 +100,7 @@ function startGame(){
     if(!active)return;
     const boxes=[];
     // Bow markers behind the breech must not cover the chamber or steal clicks.
-    const eye=rotate(room.camera.position,-s.turret);
+    const eye=rotate(room.eye,-s.turret);
     for(const {id,tag,point,local} of tags){
       if(id!=='drive'&&id!=='mg')point.copy(local).applyAxisAngle(up,-s.turret);
       if((id==='drive'||id==='mg')&&eye.z>.12){
@@ -110,7 +111,7 @@ function startGame(){
       const fuel=isCan(s.holding);
       if((id==='filler'&&!fuel)||(s.holding&&(fuel?id!=='canRack'&&id!=='filler':
         s.holding==='wrench'?id!=='tools':id!=='rack'&&id!=='breech'))){tag.hidden=true;continue;}
-      const d=point.distanceTo(room.camera.position);
+      const d=point.distanceTo(room.eye);
       project.copy(point).project(room.camera);
       let x=innerWidth*(.5+.5*project.x),y=innerHeight*(.5-.5*project.y);
       const show=d>maxReach-.03&&project.z<1&&project.z>0&&x>60&&x<innerWidth-60&&y>116&&y<innerHeight-103&&
@@ -182,7 +183,7 @@ function startGame(){
   function stopAction(){s.emoteTime=0;s.emote='idle';}
   function releaseAll(){
     stopAction();
-    guide(false);s.automatic=automatic=visitRack=false;
+    guide(false);s.automatic=automatic=false;
     wheel.close(false);locker.releasePointer();
     physical.clear();sim.clear();walk.cancel();drag=null;room.highlight(null);ui.hint('');mouse.in=false;
   }
@@ -227,10 +228,33 @@ function startGame(){
     }
     refreshWorld=true;
     if(shared){ui.toast('');return;}
-    ui.toast(drill?'练枪房　1 手枪　2 冲锋枪　3 栓狙　4 沙鹰　O 停火':combat?'北非交战　　O 敌军停火　　Esc 暂停':africa?'北非 · 绿洲机场　　左键开火　P 复原场景':'雨燕号已复位',3);
+    ui.toast(drill?'练枪房　1 手枪　2 冲锋枪　3 栓狙　4 沙鹰　Esc 训练选项':combat?'北非交战　　Esc 菜单可切换停火':africa?'北非 · 绿洲机场　　左键开火　Esc 菜单可复原场景':'雨燕号已复位',3);
     if(capture){audio.wake();look.request();}
   }
-  const menu=pauseMenu({s,audio,online:()=>crew.ready,resume,room:crew.open,begin,
+  // Training actions originate in an unlocked menu. Resume from the same
+  // trusted click so the browser can recapture the mouse without firing.
+  function train(id){
+    if(!paused)return;
+    if(crew.ready){
+      if(!crew.hosting||!['restore','cease'].includes(id))return;
+      crew.command(id);
+    }else if(id==='restart'){
+      const weapon=s.kit.active>=0?s.kit.active:s.range.drill.weapon,hold=s.range.ceasefire;
+      begin(true,true,true,true);s.kit.active=s.range.drill.weapon=weapon;
+      s.range.ceasefire=hold;ui.toast('练枪房已重置',1);return;
+    }else if(id==='restore'){
+      ui.toast(restoreScene(s)?'场景已复原 · 车况与物品保留':'复原位置被占用 · 先移开人物或坦克');
+    }else if(id==='cease'){
+      const r=s.range;
+      r.ceasefire=!r.ceasefire;r.incoming.length=0;r.warning='';r.warningTime=0;
+      ui.toast(r.ceasefire?'敌军停火 · 仍会移动':'恢复交战',1.2);
+    }else if(id==='hurt'){
+      sim.kit.cancel();s.kit.active=-1;sim.health.hurt(25);
+    }else if(id==='fuel'&&sim.fuel.drill())ui.toast('缺油演练 · 仅剩 1 升燃油');
+    resume();
+  }
+  const menu=pauseMenu({s,audio,online:()=>crew.ready,hosting:()=>crew.hosting,airborne:()=>walk.body.airborne,
+    train,resume,room:crew.open,begin,
     home(){begin(false,false);ui.toast('');title(true);}
   });
   el('practice').onclick=()=>begin(true,true,true,true);
@@ -254,23 +278,34 @@ function startGame(){
       el('med').querySelector('kbd').textContent=input.cap('KeyY');
       crew.refreshKeys();
       el('mapKey').title=input.hint('战地态势图 M');
-      el('sound').title=input.hint('音效 N');
+      el('outside').title=input.hint('寻找舱盖 V');
       el('help').title='游戏菜单 Esc';
     }
+  });
+  function toggleView(){
+    if(paused||mapped||s.atTitle||crew.opened||wheel.active||locker.active)return;
+    const third=prefs.toggleView();
+    ui.toast((s.seat||s.climb||s.kit.aiming?'步行视角 · ':'')+(third?'第三人称':'第一人称'),1);
+    refreshWorld=true;
+  }
+  canvas.addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault();});
+  characterPicker(()=>{
+    refreshWorld=true;
+    prefs.saveCharacter();
+    audio.play('switch');
   });
   addEventListener('keydown',e=>{
     if(prefs.handle(e))return;
     if(crew.opened){crew.key(e);return;}
     if(!acceptsKey(e))return;
-    if(e.code==='Comma'&&!e.repeat){e.preventDefault();prefs.open();return;}
     if(s.atTitle)return;
     if(e.code==='Escape'&&look.lateEscape()){e.preventDefault();return;}
     if(paused){menu.key(e);return;}
     const code=prefs.input.resolve(e.code);
-    if(!code){e.preventDefault();return;}
+    if(!code)return;
     if(e.code==='Tab'||code==='Tab')e.preventDefault();
     if(crew.key({code,repeat:e.repeat}))return;
-    if(s.emoteTime&&!e.repeat&&code!=='KeyN')stopAction();
+    if(s.emoteTime&&!e.repeat)stopAction();
     if(mapped){
       if(['KeyM','Escape'].includes(code)&&!e.repeat)showChart(false);
       if(code==='Space')e.preventDefault();
@@ -278,31 +313,14 @@ function startGame(){
     }
     if(wheel.active||locker.active){
       if(code==='Tab'||code==='Space')e.preventDefault();
-      if(!e.repeat&&(code==='Escape'||code==='Tab'||code==='KeyG'&&locker.mode==='armory')){
+      if(!e.repeat&&(code==='Escape'||code==='Tab')){
         wheel.close(false);locker.close();
       }
       return;
     }
     if(code==='Escape'){e.preventDefault();if(!e.repeat)escapeMenu();return;}
-    if(code==='KeyH'){if(!e.repeat)modal('help');return;}
-    if(paused||s.climb)return;
-    if(s.range?.drill){
-      if(['KeyM','KeyV','KeyE','KeyU'].includes(code))return;
-      if(code==='KeyP'&&!e.repeat){
-        const weapon=s.kit.active>=0?s.kit.active:s.range.drill.weapon,hold=s.range.ceasefire;
-        begin(true,false,true,true);s.kit.active=s.range.drill.weapon=weapon;
-        s.range.ceasefire=hold;ui.toast('练枪房已重置',1);return;
-      }
-      if(!s.hp&&code==='KeyY')return;
-    }
-    if(code==='KeyO'&&s.range?.combat&&!e.repeat){
-      const r=s.range;
-      r.ceasefire=!r.ceasefire;r.incoming.length=0;r.warning='';r.warningTime=0;
-      ui.toast(r.ceasefire?'敌军停火 · 仍会移动':'恢复交战',1.2);
-      return;
-    }
-    // Outside F is a single quick strike. Keep the same key available for
-    // the driver's drill, radio alignment, HE and service desks inside.
+    if(s.climb)return;
+    if(s.range?.drill&&(['KeyM','KeyV','KeyE'].includes(code)||!s.hp&&code==='KeyY'))return;
     if(s.external&&code==='KeyF'){
       e.preventDefault();
       if(!e.repeat){
@@ -320,14 +338,6 @@ function startGame(){
       return;
     }
     if(!s.hp||s.bandage)return;
-    if(code==='KeyU'&&!s.seat&&!s.holding&&!s.work&&!s.motion&&!walk.body.airborne){
-      if(!e.repeat){releaseAll();sim.kit.cancel();s.kit.active=-1;sim.health.hurt(25);}
-      return;
-    }
-    if(code==='KeyP'&&s.range&&!e.repeat){
-      ui.toast(restoreScene(s)?'场景已复原 · 车况与物品保留':'复原位置被占用 · 先移开人物或坦克');
-      return;
-    }
     if(code==='KeyQ'&&!s.seat&&atDesk(walk,s)!=='radio'){
       if(!e.repeat&&!s.work&&!s.motion&&!walk.body.airborne){
         releaseAll();ui.toast('');wheel.open();
@@ -345,30 +355,12 @@ function startGame(){
     }
     if(code==='KeyV'){if(!e.repeat)hatch.guide();return;}
     if(code==='KeyM'){if(!e.repeat)showChart(true);return;}
-    if(code==='KeyN'){if(!e.repeat)audio.toggle();return;}
     if(!s.seat&&!e.repeat){
       const slot=/^(Digit|Numpad)([1-4])$/.exec(code);
       if(slot){automatic=false;sim.kit.select(+slot[2]-1);return;}
-      if(code==='KeyL'&&!s.external&&!s.work&&!walk.body.airborne&&(!s.motion||!s.motion.reverse)){
-        if(s.holding&&!isCan(s.holding)){ui.toast('请先收好手中物品');return;}
-        const available=fuelCans.filter(id=>onRack(s,id));
-        const target=s.holding?(s.cans[s.holding]?'filler':s.holding):
-          available.find(id=>s.cans[id])||available[0]||'canRack';
-        visitRack=false;walk.go(target);
-        if(!s.holding&&available.length&&!s.cans[target])ui.toast('空手在架前按 F 补给油桶');
-        else if(!s.holding&&!available.length)ui.toast('油桶已取走 · 检查物品栏和车内地板');
-        return;
-      }
       if(!s.external&&!s.holding&&!s.motion&&!s.work&&!walk.body.airborne){
-        const station={KeyT:'radio',KeyG:'armory',KeyK:'tools',KeyJ:'mg',KeyI:'drive'}[code];
-        if(station){
-          visitRack=station==='armory';walk.go(station);
-          if(station==='mg'||station==='drive')ui.toast('前舱低矮 · 先蹲下，再点'+(station==='mg'?'机枪':'驾驶台'),1.85);
-          return;
-        }
         const desk=atDesk(walk,s);
         if(desk==='fuel'&&code==='KeyF'){sim.use('resupply');return;}
-        if(desk==='tools'&&code==='KeyF'){sim.use('tools');return;}
         if(desk==='armory'&&code==='KeyX'){sim.kit.putAway();return;}
         if(desk==='radio'){
           if(code==='KeyQ'||code==='KeyR'){sim.use('channel',code==='KeyQ'?-1:1);return;}
@@ -403,6 +395,7 @@ function startGame(){
   addEventListener('keyup',e=>{
     if(crew.opened||prefs.visible||s.atTitle||paused)return;
     const code=prefs.input.resolve(e.code);
+    if(!code)return;
     if(code==='Tab')guide(false);
     if(code==='KeyQ')wheel.close(true);
     if(code==='KeyY')sim.health.stop();
@@ -507,6 +500,7 @@ function startGame(){
     else walk.turn(dx*3.85/innerWidth,-dy*2.3/innerHeight);
   }
   function centerPress(button){
+    if(button===1){if(s.emoteTime)stopAction();toggleView();return;}
     if(s.emoteTime){stopAction();return;}
     if(wheel.active){if(button===2)wheel.close(false);return;}
     if(locker.active){locker.press(button);return;}
@@ -600,7 +594,7 @@ function startGame(){
     drag=null;
     if(e.type!=='pointerup'||point.dist>=4||point.used||paused)return;
     if(point.button===2){
-      if(s.seat)unmount();else walk.cancel();
+      if(s.seat)leave();else walk.cancel();
     }else if(s.external){if(armed(s))sim.kit.trigger();else hatch.interact();}else{
       if(s.seat===3)sim.use('fire');
       else if(s.seat===2&&(!point.hit||point.hit.id==='mg')){sim.press('Space');sim.release('Space');}
@@ -675,10 +669,6 @@ function startGame(){
     if(s.emoteTime&&(s.hurt>.82||!s.hp||s.climb||s.seat||s.work||s.motion||s.bandage||s.melee||walk.body.airborne))stopAction();
     audio.update(s,!document.hasFocus());
     if(mapped){chart.paint(s);requestAnimationFrame(frame);return;}
-    if(visitRack&&!walk.walking){
-      visitRack=false;
-      if(atDesk(walk,s)==='armory')cabinet('armory');
-    }
     el('game').classList.toggle('browsing',locker.active||wheel.active);
     // A glass menu needs only the existing world image. Repaint if resized.
     if(!refreshWorld&&(wheel.active||locker.active)){
@@ -693,8 +683,12 @@ function startGame(){
       if(action.firstElementChild.textContent!==name)action.firstElementChild.textContent=name;
       action.lastElementChild.style.transform='scaleX('+(s.emoteTime/3)+')';
     }
-    world.render(s,dt,walk.view,actor);
-    room.render(world.renderer,s,dt,walk.view,walk.stride,actor);
+    // View preference stays on this machine, even when joining a new host.
+    s.thirdPerson=prefs.thirdPerson;
+    const v=walk.view;
+    v.crouched=walk.body.crouched;v.airborne=walk.body.airborne;v.running=walk.body.running;
+    world.render(s,dt,v,actor);
+    room.render(world.renderer,s,dt,walk.view,walk.stride,actor,world.following);
     if(s.work==='refuel'&&drag?.source!=='touch'){
       const port=room.pick(0,0);
       if(!port?.near||port.id!=='filler')sim.fuel.cancel();
@@ -703,6 +697,16 @@ function startGame(){
     if(!s.atTitle){
       if(!showing){labelPositions();hover();}
       ui.paint(look.state);
+      const following=s.external?world.following:room.following;
+      const game=el('game'),mode=following?'third':'first';
+      if(game.dataset.pov!==mode){
+        game.dataset.pov=mode;
+        el('viewLabel').textContent=following?'第三人称':'第一人称';
+      }
+      el('viewCue').hidden=!!s.seat;
+      const dot=el('dot'),aimPoint=world.aimPoint;
+      dot.style.left=s.external&&following?50*(1+aimPoint.x)+'%':'';
+      dot.style.top=s.external&&following?50*(1-aimPoint.y)+'%':'';
       drawCrew(el('crew'),s);wheel.paint();
       if(crew.ready)crew.frame(now);
     }
@@ -734,7 +738,11 @@ function startGame(){
   ui.toast('');requestAnimationFrame(frame);
 }
 async function boot(){
-  try{await loadModels();startGame();}catch(err){
+  try{
+    await loadModels();
+    selectCharacter(readPreferences()?.character);
+    startGame();
+  }catch(err){
     report('webgl');
     console.error(err);
     el('boot').lastElementChild.textContent=__WINDOWS_APP__?'无法启动 3D 车舱。请检查显卡驱动和 WebView2 运行时是否支持 WebGL 2。':'无法启动 3D 车舱。请在已启用 WebGL 2 和硬件加速的桌面浏览器中打开。';

@@ -6,7 +6,7 @@ export const isCan=id=>id==='canA'||id==='canB';
 export const onRack=(s,id)=>isCan(id)&&!s.claimed?.includes(id)&&s.holding!==id&&s.motion?.type!==id&&
   !s.kit.slots.includes(id)&&!s.loose.some(o=>o.type===id);
 export const visibleFuel=s=>s.seat===1&&!s.external&&!s.climb?s.fuel:null;
-export const createFuel=()=>({fuel:60,cans:{canA:canCapacity,canB:canCapacity},drill:0});
+export const createFuel=()=>({fuel:60,cans:{canA:canCapacity,canB:canCapacity}});
 
 export const fuelCans=Object.keys(canSockets);
 export const tipTime=.32;
@@ -30,15 +30,10 @@ export function fuelActions(s,keys,sound,notify){
       s.fuel=0;stopEngine();sound('clunk');
     }
   }
-  function drill(dt){
-    if(s.seat!==1||!keys.has('KeyF')||Math.abs(s.speed)>.01||s.throttle||s.steer){
-      s.drill=0;return;
-    }
-    s.drill=Math.min(1,s.drill+dt);
-    if(s.drill>=1-eps){
-      s.fuel=Math.min(1,s.fuel);
-      s.drill=0;keys.delete('KeyF');sound('switch');
-    }
+  // Invoked only by the single-player training menu, never by a held key.
+  function drill(){
+    if(s.crewMember||s.seat!==1||Math.abs(s.speed)>.01||s.throttle||s.steer||s.fuel<=1)return false;
+    s.fuel=1;sound('switch');return true;
   }
   function resupply(){
     if(!mobileCrew(s)||s.work||s.holding)return;

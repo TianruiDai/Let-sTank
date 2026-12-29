@@ -1,81 +1,95 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createSim} from '../src/sim.js';
-import {movement} from '../src/movement.js';
-import {traveler} from '../src/walk.js';
-import {hatchRoute} from '../src/hatch.js';
+import {existsSync,readFileSync} from 'node:fs';
+import {Vector3} from 'three';
+import {cast} from '../src/cast.js';
+import {loadModels,instantiate} from '../src/models.js';
+import {createPlayerPose,weaponPitch} from '../src/playerPose.js';
 
-function outside(){
-  const sim=createSim(),s=sim.s;
-  sim.reset(true,true,true);
-  const walk=traveler(sim),hatch=hatchRoute(sim,walk);
-  const tick=(n=1)=>{
-    for(let i=0;i<n;i++){sim.tick(1/60);hatch.step(1/60);}
-  };
-  return {s,walk,tick,p:s.outdoor};
+const assets={};
+for(const {id} of cast){
+  const file=new URL('../../../art/local/'+id+'.glb.gz',import.meta.url);
+  if(existsSync(file))assets[id]=readFileSync(file).toString('base64');
 }
-test('straight and diagonal starts cover the same ground across frame rates',()=>{
-  for(const hz of [30,60,144]){
-    for(const diag of [0,1]){
-      const controller=movement(new Set(),()=>{});
-      let x=0,z=0;
-      for(let i=0;i<hz;i++){
-        const d=controller.advance(1/hz,diag,1,0,2.7,true);
-        x+=d.x;z+=d.z;
-        if(i===0)assert.ok(Math.hypot(x,z)<2.7/hz);
-      }
-      assert.ok(Math.abs(Math.hypot(x,z)-2.7)<1e-8);
-    }
+if(Object.keys(assets).length){
+  globalThis.self=globalThis;
+  globalThis.createImageBitmap=async()=>({width:1,height:1});
+  globalThis.__ASSETS__=assets;
+  await loadModels();
+  delete globalThis.__ASSETS__;
+}
+const axis=new Vector3(1,0,0);
+const grips={rifle:[.039,.016,.257],smg:[.039,.04,.244],pistol:[.058,-.01,.029],pistol2:[.058,-.01,.029]};
+const states=[[1,0],[0,1],[-.8,-.6],[-1,0]];
+test('bracing stabilises the gun while reload and recoil stay continuous',()=>{
+  assert.equal(weaponPitch(.24,1,0,1,0),.24);
+  assert.ok(weaponPitch(.24,1,1)>.24);
+  assert.ok(weaponPitch(.24,0,0,1)<weaponPitch(.24,0));
+  assert.ok(Math.abs(weaponPitch(0,1,0,0,1))<1e-8);
+});
+for(const {id} of cast){
+  const skip=!assets[id];
+  function actor(){
+    const {root}=instantiate(id),pose=createPlayerPose(root);
+    const bones={};
+    root.traverse(o=>{if(o.isBone)bones[o.name.slice(1)]=o;});
+    const at=i=>bones[i].getWorldPosition(new Vector3());
+    const palm=i=>at(i).lerp(at(i+13),.84);
+    return {pose,at,palm};
   }
-});
-test('a sprint brakes over a short step, but losing input cancels drift immediately',()=>{
-  const {p,walk,tick}=outside();
-  walk.press('KeyW');walk.press('ShiftRight');tick(18);
-  assert.ok(Math.abs(p.moveSpeed-4.75)<.001);
-  const end=p.z;
-  walk.release('KeyW');tick();
-  assert.ok(p.moveSpeed>0&&p.moveSpeed<4.75);
-  tick(12);
-  assert.ok(p.moveSpeed===0&&end-p.z>.1&&end-p.z<.2);
-  walk.press('KeyS');tick(15);walk.cancel();
-  const stop=p.z;
-  assert.equal(p.moveSpeed,0);
-  tick(5);assert.equal(p.z,stop);
-});
-test('ADS moderates speed and step bob, and a blocked player has no movement penalty',()=>{
-  const {s,p,walk,tick}=outside();
-  walk.press('ShiftLeft');walk.press('KeyW');s.kit.aiming=true;tick(30);
-  assert.ok(Math.abs(p.moveSpeed-1.42)<.01);
-  assert.ok(Math.abs(p.y-1.59)<.005);
-  walk.press('KeyC');tick(30);
-  assert.ok(Math.abs(p.moveSpeed-.91)<.01);
-  p.z=-58.6-s.z;
-  tick(5);assert.equal(p.moveSpeed,0);
-});
-test('jump retains forward motion, limits air control and eases out of landing compression',()=>{
-  const {p,walk,tick}=outside();
-  walk.press('KeyW');tick(18);walk.press('Space');walk.release('KeyW');
-  const start=p.z;tick(6);
-  assert.ok(p.airborne&&p.z<start-.2);
-  walk.press('KeyS');const a=p.z;tick();
-  assert.ok(p.z<a);
-  walk.release('KeyS');
-  let min=2;
-  for(let i=0;i<52;i++){tick();if(!p.airborne)min=Math.min(p.y,min);}
-  assert.ok(min<1.59&&min>1.54);
-  assert.ok(Math.abs(p.y-1.59)<.001);
-});
-test('cabin movement eases into a stride and plants the feet at the controls',()=>{
-  const walk=traveler(createSim());
-  const p=walk.p,z=p.z;
-  walk.press('KeyW');walk.step(1/60);
-  const first=z-p.z;
-  for(let i=0;i<13;i++)walk.step(1/60);
-  const mid=p.z;
-  walk.step(1/60);
-  assert.ok(first>0&&first<mid-p.z);
-  const stop=p.z,eye=walk.view.z;
-  walk.release('KeyW');walk.step(1/60);
-  assert.equal(p.z,stop);
-  assert.ok(walk.view.z<eye&&walk.view.z>stop);
-});
+  test(id+' empty wrists settle beside the hips and follow breathing',{skip},()=>{
+    const {pose,at}=actor();
+    const wrists=time=>{
+      pose({time});
+      return [at(90).sub(at(74)),at(138).sub(at(122))];
+    };
+    const [a,b]=wrists(.85);
+    for(const p of [a,b]){
+      assert.ok(Math.abs(p.x)>.075&&Math.abs(p.x)<.122);
+      assert.ok(p.y<-.41&&Math.abs(p.z)<.105);
+    }
+    assert.ok(Math.abs(a.y-b.y)>.006);
+    const [c,d]=wrists(2.1);
+    assert.ok(Math.abs(a.z-c.z)>.006&&Math.abs(b.z-d.z)>.006);
+    pose({crouch:1,time:.85});
+    assert.ok(Math.abs(at(90).z-at(138).z)>.034);
+    pose({held:'rifle',aim:1,time:3});
+    assert.ok(wrists(.85)[0].distanceTo(a)<1e-6);
+  });
+  test(id+' planted feet follow the deck through a full directional gait and crouch',{skip},()=>{
+    const {pose,at}=actor();
+    const l=at(65).y,r=at(69).y;
+    for(const [forward,strafe] of states)for(const [walk,run,crouch] of [[1,0,0],[1,1,0],[1,0,1],[.4,0,.5]]){
+      for(let i=0;i<16;i++){
+        pose({walk,run,crouch,forward,strafe,stride:i*Math.PI/8});
+        const a=at(65),b=at(69);
+        assert.ok(Math.abs(Math.min(a.y-l,b.y-r))<1e-4,'planted ankle');
+        assert.ok(a.distanceTo(b)>.135&&at(34).distanceTo(at(54))>.12,'separate legs');
+        assert.ok(at(39).distanceTo(a)<.001&&at(59).distanceTo(b)<.001,'proxy follows deform chain');
+      }
+    }
+    pose({walk:1,stride:Math.PI/2});
+    const walk=at(69).z-at(65).z;
+    pose({walk:1,stride:Math.PI/2,run:1});
+    assert.ok(at(69).z-at(65).z>walk+.12);
+    assert.ok(at(90).z>at(138).z+.24,'counter-swing of the arms');
+    pose({jump:1});
+    assert.ok(at(65).y>l+.05&&at(69).y>r+.1);
+  });
+  test(id+' off-hand returns to its own socket through pitch, stride and recoil',{skip},()=>{
+    const {pose,palm}=actor();
+    for(const [held,grip] of Object.entries(grips)){
+      const offset=new Vector3(...grip);
+      for(const [aim,kick,run,crouch] of [[0,0,1,0],[1,1,0,0],[1,0,0,1]])for(const pitch of [-1,-.25,0,.5,1]){
+        pose({held,pitch,aim,kick,run,crouch,walk:1,stride:1.2});
+        const actual=palm(90).sub(palm(138)).applyAxisAngle(axis,weaponPitch(pitch,aim,kick,run));
+        assert.ok(actual.distanceTo(offset)<.001,held+' grip');
+      }
+      pose({held,reload:.5});
+      assert.ok(palm(90).y<palm(138).y-.085);
+      pose({held,reload:1});
+      const restored=palm(90).sub(palm(138)).applyAxisAngle(axis,weaponPitch(0,0));
+      assert.ok(restored.distanceTo(offset)<.001);
+    }
+  });
+}

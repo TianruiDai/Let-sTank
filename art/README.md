@@ -1,5 +1,77 @@
 # 雨燕号 · Blender 资产库
 
+## v0.20.0 武器与动作预览
+
+仓库中的七套[母版](masters)和[运行资源](runtime)可直接用于常规构建。在 `demo/solo` 执行 `npm ci` 后，回到仓库根目录运行 `node art/src/gallery.mjs`，打开 `art/generated/Gallery.html` 查看模型。
+
+以下选角和第一人称展台功能需要额外的授权素材。准备好 `art/local/` 后运行 `node art/src/gallery.mjs --local`。打开生成的展台会先显示「第一人称」托弹动作。下方可以切换空手、行走、跑步、交互、加油、维修或武器姿势。右侧切换造型，右上角暂停。该页与游戏共用手臂、武器和道具的动画代码。
+
+在「模型展台.html」的「武器」里旋转查看四种枪和匕首。`src/guns.py` 的 `sweet_shop()` 按活动零件分配配色和原创动物徽章。枪械保留原挂点、机械瞄具和枪口。星糖匕首由 `demo/solo/src/knifeMesh.js` 生成单个顶点色网格，展台和游戏复用同一份几何。修改后运行 `node art/src/gallery.mjs --local` 更新展台。
+
+「全身与表情」的步行、奔跑和蹲走直接运行游戏内的步态解算。手模的掌部与前臂使用连续的腕部过渡，饰品跟随手腕，十五个手势可在「双手与手套」逐一查看。
+
+## 角色和双手
+
+下表列出可选文件在 `art/local/` 中的名称，仓库只跟踪适配代码。在全身和双手两个类别里可以切换人物并保持动作。每套外观有独立的蒙皮、UV、手腕与袖口。第一人称从相应全身原始手型提取，补齐腕口，平滑手指轮廓，按角色等比调整，再按相机和道具调整握点。全身模型有待机及六个表情动作，双手时间轴在 0–140 帧之间，每隔 10 帧一个姿势。
+
+| 造型 | 全身 Blender 文件 | 第一人称 Blender 文件 | 原版说明 |
+| --- | --- | --- | --- |
+| 祀 | `player.blend` | `hands.blend` | `Readme-PMX.txt` |
+| 小刻 · Sugar Rush | `ceobe.blend` | `ceobeHands.blend` | `Readme-Ceobe.txt` |
+| 小刻 · Champagne Tide | `tide.blend` | `tideHands.blend` | `Readme-tide.txt` |
+| 心 · Casual Denim Dress | `kokoro.blend` | `kokoroHands.blend` | `Readme-kokoro.txt` |
+| 星见雅 · JK Uniform | `miyabi.blend` | `miyabiHands.blend` | `Readme-miyabi.txt` |
+
+完整规约见本地工程包根目录的「模型署名与使用说明.txt」。角色资产仅用于本地验收，禁止商用、二次配布。不要公开发布包含 Champagne Tide 造型的视频。此造型改用海蓝色，心与星见雅的服装重刷了部分权重，星见雅另有深色运动打底短裤。
+
+### 手和前臂
+
+五套第一人称模型都沿用各自的原始掌宽、指节间距和衣料。`src/playerHands.mjs` 调整指腹、指根、腕部和前臂截面，重新分配腕口权重。`src/fingerKeys.mjs` 以每根手指静止时的方向校正指间角度，输出 15 组关键帧。`demo/solo/src/riggedHands.js` 在运行时混合松握、伸指和抓握，袖口与手腕共用一段弧线。游戏里的步幅、瞄准和道具握点在运行时叠加，Blender 时间轴只保存基础手势。
+
+### 指骨接口
+
+表内编号是游戏骨架上的关节 ID。转换时将其他骨架映射到同一套接口，保留各自的关节间距和原始骨骼标签。
+
+| 部位 | 左 | 右 |
+| --- | --- | --- |
+| 腕 | B90 | B138 |
+| 拇指 | B95–97 | B143–145 |
+| 食指 | B99–101 | B147–149 |
+| 中指 | B103–105 | B151–153 |
+| 无名指 | B107–109 | B155–157 |
+| 小指 | B111–113 | B159–161 |
+
+### 本地制作流程
+
+本地工程包已附转换后的资产。重新从原始网格提取双手时，在本地另备已授权的 PMX 和贴图。工具包括 Node.js 22、ImageMagick、Blender 4.3.2。以下使用 Bash，在工程根目录执行。
+
+```sh
+npm ci --prefix demo/solo
+npm install --prefix art --no-save --no-package-lock --ignore-scripts meshoptimizer@1.0.1
+# 祀
+node art/src/port.mjs "/path/to/祀-FullyModular.pmx"
+node art/src/playerHands.mjs
+node art/src/bakePlayer.mjs
+# 另四套。每套替换 id 和对应的 PMX 路径，先从完整网格提取第一人称手部，再烘焙全身。
+id=tide  # ceobe / tide / kokoro / miyabi
+node --max-old-space-size=4800 art/src/portCeobe.mjs "/path/to/model.pmx" "$id"
+env "${id^^}_FULL=art/generated/${id}High.glb" node art/src/playerHands.mjs "--$id"
+node art/src/bakePlayer.mjs "$id"
+# 每套都要更新 Blender 工程和渲染卡片，祀使用 id=player
+blender -b --factory-startup --python-exit-code 1 -P art/src/playerBlend.py -- "$id"
+blender -b --factory-startup --python-exit-code 1 -P art/src/playerBlend.py -- "$id" --hands
+node art/src/postcard.mjs "--cast=$id"
+```
+
+打开 `art/generated/Postcard.html`，把两个下载项按默认名称放入 `art/local/`，逐人检查。运行 `node art/src/gallery.mjs --local` 生成完整展台，或运行 `node art/src/gallery.mjs --character` 生成精简人物展台。修改 `art/src/fingerKeys.mjs` 可调整动作。已烘焙的全身文件不能直接再次烘焙。
+
+### 雨燕 07 与北非场景
+
+游戏和展台以原有车体、舱室 Blender 结构为基础，通过 `swift.js`、`swiftCabin.js` 和 `swiftParts.js` 装配新装甲、炮管饰件、翼徽、车旗、仪表饰框和车内挂件。编辑这三份来源可调整新外观。敌方步兵、车辆、战机和据点已重新烘焙，见 `masters/opposition.blend` 和 `masters/oasis.blend`。
+
+## 原版资产
+
+
 **打开模型**　可直接用 Blender 4.3.2 打开 [masters](masters) 中的工程。用材质预览或顶点色查看配色。手套工程在时间轴上播放，坦克兵在动作编辑器中选择动作。游戏工程包根目录的「模型展台.html」能离线旋转、缩放和切换型号。
 
 | 母版 | 可编辑内容 | 接入位置 |
@@ -15,7 +87,7 @@
 ## v0.16.0 近景细化
 
 - 双手有指节折痕、嵌线和黄铜袖扣，车组模型补上护目镜镜圈、头盔皮条、围巾、军服胸袋和靴面。保留既有骨架和动作。
-- 武器母版含 1,113 件独立网格对象。导出件按原 10 个运动部件合批。谢尔曼补建炮口内壁、防尘套、人字履带、牵引绳和挎包，车舱补建手柄、滚轮、刻度与坐垫缝线。
+- 武器母版含 1,648 件独立网格对象。导出件按原 10 个运动部件合批。谢尔曼补建炮口内壁、防尘套、人字履带、牵引绳和挎包，车舱补建手柄、滚轮、刻度与坐垫缝线。
 - `fieldwork.py` 在敌军和北非场景的原转轴上增加装具、翼面、排气管、民居窗饰、信号旗、木箱麻绳与油桶磨损标识。
 - 暂停页合影使用谢尔曼和坦克兵的真实模型。运行 `node art/src/postcard.mjs` 后打开 `art/generated/Postcard.html`，保存图像到 `demo/solo/src/postcard.webp`。日常打包直接使用已有的 WebP，打开暂停菜单不增加一个实时 3D 视图。
 

@@ -1,4 +1,8 @@
+import {getCharacter} from './models.js';
 import {refitCabin} from './refit.js';
+import {dressCabin} from './swift.js';
+import {createBody} from './body.js';
+import {cabinCamera,wantsThird} from './perspective.js';
 import {crewMates} from './crewMates.js';
 import * as T from 'three';
 import {buildFront,buildBowSight} from './front.js';
@@ -21,21 +25,40 @@ export function interior(){
   front.scale.setScalar(.71);front.position.z=-.33;
   scene.add(root,camera);root.add(tower,front);
   const updates=[buildHull(root,add,tower),buildFront(front,add),buildRack(tower,add),
-    buildEquipment(tower,add),buildFuelStation(tower,add),buildGloves(front)];
+    buildEquipment(tower,add),buildFuelStation(tower,add)];
   refitCabin(root);
-  const arms=buildArms(camera,makeItem);
-  const sun=new T.DirectionalLight(0xfff0cd,1.25);sun.position.set(1,3,-1);
-  const fill=new T.HemisphereLight(0xfff4e1,0xa5bfce,1.47);
-  const key=new T.PointLight(0xffd087,1,3.8,1.4);key.position.set(.52,1.70,-.58);
-  const rear=new T.PointLight(0xffcd8b,1,3.8,1.4);rear.position.set(-.48,1.74,.58);
+  dressCabin(root);
+  const sun=new T.DirectionalLight(0xfff3e8,1.25);sun.position.set(1,3,-1);
+  const fill=new T.HemisphereLight(0xf3fbff,0xa2c1df,1.47);
+  const key=new T.PointLight(0xffe1cc,1,3.8,1.4);key.position.set(.52,1.70,-.58);
+  const rear=new T.PointLight(0xffd9d7,1,3.8,1.4);rear.position.set(-.48,1.74,.58);
   const roof=new T.PointLight(0xc0e4ff,0,3,1.7);roof.position.set(.46,2.18,.43);
   scene.add(fill,sun);tower.add(key,rear,roof);
   // Look through the bow sight using the same gun, trigger, hand and belt
   // meshes. Exclude the hull's narrow walking-view slit from this optical pass.
   const sightLayer=1,updateSight=buildBowSight(camera,sightLayer);
-  for(const name of ['front.mg','crew.gloves']){
-    front.getObjectByName(name).traverse(o=>o.layers.enable(sightLayer));
+  front.getObjectByName('front.mg').traverse(o=>o.layers.enable(sightLayer));
+  // Swap only the two view-model branches, retaining the hull, inventory
+  // and simulation. Hidden hands must not participate in device picking.
+  const loadouts=new Map();
+  let gear;
+  function equip(){
+    const id=getCharacter();
+    if(gear?.id===id)return;
+    gear?.gloves.removeFromParent();
+    gear?.arms.removeFromParent();
+    if(!loadouts.has(id)){
+      const steer=buildGloves(front),hold=buildArms(camera,makeItem);
+      const gloves=front.getObjectByName('crew.gloves'),arms=camera.getObjectByName('crew.arms');
+      gloves.traverse(o=>{o.layers.enable(sightLayer);o.raycast=()=>{};});
+      for(const branch of [gloves,arms])branch.userData.character=id;
+      loadouts.set(id,{id,gloves,arms,steer,hold});
+    }
+    gear=loadouts.get(id);
+    if(!gear.gloves.parent){front.add(gear.gloves);camera.add(gear.arms);}
   }
+  equip();
+  updates.push(s=>gear.steer(s));
   for(const light of [sun,fill,key])light.layers.enable(sightLayer);
   // Keep one mesh per loose item, recycling it on the next drop of that type.
   const free={AP:[],HE:[],wrench:[],canA:[],canB:[]},loose=new Map();
@@ -82,7 +105,7 @@ export function interior(){
       inlet.copy(fillPoint).applyAxisAngle(Y,-s.turret).sub(camera.position)
         .applyQuaternion(inverse.copy(camera.quaternion).invert());
     }
-    arms(s,dt,v,{item,base,dir,blend,stride,reach:highlighted?1:0,push,
+    gear.hold(s,dt,v,{item,base,dir,blend,stride,reach:highlighted?1:0,push,
       spout:s.work==='refuel'?inlet:null});
   }
   // Retain a target in the opening when both metal leaves have swung away.
@@ -91,7 +114,45 @@ export function interior(){
   }));
   aperture.position.set(.46,2.02,.43);aperture.rotation.x=Math.PI/2;
   tower.add(aperture);add('hatch',aperture);
-  const ray=new T.Raycaster();
+  const ray=new T.Raycaster(),access=new T.Raycaster(),fromEye=new T.Vector3(),eye=new T.Vector3();
+  const blockers=[];
+  const self=new T.Group(),cut=[new T.Plane()],backdrop=new T.Color(0x142439);
+  const edge=new T.DirectionalLight(0xffedf1,2.17);
+  self.add(edge);scene.add(self);
+  // Fade the cut edges into the hull lining before drawing the crew. The
+  // overlay never writes depth, so nearby equipment still hides their hands.
+  const lining=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+    transparent:true,depthWrite:false,depthTest:false,
+    uniforms:{ink:{value:backdrop}},
+    vertexShader:`varying vec2 pos;
+      void main(){pos=position.xy;gl_Position=vec4(pos,0.,1.);}`,
+    fragmentShader:`varying vec2 pos;
+      uniform vec3 ink;
+      void main(){
+        float fade=smoothstep(.55,1.45,dot(pos,pos));
+        gl_FragColor=vec4(ink,.72*fade);
+        #include <colorspace_fragment>
+      }`
+  }));
+  lining.frustumCulled=false;lining.renderOrder=1000;
+  scene.add(lining);
+  const localBody=createBody(self,true);
+  let following=false,cutDistance=0;
+  function reachable(hit,target){
+    const distance=fromEye.subVectors(hit.point,eye).length();
+    if(distance>maxReach)return false;
+    if(!following||distance<.045)return true;
+    // A cut-away wall close to the lens must never extend a player's reach.
+    access.set(eye,fromEye.normalize());access.far=distance-.04;
+    blockers.length=0;access.intersectObject(root,true,blockers);
+    outer:for(const h of blockers){
+      for(let o=h.object;o;o=o.parent){
+        if(o===target||!o.visible||o.userData.nonBlocking)continue outer;
+      }
+      return false;
+    }
+    return true;
+  }
   const intersects=[];
   let highlighted=null,restore=[];
   function highlight(next){
@@ -106,6 +167,7 @@ export function interior(){
   }
   function pick(x,y){
     ray.setFromCamera({x,y},camera);
+    ray.near=following?cutDistance/Math.max(.1,ray.ray.direction.dot(cut[0].normal)):0;
     intersects.length=0;
     ray.intersectObject(root,true,intersects);
     outer:for(const hit of intersects){
@@ -114,27 +176,33 @@ export function interior(){
         if(!o.visible||o.userData.nonBlocking)continue outer;
         if(!target&&o.userData.interact)target=o;
       }
-      if(target)return {id:target.userData.interact,obj:target,point:hit.point,near:hit.distance<=maxReach};
+      if(target)return {id:target.userData.interact,obj:target,point:hit.point,near:reachable(hit,target)};
       if(hit.point.y<.13)return {id:'floor',point:hit.point,near:true};
       break;
     }
     return null;
   }
   const mates=crewMates(root,true);
-  function render(renderer,s,dt,v,stride,actor){
+  function render(renderer,s,dt,v,stride,actor,outsideFollow=false){
+    following=!s.external&&wantsThird(s);
+    self.visible=lining.visible=false;
+    localBody(s,dt,following,v);
+    if(!s.atTitle&&!following&&!outsideFollow)equip();
     const mg=s.seat===2&&!s.external;
     camera.layers.set(mg?sightLayer:0);
     ray.layers.mask=camera.layers.mask;
     root.visible=!s.external;
-    if(s.atTitle||s.external&&s.emoteTime)return;
+    gear.arms.visible=!following&&!s.emoteTime;
+    if(s.atTitle||s.external&&(s.emoteTime||outsideFollow))return;
     if(s.external){
-      camera.position.set(0,0,0);camera.rotation.set(0,0,0);camera.aspect=v.aspect;
+      camera.near=.021;camera.position.set(0,0,0);camera.rotation.set(0,0,0);camera.aspect=v.aspect;
       camera.fov=76;camera.updateProjectionMatrix();
-      fill.intensity=1.95;
-      arms(s,dt,s.outdoor,{stride:s.outdoor.stride});
+      sun.position.set(-1,2,1.7);fill.intensity=1.99;
+      gear.hold(s,dt,s.outdoor,{stride:s.outdoor.stride,crouched:v.crouched});
       renderer.autoClear=false;renderer.clearDepth();renderer.render(scene,camera);renderer.autoClear=true;
       return;
     }
+    sun.position.set(1,3,-1);
     aperture.visible=s.hatch;
     tower.rotation.y=-s.turret;
     deckItems(s);
@@ -142,7 +210,7 @@ export function interior(){
     if(s.seat>=3)return;
     key.intensity=s.lights?1.25:0;rear.intensity=s.lights?1.12:0;
     roof.intensity=s.hatch?1.46:0;fill.intensity=s.lights?1.38:.72;
-    camera.aspect=v.aspect;camera.fov=v.fov;
+    camera.near=.021;camera.aspect=v.aspect;camera.fov=v.fov;
     camera.position.set(v.x,v.y,v.z);
     const jolt=s.kick.main;
     camera.rotation.set(v.pitch+.17*jolt.pitch,-v.yaw-.17*jolt.yaw,-.0935*jolt.yaw,'YXZ');
@@ -154,6 +222,14 @@ export function interior(){
       camera.fov=s.zoom?60:71;
       updateSight(s);
       fill.intensity=1.75;
+    }
+    eye.copy(camera.position);
+    if(following){
+      cutDistance=cabinCamera(camera);
+      const plane=cut[0];
+      camera.getWorldDirection(plane.normal);
+      edge.position.set(-1,1.1,1).applyQuaternion(camera.quaternion);
+      plane.constant=-plane.normal.dot(camera.position)-cutDistance;
     }
     camera.updateProjectionMatrix();
     if(s.emoteTime){
@@ -168,9 +244,24 @@ export function interior(){
       return;
     }
     mates(s,dt,camera);
+    if(following){
+      // Slice just the cabin. Both passes use the same depth buffer and
+      // projection, so equipment in front still occludes the player's hands.
+      gear.gloves.visible=false;
+      const previous=renderer.clippingPlanes;
+      renderer.clippingPlanes=cut;
+      scene.background=backdrop;lining.visible=true;
+      renderer.autoClear=true;renderer.render(scene,camera);
+      renderer.clippingPlanes=previous;
+      scene.background=null;lining.visible=false;self.visible=true;
+      root.visible=false;
+      renderer.autoClear=false;renderer.render(scene,camera);
+      root.visible=true;renderer.autoClear=true;
+      return;
+    }
     handPose(s,dt,v,stride);
     renderer.autoClear=false;renderer.clearDepth();renderer.render(scene,camera);
     renderer.autoClear=true;
   }
-  return {render,pick,highlight,camera};
+  return {render,pick,highlight,camera,eye,get following(){return following;}};
 }

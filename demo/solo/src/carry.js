@@ -55,8 +55,8 @@ export function carryCan(group){
     const t=s.time||0;
     // The leading hand grips the handle while the other raises the base.
     // Rotate around the lip so the stream stays on the filler as the can rocks.
-    can.quaternion.setFromEuler(angles.set(-.18,-.13,-.13+.02*Math.sin(t*2.1),'YXZ'));
-    can.position.set(.088+dx,-.489+bob,-.683-depth-(s.extension||0));
+    can.quaternion.setFromEuler(angles.set(-.13,-.20,-.089+.02*Math.sin(t*2.1),'YXZ'));
+    can.position.set(-.047+dx,-.421+bob,-.696-depth-(s.extension||0));
     if(blend&&pose.base){
       can.position.lerp(pose.base,blend);
       if(pose.dir)can.quaternion.slerp(q.setFromUnitVectors(up,pose.dir),blend);
@@ -65,26 +65,29 @@ export function carryCan(group){
       // Keep the same screen ray through the port even though first-person
       // hands use a shortened camera-local view model to avoid nearby walls.
       if(pose.spout&&pose.spout.z<-.02){
-        receiver.copy(pose.spout).multiplyScalar((.68+depth)/-pose.spout.z);
-      }else receiver.set(0,0,-.68-depth);
+        receiver.copy(pose.spout).multiplyScalar((.55+depth)/-pose.spout.z);
+      }else receiver.set(0,0,-.55-depth);
     }
     if(lift>0){
       lip.copy(pivot).applyQuaternion(can.quaternion).add(can.position);
-      end.set(.061+.004*Math.sin(t*5),.136+.004*Math.sin(t*4),.113).add(receiver);
+      end.set(.061+.004*Math.sin(t*5),.095+.004*Math.sin(t*4),.018).add(receiver);
       lip.lerp(end,lift);
       lip.y+=.077*Math.sin(lift*Math.PI);
-      q.setFromEuler(angles.set(.07,-.09,1.774+.035*Math.sin(t*4),'YXZ'));
+      q.setFromEuler(angles.set(.07,-.32,1.647+.035*Math.sin(t*4),'YXZ'));
       can.quaternion.slerp(q,lift);
       can.position.copy(pivot).applyQuaternion(can.quaternion).negate().add(lip);
     }
     stream(lip,receiver,flow,t);
   }
   function grasp(can,right,p,rot){
-    if(right)p.set(.068,.05,.024);
+    // Slide the support hand under the base as the can rotates. Keep the
+    // other hand fixed on the handle and the stream centred on the inlet.
+    const lift=smoothstep(tilt,0,1);
+    if(right)p.set(.068-.106*lift,.05,.024);
     else p.set(.023,.35,.029);
     p.applyQuaternion(can.quaternion).add(can.position);
-    if(right)angles.set(-.23,.55,-1.18,'YXZ');
-    else angles.set(.25-.36*tilt,-.65+.43*tilt,-Math.PI/2,'YXZ');
+    if(right)angles.set(-.23,.55-.85*lift,-1.18-1.23*lift,'YXZ');
+    else angles.set(.25-.36*lift,-.93+.41*lift,-Math.PI/2,'YXZ');
     q.setFromEuler(angles);
     rot.copy(can.quaternion).multiply(q);
   }

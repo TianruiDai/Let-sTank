@@ -4,14 +4,14 @@ so the player can still destroy each object or disable individual joints.
 from math import pi, cos, sin, atan2, hypot, tau
 from tooling import X,Y,Z,pin,brass,cream,steel,leather,dark
 
-ochre='a8713b'
-light='f8c276'
-sage='797a46'
-umber='70452c'
-copper='e19551'
-sky='88d6cf'
-blue='24677b'
-red='bd482a'
+ochre='824559'
+light='ffc18d'
+sage='4d5279'
+umber='44304a'
+copper='fa997a'
+sky='b8f3f3'
+blue='3689a3'
+red='ee4062'
 chalk='f8e2b8'
 
 
@@ -57,7 +57,7 @@ def armour(d):
         for z in [.28,.634]:
             pin(turret,(s*.952,.172,z),(s,0,0),.029,.029,'6a513a')
     # Soft folds on the rolled tarp around the cupola.
-    turret.tube('5e653f',(-.661,.729,-.857),(.655,.729,-.857),.11,12)
+    turret.tube('41365b',(-.661,.729,-.857),(.655,.729,-.857),.11,12)
     for s in [-1,1]:
         turret.tube('664026',(.389*s,.729,-.857),(.479*s,.729,-.857),.117,12)
         turret.box('efbb66',s*.431,.761,-.963,.106,.064,.028,.011)
@@ -149,9 +149,9 @@ def patrol(d):
             head.box('383833',.237,.056,.297,.082,.051,.044,.011,ry=.342)
         if role=='sniper':
             for j in [-1,1]:
-                head.tube('6a7043',(.247*j,.448,-.18),(.241*j,.648,-.162),.018,6)
+                head.tube('645781',(.247*j,.448,-.18),(.241*j,.648,-.162),.018,6)
                 for k in range(2):
-                    head.gem('918751' if k else '7b7c3a',(.245*j,.6-.06*k,-.179+.052*k),(.048,.063,.019),6,3)
+                    head.gem('b3a6e1' if k else '736099',(.245*j,.6-.06*k,-.179+.052*k),(.048,.063,.019),6,3)
 
 
 def detailing(key,d):
@@ -265,7 +265,7 @@ def settlement(d):
     p.tube('c18d54',(-.728,6.036,1.513),(-.728,6.05,1.586),.133,12)
     p.tube(blue,(-.728,6.052,1.583),(-.728,6.054,1.598),.102,12)
     p.tube('4e4534',(-1.241,6.352,.907),(-1.241,8.24,.907),.028,6)
-    p.solid('c3502b',[(-1.237,8.163,.907),(-1.237,7.688,.907),(-.67,8.009,1.039),(-.152,7.902,.911),(-.663,7.777,1.042)],
+    p.solid('e74964',[(-1.237,8.163,.907),(-1.237,7.688,.907),(-.67,8.009,1.039),(-.152,7.902,.911),(-.663,7.777,1.042)],
             [(0,1,2),(1,4,2),(2,4,3),(0,2,1),(1,2,4),(2,3,4)])
     p=d['tent']
     for s in [-1,1]:

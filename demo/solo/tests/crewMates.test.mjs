@@ -77,3 +77,14 @@ test('hatch crossing exposes a climber at the rim in both coordinate spaces',()=
   assert.ok(batches(world.frame()).length>6);
   world.mate.climb=false;assert.equal(batches(world.frame()).length,0);
 });
+
+test('clients without the requested character still show a non-blocking standard crew',()=>{
+  const {s,mate,frame}=mock(true);
+  s.mates=[mate];
+  for(const character of ['ceobe','player','crew','__proto__']){
+    mate.character=character;
+    const root=frame();
+    assert.ok(batches(root).length>6);
+    assert.ok(!root.getObjectByName('crew.player'));
+  }
+});
