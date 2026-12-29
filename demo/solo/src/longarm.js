@@ -1,6 +1,7 @@
 // Cabinet and first-person versions share the same geometry. +Z faces the
 // shoulder; the rest position of the web of the right hand is at the origin.
 import * as T from 'three';
+import {weaponModel} from './weaponModel.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -160,6 +161,8 @@ function bolt(box,tube){
   tube(edge,-.047,.023,.011,.004,.076,'x');
 }
 export function makeLongArm(type){
+  const asset=weaponModel(type);
+  if(asset)return asset;
   const group=new T.Group();
   group.name=type;
   if(type==='smg')group.add(part('smg.body',smg),part('smg.magazine',magazine));

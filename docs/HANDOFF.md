@@ -1,6 +1,8 @@
 # Let’s Tank · 雨燕号开发交接
 
-交接基线为 [车组试玩 v0.14.0](../demo/solo/package.json)，核对日期为 2026 年 12 月 28 日。后续开发在 [Let-sTank](https://github.com/TianruiDai/Let-sTank) 的 `main` 基础上继续。
+交接基线为 [车组试玩 v0.15.0](../demo/solo/package.json)，核对日期为 2026 年 12 月 29 日。后续开发在 [Let-sTank](https://github.com/TianruiDai/Let-sTank) 的 `main` 基础上继续。
+
+**模型维护**　先读 [Blender 资产库](../art/README.md)。母版位于 `art/masters`，构建从 `art/runtime` 内嵌七个压缩 GLB。不要单独复制 demo/solo 目录构建。检查模型时从根目录执行 `node art/src/gallery.mjs`。
 
 **新入口**　[主菜单](https://tianruidai.github.io/lets-tank/)由 `showcase.js`、`menu.css` 和 `main.js` 共同绘制。启动时只画一帧，窗口尺寸变化时重绘。场景入口保留直达 URL。
 
@@ -119,7 +121,7 @@ npm run build
 
 ### 提交前
 
-从 `main` 新建分支，在 `demo/solo` 运行 `npm test`、`npm run build`。交接基线有 40 个测试文件、275 项通过。用 [Pull Requests](https://github.com/TianruiDai/Let-sTank/pulls) 提交时，写清修改前后的操作、实测结果和仍未验证的平台。按改动范围选做以下手动检查。
+从 `main` 新建分支，在 `demo/solo` 运行 `npm test`、`npm run build`。交接基线有 43 个测试文件、282 项通过。用 [Pull Requests](https://github.com/TianruiDai/Let-sTank/pulls) 提交时，写清修改前后的操作、实测结果和仍未验证的平台。按改动范围选做以下手动检查。
 
 | 场景 | 操作与预期 |
 | --- | --- |
@@ -137,7 +139,7 @@ npm run build
 
 #### Windows 独立版
 
-安装 Go 1.22 或以上版本，在 `demo/solo` 执行 `npm run build:win`。交接版本产物为 `dist/LetsTank-v0.14.0-win-x64.exe`。桌面宿主使用 WebView2，支持 **Ctrl + W** 蹲走。`dist/desktop.html` 用于嵌入 EXE，网页发布只取 `dist/index.html`。构建产物与依赖目录由 [.gitignore](../demo/solo/.gitignore) 排除。
+安装 Go 1.22 或以上版本，在 `demo/solo` 执行 `npm run build:win`。交接版本产物为 `dist/LetsTank-v0.15.0-win-x64.exe`。桌面宿主使用 WebView2，支持 **Ctrl + W** 蹲走。`dist/desktop.html` 用于嵌入 EXE，网页发布只取 `dist/index.html`。构建产物与依赖目录由 [.gitignore](../demo/solo/.gitignore) 排除。
 
 - [Windows 工作流](../.github/workflows/solo-windows.yml) 只在推送到 `main` 且改动 `demo/solo/windows/**` 或工作流本身时自动触发。纯 JS 改动要验证 Windows 时，在 [Actions](https://github.com/TianruiDai/Let-sTank/actions/workflows/solo-windows.yml) 手动选择 **Run workflow**。
 - 在工作流的 Artifacts 中下载 `LetsTank-win-x64` 测试程序，并查看 `Windows-game-frame` 里的车舱首帧。白屏时先对照网页版，再检查 WebView2、WebGL 2 和启动日志。正常顺序为 `cabin:page` → `cabin:frame`，消息两端在 `src/main.js` 和 [windows/main.go](../demo/solo/windows/main.go)。

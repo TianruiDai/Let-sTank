@@ -1,3 +1,4 @@
+import {geometry as imported} from './models.js';
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -573,6 +574,11 @@ const builders={house,palm,wall,crate,drum,sandbags,tower,tent,truck,flak,wire,c
 export function buildProp(kind){
   if(!models.has(kind)){
     const group=builders[kind](model());
+    const asset=imported('oasis',kind);
+    if(asset){
+      const mesh=group.children[0];
+      mesh.geometry.dispose();mesh.geometry=asset;
+    }
     group.name='oasis.'+kind;
     models.set(kind,group);
   }

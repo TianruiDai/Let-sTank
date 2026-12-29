@@ -1,6 +1,11 @@
 import { build } from 'esbuild';
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
 const read = path => readFile(path,'utf8');
+const assets={};
+const source='../../art/runtime/';
+for(const file of (await readdir(source)).sort()){
+  if(file.endsWith('.glb.gz'))assets[file.slice(0,-7)]=(await readFile(source+file)).toString('base64');
+}
 const css = await read('src/style.css')+'\n'+await read('src/crew-ui.css')+'\n'+await read('src/hud.css')+'\n'+await read('src/menu.css');
 const template = await read('src/index.html');
 const license = await read('node_modules/three/LICENSE');
@@ -10,7 +15,7 @@ async function bundle(desktop) {
   const js = await build({
     entryPoints:['src/main.js'],bundle:true,platform:'browser',target:'es2020',
     format:'iife',minify:true,write:false,legalComments:'none',
-    define:{__WINDOWS_APP__:JSON.stringify(desktop)}
+    define:{__ASSETS__:JSON.stringify(assets),__WINDOWS_APP__:JSON.stringify(desktop)}
   });
   const html = template
     .replace('/* STYLE */',()=>css)

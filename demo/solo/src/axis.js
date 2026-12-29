@@ -1,3 +1,5 @@
+import {geometry as imported} from './models.js';
+import {actorKey} from './refit.js';
 // North African range actors, in metres. Forward is +Z.
 // Bake each design once. Every instance still owns its paint for hit effects.
 import * as T from 'three';
@@ -544,8 +546,11 @@ function bake(kind,role){
   models[kind](tools(pen),joint,role);
   const parts=[];
   for(const {id,parent,pivot,draw} of joints.values()){
-    const geometry=sculpt(p=>draw.forEach(f=>f(p)));
-    geometry.translate(-pivot.x,-pivot.y,-pivot.z);
+    let geometry=imported('opposition',actorKey(kind,role,id));
+    if(!geometry){
+      geometry=sculpt(p=>draw.forEach(f=>f(p)));
+      geometry.translate(-pivot.x,-pivot.y,-pivot.z);
+    }
     geometry.computeBoundingSphere();
     parts.push({id,parent,geometry,offset:pivot.clone().sub(joints.get(parent).pivot)});
   }

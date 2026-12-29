@@ -2,6 +2,7 @@
 import * as T from 'three';
 import {ejection} from './ejection.js';
 import {knifeRig} from './knifeMesh.js';
+import {glovePair} from './riggedHands.js';
 import {makeMitt} from './mitt.js';
 import {carryCan} from './carry.js';
 import {fuelCans,isCan} from './fuel.js';
@@ -74,17 +75,18 @@ function forearm(){
       pad(0xffd271,.014*side,.081,z,.034,.007,.010,.003,-.04,-side*.48,-side*.15);
   });
 }
-function makeHand(parent,side,geometry,material){
-  const joint=new T.Group();joint.scale.x=side;parent.add(joint);
-  const {skin,bend}=makeMitt(joint,material);
-  const strap=new T.Mesh(geometry.binding,material);skin.add(strap);
-  const sleeve=new T.Mesh(geometry.jacket,material);parent.add(sleeve);
+function makeHand(parent,side,geometry,material,rig){
+  const joint=new T.Group();joint.scale.x=rig?1:side;parent.add(joint);
+  const {skin,bend}=rig??makeMitt(joint,material);
+  if(rig)joint.add(skin);
+  else skin.add(new T.Mesh(geometry.binding,material));
+  const sleeve=rig?.sleeve??new T.Mesh(geometry.jacket,material);parent.add(sleeve);
   const origin=V(),end=V(),elbow=V(side*.47,-.535,-.058);
-  return function place(pos,rot,grip,radius,point,gun=0,trigger=0,flex=0,brace=0){
+  return function place(pos,rot,grip,radius,point,gun=0,trigger=0,flex=0,brace=0,press=0){
     joint.position.copy(pos);joint.quaternion.copy(rot);
     const offset=lerp(.049,radius+.026,grip);
-    skin.position.x=offset;
-    bend(grip,radius,point,gun,trigger,flex,brace,side);
+    skin.position.x=rig?offset*side:offset;
+    bend(grip*(1-press),radius,point,gun,trigger,flex,brace,side);
     origin.set((offset-.002)*side,-.010,.067).applyQuaternion(rot).add(pos);
     end.copy(elbow).sub(origin);
     sleeve.position.copy(origin);
@@ -96,9 +98,10 @@ function makeHand(parent,side,geometry,material){
 export function buildArms(camera,makeItem){
   const group=new T.Group();
   group.name='crew.arms';group.userData.nonBlocking=true;camera.add(group);
-  const geometry={binding:binding(),jacket:forearm()};
-  const cloth=new T.MeshStandardMaterial({vertexColors:true,roughness:.89,flatShading:false});
-  const hands=[makeHand(group,-1,geometry,cloth),makeHand(group,1,geometry,cloth)];
+  const pair=glovePair();
+  const geometry=pair?null:{binding:binding(),jacket:forearm()};
+  const cloth=pair?null:new T.MeshStandardMaterial({vertexColors:true,roughness:.89,flatShading:false});
+  const hands=[-1,1].map((side,i)=>makeHand(group,side,geometry,cloth,pair?.[i]));
   const knife=knifeRig(group);
   const carriedCan=carryCan(group),items={},carryTypes=['AP','HE','wrench',...fuelCans];
   for(const type of carryTypes){
@@ -281,7 +284,7 @@ export function buildArms(camera,makeItem){
         -.334+.050*extend+swayY+bob*.67+.019*rhythm+.005*breath+.004*side,
         -.433-.070*extend+.043*rhythm-depth*.5+.004*roll);
       rot.setFromEuler(angles.set(-.012+.092*extend+.053*rhythm+.028*roll,(.27+.11*side+.043*breath)*side,(.094+.112*extend+.069*breath-.072*rhythm)*side,'YXZ'));
-      let grip=0;
+      let grip=0,press=0;
       if(armed){
         // Gun-local wrist targets keep the hands attached through recoil.
         grip=1;
@@ -335,9 +338,19 @@ export function buildArms(camera,makeItem){
           grasp.premultiply(swing);
           if(i===1&&push>0){
             const amount=smoothstep(push,0,.49);
-            target.addScaledVector(axis,-.139*amount);
-            // In the last phase the heel of the hand pushes the base.
-            pushRot.setFromEuler(angles.set(.1,-1.26,.18,'YXZ'));
+            // Open the fingers and keep the heel flush against the base,
+            // even when looking at the breech from an angle.
+            if(pair){
+              press=amount;
+              target.addScaledVector(axis,-.039*amount);
+              x.copy(axis).negate();
+              y.crossVectors(z.set(.32,-1,0),x).normalize();
+              z.crossVectors(x,y);
+              pushRot.setFromRotationMatrix(basis.makeBasis(x,y,z));
+            }else{
+              target.addScaledVector(axis,-.139*amount);
+              pushRot.setFromEuler(angles.set(.1,-1.26,.18,'YXZ'));
+            }
             grasp.slerp(pushRot,amount);
           }
         }
@@ -356,7 +369,7 @@ export function buildArms(camera,makeItem){
       prior.point.copy(p);prior.rotation.copy(rot);
       prior.grip=grip;prior.ready=true;
       if(active||armed)prior.radius=radius;
-      hands[i](p,rot,grip,prior.radius,extend,armed&&weapon,kick,.026*breath+.044*rhythm,i?0:contact);
+      hands[i](p,rot,grip,prior.radius,extend,armed&&weapon,kick,.026*breath+.044*rhythm,i?press:contact,press);
     }
   };
 }

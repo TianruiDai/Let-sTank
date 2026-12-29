@@ -1,3 +1,5 @@
+import {refitVehicle} from './refit.js';
+import {geometry} from './models.js';
 // Rain Swift • sky, sand, a single M4A3, and the marks it leaves.
 // +X is right, -Z is forward. Angles in the simulation increase clockwise.
 import {encampment,titleShot} from './showcase.js';
@@ -191,7 +193,7 @@ function batch(parent){
   }
   return {box,disc,rod,ring,shell,place,done};
 }
-function vehicle(scene){
+export function vehicle(scene){
   const make=(parent)=>{const g=new T.Group();parent.add(g);return g;};
   const hull=make(scene),tower=make(hull),gun=make(tower),hood=make(scene),bow=make(hull);
   hull.scale.setScalar(hullScale);hood.scale.setScalar(hullScale);
@@ -346,7 +348,10 @@ function vehicle(scene){
   g.disc(green,0,0,-.689,.14,.349,'z',20,.119);
   g.disc(metal,.306,0,-.74,.037,.577,'z',10);
   g.done();
-  const pads=new T.InstancedMesh(new T.BoxGeometry(.445,.093,spacing*.712),metal,k*2);
+  refitVehicle({hull,tower,gun});
+  const link=geometry('sherman','Link');
+  const pads=new T.InstancedMesh(link||new T.BoxGeometry(.445,.093,spacing*.712),
+    link?new T.MeshStandardMaterial({vertexColors:true,roughness:.78}):metal,k*2);
   pads.frustumCulled=false;hull.add(pads);
   const dummy=new T.Object3D();
   let travel=0,previousDamage;

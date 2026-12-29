@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {instantiate} from './models.js';
 import {crewLegs,crewRig} from './crewman.js';
 
 const {smoothstep,lerp}=T.MathUtils;
@@ -142,6 +143,30 @@ export function createPerformer(parent){
   const root=new T.Group();
   root.name='crew.performer';root.userData.nonBlocking=true;
   root.add(shadow());parent.add(root);
+  const model=instantiate('crew');
+  if(model?.clips.length){
+    root.add(model.root);
+    const mixer=new T.AnimationMixer(model.root);
+    const actions=new Map(model.clips.map(clip=>[clip.name,mixer.clipAction(clip)]));
+    // A late packet, a tab switch or repeat never advances a second clock.
+    // Sample the exported pose at the simulation's actual elapsed time.
+    let current;
+    function perform(emotion,elapsed){
+      const action=actions.get(emotion)??actions.get('salute');
+      if(action!==current){
+        current?.stop();
+        current=action.reset().setLoop(T.LoopOnce,1).play();
+        current.clampWhenFinished=true;
+        current.paused=true;
+      }
+      current.time=actions.has(emotion)?T.MathUtils.clamp(elapsed,0,3):0;
+      mixer.update(0);
+    }
+    root.traverse(o=>{o.raycast=()=>{};if(o.isSkinnedMesh)o.frustumCulled=false;});
+    perform('idle',0);
+    perform.root=root;
+    return perform;
+  }
   const mat=new T.MeshLambertMaterial({vertexColors:true});
   const batches=[];
   function pool(geo,count){

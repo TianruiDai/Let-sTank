@@ -1,3 +1,4 @@
+import {refitCabin} from './refit.js';
 import {crewMates} from './crewMates.js';
 import * as T from 'three';
 import {buildFront,buildBowSight} from './front.js';
@@ -21,6 +22,7 @@ export function interior(){
   scene.add(root,camera);root.add(tower,front);
   const updates=[buildHull(root,add,tower),buildFront(front,add),buildRack(tower,add),
     buildEquipment(tower,add),buildFuelStation(tower,add),buildGloves(front)];
+  refitCabin(root);
   const arms=buildArms(camera,makeItem);
   const sun=new T.DirectionalLight(0xfff0cd,1.25);sun.position.set(1,3,-1);
   const fill=new T.HemisphereLight(0xfff4e1,0xa5bfce,1.47);

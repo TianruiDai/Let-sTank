@@ -1,6 +1,7 @@
 // Stylised service pistol. Both the rack and the player's hands use the same model.
 // Origin at the web of the grip, with the muzzle pointing along -Z.
 import * as T from 'three';
+import {weaponModel} from './weaponModel.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -38,6 +39,8 @@ function part(id,draw,heavy=false){
   return mesh;
 }
 export function makePistol(type='pistol'){
+  const asset=weaponModel(type);
+  if(asset)return asset;
   if(type==='pistol2')return heavyPistol();
   const group=new T.Group();
   group.name='sidearm';

@@ -1,3 +1,4 @@
+import {loadModels} from './models.js';
 import {crewSession} from './crewSession.js';
 import * as T from 'three';
 import {createWorld} from './world.js';
@@ -715,8 +716,8 @@ function startGame(){
   crew.start();
   ui.toast('');requestAnimationFrame(frame);
 }
-function boot(){
-  try{startGame();}catch(err){
+async function boot(){
+  try{await loadModels();startGame();}catch(err){
     report('webgl');
     console.error(err);
     el('boot').lastElementChild.textContent=__WINDOWS_APP__?'无法启动 3D 车舱。请检查显卡驱动和 WebView2 运行时是否支持 WebGL 2。':'无法启动 3D 车舱。请在已启用 WebGL 2 和硬件加速的桌面浏览器中打开。';

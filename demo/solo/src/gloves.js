@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {glovePair} from './riggedHands.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const leather=0xeba953,honey=0xffcc79,saddle=0xb46136,strap=0x643c2e;
@@ -104,7 +105,9 @@ export function buildGloves(root){
   const group=new T.Group();
   group.name='crew.gloves';group.visible=false;group.userData.nonBlocking=true;
   root.add(group);
-  const palm=fist(),arm=jacket(),upper=upperSleeve(),short=thumb(false),long=thumb(true);
+  const pair=glovePair(),gunner=pair&&glovePair()?.[1];
+  const upper=upperSleeve();
+  const fallback=pair?null:{palm:fist(),arm:jacket(),short:thumb(false),long:thumb(true)};
   const axis=new T.Vector3(0,0,1),direction=new T.Vector3();
   const cloth=new T.MeshStandardMaterial({vertexColors:true,roughness:.89});
   function mesh(geometry,parent,x=0,y=0,z=0){
@@ -112,12 +115,26 @@ export function buildGloves(root){
   }
   function hand(side,mg){
     const joint=new T.Group();
-    group.add(joint);joint.scale.x=side;
-    mesh(palm,joint);
-    const finger=mesh(mg?long:short,joint,.049,.041,.086);
-    const sleeve=mesh(arm,joint,.08,-.032,.112);
+    const rig=mg?gunner:pair?.[side<0?0:1];
+    group.add(joint);
+    let finger,sleeve;
+    if(rig){
+      // The front compartment and controls are drawn in a larger local frame.
+      joint.add(rig.skin,rig.sleeve);
+      rig.skin.scale.set(2.18,1.58,2.19);
+      rig.skin.position.set(side*.100,mg?.012:0,.012);
+      sleeve=rig.sleeve;
+      sleeve.scale.set(1.79,1.79,1.46);
+      sleeve.position.set(side*.100,-.018,.151);
+    }else{
+      joint.scale.x=side;
+      mesh(fallback.palm,joint);
+      finger=mesh(mg?fallback.long:fallback.short,joint,.049,.041,.086);
+      sleeve=mesh(fallback.arm,joint,.08,-.032,.112);
+    }
+    const mirror=rig?side:1;
     sleeve.rotation.order='YXZ';
-    sleeve.rotation.set(.45,-.27,.08);
+    sleeve.rotation.set(.45,-.27*mirror,.08*mirror);
     const shoulder=new T.Vector3(-.88+side*.345,1.33,-1.54);
     const bicep=mg?null:mesh(upper,group);
     const control=root.getObjectByName('front.'+(mg?'trigger':side<0?'left':'right'));
@@ -138,13 +155,11 @@ export function buildGloves(root){
       }
       const angle=control.rotation.x;
       sleeve.rotation.x=.45-angle*.8+.014*Math.sin(s.time*2.4+side*.5);
-      if(mg)finger.rotation.x=.25-.39*s.flash;
-      else{
-        // Relax the thumb on a resting lever and squeeze on the pull.
-        const tension=Math.min(1,Math.abs(angle)*2.5);
-        finger.rotation.z=.028*Math.sin(s.time*2.1+side)-.13*tension;
-        sleeve.rotation.z=.08-.065*tension;
-      }
+      const tension=Math.min(1,Math.abs(angle)*2.5);
+      if(rig)rig.bend(1,.044,0,mg?'button':'drive',mg?s.flash:tension,0,0);
+      else if(mg)finger.rotation.x=.25-.39*s.flash;
+      else finger.rotation.z=.028*Math.sin(s.time*2.1+side)-.13*tension;
+      if(!mg)sleeve.rotation.z=mirror*(.08-.065*tension);
       // The driver can look down at the pedals. Connect each moving elbow
       // to its shoulder in the same local frame as the steering levers.
       if(bicep){
