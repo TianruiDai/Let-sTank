@@ -1,0 +1,45 @@
+name: Unity and v0.22 regression
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'Unity/**'
+      - 'art/runtime/**'
+      - 'tools/regression/**'
+      - 'demo/solo/**'
+      - '.github/workflows/unity-regression.yml'
+  pull_request:
+    paths:
+      - 'Unity/**'
+      - 'art/runtime/**'
+      - 'tools/regression/**'
+      - 'demo/solo/**'
+      - '.github/workflows/unity-regression.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  parity:
+    name: Asset links, simulation and UDP
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: node tools/regression/check-unity.mjs
+      - run: npm ci --prefix demo/solo
+      - run: node tools/regression/export-v022.mjs --check
+      - run: dotnet run --project tools/regression/dotnet --configuration Release
+      - run: dotnet test tools/regression/rules --configuration Release
+      - name: Run the frozen JavaScript tests
+        working-directory: demo/solo
+        run: node --test --test-concurrency=1 tests/*.test.mjs
