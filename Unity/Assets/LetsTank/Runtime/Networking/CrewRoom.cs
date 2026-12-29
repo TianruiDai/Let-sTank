@@ -8,9 +8,21 @@ using UnityEngine;
 
 namespace LetsTank
 {
-    // Host-authoritative UDP on a LAN or trusted private overlay. The invitation is
-    // a room selector, not encryption. Only snapshots are lossy. Never deserialize
-    // a world from a client. Inputs carry their own sequence and cumulative ACK.
+    // A peer is an opaque connection handle, never a public IP or a join code.
+    // Server is null on the host. Incoming datagrams own their byte arrays.
+    public interface ICrewRelay : IDisposable
+    {
+        object Server { get; }
+        string Code { get; }
+        bool Ready { get; }
+        bool Lost { get; }
+        void Tick();
+        bool TryReceive(out object peer, out byte[] packet);
+        void Send(object peer, byte[] data, int length);
+    }
+
+    // Both transports use the same authoritative simulation and ACK window.
+    // LAN invitations select a room. Relay performs admission before these frames.
     public sealed class CrewRoom : IDisposable
     {
         public const int Port = 28722;
@@ -18,7 +30,8 @@ namespace LetsTank
         const int Hello = 0, Command = 1, Snapshot = 2, Bye = 3;
         const int Protocol = 0x4c540301;
         readonly UdpClient socket;
-        readonly IPEndPoint host;
+        readonly object host;
+        readonly ICrewRelay relay;
         readonly string key;
         readonly Guid identity;
         readonly Peer[] peers = {null, new Peer(),new Peer(),new Peer()};
@@ -29,18 +42,32 @@ namespace LetsTank
         bool joined, first = true;
         public bool IsHost => host == null;
         public bool Lost {get; private set;}
-        public string Code => key;
+        public string Code => relay?.Code ?? key;
+        public bool IsRelay => relay != null;
+        public bool Ready => relay == null || relay.Ready;
+        bool disposed, bound;
+        double started;
         public int Player {get; private set;}
         public string Address { get; private set; }
 
         sealed class Peer
         {
             public Guid id;
-            public IPEndPoint end;
+            public object end;
             public double seen;
             public int ack;
             public readonly InputFrame[] frames = new InputFrame[Window];
             public readonly int[] ids = new int[Window];
+        }
+
+        public CrewRoom(ICrewRelay transport)
+        {
+            relay = transport ?? throw new ArgumentNullException(nameof(transport));
+            host = relay.Server;
+            key = "relay-v1"; // Eight-byte protocol field, not the variable-length UGS invitation.
+            identity = Guid.NewGuid();
+            Player = IsHost ? 0 : -1;
+            Address = "Unity Relay";
         }
 
         public CrewRoom(string address = null, string invite = null)
@@ -89,7 +116,7 @@ namespace LetsTank
             f.slot = f.channel = f.emote = 0;
         }
 
-        void Send(IPEndPoint end,int type,Action<BinaryWriter> body)
+        void Send(object end,int type,Action<BinaryWriter> body)
         {
             using (var stream = new MemoryStream())
             using (var writer = new BinaryWriter(stream))
@@ -97,7 +124,12 @@ namespace LetsTank
                 writer.Write(Protocol); writer.Write(Encoding.ASCII.GetBytes(key)); writer.Write((byte)type);
                 body(writer);
                 if (stream.Length > 1200) return;
-                try { socket.Send(stream.GetBuffer(),(int)stream.Length,end); }
+                if (relay != null)
+                {
+                    if (Ready && !relay.Lost) relay.Send(end,stream.GetBuffer(),(int)stream.Length);
+                    return;
+                }
+                try { socket.Send(stream.GetBuffer(),(int)stream.Length,(IPEndPoint)end); }
                 catch (SocketException) { /* transient loss is handled by the next poll */ }
             }
         }
@@ -114,7 +146,7 @@ namespace LetsTank
         // Sample snapshots at 20 Hz after the fixed-step simulation.
         public void Broadcast(WorldState w,double now)
         {
-            if (!IsHost || now < nextSend) return;
+            if (!Ready || Lost || !IsHost || now < nextSend) return;
             nextSend = now+.049;
             byte[] state = null;
             serial++;
@@ -136,14 +168,17 @@ namespace LetsTank
 
         public void Submit(ref InputFrame f,double now)
         {
-            if (!joined || IsHost || now < nextSend) return;
+            if (!Ready || Lost || !joined || IsHost || now < nextSend) return;
             nextSend = now+.024;
             if (seq-ack < Window-1) { pending[++seq%Window] = f; Consume(ref f); }
-            // Redundancy allows the next packet to repair a lost click or mouse delta.
-            for (int n=ack+1; n<=Math.Min(seq,ack+4); n++)
-                Send(host,Command,b=>{
-                    b.Write(identity.ToByteArray()); b.Write(n); b.Write(Encoding.UTF8.GetBytes(JsonUtility.ToJson(pending[n%Window])));
-                });
+            // WAN round trips can span many commands. Send the latest inputs
+            // while repairing the oldest gap, even when the ACK is far behind.
+            void Transmit(int n) => Send(host,Command,b=>{
+                b.Write(identity.ToByteArray()); b.Write(n); b.Write(Encoding.UTF8.GetBytes(JsonUtility.ToJson(pending[n%Window])));
+            });
+            int oldest=ack+1;
+            for (int n=oldest; n<=Math.Min(seq,oldest+1); n++) Transmit(n);
+            for (int n=Math.Max(oldest+2,seq-1); n<=seq; n++) Transmit(n);
         }
 
         public void BeforeTick(InputFrame[] inputs,double now)
@@ -160,13 +195,17 @@ namespace LetsTank
             }
         }
 
-        void ReadInput(BinaryReader b,int kind,IPEndPoint end,double now,WorldState w)
+        static bool Bounded(float v,float limit) => v >= -limit && v <= limit;
+
+        void ReadInput(BinaryReader b,int kind,object end,double now,WorldState w)
         {
             Guid id = new Guid(b.ReadBytes(16));
             if (id==Guid.Empty) return;
             int slot = Array.FindIndex(peers,1,p=>p.id==id);
             if (kind==Hello)
             {
+                // A single connection may only occupy one crew slot.
+                for (int i=1;i<4;i++) if (i!=slot && object.Equals(end,peers[i].end)) return;
                 if (slot==-1) slot = Array.FindIndex(peers,1,p=>p.end==null && (p.id==Guid.Empty || now-p.seen>15));
                 if (slot==-1) return;
                 var peer = peers[slot];
@@ -176,7 +215,7 @@ namespace LetsTank
                 peer.end = end; peer.seen = now;
                 return;
             }
-            if (slot<1 || !end.Equals(peers[slot].end)) return;
+            if (slot<1 || !object.Equals(end,peers[slot].end)) return;
             Peer sender = peers[slot];
             if (kind==Bye) { Sim.Retire(w,slot); peers[slot]=new Peer(); return; }
             if (kind!=Command) return;
@@ -186,7 +225,8 @@ namespace LetsTank
             if (b.BaseStream.Length-b.BaseStream.Position>850) return;
             var json = Encoding.UTF8.GetString(b.ReadBytes(850));
             InputFrame f = JsonUtility.FromJson<InputFrame>(json);
-            if (f.target!=null && f.target.Length>16 || f.slot<0 || f.slot>4 ||
+            if (!Bounded(f.x,1) || !Bounded(f.z,1) || !Bounded(f.dx,10000) || !Bounded(f.dy,10000) ||
+                f.target!=null && f.target.Length>16 || f.slot<0 || f.slot>4 ||
                 f.channel < -1 || f.channel > 1 || f.emote < 0 || f.emote > 6) return;
             sender.seen=now; sender.frames[n%Window]=f; sender.ids[n%Window]=n;
         }
@@ -227,9 +267,25 @@ namespace LetsTank
             }
         }
 
+        bool Receive(out object peer,out byte[] packet)
+        {
+            if (IsRelay) return relay.TryReceive(out peer,out packet);
+            peer=null; packet=null;
+            if (!socket.Client.Poll(0,SelectMode.SelectRead)) return false;
+            IPEndPoint end=null;
+            packet=socket.Receive(ref end);
+            peer=end;
+            return true;
+        }
+
         public void Poll(ref WorldState w,double now)
         {
-            if (first) { first=false; lastMessage=now; }
+            if (disposed || Lost) return;
+            if (first) { first=false; started=now; }
+            relay?.Tick();
+            if (relay?.Lost==true) { Lost=true; return; }
+            if (!Ready) { Lost=bound || now-started>15; return; }
+            if (!bound) { bound=true; lastMessage=now; }
             if (!IsHost && now>=nextHello)
             {
                 nextHello=now+(joined?1:.45);
@@ -239,9 +295,7 @@ namespace LetsTank
             {
                 try
                 {
-                    if (!socket.Client.Poll(0,SelectMode.SelectRead)) break;
-                    IPEndPoint end=null;
-                    byte[] bytes=socket.Receive(ref end);
+                    if (!Receive(out object end,out byte[] bytes)) break;
                     if (bytes.Length<29 || bytes.Length>1200 || !IsHost && !end.Equals(host)) continue;
                     using (var b=new BinaryReader(new MemoryStream(bytes)))
                     {
@@ -264,8 +318,13 @@ namespace LetsTank
         }
         public void Dispose()
         {
-            if (!IsHost) Send(host,Bye,b=>b.Write(identity.ToByteArray()));
-            socket.Close();
+            if (disposed) return;
+            disposed=true;
+            try
+            {
+                if (joined && !Lost && !IsHost) Send(host,Bye,b=>b.Write(identity.ToByteArray()));
+            }
+            finally { relay?.Dispose(); socket?.Close(); }
         }
     }
 }

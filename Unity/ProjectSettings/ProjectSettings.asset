@@ -16,7 +16,7 @@ PlayerSettings:
   resizableWindow: 1
   fullscreenMode: 3
   allowFullscreenSwitch: 1
-  bundleVersion: 0.30.0-preview.1
+  bundleVersion: 0.30.0-preview.2
   applicationIdentifier:
     Standalone: com.swallowcrew.letstank
   scriptingBackend:

@@ -68,7 +68,7 @@ namespace LetsTank
             }
             Box(27,22,277,58,Glass);
             Text(43,26,253,Modes[world.mode]+"    /    "+(p.outside?"车外":Stations[p.seat]),17,Paper,TextAnchor.MiddleLeft,true);
-            Text(43,52,248,room==null?"RAINBIRD    07":"车组 0"+(local+1)+"    /    "+room.Code,13,Sea);
+            Text(43,52,248,room==null?"RAINBIRD    07":"车组 0"+(local+1)+"    /    "+(room.IsRelay?"RELAY":room.Code),13,Sea);
             if (world.mode==3)
             {
                 Box(W-348,22,320,56,Glass);

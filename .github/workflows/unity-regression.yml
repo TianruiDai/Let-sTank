@@ -7,6 +7,8 @@ on:
       - 'Unity/**'
       - 'art/runtime/**'
       - 'tools/regression/**'
+      - 'tools/windows/**'
+      - 'tools/verify-unity.ps1'
       - 'demo/solo/**'
       - '.github/workflows/unity-regression.yml'
   pull_request:
@@ -14,6 +16,8 @@ on:
       - 'Unity/**'
       - 'art/runtime/**'
       - 'tools/regression/**'
+      - 'tools/windows/**'
+      - 'tools/verify-unity.ps1'
       - 'demo/solo/**'
       - '.github/workflows/unity-regression.yml'
 
@@ -22,7 +26,7 @@ permissions:
 
 jobs:
   parity:
-    name: Asset links, simulation and UDP
+    name: Assets, simulation, networking and v0.22
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -43,3 +47,23 @@ jobs:
       - name: Run the frozen JavaScript tests
         working-directory: demo/solo
         run: node --test --test-concurrency=1 tests/*.test.mjs
+
+  windows:
+    name: Windows scripts, LAN and simulated Relay
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Packaging gates with Windows PowerShell 5.1
+        shell: powershell
+        run: ./tools/windows/check-tools.ps1
+      - name: Packaging gates with PowerShell 7
+        shell: pwsh
+        run: ./tools/windows/check-tools.ps1
+      - run: dotnet run --project tools/regression/dotnet --configuration Release
+      - run: dotnet test tools/regression/rules --configuration Release

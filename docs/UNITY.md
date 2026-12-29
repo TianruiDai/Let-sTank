@@ -1,6 +1,6 @@
 # Unity 迁移与验收
 
-开发版为 `0.30.0-preview.1`。请在完整仓库中添加 `Unity/`，使用 Unity 6000.3.10f1、URP 17.3.0 和 Blender 4.3.2。[首页](../readme.md) 包含开局步骤，[协作说明](../CONTRIBUTING.md) 介绍如何提交资产和代码。
+开发版为 `0.30.0-preview.2`。请在完整仓库中添加 `Unity/`，使用 Unity 6000.3.10f1、URP 17.3.0 和 Blender 4.3.2。[首页](../readme.md) 包含开局步骤，[协作说明](../CONTRIBUTING.md) 介绍如何提交资产和代码。
 
 ## 运行结构
 
@@ -11,7 +11,8 @@
 | [Simulation](../Unity/Assets/LetsTank/Runtime/Simulation) | 车组、履带和炮塔手感、物品所有权、操作倒计时、维修、加油与电台 |
 | [Battlefield](../Unity/Assets/LetsTank/Runtime/Battlefield) | 战场布局、护甲、弹道、敌军、油桶连爆、掩体和破坏表现 |
 | [Presentation](../Unity/Assets/LetsTank/Runtime/Presentation) | 车内外模型、武器、手套、动作、声音、菜单、瞄具、地图与状态条 |
-| [CrewRoom.cs](../Unity/Assets/LetsTank/Runtime/Networking/CrewRoom.cs) | 最多四人。客户端只发操作，房主决定物品、伤害和命中。UDP 快照约 20 Hz |
+| [CrewRoom.cs](../Unity/Assets/LetsTank/Runtime/Networking/CrewRoom.cs) | 最多四人。客户端只发操作，房主决定物品、伤害和命中。局域网和中继共用约 20 Hz 的快照 |
+| [UnityRelay.cs](../Unity/Assets/LetsTank/Runtime/Networking/UnityRelay.cs) | 匿名认证、分配三个客位、DTLS 连接、数据收发和断线回收 |
 | [Editor](../Unity/Assets/LetsTank/Editor) | 原版 GLB 转 Prefab、动画和材质，检查共享依赖，打包 Windows |
 | [Tests](../Unity/Assets/LetsTank/Tests) | EditMode 规则、旧版对照、原版资源导入和 PlayMode 启动测试 |
 
@@ -42,7 +43,7 @@ git worktree add --detach ../LetsTank-reference fe43d2a987db1635a94cf609d0a9a13e
 
 [参考数据](../Unity/Assets/LetsTank/Tests/EditMode/Fixtures/v022.json) 由 [导出脚本](../tools/regression/export-v022.mjs) 直接执行 v0.22 的 JS 规则产生。覆盖 159 个地图对象的耐久、21 个单位的出生位置、30 组武器命中、四把枪最后一发的换弹行为和十个频道的情报与支援时间。日常检查保留 `--check`，不改写基准去迎合新结果。确需调整玩法时，另加新版测试说明预期差异。
 
-[自动检查](https://github.com/TianruiDai/Let-sTank/actions/workflows/unity-regression.yml) 使用同一份生产 C# 代码。独立运行时用 [Headless.cs](../tools/regression/dotnet/Headless.cs) 提供向量、数学和序列化的测试适配，UDP 测试在同一台机器上运行一个房主和三个客户。该检查无法验证 Unity 的 JsonUtility、URP 画面、Prefab 保存、音频或跨网络延迟。
+[自动检查](https://github.com/TianruiDai/Let-sTank/actions/workflows/unity-regression.yml) 使用同一份生产 C# 代码。独立运行时用 [Headless.cs](../tools/regression/dotnet/Headless.cs) 提供向量、数学和序列化的测试适配，UDP 测试在同一台机器上运行一个房主和三个客户。模拟中继会丢弃、打乱和重复数据包，并延迟确认。该检查无法验证 Unity 的 JsonUtility、URP 画面、Prefab 保存、音频或跨网络延迟。
 
 ## 编辑器和 Windows 验收
 
@@ -52,7 +53,7 @@ git worktree add --detach ../LetsTank-reference fe43d2a987db1635a94cf609d0a9a13e
 .\tools\verify-unity.ps1 -BuildWindows
 ```
 
-非默认安装位置可加 `-Unity 'D:\Unity\Editor\Unity.exe'`。报告位于 `Unity/TestResults/`，Windows 成品位于 `Unity/Builds/Windows/`。没有安装 Windows 构建模块时去掉 `-BuildWindows`。
+非默认安装位置可加 `-Unity 'D:\Unity\Editor\Unity.exe'`。报告位于 `Unity/TestResults/`，自动验收后的 ZIP 和校验文件位于 `Unity/Builds/Artifacts/`。编辑器菜单手动构建仍输出到 `Unity/Builds/Windows/`。见 [完整打包与 Relay 验证步骤](WINDOWS_RELAY.md)。
 
 | 待实机验收 | 预期观察 |
 | --- | --- |
@@ -68,5 +69,5 @@ git worktree add --detach ../LetsTank-reference fe43d2a987db1635a94cf609d0a9a13e
 - 公开版沿用原版车组和七套原版模型。五套私人角色资源未上传，旧版的私人选角功能尚未接入 Unity。
 - 已移植主要游戏规则，坦克行驶、舱内通行和弹道仍采用可回归的自定义模拟。设备拾取使用 Unity 物理查询。履带没有逐节刚体模拟。
 - 动作使用原版动画与程序姿势混合。部分外观、地形、特效和受损构件做了简化。墙体按区段破坏，战场地面按平面计算。尚未逐帧对齐旧版视觉和手感。
-- 该版本以可信局域网直连验证四人玩法。尚未接入公网中继、房主迁移、跨版本互通和完整的客户端预测。不要公开转发 UDP 端口。
+- 已接入局域网与 Unity Relay 两条传输路径。公网模式需要关联 Cloud 项目。暂不支持房主迁移、跨版本互通和完整的客户端预测。不要公开转发 UDP 端口。
 - 编辑器导入、实际游戏画面、音效、Windows 打包及双机联机必须在装有指定 Unity 的环境中继续验证。

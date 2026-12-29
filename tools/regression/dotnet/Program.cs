@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using UnityEngine;
@@ -154,11 +155,158 @@ namespace LetsTank
             }
         }
 
+        // Script only packet delivery. CrewRoom still owns the handshake, input
+        // window, compression, fragment reassembly and all timeout decisions.
+        sealed class RelayLink : ICrewRelay
+        {
+            public readonly List<(object source, byte[] packet)> Inbox = new();
+            public object Server { get; }
+            public string Code => Server != null || Ready ? "ABC123" : "";
+            public bool Ready { get; private set; }
+            public bool Lost { get; set; }
+            public bool Connected, Closed;
+            public RelayLink(RelayLink server = null) => Server = server;
+            public void Tick() => Ready = Connected && !Lost && !Closed;
+            public bool TryReceive(out object peer, out byte[] packet)
+            {
+                if (Inbox.Count == 0) { peer = null; packet = null; return false; }
+                (peer, packet) = Inbox[0];
+                Inbox.RemoveAt(0);
+                return true;
+            }
+            public void Send(object peer, byte[] data, int length)
+            {
+                Check(Ready && !Closed, "No relay traffic before readiness or after disposal");
+                Check(length > 0 && length <= 1200, "Relay datagram size");
+                var dest = (RelayLink)peer;
+                Check(Server == null ? dest.Server == this : dest == Server, "Host-client relay routing");
+                if (!dest.Closed) dest.Inbox.Add((this, data.AsSpan(0, length).ToArray()));
+            }
+            public void Dispose() => Closed = true;
+        }
+
+        static void Relay()
+        {
+            var server = new RelayLink();
+            var links = Enumerable.Range(0, 3).Select(_ => new RelayLink(server)).ToArray();
+            using var host = new CrewRoom(server);
+            using var a = new CrewRoom(links[0]);
+            using var b = new CrewRoom(links[1]);
+            using var c = new CrewRoom(links[2]);
+            var clients = new[] { a, b, c };
+            var views = new WorldState[3];
+            var w = Sim.Create(1);
+            void PollClients(double now)
+            {
+                for (int i = 0; i < 3; ++i) clients[i].Poll(ref views[i], now);
+            }
+
+            // Allocation takes longer than the in-game receive timeout.
+            host.Poll(ref w, 0);
+            PollClients(0);
+            host.Poll(ref w, 11);
+            PollClients(11);
+            Check(!host.Ready && !host.Lost && clients.All(p => !p.Ready && !p.Lost), "Relay allocation gate");
+            server.Connected = true;
+            foreach (var link in links) link.Connected = true;
+            host.Poll(ref w, 11.1);
+            PollClients(11.1);
+            host.Poll(ref w, 11.1);
+            Check(host.IsRelay && host.IsHost && host.Ready && host.Code == "ABC123" &&
+                clients.All(p => p.IsRelay && !p.IsHost && p.Ready && p.Code == host.Code), "Relay roles and room code");
+            Check(w.players.All(p => p.active), "Four relay players");
+
+            host.Broadcast(w, 11.1);
+            foreach (var link in links)
+            {
+                Check(link.Inbox.Count > 1, "Exercise fragmented relay snapshots");
+                link.Inbox.RemoveAt(0);
+                link.Inbox.Add(link.Inbox[0]); // A duplicate cannot fill the hole.
+            }
+            PollClients(11.11);
+            Check(views.All(v => v == null), "No partial relay snapshot applied");
+            host.Broadcast(w, 11.2);
+            var stale = links[0].Inbox.ToArray();
+            foreach (var link in links) link.Inbox.Reverse();
+            PollClients(11.21);
+            Check(clients.Select(p => p.Player).Order().SequenceEqual(new[] { 1, 2, 3 }) &&
+                views.All(v => v.players.All(p => p.active)), "Out-of-order snapshot restores roster");
+
+            for (int pass = 0; pass < 2; pass++)
+            {
+                for (int i = 0; i < 3; i++)
+                {
+                    var f = new InputFrame { dx = pass == 0 ? 10 + i : -3, click = pass == 0 };
+                    clients[i].Submit(ref f, 11.3 + pass * .05);
+                }
+                if (pass == 0)
+                {
+                    Check(server.Inbox.Count == 3, "One initial command per guest");
+                    server.Inbox.Clear(); // Drop the clicks, including their mouse deltas.
+                }
+            }
+            server.Inbox.Reverse(); // New commands arrive before the missing commands.
+            server.Inbox.AddRange(server.Inbox.ToArray());
+            host.Poll(ref w, 11.4);
+            var inputs = new InputFrame[4];
+            for (int tick = 0; tick < 3; tick++)
+            {
+                host.BeforeTick(inputs, 11.4 + tick * Dt);
+                for (int i = 0; i < 3; i++)
+                {
+                    var f = inputs[clients[i].Player];
+                    Check(f.click == (tick == 0) && f.dx == (tick == 0 ? 10 + i : tick == 1 ? -3 : 0),
+                        "Relay command order and exactly-once delivery");
+                }
+                Sim.Step(w, inputs, Dt);
+                for (int i = 0; i < 4; i++) CrewRoom.Consume(ref inputs[i]);
+            }
+            host.Broadcast(w, 11.5);
+            links[0].Inbox.AddRange(stale);
+            PollClients(11.51);
+            for (int i = 0; i < 3; i++)
+                Check(views.All(v => v.time == w.time && Math.Abs(v.players[clients[i].Player].yaw - (7 + i)) < .005f),
+                    "Replicas keep the latest authoritative frame");
+
+            // Delay ACKs for 300 ms. The newest command still needs to arrive.
+            for (int i = 0; i < 12; i++)
+            {
+                var f = new InputFrame { dx = 1 };
+                a.Submit(ref f, 11.55 + i * .025);
+                Check(server.Inbox.Count <= 4, "Bounded input redundancy");
+                host.Poll(ref w, 11.55 + i * .025);
+                host.BeforeTick(inputs, 11.55 + i * .025);
+                Check(inputs[a.Player].dx == 1, "Fresh input while waiting for WAN acknowledgements");
+                CrewRoom.Consume(ref inputs[a.Player]);
+            }
+            int left = a.Player;
+            a.Dispose();
+            host.Poll(ref w, 11.9);
+            Check(links[0].Closed && !w.players[left].joined, "Explicit relay leave releases the slot immediately");
+            c.Poll(ref views[2], 14.7); // Only C sends a heartbeat.
+            host.Poll(ref w, 14.7);
+            Check(!w.players[b.Player].active && w.players[b.Player].joined && w.players[c.Player].active,
+                "Silent relay guest keeps only its reconnect reservation");
+            links[2].Lost = server.Lost = true;
+            c.Poll(ref views[2], 14.8);
+            host.Poll(ref w, 14.8);
+            Check(c.Lost && host.Lost, "Explicit relay transport loss is immediate on both ends");
+            b.Poll(ref views[1], 21.4);
+            Check(!b.Lost, "Receive timeout starts with the most recent complete snapshot");
+            b.Poll(ref views[1], 21.6);
+            Check(b.Lost, "Guest times out without snapshots");
+
+            using var stalled = new CrewRoom(new RelayLink());
+            stalled.Poll(ref w, 22);
+            stalled.Poll(ref w, 37.1);
+            Check(stalled.Lost && !stalled.Ready, "Stalled relay allocation times out");
+        }
+
         static int Main()
         {
             try
             {
-                foreach (Action test in new Action[] { Startup, Armament, FieldDamage, Vehicle, Loopback })
+                foreach (Action test in new Action[] { Startup, Armament, FieldDamage, Vehicle, Loopback, Relay })
                 {
                     test();
                     Console.WriteLine("PASS  " + test.Method.Name);

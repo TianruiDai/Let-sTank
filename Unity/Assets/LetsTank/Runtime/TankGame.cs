@@ -23,7 +23,7 @@ namespace LetsTank
         const float Step=1f/60;
         float elapsed,sensitivity;
         int chosen=1, local, bind=-1;
-        bool third, wheel, locked, suppressFire;
+        bool third, wheel, locked, suppressFire, probing=false;
         Vector2 wheelPoint;
         string focus="", message="", address="127.0.0.1", invite="";
         bool Owner => room==null || room.IsHost;
@@ -40,6 +40,7 @@ namespace LetsTank
         void Awake()
         {
             Application.runInBackground=true;
+            internet=UnityRelay.Linked;
             Application.targetFrameRate=120;
             sensitivity=PlayerPrefs.GetFloat("lt.look",2.15f);
             third=PlayerPrefs.GetInt("lt.third",0)==1;
@@ -77,7 +78,7 @@ namespace LetsTank
         }
         void Switch(Panel to)
         {
-            panel=to; locked=Playing;
+            panel=to; locked=Playing && !probing;
             Cursor.lockState=locked?CursorLockMode.Locked:CursorLockMode.None;
             Cursor.visible=!locked;
             wheel=false; bind=-1; focus=""; suppressFire=true;
@@ -109,12 +110,14 @@ namespace LetsTank
         }
         void ReturnHome(string hint="")
         {
+            CancelRelay();
             room?.Dispose(); room=null;
             world=Sim.Create(1); local=0;
             message=hint; Switch(Panel.Hangar);
         }
         void OnDestroy()
         {
+            CancelRelay();
             room?.Dispose(); room=null;
             Cursor.lockState=CursorLockMode.None; Cursor.visible=true;
             audioBus?.Dispose();
@@ -124,24 +127,26 @@ namespace LetsTank
         }
         void OnApplicationFocus(bool active)
         {
-            if (!active && Playing) Switch(Panel.Pause);
+            if (!active && Playing && !probing) Switch(Panel.Pause);
         }
         void ToggleView() { third=!third; PlayerPrefs.SetInt("lt.third",third?1:0); }
         void Update()
         {
             double now=Time.realtimeSinceStartupAsDouble;
+            if (relayRequest!=null && now-requestStart>30)
+            { ReturnHome("公网服务响应超时 · 请检查网络后重试"); return; }
             if (room!=null)
             {
                 try { room.Poll(ref world,now); }
-                catch (Exception e) { ReturnHome("连接失败 · "+e.Message); return; }
-                if (room.Lost) { ReturnHome("连接超时 · 核对房间码、IPv4 和本机防火墙"); return; }
-                if (panel==Panel.Connecting && room.Player>0)
+                catch (Exception e) { ReturnHome(room.IsRelay?"公网连接中断 · 请重新加入车组":"连接失败 · "+e.Message); return; }
+                if (room.Lost) { ReturnHome(room.IsRelay?"公网连接已断开 · 请确认房主仍然在线":"连接超时 · 核对房间码、IPv4 和本机防火墙"); return; }
+                if (panel==Panel.Connecting && room.Ready && room.Player>=0)
                 {
                     local=room.Player;
                     Switch(Panel.Flight);
                 }
             }
-            if (bind<0 && Input.GetKeyDown(KeyCode.Escape))
+            if (!probing && bind<0 && Input.GetKeyDown(KeyCode.Escape))
             {
                 if (Playing) Switch(Panel.Pause);
                 else if (panel==Panel.Map || panel==Panel.Pause) Switch(Panel.Flight);
@@ -149,10 +154,10 @@ namespace LetsTank
                 else if (panel==Panel.Settings) Switch(back);
                 else if (!Menu) Switch(Panel.Pause);
             }
-            else if ((Playing || panel==Panel.Map) && Input.GetKeyDown(keys[10]))
+            else if (!probing && (Playing || panel==Panel.Map) && Input.GetKeyDown(keys[10]))
                 Switch(Playing?Panel.Map:Panel.Flight);
             if (Menu) return;
-            if (Playing && locked)
+            if (Playing && locked && !probing)
             {
                 if (Input.GetMouseButtonDown(2)) ToggleView();
                 if (!Input.GetMouseButton(0)) suppressFire=false;

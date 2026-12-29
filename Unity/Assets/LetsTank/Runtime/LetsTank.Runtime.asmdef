@@ -1,4 +1,11 @@
 {
   "name": "LetsTank.Runtime",
-  "rootNamespace": "LetsTank"
+  "rootNamespace": "LetsTank",
+  "references": [
+    "Unity.Services.Core",
+    "Unity.Services.Authentication",
+    "Unity.Services.Multiplayer",
+    "Unity.Networking.Transport",
+    "Unity.Collections"
+  ]
 }

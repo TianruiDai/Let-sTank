@@ -84,7 +84,13 @@ namespace LetsTank.Editor
                         throw new BuildFailedException(pack + " is missing a material");
             }
             TeamAssets.CheckDependencies();
-            Debug.Log("Lets Tank: seven stock packs present.");
+            if (Array.IndexOf(Environment.GetCommandLineArgs(),"-ltRequireRelay")>=0 &&
+                (!Guid.TryParse(Application.cloudProjectId,out var project) || project==Guid.Empty))
+            {
+                Debug.LogError("LT_CLOUD_NOT_LINKED");
+                throw new BuildFailedException("Link the Unity Cloud project before using -TestRelay.");
+            }
+            Debug.Log("LT_PROJECT_READY " + Application.unityVersion);
         }
 
         public int callbackOrder => 0;
@@ -98,14 +104,29 @@ namespace LetsTank.Editor
         [MenuItem("Lets Tank/Build Windows x64")]
         public static void BuildWindows()
         {
+            const BuildTarget target=BuildTarget.StandaloneWindows64;
+            if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone, target))
+                throw new BuildFailedException("Install Windows Build Support for " + Application.unityVersion);
             Check();
-            Directory.CreateDirectory("Builds/Windows");
+            // Do not let an earlier EXE satisfy a failed automatic build.
+            string destination = "Builds/Windows";
+            string[] args = Environment.GetCommandLineArgs();
+            int index = Array.IndexOf(args,"-ltBuildId");
+            if (index >= 0)
+            {
+                if (index+1>=args.Length || !Guid.TryParseExact(args[index+1],"N",out var id))
+                    throw new BuildFailedException("Invalid Windows run identifier");
+                destination = "Builds/Runs/"+id.ToString("N")+"/Windows";
+                if (Directory.Exists(destination)) throw new BuildFailedException("Use a fresh build identifier");
+            }
+            Directory.CreateDirectory(destination);
             var result = BuildPipeline.BuildPlayer(new BuildPlayerOptions {
-                scenes = new [] { Scene }, locationPathName = "Builds/Windows/LetsTank.exe",
-                target = BuildTarget.StandaloneWindows64, options = BuildOptions.None
+                scenes = new [] { Scene }, locationPathName = destination+"/LetsTank.exe",
+                target = target, options = BuildOptions.StrictMode
             });
-            if (result.summary.result != BuildResult.Succeeded)
-                throw new BuildFailedException(result.summary.result.ToString());
+            if (result.summary.result != BuildResult.Succeeded || result.summary.totalErrors != 0)
+                throw new BuildFailedException("Win64 build: " + result.summary.result + ", errors " + result.summary.totalErrors);
+            Debug.Log("LT_WIN64_BUILT " + result.summary.totalSize + " bytes at " + destination);
         }
     }
 }

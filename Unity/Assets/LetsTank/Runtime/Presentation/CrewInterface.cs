@@ -56,7 +56,7 @@ namespace LetsTank
         }
         void OnGUI()
         {
-            if (world==null || !enabled) return;
+            if (world==null || !enabled || probing) return;
             if (label==null)
             {
                 face=Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC","WenQuanYi Micro Hei","Arial"},24);
@@ -84,7 +84,8 @@ namespace LetsTank
                     case Panel.Net: NetworkPage(); break;
                     case Panel.Connecting:
                         Text(38,88,450,"正在连接车组…",32,Paper);
-                        Text(38,150,450,address+"   /   "+invite,20,Dim);
+                        Text(38,150,450,internet ? (room==null?"正在登录并分配公网房间…":
+                            room.Ready?"正在同步车组状态…":"正在建立加密连接…") : address+"   /   "+invite,20,Dim);
                         if (Button(38,534,466,53,"取消")) ReturnHome();
                         break;
                     case Panel.Workshop: Modules(); break;
@@ -116,7 +117,7 @@ namespace LetsTank
                 if (GUI.Button(rect,GUIContent.none,GUIStyle.none)) chosen=i;
             }
             if (Button(52,y+526,392,58,"开始单人训练     ›",true)) StartSession(false);
-            if (Button(52,y+596,191,48,"多人车组   1–4")) Switch(Panel.Net);
+            if (Button(52,y+596,191,48,"多人车组   1–4")) { message=""; Switch(Panel.Net); }
             if (Button(253,y+596,191,48,"设置")) { back=panel; Switch(Panel.Settings); }
             Text(53,y+654,435,"UNITY    /    0.30.0   PREVIEW     •     "+Application.version,13,Dim);
             if (message!="")
@@ -130,22 +131,51 @@ namespace LetsTank
         void NetworkPage()
         {
             Text(38,63,455,"多人车组",32,Paper);
-            Text(38,120,455,"在同一局域网或可信虚拟组网内联机。",17,Dim);
-            if (Button(38,174,466,56,"创建房间   /   "+Modes[chosen],true)) StartSession(true);
-            Text(38,267,285,"房主 IPv4",16,Sea);Text(331,267,174,"房间码",16,Sea);
-            address=GUI.TextField(new Rect(38,305,277,44),address,15,entry);
-            invite=GUI.TextField(new Rect(331,305,173,44),invite,8,entry);
-            if (Button(38,369,466,53,"加入车组")) Connect();
-            Text(38,442,460,"房主按 Esc 可查看地址与房间码。",16,Dim);
-            Text(38,473,460,"使用相同版本。房主退出时，对局结束。",16,Dim);
+            if (Button(38,123,226,44,"公网中继",internet)) { internet=true; message=""; }
+            if (Button(278,123,226,44,"局域网",!internet)) { internet=false; message=""; }
+            if (internet && !UnityRelay.Linked)
+            {
+                Text(38,212,466,"此版本尚未绑定 Unity Cloud 项目",22,Gold);
+                Text(38,267,466,"开发者可在 Unity 的 Project Settings → Services",16,Dim);
+                Text(38,297,466,"关联项目，启用 Relay 后重新打包。",16,Dim);
+                if (Button(38,372,466,52,"改用局域网")) internet=false;
+            }
+            else
+            {
+                Text(38,181,466,internet?"通过 Unity Relay 加密连接，无需交换 IP。":"仅限可信局域网或私有虚拟组网。",16,Dim);
+                if (Button(38,224,466,53,"创建房间   /   "+Modes[chosen],true))
+                {
+                    if (internet) BeginRelay(true); else StartSession(true);
+                }
+                if (internet)
+                {
+                    Text(38,295,466,"公网房间码",16,Sea);
+                    relayCode=GUI.TextField(new Rect(38,332,466,44),relayCode,12,entry).Trim().ToUpperInvariant();
+                }
+                else
+                {
+                    Text(38,295,285,"房主 IPv4",16,Sea);Text(331,295,174,"房间码",16,Sea);
+                    address=GUI.TextField(new Rect(38,332,277,44),address,15,entry);
+                    invite=GUI.TextField(new Rect(331,332,173,44),invite,8,entry);
+                }
+                if (Button(38,395,466,53,"加入车组"))
+                {
+                    if (internet) BeginRelay(false); else Connect();
+                }
+                Text(38,459,466,message!=""?message:"房主按 Esc 查看邀请信息。房主退出时，对局结束。",16,message!=""?Gold:Dim);
+                Text(38,489,466,"请使用相同版本，仅将房间码告知队友。",15,Dim);
+            }
             if (Button(38,534,466,53,"返回")) ReturnHome();
         }
         void PausePage()
         {
             Text(38,65,458,room==null?"已暂停":"车组仍在行动",32,Paper);
-            string status=room==null ? Modes[world.mode] : room.IsHost ? "房主  "+room.Address+"    /    "+room.Code :
+            string status=room==null ? Modes[world.mode] :
+                room.IsRelay ? (room.IsHost?"公网房主":"公网车组")+"    /    "+room.Code : room.IsHost ? "房主  "+room.Address+"    /    "+room.Code :
                 "已加入  "+address+"    /    "+room.Code;
-            Text(38,116,466,status,18,Sea);
+            Text(38,116,room!=null && room.IsRelay?335:466,status,18,Sea);
+            if (room!=null && room.IsRelay && Button(376,108,128,39,"复制房间码"))
+                GUIUtility.systemCopyBuffer=room.Code;
             if (Button(38,171,466,53,"继续",true)) Switch(Panel.Flight);
             if (Button(38,238,226,47,third?"改用第一人称":"改用第三人称")) ToggleView();
             if (Button(278,238,226,47,"设置")) { back=panel;Switch(Panel.Settings); }
