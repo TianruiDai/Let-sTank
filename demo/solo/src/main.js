@@ -21,6 +21,9 @@ import {armed} from './kit.js';
 import {createChart} from './chart.js';
 import {mounts} from './modules.js';
 import {trackHit,trackName,wrenchHint,targets,visibleTarget} from './repair.js';
+import {editor} from './adventure/editor.js';
+import {saved,embedded} from './adventure/layout.js';
+import {start, guidance, collect} from './adventure/journey.js';
 import {nearGate,toggleGate,restoreScene} from './range.js';
 import {drawCrew} from './crew.js';
 
@@ -254,9 +257,16 @@ function startGame(){
     resume();
   }
   const menu=pauseMenu({s,audio,online:()=>crew.ready,hosting:()=>crew.hosting,airborne:()=>walk.body.airborne,
-    train,resume,room:crew.open,begin,
+    train,resume,room:crew.open,begin,journey,
     home(){begin(false,false);ui.toast('');title(true);}
   });
+  function journey(capture=true,layout=saved()){
+    begin(false,capture);s.journey=start(layout);s.fuel=100;
+    sim.seat(1);s.lookX=s.lookY=0;
+    ui.toast('可绕路下车取记录，也可直达绿洲镇。绿色门架下刹停结算',5);
+  }
+  el('openAtlas').onclick=editor(layout=>journey(true,layout));
+  el('journey').onclick=()=>journey();
   el('practice').onclick=()=>begin(true,true,true,true);
   el('combat').onclick=()=>begin(true,true,true);
   el('africa').onclick=()=>begin(true);
@@ -295,6 +305,7 @@ function startGame(){
     audio.play('switch');
   });
   addEventListener('keydown',e=>{
+    if(document.getElementById('cartography')?.open)return;
     if(prefs.handle(e))return;
     if(crew.opened){crew.key(e);return;}
     if(!acceptsKey(e))return;
@@ -379,6 +390,8 @@ function startGame(){
     }
     if(code==='Space'&&drag)return;
     if(s.external&&code==='KeyE'){
+      if(e.repeat&&s.journey)return;
+      const note=collect(s);if(note){ui.toast(note,5);return;}
       if(nearGate(s)&&!s.work&&!s.holding&&!walk.body.airborne){if(crew.ready)crew.command('gate');else toggleGate(s);audio.play('clunk');}
       else hatch.interact();
     }
@@ -687,6 +700,12 @@ function startGame(){
     s.thirdPerson=prefs.thirdPerson;
     const v=walk.view;
     v.crouched=walk.body.crouched;v.airborne=walk.body.airborne;v.running=walk.body.running;
+    const guide=el('routeGuide');
+    guide.hidden=!s.journey;
+    if(s.journey){
+      const message=guidance(s);
+      if(guide.textContent!==message)guide.textContent=message;
+    }
     world.render(s,dt,v,actor);
     room.render(world.renderer,s,dt,walk.view,walk.stride,actor,world.following);
     if(s.work==='refuel'&&drag?.source!=='touch'){
@@ -731,7 +750,9 @@ function startGame(){
   });
   const query=new URLSearchParams(location.search),map=query.get('map');
   let previewPause=query.get('pause')==='1';
-  if(map==='practice')begin(true,false,true,true);
+  if(!map&&embedded)journey(false,structuredClone(embedded));
+  else if(map==='journey')journey(false);
+  else if(map==='practice')begin(true,false,true,true);
   else if(map==='africa'||map==='battle')begin(true,false,map==='battle');
   else if(map!=='cabin')title(true);
   crew.start();

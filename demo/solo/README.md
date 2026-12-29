@@ -287,3 +287,7 @@ npm run build
 - `src/repair.js` 处理距离、瞄准与操作中断。`src/trackmesh.js` 控制链节和接头。`src/scale.js` 定义车体缩放。
 - `src/compass.js` 绘制罗盘。`src/panel.js` 更新物品栏、载具状态和操作提示。
 - `src/sim.js` 保存车辆、炮塔、电台和维修状态。`tests/` 覆盖步行、操作互锁、库存、离座、出入舱与复位。
+
+## 地图制作与自动化
+
+参阅 [地图接口与命令行指南](MAP_API.md)，可在无界面环境构建独立试玩包。

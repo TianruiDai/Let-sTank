@@ -157,3 +157,46 @@
  #characterPicker{bottom:calc(10vh + clamp(114px,21vh,228px) + 2.65em);width:clamp(214px,56vw,331px);right:5vw;font-size:clamp(11px,2.45vw,14px)}
 }
 @media(max-height:510px) and (max-aspect-ratio:113/100){#characterPicker{width:217px;font-size:9px;bottom:calc(10vh + 141px)}}
+
+#routeGuide:not([hidden]){position:fixed;top:12%;left:50%;transform:translateX(-50%);z-index:2;white-space:nowrap;background:#102a27e8;border-bottom:2px solid #ffcf70;border-radius:5px;color:#fff6db;font:700 clamp(12px,1.12vw,19px) system-ui;padding:.5em 1em;pointer-events:none}
+#cartography{margin:auto;background:#132e2e;color:#fff1cf;border:1px solid #a89060;border-radius:12px;width:min(94vw,1480px);max-height:95vh;padding:clamp(14px,2vw,30px);font:15px/1.6 system-ui;overflow:auto;pointer-events:auto}
+#cartography::backdrop{background:#091a1adc}
+#cartography header,#cartography footer{position:static;display:flex;align-items:center;gap:10px;pointer-events:auto;background:none;padding:0;height:auto;transform:none}
+#cartography header div{margin-right:auto}
+#cartography h2{margin:0;font-size:24px}
+#cartography small,#cartography footer{color:#e8c985;font-size:13px;letter-spacing:.08em}
+#cartography section{display:grid;grid-template-columns:1fr 235px;gap:24px;margin-top:16px}
+#cartography svg{width:100%;display:block;touch-action:none;background:#e2cc99;border-radius:5px;cursor:crosshair;margin-bottom:10px;user-select:none}
+#cartography g[data-id]{cursor:grab}
+#cartography button,#cartography select{position:static;display:inline-block;pointer-events:auto;cursor:pointer;border:1px solid #759183;border-radius:5px;color:#ffefd0;background:#244542;font:14px system-ui;padding:9px 12px;height:auto;width:auto;margin:3px;transform:none}
+#cartography button:hover,#cartography [data-act=run]{background:#f6c569;color:#173530}
+#cartography select{display:block;width:95%;margin-top:10px}
+#cartography button:disabled{opacity:.45}
+#cartography p{font-size:14px;color:#ccd6c7;margin:10px 0 20px}
+@media(max-width:850px){#cartography section{grid-template-columns:1fr}}
+#cartography .atlas{min-width:0}
+#cartography .tools,#cartography .fields,#cartography .pairs{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+#cartography .tools{margin:0 0 9px}
+#cartography .tools label,#cartography #count{margin-left:auto}
+#cartography #count{float:right;color:#cfc39e}
+#cartography .tools select,#cartography input[type=number]{display:inline-block;width:78px;margin:2px;border:1px solid #63877b;border-radius:4px;background:#0e2223;padding:7px;color:#ffe6ab}
+#cartography .fields label{flex:1;font-size:13px}
+#cartography .fields input{width:95%;display:block}
+#cartography #inspect{padding:10px;background:#0d2424;border-radius:6px;margin-bottom:10px}
+#cartography .tools button,#cartography aside button{padding:7px 10px}
+#cartography .pairs button{flex:1 0 40%}
+#cartography footer{white-space:normal;line-height:1.8}
+#cartography footer+footer{color:#aec8bc}
+#cartography [role=status]{color:#f8c66b}
+#cartography svg{aspect-ratio:5/3;overflow:hidden}
+#cartography svg:active{cursor:grabbing}
+#cartography .mapframe{width:100%;aspect-ratio:5/3;position:relative;overflow:hidden;border-radius:7px;background:#e2cc99;margin-bottom:10px}
+#cartography .mapframe canvas,#cartography .mapframe svg{position:absolute;inset:0;width:100%;height:100%;background:transparent;touch-action:none}
+#cartography #altimeter{position:absolute;bottom:8px;left:8px;background:#102a27e8;padding:4px 9px;font:12px/1.5 var(--mono);pointer-events:none;border-radius:4px}
+#cartography [aria-pressed=true]{background:#ffce72;color:#132e2e}
+#cartography #brushParams{padding:7px 10px;background:#0e2324;border-radius:5px;margin:6px 0}
+#cartography #brushParams input[type=range]{display:block;width:100%;accent-color:#ffcb67;margin:3px 0 6px}
+#cartography #brushParams output{float:right;color:#ffd683}
+#cartography hr{border:0;border-top:1px solid #47655d}
+#cartography #landview{cursor:crosshair}
+@media(min-width:851px){#cartography .atlas{position:sticky;top:0;align-self:start}#cartography section{grid-template-columns:minmax(0,1fr) 248px}}

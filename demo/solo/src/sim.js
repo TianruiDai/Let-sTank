@@ -8,6 +8,7 @@ import {repairActions,trackName} from './repair.js';
 import {createDamage,damagePart,fitPart,immobile,parts,mobilityFault} from './modules.js';
 import {bindCrew} from './blast.js';
 import {stepOpposition} from './opposition.js';
+import {stepJourney} from './adventure/journey.js';
 import {createRange,advanceRange,launch,moveRange} from './range.js';
 import {traceVehicle} from './impacts.js';
 import {createIntel,radioNet} from './intel.js';
@@ -28,7 +29,7 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
   function reset(africa=false,combat=false,drill=false){
     keys.clear();views.forEach(v=>v.fill(0));
     Object.assign(s,{
-      combatLive:false,automatic:false,downed:false,range:drill?createRange(true,true):africa?createRange(combat):null,x:0,z:0,yaw:0,speed:0,rpm:0,steer:0,throttle:0,brake:false,engine:false,...createDamage(),...createFuel(),...createHealth(),emote:'idle',emoteTime:0,
+      journey:null,combatLive:false,automatic:false,downed:false,range:drill?createRange(true,true):africa?createRange(combat):null,x:0,z:0,yaw:0,speed:0,rpm:0,steer:0,throttle:0,brake:false,engine:false,...createDamage(),...createFuel(),...createHealth(),emote:'idle',emoteTime:0,
       bowYaw:0,bowPitch:0,turret:0,pitch:-2*rad,seat:0,lights:true,hatch:false,lookX:0,lookY:0,zoom:false,external:false,
       climb:null,hatchTime:0,blink:0,outdoor:{x:0,y:1.59,z:0,yaw:0,pitch:0,stride:0},
       time:0,melee:null,...createHandling(),kick:createKick(),recoil:0,flash:0,gunDelay:0,
@@ -299,6 +300,7 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     steerHull(s,turn,dt);
     s.rpm=approach(s.rpm,s.engine?650+Math.abs(s.speed)*145+(s.throttle?230:0)+(s.steer?120:0):0,dt*2450);
     s.x+=Math.sin(s.yaw)*dt*s.speed;s.z-=Math.cos(s.yaw)*dt*s.speed;
+    if(s.journey)stepJourney(s,dt);
     if(prev&&s.range)moveRange(s,prev,sound);
     if(crew)crew.stations(dt,prev);else sightKeys(dt);
     stepTurret(s,dt);

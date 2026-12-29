@@ -1,3 +1,5 @@
+import {pathToFileURL} from 'node:url';
+import {createHash} from 'node:crypto';
 import {cast,handId,artPrefix} from './src/cast.js';
 import { build } from 'esbuild';
 import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
@@ -45,13 +47,13 @@ if(local){
   template=template.replace('/* POSTCARD */',postcard).replace(/ <section id="characterPicker"[\s\S]*?<\/section>/,'');
 }
 const license = await read('node_modules/three/LICENSE');
-await mkdir('dist',{recursive:true});
-
-async function bundle(desktop) {
+export async function bundle(desktop,map=null,output=null) {
+  const route=JSON.stringify(map);
+  const id=createHash('sha256').update(route).digest('hex').slice(0,20);
   const js = await build({
     entryPoints:['src/main.js'],bundle:true,platform:'browser',target:'es2020',
     format:'iife',minify:true,write:false,legalComments:'none',
-    define:{__PLAYER_BADGES__:JSON.stringify(badges),__ASSETS__:JSON.stringify(refs),__WINDOWS_APP__:JSON.stringify(desktop)}
+    define:{__ROUTE_DATA__:route,__ROUTE_ID__:JSON.stringify(id),__PLAYER_BADGES__:JSON.stringify(badges),__ASSETS__:JSON.stringify(refs),__WINDOWS_APP__:JSON.stringify(desktop)}
   });
   const html = template
     .replace('/* STYLE */',()=>css)
@@ -59,8 +61,12 @@ async function bundle(desktop) {
     .replace('/* GAME */',()=>js.outputFiles[0].text.replace(/<\/script/gi,'<\\/script'))
     +'\n<!-- Three.js\n'+license+'-->\n';
   const file = desktop?'dist/desktop.html':'dist/index.html';
+  if(output)return writeFile(output,html,{flag:'wx'});
   await writeFile(file,html);
   console.log('Built offline game',file);
 }
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+await mkdir('dist',{recursive:true});
 await bundle(false);
 if(process.argv.includes('--windows'))await bundle(true);
+}

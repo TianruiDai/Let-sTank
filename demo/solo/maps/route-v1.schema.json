@@ -1,0 +1,21 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "title":"Let's Tank route v1",
+  "type":"object",
+  "required":["version","roads","sites","props"],
+  "$defs":{
+    "east":{"type":"number","minimum":-550,"maximum":550},
+    "north":{"type":"number","minimum":0,"maximum":1800},
+    "point":{"type":"array","minItems":2,"maxItems":2,"prefixItems":[{"$ref":"#/$defs/east"},{"$ref":"#/$defs/north"}]}
+  },
+  "properties":{
+    "version":{"const":1},
+    "roads":{"type":"array","minItems":3,"maxItems":3,"items":{"type":"array","minItems":2,"maxItems":18,"items":{"$ref":"#/$defs/point"}}},
+    "sites":{"type":"array","minItems":2,"maxItems":2,"items":{"$ref":"#/$defs/point"}},
+    "props":{"type":"array","maxItems":80,"items":{"type":"array","minItems":3,"maxItems":4,"prefixItems":[
+      {"enum":["truck","tent","tower","palm","house","crate","drum","wall"]},
+      {"$ref":"#/$defs/east"},{"$ref":"#/$defs/north"},{"type":"number","minimum":0,"exclusiveMaximum":360}
+    ]}},
+    "terrain":{"type":"array","minItems":24321,"maxItems":24321,"items":{"type":"integer","minimum":-400,"maximum":1200}}
+  }
+}

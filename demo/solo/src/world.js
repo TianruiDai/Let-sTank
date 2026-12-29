@@ -1,3 +1,5 @@
+import {disposeRoute,slope,horizon} from './adventure/surface.js';
+import {elevation} from './adventure/terrain.js';
 import {refitVehicle} from './refit.js';
 import {equipSwift} from './swift.js';
 import {geometry} from './models.js';
@@ -144,7 +146,7 @@ function plain(scene){
   const sand=new T.Mesh(new T.PlaneGeometry(720,720),mat);
   sand.rotation.x=-PI/2;sand.receiveShadow=true;
   scene.add(sand);
-  return pos=>{sky.position.copy(pos);sand.position.set(pos.x,0,pos.z);};
+  return (pos,terrain)=>{sand.visible=!terrain;sky.position.copy(pos);sand.position.set(pos.x,0,pos.z);};
 }
 // Build each stationary assembly in its own local space, then batch by finish.
 function batch(parent){
@@ -413,7 +415,9 @@ function trails(scene){
       for(const sign of [-1,1]){
         const lateral=1.116*sign*hullScale;
         m.position.set(x+lateral*Math.cos(s.yaw),.008,z+lateral*Math.sin(s.yaw));
-        m.rotation.set(-PI*.5,-s.yaw,0,'YXZ');m.updateMatrix();marks.setMatrixAt(offset,m.matrix);
+        const grade=slope(s.journey?.layout,m.position.x,m.position.z,s.yaw);
+        m.position.y+=grade.y;
+        m.rotation.set(grade.pitch,-s.yaw,grade.roll,'YXZ');m.rotateX(-PI*.5);m.updateMatrix();marks.setMatrixAt(offset,m.matrix);
         offset=(offset+1)%1200;if(marks.count<1200)marks.count++;
       }
     }
@@ -513,6 +517,7 @@ function effects(scene){
   return {shoot,update,clear(){for(const p of sprites)p.sprite.visible=false;for(const r of shells)r.ray.visible=false;}};
 }
 
+import {buildRoute} from './adventure/route.js';
 export function createWorld(canvas){
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;
@@ -533,7 +538,8 @@ export function createWorld(canvas){
   function resize(w,h,dpr=1){
     renderer.setPixelRatio(dpr);renderer.setSize(w,h,false);
   }
-  let camp;
+  let camp,route,activeLayout;
+  const roadMist=new T.Fog(0xffe5b5,95,340);
   function render(s,dt,view,actor){
     if(s.atTitle&&!camp){camp=encampment();scene.add(camp);}
     if(camp)camp.visible=!!s.atTitle;
@@ -541,7 +547,9 @@ export function createWorld(canvas){
     const t=s.time||0,lookX=s.lookX||0,lookY=s.lookY||0;
     const driver=seat===1,gunner=seat===3,commander=seat===4,mg=seat===2;
     const hull=body.hull;
-    hull.position.set(x,0,z);hull.rotation.y=-yaw;
+    const land=s.journey?.layout;
+    const {y,pitch,roll}=slope(land,x,z,yaw);
+    hull.position.set(x,y,z);hull.rotation.set(pitch,-yaw,roll,'YXZ');
     body.tower.rotation.y=-turret;body.gun.rotation.x=s.pitch;
     body.bow.rotation.set(s.bowPitch??0,-(s.bowYaw??0),0,'YXZ');
     body.gun.position.z=-.88+barrelStroke*(s.recoil||0);
@@ -549,7 +557,7 @@ export function createWorld(canvas){
     body.hood.position.copy(hull.position);body.hood.rotation.y=-yaw;
     hull.visible=s.atTitle||external&&!s.range?.drill;
     if(hull.visible)body.roll(dt*speed,s);
-    sun.target.position.set(x,0,z);
+    sun.target.position.set(x,y,z);
     sun.position.copy(sun.target.position).addScaledVector(lightDir,21);
     if(s.atTitle){
       body.tower.rotation.y=.135;body.gun.rotation.x=.105;
@@ -584,11 +592,28 @@ export function createWorld(canvas){
       camera.updateProjectionMatrix();
     }
     following=chase.place(camera,s,dt);
+    if(land){
+      if(external||following)camera.position.y+=elevation(land,camera.position.x,-camera.position.z);
+      else{
+        const tilt=hull.quaternion.clone().multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),yaw));
+        camera.position.sub(new T.Vector3(x,0,z)).applyQuaternion(tilt).add(hull.position);
+        camera.quaternion.premultiply(tilt);
+      }
+    }
     localBody(s,dt,following,view);
     renderer.shadowMap.enabled=!!hull.visible;
 
-    scene.fog=s.range?haze:null;desert(s);
-    surround(camera.position);tracks.draw(s);fx.update(s,dt);infantry(s,dt);
+    if(s.journey&&activeLayout!==s.journey.layout){
+      if(route){
+        scene.remove(route);
+        disposeRoute(route);
+      }
+      activeLayout=s.journey.layout;
+      route=buildRoute(activeLayout);route.add(horizon(activeLayout));scene.add(route);
+    }
+    if(route)route.visible=!!s.journey;
+    scene.fog=s.journey?roadMist:s.range?haze:null;desert(s);
+    surround(camera.position,land);tracks.draw(s);fx.update(s,dt);infantry(s,dt);
     renderer.autoClear=true;
     const lens=external&&s.emoteTime?actor.frame(s,view.aspect,camera.position.x,camera.position.z,yaw+s.outdoor.yaw):camera;
     mates(s,dt,lens);

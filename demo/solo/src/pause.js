@@ -20,7 +20,7 @@ export function fieldNotes(s,online=false){
   else if(s.holding==='wrench')hints=[['V','舱盖'],['右键','放下'],['1–4','收纳']];
   else if(s.holding==='canA'||s.holding==='canB')hints=[['Tab','找加油口'],['按住左键','倾倒'],['右键','放下']];
   else if(s.holding)hints=[['滚轮','伸缩'],['左键','装填'],['右键','放下']];
-  return {id,mode:maps[id][0],seat:online?'联机仍在进行':drill?'射击线':seat,hints};
+  return {id,mode:s.journey?'失联的运输队':maps[id][0],seat:online?'联机仍在进行':drill?'射击线':seat,hints};
 }
 
 // Re-evaluate permissions at click time. Multiplayer doesn't stop behind the menu.
@@ -39,7 +39,7 @@ export function trainingActions(s,shared,host,airborne){
   }
   return items;
 }
-export function pauseMenu({s,audio,online,hosting,airborne,train,resume,room,begin,home}){
+export function pauseMenu({s,audio,online,hosting,airborne,train,resume,room,begin,journey,home}){
   const box=get('overlay'),rest=get('rest'),leaf=get('leaf'),manual=get('manual');
   const dialog=box.querySelector('.field');
   let active=null,previous=null,target=null,keys;
@@ -154,6 +154,7 @@ export function pauseMenu({s,audio,online,hosting,airborne,train,resume,room,beg
   get('confirm').onclick=()=>{
     if(online()||active!=='decision')return;
     if(target==='home'){home();return;}
+    if(target==='reset'&&s.journey)return journey(true,s.journey.layout);
     const [,africa,combat,drill]=maps[target==='reset'?fieldNotes(s).id:target];
     begin(africa,true,combat,drill);
   };
