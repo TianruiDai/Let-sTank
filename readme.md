@@ -1,6 +1,10 @@
 # 雨燕号 v0.22.0 · 雨燕 07
 
-**本仓库提供 v0.22.0 源码。** 进入 `demo/solo`，依次运行 `npm ci`、`npm run build`，再用桌面浏览器打开 `dist/index.html`。[本地构建步骤](#一起开发)包含依赖和测试命令。下方网页链接仍指向此前发布的版本。
+**[下载 v0.22.0 本地工程包 · ZIP · 27.4 MiB](https://github.com/TianruiDai/Let-sTank/raw/94f8a566d0fe45b9238415ccc1eb9cccc313d808/downloads/LetsTank-v0.22.0-Project.zip)**　[校验 SHA-256](https://github.com/TianruiDai/Let-sTank/blob/94f8a566d0fe45b9238415ccc1eb9cccc313d808/downloads/SHA256SUMS)
+
+解压后，Windows 64 位用户可以双击 `LetsTank-v0.22.0-win-x64.exe`。也可以用 Chrome 或 Edge 打开 `开始游戏.html`。两种方式都可以离线单人试玩。包内附有源码、模型展台和原版车组。
+
+**从源码构建** 进入 `demo/solo`，依次运行 `npm ci`、`npm run build`，再用桌面浏览器打开 `dist/index.html`。[本地构建步骤](#一起开发)包含依赖和测试命令。下方网页链接仍指向此前发布的版本。
 
 默认构建使用仓库内的原版车组。五套额外造型的适配代码和测试已包含在源码中，受限的角色模型、贴图及内嵌这些资源的成品仅保留在本地。已备好授权素材的开发者可按[角色适配说明](art/README.md)使用 `npm run build:local`。
 
