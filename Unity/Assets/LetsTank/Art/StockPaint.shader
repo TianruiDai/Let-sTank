@@ -5,6 +5,7 @@ Shader "LetsTank/Stock Paint"
     Properties
     {
         [MainColor] _BaseColor ("Tint", Color) = (1, 1, 1, 1)
+        [HideInInspector] _CabinClip ("Near cabin cutaway", Float) = 0
         _Smoothness ("Smoothness", Range(0,1)) = 0.28
         _Metallic ("Metallic", Range(0,1)) = 0.08
     }
@@ -16,6 +17,7 @@ Shader "LetsTank/Stock Paint"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         CBUFFER_START(UnityPerMaterial)
             half4 _BaseColor;
+            float _CabinClip;
             half _Smoothness;
             half _Metallic;
         CBUFFER_END
@@ -69,6 +71,7 @@ Shader "LetsTank/Stock Paint"
             }
             half4 Frag(Varyings input, FRONT_FACE_TYPE face : FRONT_FACE_SEMANTIC) : SV_Target
             {
+                clip(LinearEyeDepth(input.positionCS.z, _ZBufferParams) - _CabinClip);
                 half3 n = normalize(input.normalWS) * IS_FRONT_VFACE(face, 1.0h, -1.0h);
                 half3 v = GetWorldSpaceNormalizeViewDir(input.positionWS);
                 Light sun = GetMainLight(TransformWorldToShadowCoord(input.positionWS));
@@ -147,7 +150,11 @@ Shader "LetsTank/Stock Paint"
                 UNITY_SETUP_INSTANCE_ID(input);
                 return TransformObjectToHClip(input.positionOS);
             }
-            half DepthFragment(float4 positionCS : SV_POSITION) : SV_Target { return positionCS.z; }
+            half DepthFragment(float4 positionCS : SV_POSITION) : SV_Target
+            {
+                clip(LinearEyeDepth(positionCS.z, _ZBufferParams) - _CabinClip);
+                return positionCS.z;
+            }
             ENDHLSL
         }
     }

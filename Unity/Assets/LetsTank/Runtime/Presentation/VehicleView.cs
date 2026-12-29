@@ -20,6 +20,23 @@ namespace LetsTank
         readonly Vector3[] path;
         readonly Quaternion[] rotation;
         float phase;
+        bool cutaway;
+        readonly Renderer[] interior;
+        readonly MaterialPropertyBlock cut = new MaterialPropertyBlock();
+
+        // Remove only the near wall of the compartment. Cropping the entire
+        // camera here also clips the player and any held props.
+        public void Cutaway(bool enabled)
+        {
+            if (cutaway==enabled) return;
+            cutaway=enabled;
+            foreach (var surface in interior)
+            {
+                surface.GetPropertyBlock(cut);
+                cut.SetFloat("_CabinClip",enabled?.59f:0f);
+                surface.SetPropertyBlock(cut);
+            }
+        }
 
         public VehicleView(Transform root)
         {
@@ -65,6 +82,7 @@ namespace LetsTank
                 guns[i].localEulerAngles=new Vector3(0,-9,0);
                 guns[i].localScale=Vector3.one*.64f;
             }
+            interior=cabin.GetComponentsInChildren<Renderer>(true);
             PointLight(basket,new Vector3(.51f,1.75f,.63f),new Color(1,.79f,.53f),1.85f,3.15f);
             PointLight(basket,new Vector3(-.45f,1.68f,-.64f),new Color(.73f,.89f,1f),1.65f,3f);
             flash=PointLight(root,Vector3.zero,new Color(1,.58f,.18f),0,8);

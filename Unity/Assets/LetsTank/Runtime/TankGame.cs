@@ -209,6 +209,7 @@ namespace LetsTank
             bool act=p.emoteTime>0, chase=(third || act) && !climb && p.seat==0 && !p.aiming;
             field.Draw(world);
             vehicle.Draw(world,cabin);
+            vehicle.Cutaway(cabin && chase);
             for (int i=0;i<4;i++)
             {
                 var q=world.players[i];
@@ -259,7 +260,14 @@ namespace LetsTank
                 dir=(act?aim:Sim.Eye(world,local)+dir*(cabin?.84f:12))-origin;
                 fov=cabin?88:63;
             }
-            eye.transform.SetPositionAndRotation(origin,Quaternion.LookRotation(dir));
+            var orientation=Quaternion.LookRotation(dir);
+            if (!Owner && !Menu && (eye.transform.position-origin).sqrMagnitude<.32f)
+            {
+                float blend=1f-Mathf.Exp(-Time.unscaledDeltaTime*38f);
+                origin=Vector3.Lerp(eye.transform.position,origin,blend);
+                orientation=Quaternion.Slerp(eye.transform.rotation,orientation,blend);
+            }
+            eye.transform.SetPositionAndRotation(origin,orientation);
             eye.fieldOfView=Mathf.Lerp(eye.fieldOfView,fov,1-Mathf.Exp(-Time.unscaledDeltaTime*16));
             focus=Playing && !wheel && p.seat==0 ? Target() : "";
             audioBus.Update(world,local,!Menu && (Playing || room!=null));

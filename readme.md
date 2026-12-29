@@ -1,141 +1,57 @@
-# 雨燕号 v0.22.0 · 雨燕 07
+# 雨燕号 · Let's Tank
 
-**[下载 v0.22.0 本地工程包 · ZIP · 27.4 MiB](https://github.com/TianruiDai/Let-sTank/raw/94f8a566d0fe45b9238415ccc1eb9cccc313d808/downloads/LetsTank-v0.22.0-Project.zip)**　[校验 SHA-256](https://github.com/TianruiDai/Let-sTank/blob/94f8a566d0fe45b9238415ccc1eb9cccc313d808/downloads/SHA256SUMS)
+**Unity 6.3 LTS　/　v0.30.0-preview.1　/　Windows PC　/　1–4 人**
 
-解压后，Windows 64 位用户可以双击 `LetsTank-v0.22.0-win-x64.exe`。也可以用 Chrome 或 Edge 打开 `开始游戏.html`。两种方式都可以离线单人试玩。包内附有源码、模型展台和原版车组。
+[![Unity 与旧版回归](https://github.com/TianruiDai/Let-sTank/actions/workflows/unity-regression.yml/badge.svg)](https://github.com/TianruiDai/Let-sTank/actions/workflows/unity-regression.yml)
 
-**从源码构建** 进入 `demo/solo`，依次运行 `npm ci`、`npm run build`，再用桌面浏览器打开 `dist/index.html`。[本地构建步骤](#一起开发)包含依赖和测试命令。下方网页链接仍指向此前发布的版本。
+和朋友钻进同一辆谢尔曼，开车、转炮塔、搬运炮弹、调无线电。履带断了，带上扳手从舱盖爬出去。装填手能接替驾驶员，炮手也能下车修车。
 
-默认构建使用仓库内的原版车组。五套额外造型的适配代码和测试已包含在源码中，受限的角色模型、贴图及内嵌这些资源的成品仅保留在本地。已备好授权素材的开发者可按[角色适配说明](art/README.md)使用 `npm run build:local`。
+主分支以 [Unity 原生工程](Unity) 为开发入口。当前是迁移预览版，包含 C# 模拟、场景、菜单、音效和四人直连。**Unity 桌面实机验收待完成**。下面的 v0.22 下载只用于对照。
 
-## 试试自动换弹
+[协作与美术上传](CONTRIBUTING.md) · [Unity 技术说明和验收表](docs/UNITY.md) · [车组规则](Unity/Assets/LetsTank/Runtime/Simulation) · [测试](Unity/Assets/LetsTank/Tests) · [Blender 源文件](art/masters)
 
-进练枪房按 **2** 取出冲锋枪，按住左键打空弹匣。有备弹时会自动换弹，按住不放就能继续射击。再按 **R** 提前换弹，试试中途切枪、挥刀或冲刺，弹药只在换弹完成时扣除。车首机枪也能自动换带，主炮仍需手动装填。联机请全员使用 v0.22.0。
+## 第一次打开
 
-## 试试新版动作
-
-- **走跑和转身**　进入「自由练车」，按鼠标中键切到第三人称。从慢走加速到跑步，转身后松开方向键，再按 **C** 蹲下、起身。人物会随速度调整步幅，停下时收住最后一步。
-- **持枪和切枪**　在「练枪房」用 **1–4** 换枪，试试举枪瞄准、松开瞄准和连续切枪。双手按角色臂长调整握持距离，托枪时肘部保留弯曲。
-- **鸭子坐大哭**　在空地上站定，按住 **Q**，将鼠标划向「呜呜呜」再松开。角色会屈膝坐下，双脚向两侧折回，捂脸抽泣三次，再用双手撑地站起。整段动作约三秒。
-
-### 观察手部动作
-
-进入「自由练车」，空手走两步后停下，低头看两手的位置，再把准星在附近设备上稍停。右手会抬起准备操作，视线移开后放下。提油桶时左手抓提把，右手在倾倒时托底。切换第三人称可以检查垂腕和摆臂。
-
-## 步行镜头与装备
-
-- 按下鼠标滚轮切换第一、第三人称，滚动仍用于原来的交互。也可在「游戏设置」的「鼠标与画面」里选择步行视角。偏好保存在本机。
-- 车内用较近的越肩视角。车外遇到车体和掩体时镜头会收近，退无可退时暂时切回眼部。开镜、攀爬、就座时优先使用第一人称，结束后回到所选视角。
-- 车内走近设备并用鼠标点击。取消工位跳转键。按 Esc 打开「训练选项」，根据当前模式可选敌军停火、复原场景、重置练习、模拟受伤或缺油演练。
-- 练枪房按 1 至 4 试用草莓喵 M1911、薄荷熊汤普森、雪狐栓狙、月兔沙鹰。按 F 挥动星糖匕首。涂装只改变外观。
-- 可选的五套角色按腿长调整步幅和膝盖弯曲，手掌跟随握点，长枪在靠墙时收起。手指、手腕和袖口分别校正。头发、衣物与枪托可能在极端动作中局部相交。狭窄处的车内镜头有意切去背后的舱壁，转到边缘时可能看到深蓝色衬底。
-
-<p align="center">
-  <img src="assets/readme/hero.svg" width="100%" alt="Let’s Tank · 等我上车！M4A3 雨燕号：坐进炮塔，装填、开火、修车、发报。车组源码 v0.22.0，支持浏览器与 Windows；已支持 1–4 人联机。">
-</p>
-
-<p align="center">
-  <a href="https://tianruidai.github.io/lets-tank/?map=coop"><b>★ 多人联机</b></a>　·　<a href="https://tianruidai.github.io/lets-tank/"><b>▶ 在线试玩 · 主菜单</b></a>
-  　·　<a href="https://tianruidai.github.io/lets-tank/?map=battle"><b>北非交战</b></a>
-  　·　<a href="https://tianruidai.github.io/lets-tank/?map=practice"><b>练枪房</b></a>
-  　·　<a href="https://tianruidai.github.io/lets-tank/?map=africa">北非试验场</a>
-  　·　<a href="demo/solo/README.md">操作手册</a>
-  　·　<a href="docs/HANDOFF.md">开发交接</a>
-</p>
-
-**[打开暂停菜单](https://tianruidai.github.io/lets-tank/?map=cabin&pause=1)**　按 Esc 暂停单人游戏，继续时保留工位。菜单会显示当前位置和常用按键。联机时只有本地菜单打开，战斗继续。
-
-**[精细版模型展台](https://tianruidai.github.io/lets-tank/models/)**　拖动旋转、滚轮缩放。切换驾驶台、炮尾、无线电或单把枪查看细节，也能预览手势和车组动作。
-
-**[Blender 资产库](art/README.md)**　七份可编辑母版、建模脚本和游戏用模型现已入库。工程包内打开「模型展台.html」即可逐个查看双手、坦克兵、枪械、车舱、谢尔曼、敌军与北非场景。
-
-**主菜单与设置**　选择多人联机、自由练车、北非交战、北非试验场或练枪房。打开 **设置** 可改 11 项基础操作，分别调节环视和瞄准灵敏度，也可进入全屏。局内从 Esc 菜单打开设置。下文按默认键位说明。
-
-**第三人称动作**　步行时按住 **Q**、移动鼠标挑选动作，松开就能看见自己的坦克兵敬礼、大笑或眨眼点赞。三秒后回到步行视角，移动或单击可以提前结束。联机时队友也能看到。
-
-**[四人车组 · v0.16.0](https://tianruidai.github.io/lets-tank/?map=coop)**　创建房间，把邀请链接或房间码发给最多三位朋友。上车时可各选一个工位，也可以进舱自由走动。右键离座，在 Esc 菜单的「车组房间」查看成员与邀请链接。北非交战从停火开始，房主在「训练选项」里开战。房主离开会解散房间。公网直连受网络环境影响，参见[异地联机与延迟排查](docs/ONLINE.md)或[局域网启动说明](demo/solo/README.md#局域网)。
-
-**单人坦克沙盒**　开进二战北非的绿洲机场。步兵会找掩体、侧身开火再撤回。敌车发现炮口对准自己时会尝试换位。你可以先打断敌车履带，再趁它转炮塔时倒车躲进土墙后。留意头顶俯冲的战机和附近的红油桶。
-
-**[进练枪房](https://tianruidai.github.io/lets-tank/?map=practice)**　按 1 / 2 / 3 / 4 切换 M1911、冲锋枪、栓狙和沙漠之鹰。在「训练选项」让敌人停火，对着两侧圆靶打完一个弹匣，看看连射时弹孔往哪边走。再选「恢复交战」。选「重置练习」可重新计分。
-
-想从容练手，可以在空白沙地熟悉车舱，或进入目标静止的北非试验场。交战中在「训练选项」让敌军停火或恢复射击，**Esc** 暂停并切换模式。
-
-<p align="center">
-  <img src="assets/readme/play-exterior.webp" width="100%" alt="北非试验场实机画面：沙漠土路旁停着绿色的 M4A3 雨燕号，远处是棕榈、营房、塔楼与沙漠台地，画面下方是第一人称的双手">
-</p>
-
-<p align="center"><sub><b>北非 · 绿洲机场</b>　从舱盖爬出来，绕到车侧，看自己的坦克停在土路旁。</sub></p>
-
-## 现在能玩到什么
-
-下面五张画面均取自 v0.10.0 在线试玩。
-
-<p align="center">
-  <img src="assets/readme/showcase.webp" width="100%" alt="四张实机画面：炮塔内部与双手、北非主炮瞄具命中敌方坦克、模块工坊的六个部件、按住 Q 打开的车组表情转盘">
-</p>
-
-- **炮塔里**　托起炮弹，推进炮膛、退弹。四格物品栏、四格枪架各管各的；主炮、车首机枪、两把手枪、冲锋枪、栓狙和匕首都能亲手操作。
-- **瞄准镜里**　打坏敌车的履带或发动机能让它停下，打坏炮管能让主炮停火。穿甲弹能轰开墙面，榴弹能炸塌屋顶。红油桶的爆风波及 5.6 米内的敌我人员、车辆和掩体，残墙能挡住爆风。
-- **工坊和车外**　左右履带、发动机、前装甲、主炮炮管、车首机枪各自独立耐久。可免费试装升级件、模拟受损，再带扳手从舱盖出去，对准橙色检修点按住左键修补。
-- **表情与电台**　按住 Q 开表情转盘，附近已到达的友军会回应。走到电台收报后按 M 看地图：十个频道各有一支友军和一块报告区域，按 B 可呼叫两名友军到集合点。
-- **驾驶与燃油**　履带起转和制动都有惯性，炮塔的加速、限速和减速独立计算。油表只对驾驶位可见；停车后在「训练选项」里可演练缺油，再提一只 20 L 油桶到红盖加油口按住左键倾倒。
-- **受伤与自救**　自己的生命与坦克耐久分开记录。在「训练选项」中模拟受伤，按住 Y 两秒包扎或倒地自救；绿色心形只有自己看得见，蓝色车体条只在舱内出现。
-- **随身武器**　匕首不占物品格，空手、握扳手或持枪都能挥刀，收刀后恢复原装备。枪架里的手枪、冲锋枪和栓狙按数字键取收，右键瞄准，有备弹时打空自动换弹，R 提前换弹。冲刺、跳跃、近战或切枪可以中断，子弹只在装填完成时转入枪内。
-
-## 三分钟，先把炮打响
-
-1. 打开[北非试验场](https://tianruidai.github.io/lets-tank/?map=africa)，单击画面接管主炮。
-2. 左键开一炮；按 `R` 从弹架快装穿甲弹，等装填完成再开一炮。正前方的敌方坦克会由冒烟变成残骸。
-3. 右键离座，按 `V` 走到舱盖，按 `E` 开盖，再按 `E` 爬出。走到车头左前方木箱旁，靠近最近的步兵，点按 `F` 挥刀。
-4. 按 `Esc` 可看操作指南。在「训练选项」中复原场景，车辆位置、模块、弹药和物品栏保留。
-
-| 常用操作 | 按键 |
-| --- | --- |
-| 走动、跑、跳、蹲 | `WASD` · 按住 `Shift` 跑 · `空格` 跳 · 网页版 `C` 蹲起 / `C + W` 蹲走 · Windows 版 `Ctrl` 或 `C` 蹲起、按住 `Ctrl + W` 蹲走 |
-| 工位与舱盖 | 走近点选设备 · 右键离座 · `V` 找舱盖 · `E` 开盖 / 爬出 / 回车 |
-| 主炮 | 右键离开瞄具 · 左键开火 · `R` 快装穿甲弹 · `F` 快装榴弹 · `Z` 变倍 · `C` 归中 |
-| 界面与场景 | 按住 `Tab` 看可用操作（枪架和工具箱旁为开关面板）· `M` 地图 · `Q` 表情转盘 · 鼠标中键切换视角 · `Esc` 训练选项 |
-
-> 网页版不要按 `Ctrl + W`：浏览器会关闭标签页。需要蹲走时请用 `C + W`，Windows 桌面版则可以放心使用 `Ctrl + W`。完整操作、伤害表与本地构建见[单人操作手册](demo/solo/README.md)。
-
-## 共用一辆坦克
-
-当前房间含房主最多 4 人，没有固定职业。工位包括驾驶、车首机枪、主炮和车长。装填、补给、维修可随时换人。下表是未来战役的分工设想，战役、拖车和烟幕仍在设计中。
-
-| 常见分工 | 主动做什么 | 能给队友创造什么机会 |
+| 工具 | 项目版本 | 用途 |
 | --- | --- | --- |
-| 车长兼驾驶 | 选路、驾驶、协调行动 | 按车外队友报的方位转动车身，帮卡住的炮塔重新瞄准 |
-| 工程师 | 检查部件、备好工具、应急维修 | 把工具递给离故障最近的人，自己接替空位 |
-| 炮手 | 观察、选弹、转动炮塔 | 请求短停射击，或放烟掩护车外作业 |
-| 战斗员 | 操作舱顶机枪、下车侦察和掩护 | 从车内看不到的角度报点、挂索、把队友拉回车里 |
-| 通讯员 | 收听友军、更新地图、呼叫支援 | 让车队先停在路口，等人回来再走，或指引友军改道 |
+| Unity Editor | [6000.3.10f1](https://unity.com/releases/editor/whats-new/6000.3.10f1) | 在 Unity Hub 里安装，团队使用同一补丁版本 |
+| URP | 17.3.0 | 包管理器按工程清单解析 |
+| Blender | [4.3.2](https://download.blender.org/release/Blender4.3/) | 修改模型时安装，直接运行工程无需安装 |
+| Node.js / .NET SDK | 22 / 8 | 命令行回归测试，日常打开编辑器无需单独安装 |
 
-一次出勤的四个阶段、故障应对、共用经费、首个战役「渡口以西」、联机原型验收，以及不用电脑的[双人纸上试玩](docs/COOP_DESIGN.md#双人纸上试玩)，都在[合作玩法设计 v0.1](docs/COOP_DESIGN.md)里。
+1. 克隆完整仓库。也可以从 [main 下载源码 ZIP](https://github.com/TianruiDai/Let-sTank/archive/refs/heads/main.zip) 后解压。保留 `Unity/` 旁边的 `art/`。
+2. 在 Unity Hub 中添加磁盘上的项目，选中 **Let-sTank/Unity** 目录。首次打开需要联网解析包。编辑器读取七套原版 GLB 并生成本机 Prefab。
+3. 等待导入完成，选择 **Lets Tank → Open Hangar**，再按 **Play**。也可直接打开 [Hangar.unity](Unity/Assets/LetsTank/Scenes/Hangar.unity)。场景中的 Rainbird 在运行时创建车辆和战场，编辑模式预览模型请用 **Show stock prefabs**。
+4. 生成 Windows 客户端时安装 Windows Build Support 并选择 **Lets Tank → Build Windows x64**。分享时打包完整的 `Unity/Builds/Windows/` 目录。
 
-## 一起开发
-
-源码在 [`demo/solo/`](demo/solo/README.md)，当前源码版本 **v0.22.0**。第一次接手先看[开发交接](docs/HANDOFF.md)：本地启动、功能与源码索引、已知问题、后续计划和发布流程都在那里。
-
-- [单人操作手册](demo/solo/README.md)　每个按键、武器伤害表、模块升级与 Windows 打包。
-- [雨燕号内部剖面与 17 处交互设计](docs/vehicles/m4a3-75w/README.md)　M4A3(75)W 的布局与乘员位置；[矢量原图](docs/vehicles/m4a3-75w/cutaway.svg)。
-
-本地需要 Node.js 22（与 Windows 工作流一致），首次安装依赖需要联网：
-
-```sh
+```bash
 git clone https://github.com/TianruiDai/Let-sTank.git
-cd Let-sTank/demo/solo
-npm ci
-npm test
-npm run build
+cd Let-sTank
 ```
 
-用支持 WebGL 2 的桌面浏览器打开 `demo/solo/dist/index.html`。改完代码重新执行 `npm run build` 并刷新页面。
+## 第一次试车
 
-关卡、岗位或代码改动，欢迎到 [Issues](https://github.com/TianruiDai/Let-sTank/issues) 讨论，或到 [Pull Requests](https://github.com/TianruiDai/Let-sTank/pulls) 提交改动和试玩结果。提岗位玩法时，写清平时能发现什么、危急时能帮谁、离开后队友怎么接手；提关卡时，写清要带什么回来、哪两件事难以兼顾、双人怎么过、失败后下一关会发生什么。
+| 模式 | 建议路线 |
+| --- | --- |
+| 自由练车 | 准星对准左侧弹架点击拿弹，转向炮尾，按住左键推进炮膛。走到瞄具前点击入座，左键开炮，右键离座 |
+| 北非试验场 | 选主炮，按 R 装穿甲弹或 F 装榴弹。对比墙体缺口、坦克部件和油桶连爆 |
+| 北非交战 | 驾驶、还击和抢修。到无线电前入座，滚轮换台，等情报接收完毕，按 M 看地图，左键请求支援 |
+| 练枪房 | 按 2 取冲锋枪，左键连射至空仓。试试在换弹时切枪、冲刺、跳跃或挥刀 |
 
----
+WASD 行走，按住左 Ctrl 蹲入前舱，Shift 冲刺，空格跳跃或刹车。鼠标中键切换视角。1–4 收纳和取用物品。空手走到舱盖下，两次操作打开并爬出。车外右键瞄准，F 挥刀，B 包扎。按住 Q 选择表情。Esc 可改键、调整灵敏度、切换全屏、模拟损伤和更换模块。
 
-<p align="center">
-  <b>现在上车</b>　<a href="https://tianruidai.github.io/lets-tank/">空白沙地 · 3D 车舱</a>　·　<a href="https://tianruidai.github.io/lets-tank/?map=africa">北非试验场</a>　·　<a href="https://tianruidai.github.io/lets-tank/?map=battle">北非交战</a>　·　<a href="https://tianruidai.github.io/lets-tank/?map=practice">练枪房</a>
-</p>
+## 多人试车
+
+房主先选地图，再点 **多人车组 → 创建房间**。按 Esc 查看 IPv4 和八位房间码。队友选择 **多人车组 → 加入车组**，输入房主可达的 IPv4 和房间码。最多四人含房主。多网卡机器可手动使用对应局域网地址。
+
+当前使用 UDP 28722，适用于可信局域网或已经互通的虚拟局域网。房间码仅区分会话，通信未加密。不要将端口直接开放到公网。尚未接入 Unity Relay，也不兼容旧版 WebRTC 房间。房主退出会结束对局。
+
+## v0.22.0 回归基准
+
+| 固定版本 | 入口 |
+| --- | --- |
+| 迁移前最后一次提交 | [fe43d2a](https://github.com/TianruiDai/Let-sTank/tree/fe43d2a987db1635a94cf609d0a9a13eef7733b4) · [regression/v0.22.0](https://github.com/TianruiDai/Let-sTank/tree/regression/v0.22.0) |
+| 旧版 Windows 与离线 HTML | [LetsTank-v0.22.0-Project.zip](https://github.com/TianruiDai/Let-sTank/raw/94f8a566d0fe45b9238415ccc1eb9cccc313d808/downloads/LetsTank-v0.22.0-Project.zip) · [SHA-256](https://github.com/TianruiDai/Let-sTank/blob/94f8a566d0fe45b9238415ccc1eb9cccc313d808/downloads/SHA256SUMS) |
+| 旧版实现 | [Three.js 源码](demo/solo) · [原始交接说明](docs/HANDOFF.md) · [联机协议](docs/ONLINE.md) |
+
+新的玩法、场景和美术改动请进入 Unity 工程。保留旧版源码及导出件，方便回归。公开工程使用原版车组，不含五套受限的本地造型。本次迁移不发布网页版。

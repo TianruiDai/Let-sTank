@@ -142,7 +142,7 @@ namespace LetsTank
             // Redundancy allows the next packet to repair a lost click or mouse delta.
             for (int n=ack+1; n<=Math.Min(seq,ack+4); n++)
                 Send(host,Command,b=>{
-                    b.Write(identity.ToByteArray()); b.Write(n); b.Write(JsonUtility.ToJson(pending[n%Window]));
+                    b.Write(identity.ToByteArray()); b.Write(n); b.Write(Encoding.UTF8.GetBytes(JsonUtility.ToJson(pending[n%Window])));
                 });
         }
 
@@ -183,8 +183,8 @@ namespace LetsTank
             int n = b.ReadInt32();
             if (n<=sender.ack || n-sender.ack>=Window) return;
             // Bound length before allocating, even for a truncated datagram.
-            var json = b.ReadString();
-            if (json.Length>850) return;
+            if (b.BaseStream.Length-b.BaseStream.Position>850) return;
+            var json = Encoding.UTF8.GetString(b.ReadBytes(850));
             InputFrame f = JsonUtility.FromJson<InputFrame>(json);
             if (f.target!=null && f.target.Length>16 || f.slot<0 || f.slot>4 ||
                 f.channel < -1 || f.channel > 1 || f.emote < 0 || f.emote > 6) return;
@@ -239,7 +239,7 @@ namespace LetsTank
             {
                 try
                 {
-                    if (socket.Available==0) break;
+                    if (!socket.Client.Poll(0,SelectMode.SelectRead)) break;
                     IPEndPoint end=null;
                     byte[] bytes=socket.Receive(ref end);
                     if (bytes.Length<29 || bytes.Length>1200 || !IsHost && !end.Equals(host)) continue;
