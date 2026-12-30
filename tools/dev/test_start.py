@@ -2,7 +2,6 @@ import json
 import os
 from pathlib import Path
 import subprocess
-import sys
 import unittest
 from unittest.mock import patch
 import start
@@ -14,12 +13,17 @@ class Integration(unittest.TestCase):
                                      "LETS_TANK_API_KEY": "should-not-be-serialized", "DEEPSEEK_API_KEY": "no"}):
             patch_list = start.config("deepseek-local", 32768)
             self.assertNotIn("should-not-be-serialized", json.dumps(patch_list))
-            route, mcp = patch_list[0]["insert"]
+            route, mcp, preset = patch_list[0]["insert"]
             self.assertEqual(route["config"]["baseURL"], "http://127.0.0.1:1234/v1")
             self.assertEqual(patch_list[1]["config"], patch_list[2]["config"]["model"])
             self.assertNotIn("DEEPSEEK_API_KEY", start.environment())
             self.assertEqual(start.environment()["DSH_TELEMETRY_DISABLED"], "1")
-            self.assertTrue(patch_list[-1]["disabled"])
+            self.assertEqual(patch_list[-1]["config"]["default"], preset["config"]["id"])
+            self.assertEqual({"llm-deepseek", "llm-deepseek-account", "tool-web"},
+                             {row["id"] for row in patch_list if row.get("disabled")})
+            plugins = {item["id"] for item in preset["config"]["plugins"]}
+            self.assertTrue({"tool-fs", "tool-skill", "agent-instructions"} <= plugins)
+            self.assertNotIn("tool-web", plugins)
             options = mcp["config"]
             probe = b'{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n'
             result = subprocess.run([options["command"], *options["args"]], cwd=options["cwd"],

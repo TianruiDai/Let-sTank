@@ -16,7 +16,24 @@ import local_model
 import maps
 
 
-def config(model, context):
+def local_preset():
+    # Web ships its own agent presets. Disabling a host tool alone does not
+    # remove the copy inside a preset. Start with an explicit local tool set.
+    shell = "tool-pwsh" if os.name == "nt" else "tool-bash"
+    names = ["persona", "agent-instructions", shell, "tool-fs", "tool-fs-search",
+             "tool-jobs", "skill-filesystem", "tool-skill", "tool-ask-user", "tool-todo"]
+    plugins = [{"id": name, "name": "@deepseek-ai/dsh-" + name} for name in names]
+    plugins[0]["config"] = {"prefix": "You are the local coding assistant for Let’s Tank. Use local tools only."}
+    plugins[1]["config"] = {"maxBytes": 65536}
+    plugins.append({"id": "compaction", "name": "cordis:group", "group": True,
+                    "isolate": {"compaction": True}, "config": [
+                        {"id": name, "name": "@deepseek-ai/dsh-" + name}
+                        for name in ("compaction-basic", "command-compact")]})
+    return {"id": "preset-tank", "name": "@deepseek-ai/dsh-agent-preset",
+            "config": {"id": "tank", "name": "Let’s Tank · 本机", "order": 0, "plugins": plugins}}
+
+
+def config(model, context, web=True):
     # JSON is a YAML subset. Encode all paths, model IDs and URL values as data.
     host, port = local_model.endpoint()
     host = f"[{host}]" if ":" in host else host
@@ -33,11 +50,17 @@ def config(model, context):
     mcp = {"id": "tank-maps", "name": "@deepseek-ai/dsh-mcp-client",
            "config": {"serverName": "tank", "transport": "stdio", "command": sys.executable,
                       "args": ["-B", "-X", "utf8", str(AI / "mcp_maps.py")], "cwd": str(ROOT)}}
-    return [{"insert": [provider, mcp]},
+    patch = [{"insert": [provider, mcp]},
             {"id": "agent-default-model", "config": route},
             {"id": "auxiliary-model", "config": {"model": route}},
             {"id": "session-log-deepseek", "config": {"enabled": False}},
+            {"id": "llm-deepseek", "disabled": True},
+            {"id": "llm-deepseek-account", "disabled": True},
             {"id": "tool-web", "disabled": True}]
+    if web:
+        patch[0]["insert"].append(local_preset())
+        patch.append({"id": "agent-preset-registry", "config": {"default": "tank"}})
+    return patch
 
 
 def environment():
@@ -69,8 +92,6 @@ def harness(dump=False):
             raise ValueError("请把 LETS_TANK_MODEL 设为本机已加载的模型 ID。当前列表 " + repr(found))
     patch = config(model, int(os.getenv("LETS_TANK_CONTEXT", "32768")))
     env = environment()
-    if dump:
-        env["DSH_HOME"] = ""  # Replaced below with a private throwaway home.
     with TemporaryDirectory(prefix="lets-tank-") as tmp:
         path = Path(tmp) / "local.cordis.yml"
         path.write_text(json.dumps(patch, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -79,12 +100,12 @@ def harness(dump=False):
             env["DSH_HOME"] = str(Path(tmp) / "dsh")
             out = subprocess.run([*command, "--dump-config"], cwd=ROOT, env=env,
                                  stdout=subprocess.PIPE, timeout=120, check=True)
-            for marker in (b"tank-local", b"mcp_maps.py", b"session-log-deepseek", b"agent-default-model"):
+            for marker in (b"tank-local", b"preset-tank", b"mcp_maps.py", b"session-log-deepseek", b"agent-default-model"):
                 if marker not in out.stdout:
                     raise ValueError("DSH 组合结果缺少 " + marker.decode())
             print("DSH profile + local model + map server OK")
             return
-        print(f"工作区 {ROOT}\n本机模型 {model}\n打开新会话后，请检查模型选择器为 tank-local。", flush=True)
+        print(f"工作区 {ROOT}\n本机模型 {model}\n打开新会话后，请确认使用 Let’s Tank · 本机 预设和 tank-local 模型。", flush=True)
         subprocess.run(command, cwd=ROOT, env=env, check=True)
 
 

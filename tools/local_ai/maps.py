@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import sys
 import tempfile
+import uuid
 
 import local_model
 from scene_ops import SCHEMA, check, edit, map_id, require
@@ -33,6 +34,11 @@ def load(path):
 
 
 def save_new(path, data):
+    payload = (json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False) + "\n").encode()
+    return publish(path, payload)
+
+
+def publish(path, payload):
     """Publish only complete files. Unity ignores temporary names ending in ~."""
     path.parent.mkdir(parents=True, exist_ok=True)
     require(not path.exists(), f"{path.name} 已存在，请换一个 ID")
@@ -40,11 +46,13 @@ def save_new(path, data):
     temp_path = Path(tmp.name)
     try:
         with tmp:
-            tmp.write((json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False) + "\n").encode())
+            tmp.write(payload)
+        identity = temp_path.stat()
         if os.name == "nt":
             os.rename(temp_path, path)  # Windows refuses to replace an existing file.
         else:
             os.link(temp_path, path)  # Exclusive even when another process wins a race.
+        return identity
     finally:
         temp_path.unlink(missing_ok=True)
 
@@ -73,9 +81,45 @@ def fingerprint(data):
 
 def ensure_available(name):
     path = file_for(MAPS, name)
-    require(not path.exists() and not path.with_suffix(".json.meta").exists(),
+    require(not os.path.lexists(path) and not os.path.lexists(path.with_suffix(".json.meta")),
             f"Unity 已有 {name}.json 或对应的 .meta，请换一个 ID")
     return path
+
+
+def new_meta():
+    used = set()
+    for asset in (ROOT / "Unity/Assets").rglob("*.meta"):
+        if asset.is_symlink() or not asset.is_file():
+            continue
+        with asset.open("rb") as stream:
+            for line in stream:
+                if line.startswith(b"guid:"):
+                    used.add(line[5:].strip().lower())
+                    break
+    for _ in range(8):
+        guid = uuid.uuid4().hex
+        if guid.encode() not in used:
+            return (f"fileFormatVersion: 2\nguid: {guid}\nTextScriptImporter:\n"
+                    "  externalObjects: {}\n  userData:\n  assetBundleName:\n  assetBundleVariant:\n").encode()
+    raise ValueError("无法为地图分配独立 GUID")
+
+
+def publish_map(path, doc):
+    # Make the importer available first, before Unity can generate its own GUID.
+    meta = path.with_suffix(".json.meta")
+    payload = new_meta()
+    identity = publish(meta, payload)
+    try:
+        save_new(path, doc)
+    except BaseException:
+        # A concurrent author may have replaced or edited the sidecar. Keep theirs.
+        try:
+            if os.path.samestat(identity, meta.lstat()) and meta.read_bytes() == payload:
+                meta.unlink()
+        except FileNotFoundError:
+            pass
+        raise
+    return meta
 
 
 def preview(base, name, proposal):
@@ -109,8 +153,9 @@ def review(name, apply=False):
     require(entry["preview"] == fingerprint(result), "草稿预览已变化，请重新生成")
     if apply:
         path = ensure_available(name)
-        save_new(path, doc)
+        meta = publish_map(path, doc)
         result["created"] = path.relative_to(ROOT).as_posix()
+        result["meta"] = meta.relative_to(ROOT).as_posix()
     return result
 
 

@@ -106,3 +106,4 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/tank-dsh" --no-audit --no-fund @deepseek-ai/dsh@0.4.1-alpha.1
           export PATH="$RUNNER_TEMP/tank-dsh/node_modules/.bin:$PATH"
           python -B tools/dev/start.py check-dsh
+          python -B tools/dev/smoke_dsh.py

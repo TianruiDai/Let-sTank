@@ -17,5 +17,6 @@
          so it runs in Unity EditMode only. -->
     <Compile Include="$(Game)/Tests/EditMode/*Tests.cs" Exclude="$(Game)/Tests/EditMode/CustomMapTests.cs;$(Game)/Tests/EditMode/WorkbenchEditorTests.cs" />
     <None Include="$(Game)/Tests/EditMode/Fixtures/v022.json" Link="Fixtures/v022.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(Game)/Resources/Maps/*.json" Link="Maps/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

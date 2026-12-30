@@ -1,5 +1,7 @@
 # 用本地 DeepSeek 改地图
 
+[场景工作台与本地 Harness](SCENE_WORKBENCH.md)
+
 适用于 Windows 和 Linux，使用 Python 3.10+ 标准库。以下命令都从仓库根目录运行。Windows 若只有 `py`，把 `python` 换成 `py -3`。地图工具只处理数据，不执行模型返回的脚本，不修改 C# 或原图。
 
 ## 先跑一个离线例子
@@ -13,9 +15,11 @@ python tools/local_ai/maps.py diff yard-east
 python tools/local_ai/maps.py apply yard-east
 ```
 
-第一步检查已有地图。第二步读取试炼场及[示例提案](../tools/local_ai/example.json)，只写入 `.lets-tank/drafts/yard-east.json`。第三步复核改动。最后一步创建 `Unity/Assets/LetsTank/Resources/Maps/yard-east.json`。
+第一步检查已有地图。第二步读取试炼场及[示例提案](../tools/local_ai/example.json)，只写入 `.lets-tank/drafts/yard-east.json`。第三步复核改动。最后一步在 `Unity/Assets/LetsTank/Resources/Maps/` 下创建 `yard-east.json` 和配套的 `yard-east.json.meta`。
 
-回到 Unity，等待资源导入，在 **Lets Tank → 地图工作台 Map Workbench** 刷新列表，选中「东侧试车道」并保存试玩。坦克从东侧道路南端出发，向北直行，右侧有木箱、棕榈树和缓坡。向右前方转弯即可接近终点。提交地图时请一并提交 Unity 自动生成的 `.json.meta`。
+回到 Unity，等待资源导入，在 **Lets Tank → 地图工作台 Map Workbench** 刷新列表，选中「东侧试车道」并保存试玩。坦克从东侧道路南端出发，向北直行，右侧有木箱、棕榈树和缓坡。向右前方转弯即可接近终点。
+
+提交地图时请一并提交 `.json` 和 `.json.meta`。工具会检查 `Unity/Assets` 已有的 GUID，给新地图独立分配 GUID。两个目标文件中任一个已存在时，工具会停止，保留已有文件。若写入地图失败，工具仅清理本次创建且未被其他操作更改的元数据。
 
 ## 用中文继续改图
 

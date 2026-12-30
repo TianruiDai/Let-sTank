@@ -7,6 +7,7 @@ from pathlib import Path
 import tempfile
 import threading
 import unittest
+import uuid
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from unittest.mock import patch
 
@@ -86,7 +87,8 @@ class Workspace(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         root = Path(folder.name).resolve()
-        replacement = patch.multiple(maps, ROOT=root, MAPS=root/"maps", DRAFTS=root/".draft")
+        replacement = patch.multiple(maps, ROOT=root, MAPS=root/"Unity/Assets/LetsTank/Resources/Maps",
+                                     DRAFTS=root/".draft")
         replacement.start()
         self.addCleanup(replacement.stop)
         self.path = maps.file_for(maps.MAPS, "trial-yard")
@@ -99,6 +101,7 @@ class Workspace(unittest.TestCase):
                 maps.main(["draft", "trial-yard", "east", "--proposal", str(Path(__file__).with_name("example.json"))])
             candidate = json.loads(out.getvalue())
             self.assertFalse((maps.MAPS / "east.json").exists())
+            self.assertFalse((maps.MAPS / "east.json.meta").exists())
             self.assertEqual(candidate["changes"], maps.review("east")["changes"])
             with self.assertRaises(ValueError):
                 maps.draft("trial-yard", "east", proposal=SAMPLE)
@@ -107,6 +110,46 @@ class Workspace(unittest.TestCase):
             self.assertEqual(self.path.read_bytes(), original)
             with self.assertRaises(ValueError):
                 maps.review("east", apply=True)
+
+    def test_unity_meta_guid_collision_retry(self):
+        existing, fresh = uuid.uuid4(), uuid.uuid4()
+        old = maps.ROOT / "Unity/Assets/other.prefab.meta"
+        old.write_text(f"fileFormatVersion: 2\nguid: {existing.hex}\n", encoding="utf8")
+        maps.draft("trial-yard", "east", proposal=SAMPLE)
+        with patch.object(maps.uuid, "uuid4", side_effect=[existing, fresh]):
+            result = maps.review("east", apply=True)
+        meta = maps.ROOT / result["meta"]
+        self.assertEqual(meta, maps.MAPS / "east.json.meta")
+        self.assertIn(f"guid: {fresh.hex}\nTextScriptImporter:\n", meta.read_text(encoding="utf8"))
+        self.assertTrue(meta.read_bytes().endswith(b"\n"))
+        self.assertIn(existing.hex, old.read_text(encoding="utf8"))
+
+    def test_apply_preserves_existing_meta(self):
+        maps.draft("trial-yard", "east", proposal=SAMPLE)
+        meta = maps.MAPS / "east.json.meta"
+        meta.write_bytes(b"leave intact")
+        with self.assertRaises(ValueError):
+            maps.review("east", apply=True)
+        self.assertEqual(meta.read_bytes(), b"leave intact")
+        self.assertFalse((maps.MAPS / "east.json").exists())
+
+    def test_apply_rolls_back_only_its_own_meta(self):
+        maps.draft("trial-yard", "east", proposal=SAMPLE)
+        meta = maps.MAPS / "east.json.meta"
+        with patch.object(maps, "save_new", side_effect=OSError("disk full")), self.assertRaises(OSError):
+            maps.review("east", apply=True)
+        self.assertFalse(meta.exists())
+        self.assertFalse((maps.MAPS / "east.json").exists())
+
+        def concurrent_edit(path, doc):
+            meta.write_bytes(b"concurrent metadata")
+            path.write_bytes(b"concurrent map")
+            raise FileExistsError("concurrent save")
+
+        with patch.object(maps, "save_new", side_effect=concurrent_edit), self.assertRaises(FileExistsError):
+            maps.review("east", apply=True)
+        self.assertEqual(meta.read_bytes(), b"concurrent metadata")
+        self.assertEqual((maps.MAPS / "east.json").read_bytes(), b"concurrent map")
 
     def test_modified_source_or_proposal(self):
         maps.draft("trial-yard", "new", proposal=SAMPLE)
