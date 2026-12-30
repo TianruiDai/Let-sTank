@@ -49,7 +49,7 @@ namespace LetsTank
             eye.tag="MainCamera";
             eye.gameObject.AddComponent<AudioListener>();
             eye.nearClipPlane=.018f; eye.farClipPlane=520;
-            eye.clearFlags=CameraClearFlags.SolidColor; eye.backgroundColor=new Color(.5f,.762f,.86f);
+            eye.clearFlags=CameraClearFlags.SolidColor; eye.backgroundColor=new Color(.52f,.69f,.79f);
             var sun=Art.Group("Late afternoon",transform).gameObject.AddComponent<Light>();
             sun.type=LightType.Directional; sun.shadows=LightShadows.Soft;
             sun.color=new Color(1,.89f,.75f); sun.intensity=1.7f;
@@ -60,7 +60,7 @@ namespace LetsTank
             RenderSettings.ambientEquatorColor=new Color(.57f,.55f,.50f);
             RenderSettings.ambientGroundColor=new Color(.48f,.36f,.32f);
             RenderSettings.fog=true; RenderSettings.fogMode=FogMode.ExponentialSquared;
-            RenderSettings.fogDensity=.0063f; RenderSettings.fogColor=new Color(.93f,.81f,.68f);
+            RenderSettings.fogDensity=.0063f; RenderSettings.fogColor=new Color(.78f,.82f,.81f);
             if (!Resources.Load<GameObject>("Stock/cabin"))
             {
                 Debug.LogError("Missing native prefabs. Run Lets Tank > Prepare project.");
@@ -91,18 +91,20 @@ namespace LetsTank
         }
         void Switch(Panel to)
         {
+            if (to==Panel.Flight && panel!=Panel.Map) hintSeat=-1;
             panel=to; locked=Playing && !probing;
             Cursor.lockState=locked?CursorLockMode.Locked:CursorLockMode.None;
             Cursor.visible=!locked;
             wheel=false; bind=-1; focus=""; suppressFire=true;
             session?.ReleaseInput();
         }
-        void StartSession(bool host)
+        void StartSession(bool host,int rangeSeat=0)
         {
             try
             {
                 string map=PlayableMap;
-                var next=map!="" ? (host ? CrewSession.Host(map) : CrewSession.Solo(map))
+                var next=!host && rangeSeat!=0 ? CrewSession.SoloRange(rangeSeat)
+                    : map!="" ? (host ? CrewSession.Host(map) : CrewSession.Solo(map))
                     : (host ? CrewSession.Host(chosen) : CrewSession.Solo(chosen));
                 var previous=session;
                 session=next;
@@ -166,7 +168,8 @@ namespace LetsTank
                 if (panel==Panel.Connecting && session.Ready && session.Player>=0)
                     Switch(Panel.Flight);
             }
-            if (!probing && bind<0 && Input.GetKeyDown(KeyCode.Escape))
+            if (!probing && bind<0 && Input.GetKeyDown(KeyCode.Escape) &&
+                (panel!=Panel.Settings || string.IsNullOrEmpty(Input.compositionString)))
             {
                 if (Playing) Switch(Panel.Pause);
                 else if (panel==Panel.Map || panel==Panel.Pause) Switch(Panel.Flight);

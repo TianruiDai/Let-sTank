@@ -1,0 +1,10 @@
+﻿开发复现   /   Rainbird 07
+
+建议使用本轮提供的完整 Unity 工程源码包。也可以取下方基线。
+https://github.com/TianruiDai/Let-sTank/commit/15f23e35931bcd020c4e1ceaa06531ea4738df86
+在本目录运行 python rebuild.py 仓库根目录
+需要 Python 3.10+、Node.js 22 或 24、npm、Go 1.25.7 和构建依赖。
+脚本校验八套模型，并在仓库的 .lets-tank 内创建独立副本。使用随包 liner.json，原 demo/solo 和 art 不会被改写。
+overlay 为桌面程序相比 0.22.0 固定基准的修改。settings_test.go 可放入该副本的 windows 目录执行 Go 单元测试。
+Rainbird07-UI.patch 为 Unity 工程相对基线的全部源码改动。在完整 Unity 源码包内已生效，无需重复应用。
+若从基线升级，先在工作目录执行 git apply --check 补丁路径，再执行 git apply 补丁路径。

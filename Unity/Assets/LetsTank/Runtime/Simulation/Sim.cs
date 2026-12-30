@@ -68,6 +68,15 @@ namespace LetsTank
     {
         public static WorldState Create(int mode) => Build(Mathf.Clamp(mode, 0, 3), "", "");
 
+        // Called only by the solo range factory. Never move an existing crew.
+        internal static WorldState CreateRangeAtStation(int seat)
+        {
+            if (seat!=1 && seat!=2) throw new ArgumentOutOfRangeException(nameof(seat));
+            var range=Create(1);
+            Sit(range,range.players[0],seat);
+            return range;
+        }
+
         public static WorldState Create(string mapId)
         {
             var doc = MapLibrary.Find(mapId);

@@ -26,9 +26,9 @@ namespace LetsTank
         string revision = "";
         MapGroundView ground;
 
-        static readonly Color Sand = new Color(.91f,.69f,.46f);
-        static readonly Color Stone = new Color(.71f,.44f,.29f);
-        static readonly Color Bone = new Color(1,.87f,.68f);
+        static readonly Color Sand = new Color(.795f,.682f,.546f);
+        static readonly Color Stone = new Color(.61f,.48f,.36f);
+        static readonly Color Bone = new Color(.92f,.91f,.84f);
         static readonly Color Steel = new Color(.17f,.19f,.22f);
         static readonly Color Rust = new Color(.68f,.23f,.14f);
         static readonly Color Khaki = new Color(.45f,.41f,.28f);
@@ -193,18 +193,14 @@ namespace LetsTank
         void Landscape(int type, MapDocument map)
         {
             bool authored = map != null && map.version >= 2;
-            if (authored) ground = new MapGroundView(scene, map, Sand);
-            else Shape(scene,type==0?new Color(.69f,.72f,.58f):Sand,V(0,-.35f,0),V(460,.7f,460));
-            if (type==0) return;
-            var rng=new System.Random(1942);
-            for(int k=0;k<68;k++)
+            if (type==0)
             {
-                float radius=143+rng.Next(38),height=rng.Next(14,40);
-                float angle=k*137.5f;
-                Vector3 p=Quaternion.Euler(0,angle,0)*V(0,-height*.15f,radius);
-                var hill=Shape(scene,k%2==0?Stone:Sand,p,V(56,height,32),PrimitiveType.Sphere);
-                hill.localRotation=Quaternion.Euler(rng.Next(-9,10),angle,0);
+                Shape(scene,new Color(.69f,.72f,.58f),V(0,-.35f,0),V(460,.7f,460));
+                return;
             }
+            // Legacy fields have a level deck. Only the original airfield
+            // carries the painted strip, never an authored road or the range.
+            ground = new MapGroundView(scene, map ?? new MapDocument(), Sand, !authored && type != 3);
             if (authored) return;
             if(type==3)
             {
@@ -219,14 +215,13 @@ namespace LetsTank
                 Shape(scene,Stone,V(0,2.27f,59),V(34,4.55f,.61f));
                 return;
             }
-            Shape(scene,new Color(.76f,.56f,.4f),V(24,.005f,37),V(10,.01f,95));
-            for(int i=0;i<20;i++) Shape(scene,Bone,V(24,.016f,i*4.6f-7),V(.18f,.015f,2.5f));
+            var rng = new System.Random(1942);
             for(int i=0;i<116;i++)
             {
                 float x=rng.Next(-76,76), z=rng.Next(-53,87);
-                if((x*x+z*z)<36) continue;
+                if((x*x+z*z)<36 || (Mathf.Abs(x-24)<5.4f && z>-11)) continue;
                 float width=rng.Next(9,35)*.01f;
-                Shape(scene,i%2==0?Stone:Bone,V(x,0,z),V(width,.13f,width*1.38f)).localRotation=
+                Shape(scene,i%2==0?Stone:Sand,V(x,0,z),V(width,width*.40f,width*1.38f)).localRotation=
                     Quaternion.Euler(i*27,i*49,12);
             }
         }

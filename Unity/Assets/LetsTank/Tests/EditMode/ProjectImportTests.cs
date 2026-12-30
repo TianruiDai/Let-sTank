@@ -8,6 +8,38 @@ namespace LetsTank.Tests
 {
     public sealed class ProjectImportTests
     {
+        [TestCase(null,"雨燕号")]
+        [TestCase("  \n\u200b\t ","雨燕号")]
+        [TestCase("  白鲸\t07  ","白鲸07")]
+        [TestCase("<b>青\u202e空</b>","b青空/b")]
+        [TestCase("12345678901🚀Z","12345678901🚀")]
+        [TestCase("12345678901a\u0301Z","12345678901á")]
+        [TestCase("12345678901👩‍🚀Z","12345678901👩‍🚀")]
+        [TestCase("12345678901👋🏿Z","12345678901👋🏿")]
+        [TestCase("白鲸   07","白鲸 07")]
+        public void VehiclePlateIsSingleLineAndUnicodeSafe(string raw,string expected)
+        {
+            Assert.AreEqual(expected,TankGame.SanitizeVehicleName(raw));
+        }
+
+        [TestCase(1)]
+        [TestCase(2)]
+        public void RangeShortcutStartsASeatedSoloPlayer(int seat)
+        {
+            using (var session=CrewSession.SoloRange(seat))
+            {
+                Assert.IsTrue(session.IsSolo);
+                Assert.AreEqual(1,session.World.mode);
+                Assert.AreEqual(seat,session.World.players[0].seat);
+                Assert.AreEqual(0f,session.World.time);
+                Assert.AreEqual(100,session.World.tank.belt);
+                session.Submit(new InputFrame {leave=true},0);
+                session.Advance(.02,.02);
+                Assert.AreEqual(0,session.World.players[0].seat);
+            }
+            Assert.Throws<System.ArgumentOutOfRangeException>(()=>CrewSession.SoloRange(3));
+        }
+
         [Test]
         public void StockPrefabsUseResolvedShadersAndRigClips()
         {

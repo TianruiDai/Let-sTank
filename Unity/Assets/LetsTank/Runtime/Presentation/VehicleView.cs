@@ -88,6 +88,8 @@ namespace LetsTank
             interior=cabin.GetComponentsInChildren<Renderer>(true);
             PointLight(basket,new Vector3(.51f,1.75f,.63f),new Color(1,.79f,.53f),1.85f,3.15f);
             PointLight(basket,new Vector3(-.45f,1.68f,-.64f),new Color(.73f,.89f,1f),1.65f,3f);
+            // The bow consoles stay lit when the turret turns away.
+            PointLight(cabin,new Vector3(0,1.14f,1.92f),new Color(.63f,.87f,1f),.27f,1.8f);
             flash=PointLight(root,Vector3.zero,new Color(1,.58f,.18f),0,8);
         }
 

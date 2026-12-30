@@ -34,6 +34,9 @@ namespace LetsTank
         public static CrewSession Solo(int mode)
             => new CrewSession(Sim.Create(mode));
 
+        public static CrewSession SoloRange(int seat)
+            => new CrewSession(Sim.CreateRangeAtStation(seat));
+
         public static CrewSession Solo(string mapId)
             => new CrewSession(Sim.Create(mapId));
 
