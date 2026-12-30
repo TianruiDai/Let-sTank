@@ -10,11 +10,12 @@
     <PackageReference Include="NUnit" Version="3.14.0" />
     <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
     <Compile Include="../dotnet/Headless.cs" Link="Headless.cs" />
+    <Compile Include="$(Game)/Runtime/Maps/*.cs" />
     <Compile Include="$(Game)/Runtime/Simulation/*.cs" />
     <Compile Include="$(Game)/Runtime/Battlefield/*.cs" Exclude="$(Game)/Runtime/Battlefield/*View*.cs" />
     <!-- CustomMapTests loads maps through Unity's Resources pipeline (MapCatalog),
          so it runs in Unity EditMode only. -->
-    <Compile Include="$(Game)/Tests/EditMode/*Tests.cs" Exclude="$(Game)/Tests/EditMode/CustomMapTests.cs" />
+    <Compile Include="$(Game)/Tests/EditMode/*Tests.cs" Exclude="$(Game)/Tests/EditMode/CustomMapTests.cs;$(Game)/Tests/EditMode/WorkbenchEditorTests.cs" />
     <None Include="$(Game)/Tests/EditMode/Fixtures/v022.json" Link="Fixtures/v022.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

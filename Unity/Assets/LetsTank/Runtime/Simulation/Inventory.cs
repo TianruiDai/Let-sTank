@@ -96,7 +96,7 @@ namespace LetsTank
 
         static void Interact(WorldState w, int id, CrewState p, string key)
         {
-            if (p.position.y > .01f) return;
+            if (FootClearance(w,p) > .01f) return;
             TankState t = w.tank;
             int n = Array.IndexOf(Targets, key);
             if (key == "hatch" || key == "enter")
@@ -110,11 +110,13 @@ namespace LetsTank
                 {
                     float side = Cap(t).x < 0 ? -1 : 1;
                     dest = t.position + Rotate(new Vector3(2.83f * side, 0, -.94f), t.yaw);
-                    if (Battlefield.Blocked(w, dest, .24f))
+                    if (Battlefield.OutsideMap(w,dest) || Battlefield.Blocked(w, dest, .24f))
                     {
                         dest = t.position + Rotate(new Vector3(-2.83f * side, 0, -.94f), t.yaw);
-                        if (Battlefield.Blocked(w, dest, .24f)) { Tell(p, "两侧落脚点被挡住"); return; }
+                        if (Battlefield.OutsideMap(w,dest) || Battlefield.Blocked(w, dest, .24f))
+                        { Tell(p, "两侧落脚点被挡住"); return; }
                     }
+                    dest.y = MapLibrary.Ground(w, dest);
                 }
                 p.selected = -1; p.holding = "";
                 p.climbingBack = p.outside;

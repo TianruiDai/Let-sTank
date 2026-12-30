@@ -141,6 +141,7 @@ namespace LetsTank
             var previous=session; session=null; previous?.Dispose();
             Cursor.lockState=CursorLockMode.None; Cursor.visible=true;
             audioBus?.Dispose();
+            field?.Dispose();
             Sim.ResetAnchors();
             if (survey) Destroy(survey);
             if (face) Destroy(face);
@@ -160,6 +161,7 @@ namespace LetsTank
                 bool relay=session.IsRelay;
                 try { session.Poll(now); }
                 catch (Exception e) { ReturnHome(relay?"公网连接中断 · 请重新加入车组":"连接失败 · "+e.Message); return; }
+                if (session.MapMismatch) { ReturnHome("地图不同 · 请确认和房主使用同一份地图文件"); return; }
                 if (session.Lost) { ReturnHome(relay?"公网连接已断开 · 请确认房主仍然在线":"连接超时 · 核对房间码、IPv4 和本机防火墙"); return; }
                 if (panel==Panel.Connecting && session.Ready && session.Player>=0)
                     Switch(Panel.Flight);
@@ -220,7 +222,7 @@ namespace LetsTank
         void LateUpdate()
         {
             var t=Tank; var p=Me;
-            bool climb=p.work=="climb", cabin=!Menu && p.seat==0 && (climb ? Sim.Feet(world,local).y<1.37f : !p.outside);
+            bool climb=p.work=="climb", cabin=!Menu && p.seat==0 && (climb ? Sim.Feet(world,local).y-t.position.y<1.37f : !p.outside);
             bool act=p.emoteTime>0, chase=(third || act) && !climb && p.seat==0 && !p.aiming;
             field.Draw(world);
             vehicle.Draw(world,cabin);
@@ -268,6 +270,7 @@ namespace LetsTank
                         var point=aim+route*(n/14f);
                         var q=inv*(point-t.position);
                         if ((Mathf.Abs(q.x)<1.73f && Mathf.Abs(q.z)<3.5f && q.y<3.1f) ||
+                            (world.mode==MapLibrary.CustomMode && point.y < MapLibrary.Ground(world,point)+.18f) ||
                             Battlefield.Blocked(world,point,.12f)) break;
                     }
                     origin=aim+route*Mathf.Clamp((n-.6f)/14f,.12f,1);

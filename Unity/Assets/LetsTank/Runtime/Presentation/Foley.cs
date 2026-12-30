@@ -86,7 +86,7 @@ namespace LetsTank
                 if (p.melee > 0 && !slashing) events.PlayOneShot(knife, .49f);
                 if (p.seat != seat || p.holding != held || reload != reloading ||
                     (tank.loaded != "" && chamber != tank.loaded)) events.PlayOneShot(bolt, .23f);
-                if (p.seat == 0 && p.position.y <= .01f && p.work != "climb")
+                if (p.seat == 0 && Sim.FootClearance(w,p) <= .01f && p.work != "climb")
                 {
                     stride += dt * p.velocity.magnitude;
                     if (stride > .92f) { events.PlayOneShot(boots, p.crouched ? .08f : .19f); stride = 0; }

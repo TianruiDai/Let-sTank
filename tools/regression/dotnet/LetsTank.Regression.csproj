@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- Link the production tick and wire protocol. No copied game logic. -->
+    <Compile Include="$(RuntimeSource)/Maps/*.cs" Link="Maps/%(Filename)%(Extension)" />
     <Compile Include="$(RuntimeSource)/Simulation/*.cs" Link="Simulation/%(Filename)%(Extension)" />
     <Compile Include="$(RuntimeSource)/Battlefield/*.cs" Exclude="$(RuntimeSource)/Battlefield/*View*.cs" Link="Battlefield/%(Filename)%(Extension)" />
     <Compile Include="$(RuntimeSource)/Networking/CrewTransport.cs" Link="Networking/CrewTransport.cs" />

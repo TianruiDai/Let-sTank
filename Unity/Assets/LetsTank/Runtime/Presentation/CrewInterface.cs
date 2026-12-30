@@ -8,7 +8,7 @@ namespace LetsTank
     {
         static readonly string[] Modes={"自由练车","北非试验场","北非交战","练枪房"};
         static readonly string[] Descriptions={"独自熟悉舱内设备、登车和维修","拆掉墙体，观察装甲与油桶连爆","与步兵、装甲车和低空飞机交战","移动靶、实弹还击与自动换弹"};
-        string PlayableMap => customMap!="" && MapLibrary.Find(customMap)!=null ? customMap : "";
+        string PlayableMap => customMap!="" && MapLibrary.Revision(customMap)!="" ? customMap : "";
         string ModeName()
         {
             if (world==null) return "";
@@ -132,7 +132,7 @@ namespace LetsTank
                 Text(116,top+29,320,Descriptions[i],13,Dim);
                 if (GUI.Button(rect,GUIContent.none,GUIStyle.none)) { chosen=i; customMap=""; }
             }
-            var docs=MapLibrary.Documents();
+            var docs=MapLibrary.Menu();
             float cy=y+432, ry=cy+26;
             Text(54,cy,360,"自定义地图  /  MAP WORKBENCH",12,Sea);
             if (docs.Length==0)

@@ -19,7 +19,10 @@ namespace LetsTank
             {
                 try
                 {
-                    MapLibrary.Load(asset.text);
+                    var doc = MapLibrary.Parse(asset.text);
+                    if (doc.id != asset.name || MapLibrary.Revision(doc.id) != "")
+                        throw new FormatException("文件名与 ID 不一致或重复");
+                    MapLibrary.Register(doc);
                     count++;
                 }
                 catch (Exception error)
@@ -36,6 +39,7 @@ namespace LetsTank
             if (!loaded) Reload();
         }
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         public static void Reset()
         {
             loaded = false;

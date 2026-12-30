@@ -1,6 +1,6 @@
 {
   "name": "LetsTank.Editor",
   "rootNamespace": "LetsTank.Editor",
-  "references": ["LetsTank.Runtime", "Unity.RenderPipelines.Universal.Runtime", "Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.Core.Editor"],
+  "references": ["LetsTank.Maps", "LetsTank.Runtime", "Unity.RenderPipelines.Universal.Runtime", "Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.Core.Editor"],
   "includePlatforms": ["Editor"]
 }

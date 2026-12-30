@@ -8,6 +8,7 @@ namespace LetsTank
     public sealed class FieldState
     {
         public bool live, gate;
+        public bool goalReached;
         public int shots, hits, kills;
         public string feedback = "";
         public float until, clock;

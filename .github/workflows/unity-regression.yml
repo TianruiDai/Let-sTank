@@ -7,6 +7,10 @@ on:
       - 'Unity/**'
       - 'art/runtime/**'
       - 'tools/regression/**'
+      - 'tools/local_ai/**'
+      - 'tools/dev/**'
+      - 'LetsTank.cmd'
+      - '.dsh/**'
       - 'tools/windows/**'
       - 'tools/verify-unity.ps1'
       - 'demo/solo/**'
@@ -16,6 +20,10 @@ on:
       - 'Unity/**'
       - 'art/runtime/**'
       - 'tools/regression/**'
+      - 'tools/local_ai/**'
+      - 'tools/dev/**'
+      - 'LetsTank.cmd'
+      - '.dsh/**'
       - 'tools/windows/**'
       - 'tools/verify-unity.ps1'
       - 'demo/solo/**'
@@ -39,6 +47,11 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -B tools/local_ai/maps.py check
+      - run: python -B -m unittest discover -s tools/local_ai -v
       - run: node tools/regression/check-unity.mjs
       - run: npm ci --prefix demo/solo
       - run: node tools/regression/export-v022.mjs --check
@@ -59,6 +72,10 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -B -m unittest discover -s tools/local_ai -v
       - name: Packaging gates with Windows PowerShell 5.1
         shell: powershell
         run: ./tools/windows/check-tools.ps1

@@ -2,6 +2,7 @@
   "name": "LetsTank.Runtime",
   "rootNamespace": "LetsTank",
   "references": [
+    "LetsTank.Maps",
     "Unity.Services.Core",
     "Unity.Services.Authentication",
     "Unity.Services.Multiplayer",

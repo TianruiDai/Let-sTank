@@ -1,7 +1,7 @@
 {
   "name": "LetsTank.Tests",
   "rootNamespace": "LetsTank.Tests",
-  "references": ["LetsTank.Runtime", "LetsTank.Editor", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+  "references": ["LetsTank.Maps", "LetsTank.Runtime", "LetsTank.Editor", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
   "includePlatforms": ["Editor"],
   "overrideReferences": true,
   "precompiledReferences": ["nunit.framework.dll"],

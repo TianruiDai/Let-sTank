@@ -221,6 +221,33 @@ namespace LetsTank
             public void Dispose() => Closed = true;
         }
 
+        static void MapSnapshots()
+        {
+            const string id = "snapshot-test";
+            var map = MapLibrary.NewDocument(id, "快照一致性");
+            map.sites = new[] { new MapSite { x = 12, z = 20, kind = "crate" } };
+            try
+            {
+                MapLibrary.Register(map);
+                var server = new RelayLink { Connected = true };
+                var link = new RelayLink(server) { Connected = true };
+                using var host = CrewSession.Host(id, server);
+                using var client = CrewSession.Join(link);
+                client.Poll(0);
+                host.Poll(0);
+                host.Advance(Dt, 0);
+                client.Poll(.01);
+                Check(client.Player > 0 && !client.Lost && client.World.mapId == id, "Map snapshot accepted");
+                host.Advance(Dt, .1);
+                var last = client.World;
+                map.sites[0].x += 1;
+                MapLibrary.Register(map);
+                client.Poll(.11);
+                Check(client.MapMismatch && client.Lost && ReferenceEquals(client.World, last), "Mismatched map rejected");
+            }
+            finally { MapLibrary.Remove(id); }
+        }
+
         static void Relay()
         {
             var server = new RelayLink();
@@ -345,7 +372,7 @@ namespace LetsTank
         {
             try
             {
-                foreach (Action test in new Action[] { Startup, SessionRules, Armament, FieldDamage, Vehicle, Loopback, Relay })
+                foreach (Action test in new Action[] { Startup, SessionRules, Armament, FieldDamage, Vehicle, Loopback, Relay, MapSnapshots })
                 {
                     test();
                     Console.WriteLine("PASS  " + test.Method.Name);

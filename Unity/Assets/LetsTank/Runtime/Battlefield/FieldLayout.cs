@@ -13,12 +13,12 @@ namespace LetsTank
         public bool Masonry => kind == "house" || kind == "wall";
         public bool Wreck => kind == "tank" || kind == "plane";
 
-        public Site(string kind, float x, float z, float angle, int unit = -1, string role = "")
+        public Site(string kind, float x, float z, float angle, int unit = -1, string role = "", float elevation = 0)
         {
             this.kind = kind;
             this.unit = unit;
             this.role = role;
-            origin = new Vector3(x, 0, -z);
+            origin = new Vector3(x, elevation, -z);
             yaw = 180f - angle * Mathf.Rad2Deg;
             switch (kind)
             {

@@ -124,7 +124,8 @@ namespace LetsTank
             Vector3 next = center + front * (dt * t.speed);
             if (t.speed != 0 || yaw != t.yaw)
             {
-                bool stop = Battlefield.Blocked(w, next, 1.75f) ||
+                bool stop = Battlefield.OutsideMap(w, next) ||
+                            Battlefield.Blocked(w, next, 1.75f) ||
                             Battlefield.Blocked(w, next + front * 1.72f, 1.75f) ||
                             Battlefield.Blocked(w, next - front * 1.72f, 1.75f);
                 foreach (var p in w.players)
@@ -133,7 +134,12 @@ namespace LetsTank
                     var q = Rotate(p.position - next, -yaw);
                     if (Mathf.Abs(q.x) < 1.91f && Mathf.Abs(q.z) < 3.52f) stop = true;
                 }
-                if (!stop) { t.position = next; t.yaw = yaw; }
+                if (!stop)
+                {
+                    if (w.mode == MapLibrary.CustomMode) next.y = MapLibrary.Ground(w, next);
+                    t.position = next;
+                    t.yaw = yaw;
+                }
                 else t.speed = t.turnRate = 0;
             }
             t.recoil = Count(t.recoil, dt * 2.6f);

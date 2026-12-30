@@ -79,6 +79,11 @@ namespace LetsTank
         public static Vector3 Eye(WorldState w, int i)
             => Feet(w, i) + Vector3.up * w.players[i].eye;
 
+        // Occupants use cabin-local metres. Outside, clearance is measured
+        // from the terrain triangle under the crew member's feet.
+        internal static float FootClearance(WorldState w, CrewState p) =>
+            p.position.y - (p.outside ? MapLibrary.Ground(w, p.position) : 0);
+
         public static Vector3 Aim(WorldState w, int i)
         {
             var p = w.players[i];
@@ -151,7 +156,7 @@ namespace LetsTank
                 return ClearPath(pos, w.tank.turret) && (!Low(pos) || (p.crouched && pos.y < .04f));
             var q = Rotate(pos - w.tank.position, -w.tank.yaw);
             if (Mathf.Abs(q.x) < 1.93f && Mathf.Abs(q.z) < 3.54f) return false;
-            return !Battlefield.Blocked(w, pos, .23f);
+            return !Battlefield.OutsideMap(w, pos) && !Battlefield.Blocked(w, pos, .23f);
         }
 
         static void Walk(WorldState w, CrewState p, InputFrame f, float dt)
@@ -174,10 +179,15 @@ namespace LetsTank
                 if (!p.outside && Low(next) && !p.crouched) Tell(p, "前舱低矮 · 蹲下通过");
             }
             p.running = f.run && !p.crouched && Planar(at - p.position) > .0001f;
-            if (f.jump && !low && at.y <= .001f && p.vertical == 0) p.vertical = p.outside ? 4.25f : 3.22f;
+            float ground = p.outside ? MapLibrary.Ground(w, at) : 0;
+            if (p.vertical == 0 && FootClearance(w, p) <= .001f)
+            {
+                at.y = ground;
+                if (f.jump && !low) p.vertical = p.outside ? 4.25f : 3.22f;
+            }
             at.y += p.vertical * dt - 8 * dt * dt;
             p.vertical -= 16 * dt;
-            if (at.y <= 0) at.y = p.vertical = 0;
+            if (at.y <= ground) { at.y = ground; p.vertical = 0; }
             p.eye = Mathf.MoveTowards(p.eye, p.outside ? (p.crouched ? .96f : 1.59f)
                                                       : (p.crouched ? .79f : 1.36f), 5f * dt);
             if (!p.outside)

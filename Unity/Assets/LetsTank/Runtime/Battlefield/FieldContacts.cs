@@ -4,7 +4,7 @@ namespace LetsTank
 {
     public static partial class Battlefield
     {
-        const int None = -1, OwnTank = -2, Player = -10, Ally = -20;
+        const int None = -1, OwnTank = -2, Terrain = -3, Player = -10, Ally = -20;
         internal static Vector3 V(float x, float y, float z) => new Vector3(x,y,z);
         static Vector3 Rotate(Vector3 p, float yaw)
         {
@@ -16,6 +16,13 @@ namespace LetsTank
             site.unit < 0 ? site.origin : f.units[site.unit].position;
         internal static float Angle(Site site, FieldState f) =>
             site.unit < 0 ? site.yaw : f.units[site.unit].yaw;
+
+        static bool UsesTerrain(WorldState w) => MapLibrary.For(w)?.version >= 2;
+
+        // Test the centre only. A long hull spawned next to an edge must
+        // still be able to turn even if its front probe extends past it.
+        internal static bool OutsideMap(WorldState w, Vector3 p) =>
+            UsesTerrain(w) && !MapRules.InBounds(p.x, -p.z);
 
         // A raised roof drops when its supports are destroyed. The ballistic,
         // collision and rendering queries all use the very same column boxes.
@@ -56,7 +63,8 @@ namespace LetsTank
                 var s=sites[i];
                 if (i==skip || (f.hp[i]<=0 && !s.Wreck)) continue;
                 var o=Pos(s,f);
-                if (o.y>2.9f || Mathf.Abs(p.x-o.x)>radius+7 || Mathf.Abs(p.z-o.z)>radius+7) continue;
+                if (Mathf.Abs(p.x-o.x)>radius+7 || Mathf.Abs(p.z-o.z)>radius+7) continue;
+                if (s.kind=="plane" && o.y-MapLibrary.Ground(w,o)>2.9f) continue;
                 var v=Rotate(p-o,-Angle(s,f));
                 if (s.kind=="gate" && f.gate)
                 {
@@ -122,6 +130,12 @@ namespace LetsTank
         {
             Vector3 d=b-a;
             var contact=new Trace {t=1,id=None};
+            var map = MapLibrary.For(w);
+            if (map != null && map.version >= 2 && MapSurface.Segment(map,a,b,out float fraction))
+            {
+                contact.id = Terrain;
+                contact.t = fraction;
+            }
             var sites=FieldLayout.For(w);
             var f=w.field;
             float minX=Mathf.Min(a.x,b.x),maxX=Mathf.Max(a.x,b.x);

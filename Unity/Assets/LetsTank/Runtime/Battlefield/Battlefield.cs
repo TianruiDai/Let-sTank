@@ -31,6 +31,7 @@ namespace LetsTank
                 {
                     actor.phase=i%2==0 ? -2.03f : -3.16f;
                     Fly(actor,i,w.tank.position,0);
+                    ClearTerrain(w,actor);
                 }
             }
         }
@@ -41,7 +42,9 @@ namespace LetsTank
             for(int side=-1;side<=1;side+=2)
             {
                 var p=target+Rotate(V(side*3.3f,0,2),w.tank.yaw);
-                if (Blocked(w,p,.3f)) p=target+Rotate(V(side*3.3f,0,-2),w.tank.yaw);
+                if (OutsideMap(w,p) || Blocked(w,p,.3f)) p=target+Rotate(V(side*3.3f,0,-2),w.tank.yaw);
+                if (OutsideMap(w,p)) continue;
+                p.y=MapLibrary.Ground(w,p);
                 w.field.allies.Add(new FieldActor {position=p,health=100,yaw=w.tank.yaw,next=1});
             }
         }
@@ -196,7 +199,8 @@ namespace LetsTank
                 }
                 Hit(w,h.id,h.part,Damage(type,s),type,p);
             }
-            if(type=="HE") Wave(w,p,6.8f,202,h.id,false);
+            // Keep a ground impact above the triangle for outgoing visibility tests.
+            if(type=="HE") Wave(w,h.id==Terrain ? p+Vector3.up*.01f : p,6.8f,202,h.id,false);
         }
 
         public static void Shoot(WorldState w,int player,string weapon,Vector3 origin,Vector3 direction)
@@ -211,7 +215,7 @@ namespace LetsTank
                 return;
             }
             float range=weapon=="knife"?2.05f:weapon=="rifle"?220:weapon=="smg"?85:65;
-            if(direction.y<0) range=Mathf.Min(range,-origin.y/direction.y);
+            if(direction.y<0 && !UsesTerrain(w)) range=Mathf.Min(range,-origin.y/direction.y);
             var h=Cast(w,origin,origin+direction*range,None,false,false,true);
             var contact=origin+direction*(range*h.t);
             if(weapon!="knife") Effect(w,origin+direction*.45f-Vector3.up*.14f,contact,0);
@@ -229,7 +233,7 @@ namespace LetsTank
                 d.y-=4.9f*dt*dt;
                 r.velocity.y-=9.8f*dt;
                 var h=Cast(w,r.position,r.position+d,r.from,r.from>=0);
-                if(r.position.y+h.t*d.y<0 && d.y<0) { h.t=-r.position.y/d.y; h.id=None; }
+                if(r.position.y+h.t*d.y<0 && d.y<0 && !UsesTerrain(w)) { h.t=-r.position.y/d.y; h.id=None; }
                 r.position+=d*h.t;
                 if(h.t>=1 && r.age<3) continue;
                 f.rounds.RemoveAt(i);

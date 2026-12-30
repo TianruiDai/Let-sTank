@@ -19,6 +19,7 @@ namespace LetsTank
         public bool IsHost => room == null || room.IsHost;
         public bool IsRelay => room != null && room.IsRelay;
         public bool Ready => room == null || room.Ready;
+        public bool MapMismatch => room != null && room.MapMismatch;
         public bool Lost => room != null && room.Lost;
         public int Player => room == null ? 0 : room.Player;
         public string Code => room == null ? "" : room.Code;

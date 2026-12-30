@@ -1,0 +1,11 @@
+{
+  "ops": [
+    {"op": "rename", "name": "东侧试车道"},
+    {"op": "addRoad", "width": 6, "points": [{"x": 30, "z": 20}, {"x": 30, "z": -36}, {"x": 42, "z": -54}]},
+    {"op": "spawn", "x": 30, "z": 15, "yaw": 0},
+    {"op": "goal", "x": 42, "z": -54, "radius": 4},
+    {"op": "add", "kind": "crate", "x": 35, "z": -12, "angle": 15},
+    {"op": "add", "kind": "palm", "x": 37, "z": -18},
+    {"op": "terrain", "x": 49, "z": -14, "radius": 14, "delta": 2.5}
+  ]
+}
