@@ -107,3 +107,8 @@ jobs:
           export PATH="$RUNNER_TEMP/tank-dsh/node_modules/.bin:$PATH"
           python -B tools/dev/start.py check-dsh
           python -B tools/dev/smoke_dsh.py
+      - name: Verify the bundled MCP client with the Python server
+        if: success() || failure()
+        run: |
+          cp tools/dev/check_mcp.mjs "$RUNNER_TEMP/tank-dsh/check_mcp.mjs"
+          node "$RUNNER_TEMP/tank-dsh/check_mcp.mjs"

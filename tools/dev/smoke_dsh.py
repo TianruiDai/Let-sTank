@@ -28,10 +28,13 @@ class Chat(BaseHTTPRequestHandler):
             self.send_error(400)
             return
         names = {t["function"]["name"] for t in data.get("tools", []) if "function" in t}
-        if not self.server.requested:
+        if not names:
+            # Auxiliary requests such as a session title have no tool catalog.
+            delta, stop = {"content": "Map list"}, "stop"
+        elif not self.server.requested:
             required = {"mcp__tank__" + name for name in ("list_maps", "read_map", "draft_map", "review_map")}
             if not required <= names:
-                print("Missing native map tools", sorted(required - names), flush=True)
+                print("Expected native map tools. Offered tools", sorted(names), flush=True)
                 self.send_error(400)
                 return
             self.server.requested = True
@@ -60,6 +63,7 @@ def main():
         with patch.dict(start.os.environ, LETS_TANK_BASE_URL=url, LETS_TANK_API_KEY="local-smoke"):
             rows = start.config("deepseek-local-smoke", 32768, web=False)
             env = start.environment()
+        rows[0]["insert"][1]["config"]["failOnStartupError"] = True
         rows.extend([{"id": "tool-registry-native", "disabled": False},
                      {"id": "tool-registry-ptc", "disabled": True}])
         config = Path(work) / "local.yml"

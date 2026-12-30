@@ -10,6 +10,9 @@ CURRENT = "2026-07-28"
 LEGACY = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
 SERVER = {"name": "lets-tank-maps", "version": "1.0.0"}
 CAPABILITIES = {"tools": {}}
+# Declare the dialect only in the standalone CLI schema. A nested $schema
+# would attempt to change dialects inside an MCP tool's inputSchema.
+PROPOSAL = {key: value for key, value in SCHEMA.items() if key != "$schema"}
 ID = {"type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[a-z0-9][a-z0-9_-]*$"}
 
 
@@ -22,7 +25,7 @@ TOOLS = [
     tool("list_maps", "列出 Unity 资源地图的 ID、名称和规模。", {}),
     tool("read_map", "按地图 ID 读取原图，物件和道路都附有从 0 开始的 index。", {"id": ID}),
     tool("draft_map", "从 base 地图依次执行 proposal.ops，删除后索引递补。右为 +x，下为 +z，单位米。"
-         "为新 id 创建本地草稿并显示变更；不会改动 Unity 文件。", {"base": ID, "id": ID, "proposal": SCHEMA}),
+         "为新 id 创建本地草稿并显示变更；不会改动 Unity 文件。", {"base": ID, "id": ID, "proposal": PROPOSAL}),
     tool("review_map", "按草稿 ID 重新校验原图和操作，预览差异。", {"id": ID}),
 ]
 
