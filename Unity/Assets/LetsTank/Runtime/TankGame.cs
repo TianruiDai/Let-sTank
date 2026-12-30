@@ -17,16 +17,15 @@ namespace LetsTank
         FieldView field;
         CrewView[] bodies;
         Foley audioBus;
-        WorldState world;
-        readonly InputFrame[] frames=new InputFrame[4];
-        CrewRoom room;
-        const float Step=1f/60;
-        float elapsed,sensitivity;
-        int chosen=1, local, bind=-1;
+        CrewSession session;
+        float sensitivity;
+        int chosen=1, bind=-1;
         bool third, wheel, locked, suppressFire, probing=false;
         Vector2 wheelPoint;
         string focus="", message="", address="127.0.0.1", invite="";
-        bool Owner => room==null || room.IsHost;
+        WorldState world => session.World;
+        int local => session.Player>=0 ? session.Player : 0;
+        bool Owner => session.IsHost;
         bool Playing => panel==Panel.Flight;
         bool Menu => panel==Panel.Hangar || panel==Panel.Net || panel==Panel.Connecting ||
             (panel==Panel.Settings && back==Panel.Hangar);
@@ -67,7 +66,7 @@ namespace LetsTank
                 enabled=false;
                 return;
             }
-            world=Sim.Create(1);
+            session=CrewSession.Solo(1);
             vehicle=new VehicleView(transform);
             bodies=new CrewView[4];
             for (int i=0;i<bodies.Length;i++) bodies[i]=new CrewView(transform);
@@ -82,17 +81,17 @@ namespace LetsTank
             Cursor.lockState=locked?CursorLockMode.Locked:CursorLockMode.None;
             Cursor.visible=!locked;
             wheel=false; bind=-1; focus=""; suppressFire=true;
-            frames[local]=default;
+            session?.ReleaseInput();
         }
         void StartSession(bool host)
         {
             try
             {
-                if (host) room=new CrewRoom();
-                local=0;
-                world=Sim.Create(chosen);
-                Array.Clear(frames,0,4);
-                message=""; elapsed=0;
+                var next=host ? CrewSession.Host(chosen) : CrewSession.Solo(chosen);
+                var previous=session;
+                session=next;
+                previous?.Dispose();
+                message="";
                 Switch(Panel.Flight);
             }
             catch (Exception e) { ReturnHome("建房失败 · "+e.Message); }
@@ -102,7 +101,10 @@ namespace LetsTank
             try
             {
                 if (string.IsNullOrWhiteSpace(address)) throw new ArgumentException("请输入房主地址");
-                room=new CrewRoom(address,invite);
+                var next=CrewSession.Join(address,invite);
+                var previous=session;
+                session=next;
+                previous?.Dispose();
                 message="";
                 Switch(Panel.Connecting);
             }
@@ -111,14 +113,15 @@ namespace LetsTank
         void ReturnHome(string hint="")
         {
             CancelRelay();
-            room?.Dispose(); room=null;
-            world=Sim.Create(1); local=0;
+            var previous=session;
+            session=CrewSession.Solo(1);
+            previous?.Dispose();
             message=hint; Switch(Panel.Hangar);
         }
         void OnDestroy()
         {
             CancelRelay();
-            room?.Dispose(); room=null;
+            var previous=session; session=null; previous?.Dispose();
             Cursor.lockState=CursorLockMode.None; Cursor.visible=true;
             audioBus?.Dispose();
             Sim.ResetAnchors();
@@ -135,16 +138,14 @@ namespace LetsTank
             double now=Time.realtimeSinceStartupAsDouble;
             if (relayRequest!=null && now-requestStart>30)
             { ReturnHome("公网服务响应超时 · 请检查网络后重试"); return; }
-            if (room!=null)
+            if (session.IsNetworked)
             {
-                try { room.Poll(ref world,now); }
-                catch (Exception e) { ReturnHome(room.IsRelay?"公网连接中断 · 请重新加入车组":"连接失败 · "+e.Message); return; }
-                if (room.Lost) { ReturnHome(room.IsRelay?"公网连接已断开 · 请确认房主仍然在线":"连接超时 · 核对房间码、IPv4 和本机防火墙"); return; }
-                if (panel==Panel.Connecting && room.Ready && room.Player>=0)
-                {
-                    local=room.Player;
+                bool relay=session.IsRelay;
+                try { session.Poll(now); }
+                catch (Exception e) { ReturnHome(relay?"公网连接中断 · 请重新加入车组":"连接失败 · "+e.Message); return; }
+                if (session.Lost) { ReturnHome(relay?"公网连接已断开 · 请确认房主仍然在线":"连接超时 · 核对房间码、IPv4 和本机防火墙"); return; }
+                if (panel==Panel.Connecting && session.Ready && session.Player>=0)
                     Switch(Panel.Flight);
-                }
             }
             if (!probing && bind<0 && Input.GetKeyDown(KeyCode.Escape))
             {
@@ -161,19 +162,11 @@ namespace LetsTank
             {
                 if (Input.GetMouseButtonDown(2)) ToggleView();
                 if (!Input.GetMouseButton(0)) suppressFire=false;
-                CrewRoom.Merge(ref frames[local],ReadControls());
+                session.Submit(ReadControls(),now);
             }
-            if (!Owner) { room.Submit(ref frames[local],now); return; }
-            if (room==null && !Playing && panel!=Panel.Map) return;
-            elapsed+=Mathf.Min(.16f,Time.unscaledDeltaTime);
-            while (elapsed>=Step)
-            {
-                room?.BeforeTick(frames,now);
-                Sim.Step(world,frames,Step);
-                for (int i=0;i<4;i++) CrewRoom.Consume(ref frames[i]);
-                elapsed-=Step;
-            }
-            room?.Broadcast(world,now);
+            if (!session.IsHost) return;
+            if (session.IsSolo && !Playing && panel!=Panel.Map) return;
+            session.Advance(Time.unscaledDeltaTime,now);
         }
         int Wedge()
         {
@@ -275,7 +268,7 @@ namespace LetsTank
             eye.transform.SetPositionAndRotation(origin,orientation);
             eye.fieldOfView=Mathf.Lerp(eye.fieldOfView,fov,1-Mathf.Exp(-Time.unscaledDeltaTime*16));
             focus=Playing && !wheel && p.seat==0 ? Target() : "";
-            audioBus.Update(world,local,!Menu && (Playing || room!=null));
+            audioBus.Update(world,local,!Menu && (Playing || session.IsNetworked));
         }
         string Target()
         {

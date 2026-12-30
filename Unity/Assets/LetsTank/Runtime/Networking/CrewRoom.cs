@@ -1,39 +1,23 @@
 using System;
 using System.IO;
 using System.IO.Compression;
-using System.Net;
-using System.Net.Sockets;
 using System.Text;
 using UnityEngine;
 
 namespace LetsTank
 {
-    // A peer is an opaque connection handle, never a public IP or a join code.
-    // Server is null on the host. Incoming datagrams own their byte arrays.
-    public interface ICrewRelay : IDisposable
+    // The wire protocol behind a CrewSession. Both LAN and Unity Relay arrive through
+    // ICrewTransport, so this room owns handshake, input window, snapshots and timeouts
+    // without knowing which transport carries the datagrams.
+    internal sealed class CrewRoom : IDisposable
     {
-        object Server { get; }
-        string Code { get; }
-        bool Ready { get; }
-        bool Lost { get; }
-        void Tick();
-        bool TryReceive(out object peer, out byte[] packet);
-        void Send(object peer, byte[] data, int length);
-    }
-
-    // Both transports use the same authoritative simulation and ACK window.
-    // LAN invitations select a room. Relay performs admission before these frames.
-    public sealed class CrewRoom : IDisposable
-    {
-        public const int Port = 28722;
         const int Payload = 1120, MaxParts = 40, Window = 64;
         const int Hello = 0, Command = 1, Snapshot = 2, Bye = 3;
         const int Protocol = 0x4c540301;
-        readonly UdpClient socket;
+        readonly ICrewTransport transport;
         readonly object host;
-        readonly ICrewRelay relay;
         readonly string key;
-        readonly Guid identity;
+        readonly Guid identity = Guid.NewGuid();
         readonly Peer[] peers = {null, new Peer(),new Peer(),new Peer()};
         readonly InputFrame[] pending = new InputFrame[Window];
         readonly byte[][] chunks = new byte[MaxParts][];
@@ -42,13 +26,13 @@ namespace LetsTank
         bool joined, first = true;
         public bool IsHost => host == null;
         public bool Lost {get; private set;}
-        public string Code => relay?.Code ?? key;
-        public bool IsRelay => relay != null;
-        public bool Ready => relay == null || relay.Ready;
+        public string Code => transport.Code;
+        public bool IsRelay => transport.IsRelay;
+        public bool Ready => transport.Ready;
         bool disposed, bound;
         double started;
         public int Player {get; private set;}
-        public string Address { get; private set; }
+        public string Address => transport.Address;
 
         sealed class Peer
         {
@@ -60,60 +44,12 @@ namespace LetsTank
             public readonly int[] ids = new int[Window];
         }
 
-        public CrewRoom(ICrewRelay transport)
+        public CrewRoom(ICrewTransport transport)
         {
-            relay = transport ?? throw new ArgumentNullException(nameof(transport));
-            host = relay.Server;
-            key = "relay-v1"; // Eight-byte protocol field, not the variable-length UGS invitation.
-            identity = Guid.NewGuid();
+            this.transport = transport ?? throw new ArgumentNullException(nameof(transport));
+            host = transport.Server;
+            key = transport.IsRelay ? "relay-v1" : transport.Code;
             Player = IsHost ? 0 : -1;
-            Address = "Unity Relay";
-        }
-
-        public CrewRoom(string address = null, string invite = null)
-        {
-            if (string.IsNullOrEmpty(address))
-            {
-                key = Guid.NewGuid().ToString("N").Substring(0,8);
-                Address = "127.0.0.1";
-                try
-                {
-                    foreach (var ip in Dns.GetHostAddresses(Dns.GetHostName()))
-                        if (ip.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(ip))
-                        { Address = ip.ToString(); break; }
-                }
-                catch (SocketException) { }
-                socket = new UdpClient(Port, AddressFamily.InterNetwork);
-            }
-            else
-            {
-                if (!IPAddress.TryParse(address.Trim(),out var ip) || ip.AddressFamily != AddressFamily.InterNetwork)
-                    throw new ArgumentException("请输入房主的 IPv4 地址");
-                key = (invite ?? "").Trim().ToLowerInvariant();
-                if (key.Length != 8) throw new ArgumentException("房间码为 8 位");
-                host = new IPEndPoint(ip,Port);
-                identity = Guid.NewGuid();
-                Player = -1;
-                socket = new UdpClient(0,AddressFamily.InterNetwork);
-            }
-            socket.Client.Blocking = false;
-        }
-
-        public static void Merge(ref InputFrame old,InputFrame f)
-        {
-            f.dx += old.dx; f.dy += old.dy;
-            f.jump |= old.jump; f.reload |= old.reload; f.melee |= old.melee;
-            f.heal |= old.heal; f.leave |= old.leave; f.use |= old.use;
-            if (old.click && !f.click) { f.click = true; f.target = old.target; }
-            if (f.slot == 0) f.slot = old.slot;
-            if (f.channel == 0) f.channel = old.channel;
-            if (f.emote == 0) f.emote = old.emote;
-            old = f;
-        }
-        public static void Consume(ref InputFrame f)
-        {
-            f.dx = f.dy = 0; f.jump = f.reload = f.melee = f.click = f.heal = f.use = f.leave = false;
-            f.slot = f.channel = f.emote = 0;
         }
 
         void Send(object end,int type,Action<BinaryWriter> body)
@@ -124,13 +60,7 @@ namespace LetsTank
                 writer.Write(Protocol); writer.Write(Encoding.ASCII.GetBytes(key)); writer.Write((byte)type);
                 body(writer);
                 if (stream.Length > 1200) return;
-                if (relay != null)
-                {
-                    if (Ready && !relay.Lost) relay.Send(end,stream.GetBuffer(),(int)stream.Length);
-                    return;
-                }
-                try { socket.Send(stream.GetBuffer(),(int)stream.Length,(IPEndPoint)end); }
-                catch (SocketException) { /* transient loss is handled by the next poll */ }
+                if (Ready && !transport.Lost) transport.Send(end,stream.GetBuffer(),(int)stream.Length);
             }
         }
         static byte[] Compress(WorldState w)
@@ -170,7 +100,7 @@ namespace LetsTank
         {
             if (!Ready || Lost || !joined || IsHost || now < nextSend) return;
             nextSend = now+.024;
-            if (seq-ack < Window-1) { pending[++seq%Window] = f; Consume(ref f); }
+            if (seq-ack < Window-1) { pending[++seq%Window] = f; CrewInput.Consume(ref f); }
             // WAN round trips can span many commands. Send the latest inputs
             // while repairing the oldest gap, even when the ACK is far behind.
             void Transmit(int n) => Send(host,Command,b=>{
@@ -267,23 +197,12 @@ namespace LetsTank
             }
         }
 
-        bool Receive(out object peer,out byte[] packet)
-        {
-            if (IsRelay) return relay.TryReceive(out peer,out packet);
-            peer=null; packet=null;
-            if (!socket.Client.Poll(0,SelectMode.SelectRead)) return false;
-            IPEndPoint end=null;
-            packet=socket.Receive(ref end);
-            peer=end;
-            return true;
-        }
-
         public void Poll(ref WorldState w,double now)
         {
             if (disposed || Lost) return;
             if (first) { first=false; started=now; }
-            relay?.Tick();
-            if (relay?.Lost==true) { Lost=true; return; }
+            transport.Tick();
+            if (transport.Lost) { Lost=true; return; }
             if (!Ready) { Lost=bound || now-started>15; return; }
             if (!bound) { bound=true; lastMessage=now; }
             if (!IsHost && now>=nextHello)
@@ -295,7 +214,7 @@ namespace LetsTank
             {
                 try
                 {
-                    if (!Receive(out object end,out byte[] bytes)) break;
+                    if (!transport.TryReceive(out object end,out byte[] bytes)) break;
                     if (bytes.Length<29 || bytes.Length>1200 || !IsHost && !end.Equals(host)) continue;
                     using (var b=new BinaryReader(new MemoryStream(bytes)))
                     {
@@ -305,7 +224,6 @@ namespace LetsTank
                         else if (type==Snapshot) ReadState(b,now,ref w);
                     }
                 }
-                catch (SocketException) { break; }
                 catch (IOException) { }
                 catch (InvalidDataException) { }
                 catch (FormatException) { }
@@ -324,7 +242,7 @@ namespace LetsTank
             {
                 if (joined && !Lost && !IsHost) Send(host,Bye,b=>b.Write(identity.ToByteArray()));
             }
-            finally { relay?.Dispose(); socket?.Close(); }
+            finally { transport.Dispose(); }
         }
     }
 }

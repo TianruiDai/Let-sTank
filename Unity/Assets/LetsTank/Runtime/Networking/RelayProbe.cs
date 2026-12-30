@@ -31,8 +31,8 @@ namespace LetsTank
             {
                 yield return null;
                 if (panel==Panel.Connecting) continue;
-                if (!Playing || room==null || !room.IsRelay || room.IsHost!=hosting ||
-                    !room.Ready || world.mode!=0)
+                if (!Playing || !session.IsNetworked || !session.IsRelay || session.IsHost!=hosting ||
+                    !session.Ready || world.mode!=0)
                 { ProbeFailure("CONNECTION"); yield break; }
                 if (hosting)
                 {
@@ -43,7 +43,7 @@ namespace LetsTank
                         var folder=Path.GetDirectoryName(Application.consoleLogPath);
                         string handoff=Path.Combine(folder,"invite.tmp");
                         using (var writer=new StreamWriter(File.Open(handoff,FileMode.CreateNew,FileAccess.Write)))
-                            writer.Write(room.Code);
+                            writer.Write(session.Code);
                         File.Move(handoff,Path.Combine(folder,"invite.txt"));
                         phase=1;
                     }
@@ -57,8 +57,8 @@ namespace LetsTank
                 else
                 {
                     if (local!=1 || !Me.active) { ProbeFailure("ROSTER"); yield break; }
-                    if (phase==0) { frames[local].dx=17; phase=1; }
-                    else if (phase==1 && NearAngle(Me.yaw,17)) { frames[local].dx=9; phase=2; }
+                    if (phase==0) { session.Submit(new InputFrame{dx=17},Time.realtimeSinceStartupAsDouble); phase=1; }
+                    else if (phase==1 && NearAngle(Me.yaw,17)) { session.Submit(new InputFrame{dx=9},Time.realtimeSinceStartupAsDouble); phase=2; }
                     if (phase!=2 || !NearAngle(Me.yaw,26)) continue;
                 }
                 Debug.Log("LT_RELAY_PASSED "+(hosting?"Host":"Guest")+" "+Application.version);

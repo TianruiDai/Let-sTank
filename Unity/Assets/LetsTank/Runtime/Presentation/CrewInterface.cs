@@ -84,8 +84,10 @@ namespace LetsTank
                     case Panel.Net: NetworkPage(); break;
                     case Panel.Connecting:
                         Text(38,88,450,"正在连接车组…",32,Paper);
-                        Text(38,150,450,internet ? (room==null?"正在登录并分配公网房间…":
-                            room.Ready?"正在同步车组状态…":"正在建立加密连接…") : address+"   /   "+invite,20,Dim);
+                        Text(38,150,450,internet
+                            ? (relayRequest!=null && !session.IsRelay ? "正在登录并分配公网房间…"
+                                : session.Ready ? "正在同步车组状态…" : "正在建立加密连接…")
+                            : address+"   /   "+invite,20,Dim);
                         if (Button(38,534,466,53,"取消")) ReturnHome();
                         break;
                     case Panel.Workshop: Modules(); break;
@@ -169,13 +171,13 @@ namespace LetsTank
         }
         void PausePage()
         {
-            Text(38,65,458,room==null?"已暂停":"车组仍在行动",32,Paper);
-            string status=room==null ? Modes[world.mode] :
-                room.IsRelay ? (room.IsHost?"公网房主":"公网车组")+"    /    "+room.Code : room.IsHost ? "房主  "+room.Address+"    /    "+room.Code :
-                "已加入  "+address+"    /    "+room.Code;
-            Text(38,116,room!=null && room.IsRelay?335:466,status,18,Sea);
-            if (room!=null && room.IsRelay && Button(376,108,128,39,"复制房间码"))
-                GUIUtility.systemCopyBuffer=room.Code;
+            Text(38,65,458,session.IsNetworked?"车组仍在行动":"已暂停",32,Paper);
+            string status=!session.IsNetworked ? Modes[world.mode] :
+                session.IsRelay ? (session.IsHost?"公网房主":"公网车组")+"    /    "+session.Code : session.IsHost ? "房主  "+session.Address+"    /    "+session.Code :
+                "已加入  "+address+"    /    "+session.Code;
+            Text(38,116,session.IsNetworked && session.IsRelay?335:466,status,18,Sea);
+            if (session.IsNetworked && session.IsRelay && Button(376,108,128,39,"复制房间码"))
+                GUIUtility.systemCopyBuffer=session.Code;
             if (Button(38,171,466,53,"继续",true)) Switch(Panel.Flight);
             if (Button(38,238,226,47,third?"改用第一人称":"改用第三人称")) ToggleView();
             if (Button(278,238,226,47,"设置")) { back=panel;Switch(Panel.Settings); }
@@ -187,13 +189,12 @@ namespace LetsTank
                     world.field.live=!world.field.live;
                 if (Button(278,361,226,47,"重置场地"))
                 {
-                    Battlefield.Init(world);
-                    if (room==null) world=Sim.Create(world.mode);
+                    session.ResetField();
                     Switch(Panel.Flight);
                 }
             }
             Text(38,438,465,"机组成员    "+Roster(),16,Dim);
-            if (Button(38,534,466,53,room!=null && Owner?"解散房间并返回":"返回主菜单")) ReturnHome();
+            if (Button(38,534,466,53,session.IsNetworked && Owner?"解散房间并返回":"返回主菜单")) ReturnHome();
         }
         string Roster()
         {

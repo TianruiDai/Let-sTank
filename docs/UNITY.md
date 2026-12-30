@@ -7,16 +7,18 @@
 | 代码位置 | 责任 |
 | --- | --- |
 | [Hangar.unity](../Unity/Assets/LetsTank/Scenes/Hangar.unity) | 单一入口。Rainbird 组件在运行时组装游戏对象 |
-| [TankGame.cs](../Unity/Assets/LetsTank/Runtime/TankGame.cs) | 采样本机输入、切换场景状态、相机、固定步进和多人会话 |
-| [Simulation](../Unity/Assets/LetsTank/Runtime/Simulation) | 车组、履带和炮塔手感、物品所有权、操作倒计时、维修、加油与电台 |
+| [TankGame.cs](../Unity/Assets/LetsTank/Runtime/TankGame.cs) | 采样本机输入、切换场景状态、相机；把输入、推进与状态读取交给 CrewSession |
+| [Simulation](../Unity/Assets/LetsTank/Runtime/Simulation) | 车组、履带和炮塔手感、物品所有权、操作倒计时、维修、加油与电台；[CrewInput.cs](../Unity/Assets/LetsTank/Runtime/Simulation/CrewInput.cs) 管一拍内的输入包络 |
 | [Battlefield](../Unity/Assets/LetsTank/Runtime/Battlefield) | 战场布局、护甲、弹道、敌军、油桶连爆、掩体和破坏表现 |
 | [Presentation](../Unity/Assets/LetsTank/Runtime/Presentation) | 车内外模型、武器、手套、动作、声音、菜单、瞄具、地图与状态条 |
-| [CrewRoom.cs](../Unity/Assets/LetsTank/Runtime/Networking/CrewRoom.cs) | 最多四人。客户端只发操作，房主决定物品、伤害和命中。局域网和中继共用约 20 Hz 的快照 |
-| [UnityRelay.cs](../Unity/Assets/LetsTank/Runtime/Networking/UnityRelay.cs) | 匿名认证、分配三个客位、DTLS 连接、数据收发和断线回收 |
+| [CrewSession.cs](../Unity/Assets/LetsTank/Runtime/Networking/CrewSession.cs) | 一次单车出勤的会话 interface：拥有本地或房主 world、输入包络、60 Hz 固定步进、成员变化与快照生命周期。TankGame、回归和探针只经过它 |
+| [CrewTransport.cs](../Unity/Assets/LetsTank/Runtime/Networking/CrewTransport.cs) / [LanRelay.cs](../Unity/Assets/LetsTank/Runtime/Networking/LanRelay.cs) | 传输 seam 与局域网 adapter：UDP 28722、房间码校验、本机地址发现；握手、确认与分片留给 CrewRoom |
+| [CrewRoom.cs](../Unity/Assets/LetsTank/Runtime/Networking/CrewRoom.cs) | 会话内部的协议 implementation：最多四人的握手、输入窗口、压缩分片、快照替换与超时；只依赖 ICrewTransport。局域网和中继共用约 20 Hz 的快照 |
+| [UnityRelay.cs](../Unity/Assets/LetsTank/Runtime/Networking/UnityRelay.cs) | Unity Relay adapter：匿名认证、分配三个客位、DTLS 连接、数据收发和断线回收 |
 | [Editor](../Unity/Assets/LetsTank/Editor) | 原版 GLB 转 Prefab、动画和材质，检查共享依赖，打包 Windows |
 | [Tests](../Unity/Assets/LetsTank/Tests) | EditMode 规则、旧版对照、原版资源导入和 PlayMode 启动测试 |
 
-模拟每秒推进 60 次。每帧只消费一次开火、切枪、转视角等离散输入，避免低帧率时多扣弹。车内脚点用车身局部坐标，炮塔设备再叠加炮塔旋转。爬出舱盖后转到世界坐标。车辆朝向和移动会改变乘员的世界位置，已经下车的角色不应跟着车辆移动。
+模拟每秒推进 60 次，由 CrewSession 在单人或房主端统一推进；调用者不再自行排列接收、输入确认、步进、消费和广播的顺序。每帧只消费一次开火、切枪、转视角等离散输入，避免低帧率时多扣弹。车内脚点用车身局部坐标，炮塔设备再叠加炮塔旋转。爬出舱盖后转到世界坐标。车辆朝向和移动会改变乘员的世界位置，已经下车的角色不应跟着车辆移动。
 
 项目内为米制，正 Z 朝前，正 Y 朝上，正 X 朝右。StockArtImporter 在导入时翻转 GLB 的 Z 轴和三角形绕序，同时转换旋转与蒙皮。不要给 Unity 原生替换件再翻一次。驾驶、机枪和弹带箱跟随车身，其他舱内挂点跟随炮塔。InteractionAnchor 的触发球供鼠标射线拾取，房主另行检查距离、占用、背包和操作状态。
 

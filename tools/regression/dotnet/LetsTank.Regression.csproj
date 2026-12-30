@@ -8,6 +8,9 @@
     <!-- Link the production tick and wire protocol. No copied game logic. -->
     <Compile Include="$(RuntimeSource)/Simulation/*.cs" Link="Simulation/%(Filename)%(Extension)" />
     <Compile Include="$(RuntimeSource)/Battlefield/*.cs" Exclude="$(RuntimeSource)/Battlefield/*View*.cs" Link="Battlefield/%(Filename)%(Extension)" />
+    <Compile Include="$(RuntimeSource)/Networking/CrewTransport.cs" Link="Networking/CrewTransport.cs" />
+    <Compile Include="$(RuntimeSource)/Networking/LanRelay.cs" Link="Networking/LanRelay.cs" />
     <Compile Include="$(RuntimeSource)/Networking/CrewRoom.cs" Link="Networking/CrewRoom.cs" />
+    <Compile Include="$(RuntimeSource)/Networking/CrewSession.cs" Link="Networking/CrewSession.cs" />
   </ItemGroup>
 </Project>
