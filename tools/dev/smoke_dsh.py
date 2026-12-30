@@ -44,6 +44,10 @@ class Chat(BaseHTTPRequestHandler):
         else:
             self.server.answered = any(m.get("role") == "tool" and "dune-pass" in str(m.get("content"))
                                        for m in data["messages"])
+            if not self.server.answered:
+                errors = [k for k in ("permission", "denied", "invalid", "unavailable", "schema")
+                          if any(k in str(m.get("content")).lower() for m in data["messages"] if m.get("role") == "tool")]
+                print("Tool returned no sample map. Error categories", errors, flush=True)
             delta, stop = {"content": "TANK_LOCAL_OK"}, "stop"
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
@@ -63,7 +67,6 @@ def main():
         with patch.dict(start.os.environ, LETS_TANK_BASE_URL=url, LETS_TANK_API_KEY="local-smoke"):
             rows = start.config("deepseek-local-smoke", 32768, web=False)
             env = start.environment()
-        rows[0]["insert"][1]["config"]["failOnStartupError"] = True
         rows.extend([{"id": "tool-registry-native", "disabled": False},
                      {"id": "tool-registry-ptc", "disabled": True}])
         config = Path(work) / "local.yml"

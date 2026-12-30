@@ -93,6 +93,10 @@ def respond(req):
         result = {}
     elif method == "tools/list":
         result = {"tools": TOOLS}
+        if version == CURRENT:
+            # The per-request protocol requires a cache policy on every list page.
+            # Advertise the catalog only to the caller, without stale discovery.
+            result.update(ttlMs=0, cacheScope="private")
     elif method == "tools/call":
         try:
             result = call(params)

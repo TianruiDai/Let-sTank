@@ -88,6 +88,8 @@ class StdioTests(unittest.TestCase):
             rpc("tools/list", {"_meta": {version: "unknown"}}))
         self.assertIn("2026-07-28", discovery["result"]["supportedVersions"])
         self.assertEqual(listed["result"]["resultType"], "complete")
+        self.assertEqual(listed["result"]["ttlMs"], 0)
+        self.assertEqual(listed["result"]["cacheScope"], "private")
         self.assertEqual(mismatch["error"]["code"], -32022)
 
 

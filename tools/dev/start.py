@@ -49,6 +49,7 @@ def config(model, context, web=True):
                            "models": [{"id": model, "contextWindow": context, "maxTokens": min(context // 4, 8192)}]}}
     mcp = {"id": "tank-maps", "name": "@deepseek-ai/dsh-mcp-client",
            "config": {"serverName": "tank", "transport": "stdio", "command": sys.executable,
+                      "failOnStartupError": True,
                       "args": ["-B", "-X", "utf8", str(AI / "mcp_maps.py")], "cwd": str(ROOT)}}
     patch = [{"insert": [provider, mcp]},
             {"id": "agent-default-model", "config": route},
