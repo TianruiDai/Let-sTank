@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>地图 JSON 与工作台速查 · Let's Tank 教学档案 Reference 01</title>
+<meta name="description" content="Let's Tank 地图工作台操作速查、地图 JSON 字段约定、17 种物件的耐久与尺寸、角度与单位索引规则。">
+<link rel="stylesheet" href="../assets/archive.css">
+<script src="../assets/archive.js" defer></script>
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+<div class="vignette" aria-hidden="true"></div>
+<main class="page">
+<nav class="breadcrumb" aria-label="面包屑"><a href="../lessons/0001-unity-development-handbook.html">← 主课 · 一个 HTML 讲完 Unity 开发</a> / Reference 01</nav>
+<header class="title-block">
+  <p class="eyebrow">Let's Tank · Teaching Archive · Reference 01</p>
+  <p class="kicker">做图时开着的速查页</p>
+  <h1 class="glitch" data-text="地图 JSON 与工作台速查">地图 JSON 与工作台速查</h1>
+</header>
+
+<p class="lede">这一页把「地图工作台」的按钮、快捷键、JSON 字段、物件属性表和坐标约定压缩成一张随手可查的卡片。原理讲解与测验在主课第 4、6、7 章。</p>
+<p class="meta">适用：Unity 6000.3.10f1 · Let's Tank 0.30.0-preview.2 · 分支 feat/map-workbench。所有事实均来自 <code>MapWorkbench.cs</code>、<code>MapLibrary.cs</code>、<code>FieldLayout.cs</code> 与 <code>Resources/Maps/trial-yard.json</code>。</p>
+
+<h2 id="open">打开工作台<span class="en">Opening the Workbench</span></h2>
+<p>Unity 菜单 <strong>Lets Tank → 地图工作台 Map Workbench</strong>。窗口最小 920×640，可停靠。界面分五块：</p>
+<ul>
+  <li><strong>左侧栏</strong>（<code>地图 MAPS</code>）：已保存地图列表（点击打开；损坏文件点击会在状态栏报错）、「刷新列表」、「新建 NEW」（ID 输入框、名称输入框、「新建空地图」）、「物件 OBJECTS」（「选择 / 拖动」+ 17 个物件按钮，两列排布；选「步兵」时多出「步枪兵 / 狙击手 / 机枪手」三个放置兵种按钮）。</li>
+  <li><strong>中间画布</strong>：俯视地图，范围 x∈[-64,64]、z∈[-76,40]，每 8 米一条网格线；自动缩放到 1.5–7 像素/米。</li>
+  <li><strong>右侧栏</strong>（<code>属性 INSPECTOR</code>）：当前地图的 ID、名称、物件数、文件名；选中物件后显示类型下拉、X、Z、角度、兵种与旋转/复制/删除按钮。</li>
+  <li><strong>右下操作区</strong>：大按钮「保存并试玩 ▶」，以及「保存」「重新载入」「删除地图文件…」。未打开地图时整组禁用。</li>
+  <li><strong>底部状态栏</strong>：所有操作反馈（成功为普通色，失败为偏红色）；顶部标题栏显示「名称 [id]」，有未保存改动时末尾带 <code>*</code>。</li>
+</ul>
+
+<h2 id="controls">操作与快捷键<span class="en">Controls &amp; Shortcuts</span></h2>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>动作</th><th>怎么操作</th><th>细节</th></tr></thead>
+  <tbody>
+    <tr><td>新建地图</td><td>左侧填 ID 与名称 → 点「新建空地图」</td><td>ID 须合法且不与磁盘文件或当前打开文档冲突；名称不能为空；不通过时状态栏说明原因</td></tr>
+    <tr><td>打开 / 刷新</td><td>点列表里的地图名 / 「刷新列表」</td><td>打开会调用 <code>MapLibrary.Parse</code>，失败则状态栏报「无法打开地图：…」</td></tr>
+    <tr><td>选择物件</td><td>「选择 / 拖动」工具 + 左键点画布</td><td>从列表末尾往前命中，后放的压在上层先被选中；点空白取消选中</td></tr>
+    <tr><td>拖动移动</td><td>按住选中物件拖动</td><td>吸附到 0.5 米网格；实时夹在 x∈[-64,64]、z∈[-76,40] 内</td></tr>
+    <tr><td>放置物件</td><td>点某个物件按钮 → 左键点画布</td><td>放下后自动切回选择工具并选中新物件；放置角度为 0°，地点按 0.5 米吸附</td></tr>
+    <tr><td>连续放置</td><td>放置时按住 <code>Shift</code></td><td>不切回选择工具，可连续点多个同类物件；<code>Esc</code> 退出放置模式</td></tr>
+    <tr><td>旋转</td><td>选中后按 <code>R</code> / <code>Shift+R</code>，或右侧按钮</td><td><code>R</code> = +15°（顺时针），<code>Shift+R</code> = −15°；右侧有「旋转 -15°」「旋转 +15°」</td></tr>
+    <tr><td>删除物件</td><td>选中后 <code>Delete</code> / <code>Backspace</code>，或右侧「删除」</td><td>输入框正在编辑时不触发快捷键</td></tr>
+    <tr><td>复制物件</td><td>右侧「复制」</td><td>复制当前选中物件（新物件位于列表末尾，单位索引随之顺延）</td></tr>
+    <tr><td>精确改属性</td><td>右侧属性面板直接输入</td><td>X / Z 越界会被夹回边界；NaN 或无穷值被忽略；角度可为任意有限度数</td></tr>
+    <tr><td>改物件类型</td><td>右侧「类型」下拉</td><td>切换后 <code>role</code> 立即按 <code>NormalizeRole</code> 规整</td></tr>
+    <tr><td>改兵种</td><td>右侧「兵种」下拉（仅步兵）</td><td>步枪兵 <code>rifle</code> / 狙击手 <code>sniper</code> / 机枪手 <code>gunner</code></td></tr>
+    <tr><td>保存</td><td>「保存」</td><td>先 <code>Validate</code>，失败只在状态栏报错不写盘；成功写 <code>Resources/Maps/&lt;id&gt;.json</code> 并导入</td></tr>
+    <tr><td>保存并试玩</td><td>「保存并试玩 ▶」</td><td>保存 → 切到 <code>Hangar</code> 场景 → 写一次性口令 <code>lt.launchMap</code> → 进入 Play 并直接加载该图</td></tr>
+    <tr><td>重新载入</td><td>「重新载入」</td><td>从磁盘重新解析当前文件，丢弃未保存改动；未保存的新图会提示没有文件</td></tr>
+    <tr><td>删除地图文件</td><td>「删除地图文件…」</td><td>弹确认框；确认后 <code>.json</code> 与 <code>.meta</code> 一起删除，并清空当前编辑状态</td></tr>
+    <tr><td>取消 / 关输入</td><td><code>Esc</code></td><td>放置模式下退出放置；选择模式下取消选中</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="json">地图 JSON 字段<span class="en">Map JSON Schema</span></h2>
+<p>文件位置：<code>Unity/Assets/LetsTank/Resources/Maps/&lt;id&gt;.json</code>（旁边必须有 Unity 生成的 <code>.meta</code>）。工作台写盘用 UTF-8 无 BOM，并在结尾追加一个换行。JSON 键名必须严格小写，与 C# 公共字段名一一对应（Unity <code>JsonUtility</code> / C# 字段区分大小写）。</p>
+
+<pre><code>{
+  "version": 1,
+  "id": "my-yard",
+  "name": "我的试炼场",
+  "sites": [
+    {"kind":"crate","x":-4.8,"z":-7.4,"angle":15,"role":""},
+    {"kind":"soldier","x":-3,"z":-20,"angle":15,"role":"rifle"}
+  ]
+}</code></pre>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>字段</th><th>类型</th><th>规则</th></tr></thead>
+  <tbody>
+    <tr><td><code>version</code></td><td>整数</td><td>必须为 <code>1</code>（<code>MapLibrary.Version</code>）；否则「不支持的地图版本：…」</td></tr>
+    <tr><td><code>id</code></td><td>字符串</td><td>1–32 位；只允许小写字母、数字、<code>-</code>、<code>_</code>；首字符必须是字母或数字；同时决定文件名 <code>&lt;id&gt;.json</code>；全目录唯一（重复注册会覆盖同 id 的旧条目）</td></tr>
+    <tr><td><code>name</code></td><td>字符串</td><td>不能为空或纯空白；载入时两端空白会被 <code>Trim</code></td></tr>
+    <tr><td><code>sites</code></td><td>数组</td><td>可为空数组或 <code>null</code>；每个元素是一个物件</td></tr>
+    <tr><td><code>kind</code></td><td>字符串</td><td>17 种之一（见下表）；未知类型报「未知物件类型：…」</td></tr>
+    <tr><td><code>x</code></td><td>数字</td><td>左右坐标，<code>-64 ≤ x ≤ 64</code>，不能是 NaN / 无穷</td></tr>
+    <tr><td><code>z</code></td><td>数字</td><td>上下坐标，<code>-76 ≤ z ≤ 40</code>，不能是 NaN / 无穷（俯视图向下为正）</td></tr>
+    <tr><td><code>angle</code></td><td>数字（度）</td><td>俯视顺时针为正；<code>0°</code> 面向下方出生点（+Z 方向）；不能是 NaN / 无穷</td></tr>
+    <tr><td><code>role</code></td><td>字符串</td><td>载入时按 <code>NormalizeRole</code> 规整：<code>soldier</code> 只保留 <code>sniper</code> / <code>gunner</code>，其余变 <code>rifle</code>；<code>tank</code> → <code>tank</code>；<code>plane</code> → <code>plane</code>；其它类型一律变 <code>""</code></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>校验与报错</h3>
+<ul>
+  <li><code>MapLibrary.Validate(doc)</code> 的报错文案：「地图文档为空」「地图 ID 只能使用小写字母、数字、- 和 _，且以字母或数字开头」「不支持的地图版本：…」「地图名称不能为空」「第 N 个物件为空」「第 N 个物件超出地图边界」「第 N 个物件角度无效」「未知物件类型：…」。</li>
+  <li><code>MapLibrary.Parse(text)</code>：空字符串抛 <code>FormatException("地图文件为空")</code>；坏 JSON 包装为 <code>FormatException("地图 JSON 解析失败：…")</code>；结构问题以 <code>ArgumentException</code> 抛出。</li>
+  <li>目录加载 <code>MapCatalog.Reload()</code> 会逐个读取 <code>Resources/Maps</code> 下所有 <code>TextAsset</code>：合法地图注册进 <code>MapLibrary</code>，不合法的被跳过并在 Console 打 <code>Debug.LogError("地图加载失败 &lt;文件名&gt;：…")</code>，其余地图照常可用。</li>
+</ul>
+
+<h2 id="kinds">17 种物件一览<span class="en">Site Kinds, Health &amp; Size</span></h2>
+<p>数值来自 <code>FieldLayout.Site</code> 构造函数，是自定义地图与旧地图共用的唯一真相；工作台的物件按钮、中文名和 <code>MapLibrary.Describe</code> 都从它派生。尺寸单位米，顺序为 宽(x) × 高(y) × 深(z)。</p>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>kind</th><th>中文名</th><th>耐久</th><th>尺寸 宽×高×深</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td><code>house</code></td><td>土屋</td><td>140</td><td>6 × 4.3 × 5</td><td>砌体（Masonry）</td></tr>
+    <tr><td><code>wall</code></td><td>土墙</td><td>65</td><td>3.2 × 1.6 × 0.5</td><td>砌体（Masonry）</td></tr>
+    <tr><td><code>sandbags</code></td><td>沙袋</td><td>65</td><td>3.2 × 1 × 0.7</td><td></td></tr>
+    <tr><td><code>crate</code></td><td>木箱</td><td>25</td><td>1.2 × 1.2 × 1.2</td><td>新建文档的默认 kind</td></tr>
+    <tr><td><code>drum</code></td><td>油桶</td><td>22</td><td>0.78 × 1.12 × 0.78</td><td>可连锁爆炸</td></tr>
+    <tr><td><code>wire</code></td><td>铁丝网</td><td>28</td><td>3.4 × 1.1 × 0.5</td><td></td></tr>
+    <tr><td><code>cache</code></td><td>军需物资</td><td>38</td><td>2 × 1.45 × 1.6</td><td></td></tr>
+    <tr><td><code>gate</code></td><td>道闸</td><td>32</td><td>6 × 1.23 × 0.28</td><td></td></tr>
+    <tr><td><code>tower</code></td><td>哨塔</td><td>95</td><td>3 × 7.3 × 3</td><td></td></tr>
+    <tr><td><code>tent</code></td><td>军帐</td><td>38</td><td>5 × 2.7 × 4</td><td></td></tr>
+    <tr><td><code>truck</code></td><td>补给卡车</td><td>85</td><td>2.35 × 2.6 × 5.6</td><td></td></tr>
+    <tr><td><code>flak</code></td><td>高射炮</td><td>72</td><td>2.8 × 2.2 × 3</td><td></td></tr>
+    <tr><td><code>palm</code></td><td>椰枣树</td><td>48</td><td>0.58 × 6 × 0.58</td><td></td></tr>
+    <tr><td><code>paper</code></td><td>固定靶</td><td>1</td><td>1.54 × 2.23 × 0.12</td><td>一击即毁的靶纸</td></tr>
+    <tr><td><code>soldier</code></td><td>敌军步兵<br>敌军狙击手 / 敌军机枪手</td><td>100</td><td>0.66 × 1.8 × 0.58</td><td>单位（actor）；role 为 <code>sniper</code> 时改名「敌军狙击手」，<code>gunner</code> 时改名「敌军机枪手」</td></tr>
+    <tr><td><code>tank</code></td><td>敌军坦克</td><td>160</td><td>3 × 2.6 × 5.8</td><td>单位（actor）；残骸（Wreck）；role 固定 <code>tank</code></td></tr>
+    <tr><td><code>plane</code></td><td>战斗机</td><td>100</td><td>10 × 2.8 × 9</td><td>单位（actor）；残骸（Wreck）；role 固定 <code>plane</code>；自定义地图中会起飞盘旋</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="coords">坐标、角度与单位索引<span class="en">Coordinates, Angles &amp; Unit Slots</span></h2>
+
+<h3>坐标只翻转一次</h3>
+<p>地图 JSON 使用编辑器俯视坐标：<strong>+X 向右，+Z 向下（朝出生点方向），角度为度、顺时针为正</strong>。构建战场时在 <code>FieldLayout.Site</code> 里统一转换一次：</p>
+<pre><code>origin = new Vector3(x, 0, -z);          // 俯视 Z 翻成 Unity 世界 Z
+yaw    = 180f - angle * Mathf.Rad2Deg;   // BuildSites 传入弧度，结果为 180° − angle°</code></pre>
+<p>例如 JSON 里 <code>angle: 15</code> 表示俯视顺时针 15°，对应的 Unity 偏航为 <code>165°</code>。旧版写死的 <code>FieldLayout.Range</code> / <code>Africa</code> 数组存的是<strong>弧度</strong>；自定义地图走 <code>BuildSites</code> 时先用 <code>Mathf.Deg2Rad</code> 把度数转成弧度再交给同一个构造函数，所以两条路径最终都落到同一套换算上。</p>
+
+<h3>单位索引（unit）</h3>
+<ul>
+  <li><code>BuildSites</code> 按 <code>sites</code> 数组<strong>从前到后</strong>遍历，只给 <code>soldier</code> / <code>tank</code> / <code>plane</code> 分配 <code>unit = 0, 1, 2, …</code>，其它物件为 <code>-1</code>；</li>
+  <li><code>Battlefield.Init</code> 只为 <code>unit ≥ 0</code> 的物件创建 <code>field.units[unit]</code>，因此 <code>field.units.Length</code> = 文档里 actor 个数，<code>field.hp.Length</code> = <code>sites.Length</code>；</li>
+  <li>工作台右侧显示的「已绑定单位索引」用的就是同一套计数规则。复制、删除或重新排序 actor 会改变后面所有 actor 的索引。</li>
+</ul>
+
+<h3>内置示例：trial-yard.json「试炼场」</h3>
+<p>位于 <code>Unity/Assets/LetsTank/Resources/Maps/trial-yard.json</code>，30 个物件、7 个单位（5 名步兵含 rifle ×3 / sniper / gunner，1 辆坦克，1 架战斗机）。分布：</p>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>类别</th><th>物件</th></tr></thead>
+  <tbody>
+    <tr><td>掩体与工事</td><td>sandbags ×3、wall ×2、wire ×1、cache ×1、gate ×1</td></tr>
+    <tr><td>建筑与营地</td><td>house ×2、tower ×1、tent ×1、truck ×1、flak ×1、palm ×2</td></tr>
+    <tr><td>可爆物与靶</td><td>drum ×3、crate ×2、paper ×2</td></tr>
+    <tr><td>单位</td><td>soldier ×5（rifle ×3、sniper、gunner）、tank ×1、plane ×1</td></tr>
+  </tbody>
+</table>
+</div>
+<p>节选（真实内容）：</p>
+<pre><code>{"kind":"sandbags","x":-2.6,"z":-8,"angle":0,"role":""},
+{"kind":"house","x":-12,"z":-17,"angle":20,"role":""},
+{"kind":"soldier","x":-3,"z":-20,"angle":15,"role":"rifle"},
+{"kind":"soldier","x":-15,"z":-29,"angle":30,"role":"sniper"},
+{"kind":"tank","x":-6,"z":-34,"angle":-20,"role":"tank"},
+{"kind":"plane","x":-24,"z":-36,"angle":-30,"role":"plane"}</code></pre>
+
+<div class="callout calm">
+  <p class="callout-title">不要做的三件事</p>
+  <p>① 不要直接手改 <code>.meta</code> 的 GUID 或删掉 <code>.meta</code>；② 不要往 <code>sites</code> 里写不在 <code>Kinds</code> 里的 kind，也不要用大写键名；③ 不要为了让某张新图通过校验去改 <code>FieldLayout.Range</code> / <code>Africa</code> 或 <code>Fixtures/v022.json</code>——旧布局与冻结基准由 <code>LegacyParityTests</code> 和 <code>export-v022.mjs --check</code> 锁死。</p>
+</div>
+
+<div class="end-links">
+  <p class="callout-title">相关页面</p>
+  <ul class="link-list">
+    <li><a class="ref-title" href="../lessons/0001-unity-development-handbook.html">主课 · 一个 HTML 讲完 Unity 开发</a><span class="ref-desc">从心智模型到接手任务清单的完整十课。</span></li>
+    <li><a class="ref-title" href="unity-code-map.html">参考 · Unity 代码地图与命令速查</a><span class="ref-desc">调用链、程序集、文件职责表与全部回归命令。</span></li>
+    <li><a class="ref-title" href="../../Unity/Assets/LetsTank/Resources/Maps/trial-yard.json">trial-yard.json 原文</a><span class="ref-desc">对照本页表格阅读完整示例。</span></li>
+  </ul>
+</div>
+</main>
+<div class="progress" aria-hidden="true"><i></i></div>
+</body>
+</html>

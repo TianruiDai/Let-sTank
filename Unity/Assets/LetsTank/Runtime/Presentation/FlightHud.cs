@@ -67,7 +67,7 @@ namespace LetsTank
                 Box(W/2-1,H/2-1,3,3,Gold);
             }
             Box(27,22,277,58,Glass);
-            Text(43,26,253,Modes[world.mode]+"    /    "+(p.outside?"车外":Stations[p.seat]),17,Paper,TextAnchor.MiddleLeft,true);
+            Text(43,26,253,ModeName()+"    /    "+(p.outside?"车外":Stations[p.seat]),17,Paper,TextAnchor.MiddleLeft,true);
             Text(43,52,248,session.IsNetworked?"车组 0"+(local+1)+"    /    "+(session.IsRelay?"RELAY":session.Code):"RAINBIRD    07",13,Sea);
             if (world.mode==3)
             {
@@ -179,7 +179,7 @@ namespace LetsTank
                 survey.SetPixels32(pixels);survey.Apply();
             }
             GUI.DrawTexture(new Rect(left,top,640,640),survey);
-            foreach (var s in FieldLayout.For(world.mode))
+            foreach (var s in FieldLayout.For(world))
             {
                 if (s.unit>=0 || Abs(s.origin.x)>=159 || Abs(s.origin.z)>=159) continue;
                 if (survey.GetPixel((int)(160+s.origin.x),(int)(160+s.origin.z)).r<.22f) continue;

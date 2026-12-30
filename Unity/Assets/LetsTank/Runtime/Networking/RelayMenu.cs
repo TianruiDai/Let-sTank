@@ -37,7 +37,8 @@ namespace LetsTank
                 var transport=await UnityRelay.Open(host,relayCode,profile,token);
                 if (token.IsCancellationRequested) { transport.Dispose(); return; }
                 CrewSession next;
-                try { next=host ? CrewSession.Host(chosen,transport) : CrewSession.Join(transport); }
+                string map=PlayableMap;
+                try { next=host ? (map!="" ? CrewSession.Host(map,transport) : CrewSession.Host(chosen,transport)) : CrewSession.Join(transport); }
                 catch { transport.Dispose(); throw; }
                 var previous=session;
                 session=next;

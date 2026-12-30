@@ -19,7 +19,8 @@ namespace LetsTank
         Foley audioBus;
         CrewSession session;
         float sensitivity;
-        int chosen=1, bind=-1;
+        int chosen=1, bind=-1, customBrowse=0;
+        string customMap="";
         bool third, wheel, locked, suppressFire, probing=false;
         Vector2 wheelPoint;
         string focus="", message="", address="127.0.0.1", invite="";
@@ -66,14 +67,27 @@ namespace LetsTank
                 enabled=false;
                 return;
             }
-            session=CrewSession.Solo(1);
+            MapCatalog.EnsureLoaded();
+            bool launch=false;
+            string pending=PlayerPrefs.GetString("lt.launchMap","");
+            if (pending!="")
+            {
+                PlayerPrefs.DeleteKey("lt.launchMap"); PlayerPrefs.Save();
+                if (MapLibrary.Find(pending)!=null)
+                {
+                    try { session=CrewSession.Solo(pending); customMap=pending; launch=true; }
+                    catch (Exception e) { message="无法进入地图："+e.Message; }
+                }
+                else message="找不到地图："+pending;
+            }
+            if (session==null) session=CrewSession.Solo(1);
             vehicle=new VehicleView(transform);
             bodies=new CrewView[4];
             for (int i=0;i<bodies.Length;i++) bodies[i]=new CrewView(transform);
             hands=new FirstPerson(eye.transform);
             field=new FieldView(transform);
             audioBus=new Foley(gameObject);
-            Switch(Panel.Hangar);
+            Switch(launch?Panel.Flight:Panel.Hangar);
         }
         void Switch(Panel to)
         {
@@ -87,7 +101,9 @@ namespace LetsTank
         {
             try
             {
-                var next=host ? CrewSession.Host(chosen) : CrewSession.Solo(chosen);
+                string map=PlayableMap;
+                var next=map!="" ? (host ? CrewSession.Host(map) : CrewSession.Solo(map))
+                    : (host ? CrewSession.Host(chosen) : CrewSession.Solo(chosen));
                 var previous=session;
                 session=next;
                 previous?.Dispose();
@@ -116,6 +132,7 @@ namespace LetsTank
             var previous=session;
             session=CrewSession.Solo(1);
             previous?.Dispose();
+            customMap="";
             message=hint; Switch(Panel.Hangar);
         }
         void OnDestroy()

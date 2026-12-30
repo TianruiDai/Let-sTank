@@ -22,6 +22,7 @@ namespace LetsTank
         readonly List<Transform> particles = new List<Transform>();
         readonly List<Renderer> surfaces = new List<Renderer>();
         int cursor, mode = -1;
+        string layoutId = "";
 
         static readonly Color Sand = new Color(.91f,.69f,.46f);
         static readonly Color Stone = new Color(.71f,.44f,.29f);
@@ -217,14 +218,14 @@ namespace LetsTank
             }
         }
 
-        void BuildScene(int type)
+        void BuildScene(WorldState w)
         {
             if(scene) { scene.gameObject.SetActive(false); Object.Destroy(scene.gameObject); }
-            mode=type;
+            mode=w.mode; layoutId=w.mapId ?? "";
             scene=Root("Field",parent);
             particles.Clear(); surfaces.Clear(); allies.Clear();
-            Landscape(type);
-            var sites=FieldLayout.For(type);
+            Landscape(mode);
+            var sites=FieldLayout.For(w);
             visuals=new Visual[sites.Length];
             for(int i=0;i<sites.Length;i++) visuals[i]=Build(sites[i]);
         }
@@ -298,9 +299,9 @@ namespace LetsTank
         public void Draw(WorldState w)
         {
             if(w.field==null) return;
-            if(w.mode!=mode) BuildScene(w.mode);
+            if(w.mode!=mode || (w.mapId ?? "")!=layoutId) BuildScene(w);
             var f=w.field;
-            var sites=FieldLayout.For(w.mode);
+            var sites=FieldLayout.For(w);
             for (int i=0;i<sites.Length;++i)
             {
                 Site s=sites[i];

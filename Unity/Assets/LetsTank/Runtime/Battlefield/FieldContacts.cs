@@ -50,7 +50,7 @@ namespace LetsTank
             if (w.mode==3 && (Mathf.Abs(p.x)>16.65f || p.z>58.6f || p.z < -4.6f)) return true;
             if (w.mode!=0 && (Mathf.Abs(p.x)>75 || p.z>95 || p.z < -55)) return true;
             var f = w.field;
-            var sites = FieldLayout.For(w.mode);
+            var sites = FieldLayout.For(w);
             for (int i=0; i<sites.Length; ++i)
             {
                 var s=sites[i];
@@ -122,7 +122,7 @@ namespace LetsTank
         {
             Vector3 d=b-a;
             var contact=new Trace {t=1,id=None};
-            var sites=FieldLayout.For(w.mode);
+            var sites=FieldLayout.For(w);
             var f=w.field;
             float minX=Mathf.Min(a.x,b.x),maxX=Mathf.Max(a.x,b.x);
             float minZ=Mathf.Min(a.z,b.z),maxZ=Mathf.Max(a.z,b.z);

@@ -91,7 +91,7 @@ namespace LetsTank
                     float side=Mathf.Sin(2.05f*f.clock+i)>0?1:-1;
                     a.goal=site.origin+Rotate(V(side*1.6f,0,.3f),a.yaw);
                     float best=49;
-                    var sites=FieldLayout.For(w.mode);
+                    var sites=FieldLayout.For(w);
                     for(int j=0;j<sites.Length;j++)
                     {
                         var c=sites[j];
@@ -148,7 +148,7 @@ namespace LetsTank
         {
             if (ally.health<=0 || w.field.clock<ally.next) return;
             ally.next=w.field.clock+.71f;
-            var sites=FieldLayout.For(w.mode);
+            var sites=FieldLayout.For(w);
             int foe=-1;
             float closest=42*42;
             for(int i=0;i<sites.Length;i++)
@@ -170,7 +170,7 @@ namespace LetsTank
         public static void Tick(WorldState w,float dt)
         {
             var f=w.field;
-            var sites=FieldLayout.For(w.mode);
+            var sites=FieldLayout.For(w);
             for (int i=f.effects.Count-1;i>=0;i--)
             {
                 FieldFx fx=f.effects[i];

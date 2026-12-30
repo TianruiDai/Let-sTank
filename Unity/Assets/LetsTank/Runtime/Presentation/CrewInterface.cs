@@ -8,6 +8,20 @@ namespace LetsTank
     {
         static readonly string[] Modes={"自由练车","北非试验场","北非交战","练枪房"};
         static readonly string[] Descriptions={"独自熟悉舱内设备、登车和维修","拆掉墙体，观察装甲与油桶连爆","与步兵、装甲车和低空飞机交战","移动靶、实弹还击与自动换弹"};
+        string PlayableMap => customMap!="" && MapLibrary.Find(customMap)!=null ? customMap : "";
+        string ModeName()
+        {
+            if (world==null) return "";
+            if (world.mode==MapLibrary.CustomMode)
+                return string.IsNullOrEmpty(world.mapName) ? "自定义地图" : world.mapName;
+            return world.mode>=0 && world.mode<Modes.Length ? Modes[world.mode] : "训练";
+        }
+        string SelectedModeName()
+        {
+            var doc=MapLibrary.Find(PlayableMap);
+            if (doc!=null) return doc.name;
+            return chosen>=0 && chosen<Modes.Length ? Modes[chosen] : Modes[1];
+        }
         static readonly string[] Stations={"自由活动","驾驶席","车首机枪","主炮瞄具","无线电"};
         static readonly string[] Parts={"左履带","右履带","发动机","装甲","炮管","车首机枪"};
         static readonly string[] Faces={"哈哈大笑","敬礼","气鼓鼓","吓一跳","呜呜呜","干得漂亮"};
@@ -107,16 +121,44 @@ namespace LetsTank
             Text(55,y+132,409,"北非车组     •     训练与交战",19,Dim);
             for (int i=0;i<4;i++)
             {
-                float top=y+202+i*76;
-                bool sel=chosen==i;
-                var rect=new Rect(52,top,392,68);
+                float top=y+186+i*62;
+                bool sel=PlayableMap=="" && chosen==i;
+                var rect=new Rect(52,top,392,56);
                 bool hover=rect.Contains(Event.current.mousePosition);
-                Box(52,top,392,68,sel?new Color(.20f,.305f,.317f):hover?new Color(.17f,.225f,.27f):Glass);
-                if (sel) Box(52,top,4,68,Gold);
-                Text(69,top+16,50,"0"+(i+1),19,sel?Gold:Dim);
-                Text(118,top+4,310,Modes[i],21,sel?Gold:Paper,TextAnchor.MiddleLeft,true);
-                Text(118,top+34,320,Descriptions[i],14,Dim);
-                if (GUI.Button(rect,GUIContent.none,GUIStyle.none)) chosen=i;
+                Box(52,top,392,56,sel?new Color(.20f,.305f,.317f):hover?new Color(.17f,.225f,.27f):Glass);
+                if (sel) Box(52,top,4,56,Gold);
+                Text(69,top+14,46,"0"+(i+1),18,sel?Gold:Dim);
+                Text(116,top+3,314,Modes[i],20,sel?Gold:Paper,TextAnchor.MiddleLeft,true);
+                Text(116,top+29,320,Descriptions[i],13,Dim);
+                if (GUI.Button(rect,GUIContent.none,GUIStyle.none)) { chosen=i; customMap=""; }
+            }
+            var docs=MapLibrary.Documents();
+            float cy=y+432, ry=cy+26;
+            Text(54,cy,360,"自定义地图  /  MAP WORKBENCH",12,Sea);
+            if (docs.Length==0)
+                Text(54,ry,390,"尚无地图 · 打开 Lets Tank → 地图工作台创建",14,Dim);
+            else
+            {
+                customBrowse=Clamp(customBrowse,0,docs.Length-1);
+                var doc=docs[customBrowse];
+                bool sel=PlayableMap==doc.id;
+                var mapRect=new Rect(90,ry,314,50);
+                bool hover=mapRect.Contains(Event.current.mousePosition);
+                Box(52,ry,392,50,sel?new Color(.20f,.305f,.317f):hover?new Color(.17f,.225f,.27f):Glass);
+                if (sel) Box(52,ry,4,50,Gold);
+                if (Button(54,ry+3,32,44,"‹"))
+                {
+                    customBrowse=(customBrowse+docs.Length-1)%docs.Length;
+                    if (PlayableMap!="") customMap=docs[customBrowse].id;
+                }
+                if (Button(408,ry+3,32,44,"›"))
+                {
+                    customBrowse=(customBrowse+1)%docs.Length;
+                    if (PlayableMap!="") customMap=docs[customBrowse].id;
+                }
+                if (GUI.Button(mapRect,GUIContent.none,GUIStyle.none)) customMap=doc.id;
+                Text(96,ry+5,300,doc.name,16,sel?Gold:Paper,TextAnchor.MiddleLeft,true);
+                Text(96,ry+26,300,sel?"已选中 · 开始训练进入      "+doc.id:doc.id+" · "+doc.sites.Length+" 个物件",12,Dim);
             }
             if (Button(52,y+526,392,58,"开始单人训练     ›",true)) StartSession(false);
             if (Button(52,y+596,191,48,"多人车组   1–4")) { message=""; Switch(Panel.Net); }
@@ -145,7 +187,7 @@ namespace LetsTank
             else
             {
                 Text(38,181,466,internet?"通过 Unity Relay 加密连接，无需交换 IP。":"仅限可信局域网或私有虚拟组网。",16,Dim);
-                if (Button(38,224,466,53,"创建房间   /   "+Modes[chosen],true))
+                if (Button(38,224,466,53,"创建房间   /   "+SelectedModeName(),true))
                 {
                     if (internet) BeginRelay(true); else StartSession(true);
                 }
@@ -172,7 +214,7 @@ namespace LetsTank
         void PausePage()
         {
             Text(38,65,458,session.IsNetworked?"车组仍在行动":"已暂停",32,Paper);
-            string status=!session.IsNetworked ? Modes[world.mode] :
+            string status=!session.IsNetworked ? ModeName() :
                 session.IsRelay ? (session.IsHost?"公网房主":"公网车组")+"    /    "+session.Code : session.IsHost ? "房主  "+session.Address+"    /    "+session.Code :
                 "已加入  "+address+"    /    "+session.Code;
             Text(38,116,session.IsNetworked && session.IsRelay?335:466,status,18,Sea);

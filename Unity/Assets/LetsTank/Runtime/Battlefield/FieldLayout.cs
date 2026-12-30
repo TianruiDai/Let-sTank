@@ -50,6 +50,8 @@ namespace LetsTank
     {
         static readonly Site[] Empty = new Site[0];
         public static Site[] For(int mode) => mode == 0 ? Empty : mode == 3 ? Range : Africa;
+        public static Site[] For(WorldState w) =>
+            w == null ? Empty : w.mode == MapLibrary.CustomMode ? MapLibrary.Sites(w.mapId) : For(w.mode);
 
         static readonly Site[] Range = {
             new Site("soldier", 0f, -10f, 0f, 0, "rifle"),

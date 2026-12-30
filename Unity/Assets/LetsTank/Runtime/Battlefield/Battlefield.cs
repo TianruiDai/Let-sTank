@@ -7,7 +7,7 @@ namespace LetsTank
     {
         public static void Init(WorldState w)
         {
-            var sites=FieldLayout.For(w.mode);
+            var sites=FieldLayout.For(w);
             int count=0;
             foreach (var site in sites) if (site.unit>=0) count++;
             var f=w.field=new FieldState {
@@ -27,7 +27,7 @@ namespace LetsTank
                     actor.parts=new[]{55,55,85,100,38,32,80};
                     actor.next=i==0 ? 4.8f : i==1 ? 11f : 8.4f;
                 }
-                if(s.kind=="plane" && w.mode==2)
+                if(s.kind=="plane" && (w.mode==2 || w.mode==MapLibrary.CustomMode))
                 {
                     actor.phase=i%2==0 ? -2.03f : -3.16f;
                     Fly(actor,i,w.tank.position,0);
@@ -95,7 +95,7 @@ namespace LetsTank
         {
             var f=w.field;
             if(i<0 || f.hp[i]==0 || amount<=0) return;
-            var s=FieldLayout.For(w.mode)[i];
+            var s=FieldLayout.For(w)[i];
             string text=s.label;
             bool direct=type=="AP" || type=="HE";
             if (s.kind=="tank")
@@ -144,7 +144,7 @@ namespace LetsTank
         static void Wave(WorldState w,Vector3 p,float radius,int force,int except,bool drum)
         {
             var f=w.field;
-            var sites=FieldLayout.For(w.mode);
+            var sites=FieldLayout.For(w);
             var pending=new List<(int id,int part,int damage,Vector3 at)>();
             void Expose(int id,Vector3 target,bool armored)
             {
@@ -184,7 +184,7 @@ namespace LetsTank
             if(type=="HE") Effect(w,p,p,2);
             if(h.id>=0 && f.hp[h.id]>0)
             {
-                var s=FieldLayout.For(w.mode)[h.id];
+                var s=FieldLayout.For(w)[h.id];
                 if (s.unit>=0 || s.kind=="paper") f.hits++;
                 if (s.kind=="paper")
                 {
@@ -242,7 +242,7 @@ namespace LetsTank
                 else if (h.id<=Ally) f.allies[Ally-h.id].health-=12;
                 else if (h.id<=Player)
                     Sim.DamageCrew(w,Player-h.id,r.type=="shell"?24:r.type=="mg"?5:r.type=="sniper"?22:10);
-                else if (h.id>=0 && FieldLayout.For(w.mode)[h.id].unit<0)
+                else if (h.id>=0 && FieldLayout.For(w)[h.id].unit<0)
                     Hit(w,h.id,h.part,r.type=="shell"?85:9,r.type=="shell"?"AP":"incoming",r.position);
                 if(r.from>=0 && r.type=="shell") Effect(w,r.position,r.position,2);
             }

@@ -19,6 +19,7 @@ namespace LetsTank
     public sealed class WorldState
     {
         public int mode;
+        public string mapId = "", mapName = "";
         public float time;
         public TankState tank = new TankState();
         public CrewState[] players = new CrewState[4];
@@ -64,9 +65,18 @@ namespace LetsTank
 
     public static partial class Sim
     {
-        public static WorldState Create(int mode)
+        public static WorldState Create(int mode) => Build(Mathf.Clamp(mode, 0, 3), "", "");
+
+        public static WorldState Create(string mapId)
         {
-            var w = new WorldState {mode = Mathf.Clamp(mode, 0, 3)};
+            var doc = MapLibrary.Find(mapId);
+            if (doc == null) throw new ArgumentException("未知地图：" + mapId);
+            return Build(MapLibrary.CustomMode, doc.id, doc.name);
+        }
+
+        static WorldState Build(int mode, string mapId, string mapName)
+        {
+            var w = new WorldState {mode = mode, mapId = mapId, mapName = mapName};
             for (int i = 0; i < 4; i++) w.players[i] = new CrewState();
             if (w.mode == 3) w.tank.position = new Vector3(-10, 0, -6);
             Join(w, 0);

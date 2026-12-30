@@ -12,7 +12,9 @@
     <Compile Include="../dotnet/Headless.cs" Link="Headless.cs" />
     <Compile Include="$(Game)/Runtime/Simulation/*.cs" />
     <Compile Include="$(Game)/Runtime/Battlefield/*.cs" Exclude="$(Game)/Runtime/Battlefield/*View*.cs" />
-    <Compile Include="$(Game)/Tests/EditMode/*Tests.cs" />
+    <!-- CustomMapTests loads maps through Unity's Resources pipeline (MapCatalog),
+         so it runs in Unity EditMode only. -->
+    <Compile Include="$(Game)/Tests/EditMode/*Tests.cs" Exclude="$(Game)/Tests/EditMode/CustomMapTests.cs" />
     <None Include="$(Game)/Tests/EditMode/Fixtures/v022.json" Link="Fixtures/v022.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
