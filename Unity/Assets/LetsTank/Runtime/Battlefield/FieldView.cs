@@ -119,6 +119,38 @@ namespace LetsTank
             var v=new Visual { root=Root(s.label,scene) };
             var t=v.root;
             t.localPosition=s.origin; t.localRotation=Quaternion.Euler(0,s.yaw,0);
+            bool unit=s.unit>=0;
+            string key=unit?"Axis_"+s.role+"_body":s.kind;
+            var g=Art.Spawn(unit?"opposition":"oasis",key,t);
+            if (g)
+            {
+                v.art=g.transform;
+                v.art.localPosition=Vector3.zero;
+                // FieldContacts fixes the gate hinge at local +2.92 m and
+                // the bar extends towards -X. Do not turn the hinge around.
+                v.art.localRotation=s.kind=="gate"?Quaternion.identity:Quaternion.Euler(0,180,0);
+                switch (s.kind)
+                {
+                    case "gate":
+                        v.arm=Find(v.art,"Pivot");
+                        break;
+                    case "tank":
+                        v.turret=Find(v.art,"Axis_tank_turret");
+                        v.mantlet=Find(v.art,"Axis_tank_mantlet");
+                        break;
+                    case "plane":
+                        v.prop=Find(v.art,"Axis_plane_prop");
+                        v.gear=Find(v.art,"Axis_plane_gear");
+                        break;
+                    case "soldier":
+                        v.left=Find(v.art,"Axis_"+s.role+"_left");
+                        v.right=Find(v.art,"Axis_"+s.role+"_right");
+                        break;
+                }
+                return v;
+            }
+
+            // Fallback for missing scenery in development builds.
             switch(s.kind)
             {
                 case "paper": Paper(t); break;
@@ -134,31 +166,7 @@ namespace LetsTank
                         Shape(v.arm,k%2==0?Bone:Rust,V(-.295f-.59f*k,0,0),V(.59f,.2f,.14f));
                     break;
                 default:
-                    bool unit=s.unit>=0;
-                    string key=unit?"Axis_"+s.role+"_body":s.kind;
-                    var g=Art.Spawn(unit?"opposition":"oasis",key,t);
-                    if (g)
-                    {
-                        v.art=g.transform;
-                        v.art.localPosition=Vector3.zero;
-                        v.art.localRotation=Quaternion.Euler(0,180,0);
-                    }
-                    else v.art=Shape(t,unit?Khaki:Stone,V(0,s.size.y*.5f,0),s.size);
-                    if (s.kind=="tank")
-                    {
-                        v.turret=Find(t,"Axis_tank_turret");
-                        v.mantlet=Find(t,"Axis_tank_mantlet");
-                    }
-                    else if(s.kind=="plane")
-                    {
-                        v.prop=Find(t,"Axis_plane_prop");
-                        v.gear=Find(t,"Axis_plane_gear");
-                    }
-                    else if(s.kind=="soldier")
-                    {
-                        v.left=Find(t,"Axis_"+s.role+"_left");
-                        v.right=Find(t,"Axis_"+s.role+"_right");
-                    }
+                    v.art=Shape(t,unit?Khaki:Stone,V(0,s.size.y*.5f,0),s.size);
                     break;
             }
             return v;

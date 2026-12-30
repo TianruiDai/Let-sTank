@@ -1,0 +1,7 @@
+*.blend
+*.glb
+*.png
+*.jpg
+build/
+renders/
+review/

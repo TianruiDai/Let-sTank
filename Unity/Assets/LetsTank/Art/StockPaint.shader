@@ -8,6 +8,7 @@ Shader "LetsTank/Stock Paint"
         [HideInInspector] _CabinClip ("Near cabin cutaway", Float) = 0
         _Smoothness ("Smoothness", Range(0,1)) = 0.28
         _Metallic ("Metallic", Range(0,1)) = 0.08
+        _IndicatorLight ("Indicator emission", Range(0,3)) = 0
     }
     SubShader
     {
@@ -20,6 +21,7 @@ Shader "LetsTank/Stock Paint"
             float _CabinClip;
             half _Smoothness;
             half _Metallic;
+            half _IndicatorLight;
         CBUFFER_END
         struct Attributes
         {
@@ -50,7 +52,7 @@ Shader "LetsTank/Stock Paint"
                 float4 positionCS : SV_POSITION;
                 float3 positionWS : TEXCOORD0;
                 half3 normalWS : TEXCOORD1;
-                half3 tint : TEXCOORD2;
+                half4 tint : TEXCOORD2;
                 half fog : TEXCOORD3;
                 half3 localLights : TEXCOORD4;
             };
@@ -61,9 +63,13 @@ Shader "LetsTank/Stock Paint"
                 output.positionWS = TransformObjectToWorld(input.positionOS);
                 output.positionCS = TransformWorldToHClip(output.positionWS);
                 output.normalWS = TransformObjectToWorldNormal(input.normalOS);
-                output.tint = input.color.rgb * _BaseColor.rgb;
+                // The baked Rainbird palette reserves saturated cyan, amber
+                // and red for lamps. Classify linear colours before tint/gamma.
+                half cool = step(0.94h, input.color.b) * step(0.55h, input.color.g);
+                half warm = step(0.99h, input.color.r) * step(input.color.b, 0.20h);
+                output.tint = half4(input.color.rgb * _BaseColor.rgb, max(cool, warm) * _IndicatorLight);
                 #if defined(UNITY_COLORSPACE_GAMMA)
-                    output.tint = LinearToSRGB(output.tint);
+                    output.tint.rgb = LinearToSRGB(output.tint.rgb);
                 #endif
                 output.fog = ComputeFogFactor(output.positionCS.z);
                 output.localLights = VertexLighting(output.positionWS, output.normalWS);
@@ -90,7 +96,7 @@ Shader "LetsTank/Stock Paint"
                         extra += lamp.color * (saturate(dot(n, lamp.direction)) * lamp.distanceAttenuation);
                     }
                 #endif
-                half3 lit = input.tint * (sky + direct * band + extra);
+                half3 lit = input.tint.rgb * (sky + direct * band + extra + input.tint.a);
                 half spec = pow(saturate(dot(n, SafeNormalize(sun.direction + v))), 24.0h + 52.0h * _Smoothness);
                 lit += direct * spec * diffuse * (0.12h * _Smoothness + 0.4h * _Metallic);
                 return half4(MixFog(lit, input.fog), 1);

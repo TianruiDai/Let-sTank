@@ -14,6 +14,7 @@ namespace LetsTank
         readonly Transform[] lids=new Transform[2];
         readonly Vector3[] closed=new Vector3[2];
         readonly Transform[] guns=new Transform[4];
+        readonly Transform[] ap=new Transform[4], he=new Transform[4];
         readonly Dictionary<string,List<GameObject>> groups=new Dictionary<string,List<GameObject>>();
         readonly Light flash;
         readonly Transform[] links;
@@ -77,6 +78,8 @@ namespace LetsTank
             }
             for (int i=0;i<4;i++)
             {
+                ap[i]=Art.Find(basket,"Station_slot"+i+"_1");
+                he[i]=Art.Find(basket,"Station_slot"+i+"_2");
                 guns[i]=Art.Item(Sim.Guns[i],basket).transform;
                 guns[i].localPosition=Sim.Marker(new TankState(),Sim.GunKeys[i])-Vector3.up*Sim.Floor;
                 guns[i].localEulerAngles=new Vector3(0,-9,0);
@@ -128,7 +131,13 @@ namespace LetsTank
                 Show("canA",Sim.OnRack(w,"canA")); Show("canB",Sim.OnRack(w,"canB"));
                 for (int i=0;i<4;i++)
                 {
-                    Show("slot"+i,!string.IsNullOrEmpty(t.rack[i]));
+                    // Keep the empty cup and its interaction anchor accessible.
+                    if (ap[i] && he[i])
+                    {
+                        ap[i].gameObject.SetActive(t.rack[i]=="AP");
+                        he[i].gameObject.SetActive(t.rack[i]=="HE");
+                    }
+                    else Show("slot"+i,!string.IsNullOrEmpty(t.rack[i]));
                     guns[i].gameObject.SetActive(Sim.OnRack(w,Sim.Guns[i]));
                 }
                 for (int i=0;i<2;i++) if (lids[i])

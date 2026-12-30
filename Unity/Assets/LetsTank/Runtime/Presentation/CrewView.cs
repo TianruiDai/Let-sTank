@@ -116,11 +116,14 @@ namespace LetsTank
             string held=p.melee>0 ? "knife" : p.holding;
             prop.Set(held);
             float reload=p.reload>0 ? Mathf.Sin(Mathf.PI*p.reload/Sim.ReloadTime[Mathf.Max(0,Sim.SelectedGun(p))]) : 0;
-            float lift=Mathf.Clamp(p.pitch*.005f,-.23f,.23f);
-            float y=1.41f-.32f*crouch+lift-.14f*reload;
-            bool gun=Sim.SelectedGun(p)>=0;
-            prop.SetPose(new Vector3(-.09f,y-(gun?0:.15f),-.43f+.055f*p.kick),
-                Quaternion.Euler(p.pitch-20*reload,180,0),gun?1:.86f);
+            // Carry the weapon below the projecting optics. Build the grip
+            // and the IK targets in the same space as the shoulder bones.
+            bool gun=Sim.SelectedGun(p)>=0 && p.melee<=0;
+            float lift=Mathf.Clamp(p.pitch*.002f,-.12f,.11f);
+            var grip=new Vector3(-.15f,(gun?.316f:.25f)+lift-.09f*reload,-.55f+.03f*p.kick);
+            var origin=jacket?actor.InverseTransformPoint(jacket.TransformPoint(grip)):grip+Vector3.up*.59f;
+            var rotation=Quaternion.Euler(-p.pitch-20*reload,180,0);
+            prop.SetPose(origin,rotation,gun?1:.86f);
             foreach (var s in Sides)
             {
                 var side=s>0?"L":"R";
@@ -131,9 +134,12 @@ namespace LetsTank
                     Bend("Sleeve."+side,-23*step);
                 else
                 {
-                    float handY=gun?.43f:.25f;
-                    Arm(side,s,new Vector3(s>0?.05f:-.13f,handY+lift-.18f*reload,
-                        s>0 && gun?-.53f+reload*.28f:-.39f+p.kick*.045f));
+                    var offset=s>0 ? new Vector3(-.092f,-.057f,gun?.063f:.012f)
+                                   : new Vector3(.024f,-.06f,-.038f);
+                    var socket=origin+rotation*offset;
+                    var target=jacket?jacket.InverseTransformPoint(actor.TransformPoint(socket)):grip+rotation*offset;
+                    if (s>0) target+=Vector3.forward*(reload*.28f);
+                    Arm(side,s,target);
                 }
             }
         }
@@ -205,11 +211,14 @@ namespace LetsTank
             float sway=Mathf.Clamp01(p.velocity.magnitude)*(.007f+run*.012f)*(1-ads);
             float work=p.work==""?0:Mathf.Sin(p.progress*Mathf.PI);
             Vector3 offset=new Vector3(Mathf.Sin(time*8)*sway,.003f*Mathf.Sin(time*3)+sway*Mathf.Sin(16*time),0);
-            Vector3 grip=Vector3.Lerp(new Vector3(.136f,-.133f,.38f),new Vector3(0,longGun?-.093f:-.073f,.332f),ads)
+            // The Scout optic rises 135.6 mm above its grip before scaling.
+            // Keep the optical housing below the centre ray even at full ADS.
+            float sightY=g==2?-.139f:longGun?-.093f:-.073f;
+            Vector3 grip=Vector3.Lerp(new Vector3(.136f,-.133f,.38f),new Vector3(0,sightY,.332f),ads)
                 +offset+new Vector3(-run*.12f,-run*.06f-.021f*r,-p.kick*.052f);
             if (gun)
             {
-                var rot=Quaternion.Euler(-p.kick*(g==3?19:7)-r*22,-3-run*28,7*run+33*r);
+                var rot=Quaternion.Euler(-p.kick*(g==3?19:7)-r*22,-3*(1-ads)-run*28,7*run+33*r);
                 prop.SetPose(grip,rot,.91f);
                 Hand(right,sleeveR,grip+rot*new Vector3(.008f,-.061f,-.012f),new Vector3(-8,-8,9),longGun?4.5f:3.5f);
                 var support=longGun?new Vector3(-.028f,-.069f,.235f):new Vector3(-.061f,-.07f,.022f);

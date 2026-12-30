@@ -13,7 +13,7 @@
 
 **这份 README 写给要接手开发的人。** 先看项目地图，再按本地启动、运行结构与验收清单工作；新玩法、场景和美术改动都进入 Unity 工程。
 
-> **当前状态 · Unity 原生迁移预览 `v0.30.0-preview.2`。** 主开发入口是 [Unity/](Unity)，目标平台 Windows PC、1–4 人车组。四人局域网与 Unity Relay 公网房间代码已接入；**Windows 成品与真实公网连接仍待实机验收**。公开工程沿用原版车组与七套模型，不含受限本地素材；本次迁移不发布网页版。
+> **当前状态 · Unity 原生迁移预览 `v0.30.0-preview.2`。** 主开发入口是 [Unity/](Unity)，目标平台 Windows PC、1–4 人车组。四人局域网与 Unity Relay 公网房间代码已接入；**Windows 成品与真实公网连接仍待实机验收**。本分支默认使用[雨燕 07 的八套模型](art/rainbird07/README.md)，不含受限本地素材；本次迁移不发布网页版。
 
 ## 场景编辑与本地 DeepSeek
 
@@ -72,7 +72,7 @@ Let-sTank/
 | Node.js / .NET SDK | 22 / 8 | 命令行回归测试，日常打开编辑器无需单独安装 |
 
 1. 按 [分支获取说明](docs/SCENE_WORKBENCH.md) 克隆完整仓库，或在当前分支页面点 **Code → Download ZIP** 后解压。**保留 `Unity/` 旁边的 `art/`。**
-2. 在 Unity Hub 中添加磁盘上的项目，选中 **Let-sTank/Unity** 目录。首次打开需要联网解析包。编辑器读取七套原版 GLB 并生成本机 Prefab。
+2. 在 Unity Hub 中添加磁盘上的项目，选中 **Let-sTank/Unity** 目录。首次打开需要联网解析包。编辑器读取八套雨燕 07 GLB 并生成本机 Prefab。
 3. 等待导入完成，选择 **Lets Tank → Open Hangar**，再按 **Play**。也可直接打开 [Hangar.unity](Unity/Assets/LetsTank/Scenes/Hangar.unity)。场景中的 Rainbird 在运行时创建车辆和战场；编辑模式预览模型请用 **Show stock prefabs**。
 4. 制作 Windows 包时，安装 Windows 构建支持，关闭编辑器，双击 [Verify.cmd](tools/windows/Verify.cmd)。选 **1** 验证并打包，选 **2** 追加真实 Relay 测试，选 **3** 仅检查脚本。详情见 [Windows 和联机验收](docs/WINDOWS_RELAY.md)。
 
@@ -102,7 +102,7 @@ cd Let-sTank
 - **`Maps/`**　独立的地图数据与几何规则。工作台、车辆和战场射线共用一套地形。MapCatalog 加载地图文件，MapLibrary 将地图注册为布局并计算联机修订标识。
 - **`Battlefield/`**　`Battlefield.cs` 管伤害与爆炸；`FieldLayout.cs` 是地图数据；`FieldContacts.cs` 管阻挡与射线；`Opposition.cs` 管敌军行为；`FieldState.cs` 是可序列化状态；`FieldView.cs` 负责场景绘制。
 - **`Networking/`**　`CrewSession.cs` 是会话 interface；`CrewRoom.cs` 是内部协议 implementation（握手、输入窗口、压缩分片、快照与超时）；`CrewTransport.cs` 定义 `ICrewTransport` seam；`LanRelay.cs` 与 `UnityRelay.cs` 分别实现局域网 UDP 和 Unity Relay adapter。
-- **`Editor/`**　`StockArtImporter.cs` 把七套原版 GLB 转为 Prefab、动画与材质；`ProjectSetup.cs` 初始化工程；`TeamAssets.cs` 提供编辑器菜单与共享资产校验。
+- **`Editor/`**　`StockArtImporter.cs` 把八套雨燕 07 GLB 转为 Prefab、动画与材质；`ProjectSetup.cs` 初始化工程；`TeamAssets.cs` 提供编辑器菜单与共享资产校验。
 
 ## 开发须知
 
@@ -110,7 +110,7 @@ cd Let-sTank
 - **会话顺序只由 `CrewSession` 编排。** 不要在 `TankGame`、探针或测试里重新手写 `Poll → Submit → BeforeTick → Step → Consume → Broadcast`。新增输入字段时先判断它是连续控制还是离散事件，再把包络语义放进 `CrewInput`；队友的本地 `World` 只能由 `Poll` 的快照替换。
 - **网络细节留在 `CrewRoom` 后面。** 新传输实现 `ICrewTransport` 并作为 adapter 接入；握手、确认窗口、分片与超时不要搬到调用方。房主裁定工位、弹药、伤害和命中；修改协议时同步调整 `tools/regression/dotnet/Program.cs` 里的会话级回归。局域网 UDP `28722` 不加密，只用于可信网络，请勿向公网映射；公网 Relay 需要关联 Unity Cloud，房间码只发给队友。
 - **改玩法不要改基准去迎合结果。** `Unity/Assets/LetsTank/Tests/EditMode/Fixtures/v022.json` 与 `LegacyParityTests.cs` 是 v0.22.0 的冻结参考；`export-v022.mjs --check` 只验证基线仍可复现。有意改变玩法时，另加新版测试并在 PR 里说明预期差异。
-- **模型、坐标与资源约定。** 项目使用米制，`+Z` 朝前、`+Y` 朝上、`+X` 朝右。StockArtImporter 在导入原版 GLB 时会翻转一次 Z 轴和绕序；不要对 Unity 原生替换件再翻一次。在 Unity 内移动、重命名资源，并把新文件和 `.meta` 成对提交；不要提交 `Library/`、`Temp/`、`Logs/`、`Builds/`、`Generated/` 或 `art/local/`，也不要覆盖 `art/runtime` 的基准文件。上传美术前先读 [art/README.md](art/README.md) 与 [CONTRIBUTING.md](CONTRIBUTING.md)。
+- **模型、坐标与资源约定。** 项目使用米制，`+Z` 朝前、`+Y` 朝上、`+X` 朝右。StockArtImporter 在导入 GLB 时会翻转一次 Z 轴和绕序；不要对 Unity 原生替换件再翻一次。在 Unity 内移动、重命名资源，并把新文件和 `.meta` 成对提交；不要提交 `Library/`、`Temp/`、`Logs/`、`Builds/`、`Generated/` 或 `art/local/`，也不要覆盖 `art/runtime` 的基准文件。上传美术前先读 [art/README.md](art/README.md) 与 [CONTRIBUTING.md](CONTRIBUTING.md)。
 - **术语跟着 [GLOSSARY.md](GLOSSARY.md) 走。** 讨论与命名新概念时使用 **车组**、**工位**、**车组会话（CrewSession）**、**出勤**；`CrewSession` 不要写成“房间”或“游戏实例”，房间只指联机通信的载体。
 - **提交前写清验证范围。** 在分支上改，运行对应测试后提交 PR；说明改了什么、怎么复现、测试通过/失败/跳过的数量。视觉变更附同视角对比图，网络改动至少在第二台机器上再验一次，未验证的平台直接写明。
 
@@ -128,7 +128,7 @@ cd demo/solo
 node --test --test-concurrency=1 tests/*.test.mjs
 ```
 
-- `check-unity.mjs`：检查稳定资源 GUID、场景绑定、七套源模型包和舱内挂点。
+- `check-unity.mjs`：检查稳定资源 GUID、场景绑定、八套源模型包和舱内挂点。
 - `export-v022.mjs --check`：确认 v0.22.0 参考数据仍可由冻结的 JS 规则生成。
 - `dotnet run --project tools/regression/dotnet`：直接链接生产 C# 源码，不复制游戏逻辑；按 `Startup`、`SessionRules`、`Armament`、`FieldDamage`、`Vehicle`、`Loopback`、`Relay` 运行会话级回归，其中包含真实 UDP 回环和模拟 Relay 的分片、丢包、乱序、重复与延迟确认。
 - `dotnet test tools/regression/rules`：用 NUnit 适配运行 EditMode 的 `CrewRulesTests`、`FieldRulesTests`、`LegacyParityTests` 等规则测试。

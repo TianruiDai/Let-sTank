@@ -14,7 +14,7 @@ using Object = UnityEngine.Object;
 namespace LetsTank.Editor
 {
     /// <summary>
-    /// Converts the seven versioned Blender exports to native, editable Unity assets.
+    /// Converts the versioned Blender exports to native, editable Unity assets.
     /// This is deliberately a reader for our export profile, not a general glTF loader.
     /// New teammate art belongs in Assets, outside the regenerated directory.
     /// </summary>
@@ -23,8 +23,7 @@ namespace LetsTank.Editor
         const string Generated = "Assets/LetsTank/Generated";
         const string Output = Generated + "/Resources/Stock";
         const string PaintPath = "Assets/LetsTank/Art/StockPaint.shader";
-        const string Version = "5";
-        static readonly string[] Packs = { "sherman", "cabin", "crew", "hands", "guns", "opposition", "oasis" };
+        const string Version = "6";
         static bool importing;
 
         // ProjectSetup calls Ensure() after package import and before builds.
@@ -39,20 +38,25 @@ namespace LetsTank.Editor
             importing = true;
             try
             {
-                string source = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "art", "runtime"));
+                string source = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "art", "runtime", "rainbird07"));
                 var shader = AssetDatabase.LoadAssetAtPath<Shader>(PaintPath);
                 if (!shader) throw new FileNotFoundException("Missing stock art shader", PaintPath);
                 Folder(Output);
-                foreach (string pack in Packs)
+                foreach (string pack in ProjectSetup.Packs)
                 {
                     string path = Path.Combine(source, pack + ".glb.gz");
                     if (!File.Exists(path))
-                        throw new FileNotFoundException("Open Unity/ inside the full Let-sTank repository, including art/runtime.", path);
+                        throw new FileNotFoundException("Open Unity/ inside the full Let-sTank repository, including art/runtime/rainbird07.", path);
                     string stampPath = "Library/LetsTank-" + pack + ".stamp";
                     string stamp;
+                    string liner = pack=="cabin" ? File.ReadAllText(Path.GetFullPath(
+                        Path.Combine(source, "..", "..", "rainbird07", "liner.json"))) : null;
                     using (var sha = SHA256.Create())
                     using (var input = File.OpenRead(path))
                         stamp = Version + "-" + Convert.ToBase64String(sha.ComputeHash(input));
+                    if (liner != null)
+                        using (var digest = SHA256.Create())
+                            stamp += "-" + Convert.ToBase64String(digest.ComputeHash(Encoding.UTF8.GetBytes(liner)));
                     string prefab = Output + "/" + pack + ".prefab";
                     if (!force && File.Exists(stampPath) && File.ReadAllText(stampPath) == stamp &&
                         AssetDatabase.LoadAssetAtPath<GameObject>(prefab)) continue;
@@ -62,7 +66,7 @@ namespace LetsTank.Editor
                     var scene = EditorSceneManager.NewPreviewScene();
                     try
                     {
-                        new StockGlb(path, dir).Build(pack, scene, shader, prefab);
+                        new StockGlb(path, dir).Build(pack, scene, shader, prefab, liner);
                         File.WriteAllText(stampPath, stamp);
                     }
                     catch (Exception e)
@@ -148,7 +152,7 @@ namespace LetsTank.Editor
             return existing;
         }
 
-        public void Build(string pack, Scene scene, Shader shader, string prefab)
+        public void Build(string pack, Scene scene, Shader shader, string prefab, string liner)
         {
             var root = new GameObject(pack);
             SceneManager.MoveGameObjectToScene(root, scene);
@@ -163,6 +167,7 @@ namespace LetsTank.Editor
                 var pbr = sources[i]["pbrMetallicRoughness"];
                 mat.SetFloat("_Smoothness", 1 - ((float?)pbr?["roughnessFactor"] ?? .75f));
                 mat.SetFloat("_Metallic", (float?)pbr?["metallicFactor"] ?? 0);
+                mat.SetFloat("_IndicatorLight", 1.15f);
                 materials[i] = Save(mat, "Paint-" + i + ".mat");
             }
 
@@ -191,9 +196,50 @@ namespace LetsTank.Editor
                 if (raw[i]["mesh"] != null)
                     AddMesh(nodes[i].gameObject, (int)raw[i]["mesh"], (int?)raw[i]["skin"] ?? -1);
             if (doc["animations"] is JArray animations) AddAnimations(root, animations);
-            if (pack=="cabin") AddCabinHandles(root.transform);
+            if (pack=="cabin")
+            {
+                AddLiner(root.transform, JObject.Parse(liner));
+                AddCabinHandles(root.transform);
+            }
             if (!PrefabUtility.SaveAsPrefabAsset(root, prefab))
                 throw new IOException("Could not save prefab " + prefab);
+        }
+
+        // The removable walls are omitted from the review cutaway. The two
+        // liners ride with the hull and basket respectively. No new colliders.
+        void AddLiner(Transform cabin, JObject data)
+        {
+            foreach (string key in new[]{"Hulldriversandenginebulkhead","Castturretringandrevolvingplatform"})
+            {
+                var station=Art.Find(cabin,"Station_"+key+"_0");
+                var panels=(JArray)data[key];
+                if (!station || panels==null || panels.Count==0 || panels.Count>16000)
+                    throw new InvalidDataException("Invalid interior liner "+key);
+                var v=new Vector3[4*panels.Count];
+                var c=new Color[v.Length];
+                var index=new int[6*panels.Count];
+                for(int i=0;i<panels.Count;i++)
+                {
+                    var p=(JArray)panels[i];
+                    if (p.Count!=13 || !ColorUtility.TryParseHtmlString("#"+(string)p[0],out var tint))
+                        throw new InvalidDataException("Invalid liner panel "+i);
+                    int a=4*i, b=6*i;
+                    for(int n=0;n<4;n++)
+                    {
+                        int j=3*n+1;
+                        v[a+n]=new Vector3((float)p[j], (float)p[j+1], -(float)p[j+2]);
+                        c[a+n]=tint.linear;
+                    }
+                    index[b]=index[b+3]=a; index[b+1]=index[b+5]=a+2;
+                    index[b+2]=a+1; index[b+4]=a+3;
+                }
+                var mesh=new Mesh { name="Liner-"+key, vertices=v, colors=c, triangles=index };
+                mesh.RecalculateNormals();
+                mesh.RecalculateBounds();
+                var panel=Art.Group("Liner-"+key,station).gameObject;
+                panel.AddComponent<MeshFilter>().sharedMesh=Save(mesh,"Liner-"+key+".asset");
+                panel.AddComponent<MeshRenderer>().sharedMaterial=materials[0];
+            }
         }
 
         static void AddCabinHandles(Transform cabin)
