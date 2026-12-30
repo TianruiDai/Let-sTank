@@ -33,7 +33,7 @@ namespace LetsTank.Editor
 
         void StopDrag()
         {
-            if (dragControl != 0 && GUIUtility.hotControl == dragControl) GUIUtility.hotControl = 0;
+            if (dragControl != 0 && Event.current != null && GUIUtility.hotControl == dragControl) GUIUtility.hotControl = 0;
             dragControl = 0;
             dragging = grouped = false;
         }
@@ -286,7 +286,7 @@ namespace LetsTank.Editor
         internal void AddSite(string kind, float x, float z, float angle, string role)
         {
             if (doc == null) return;
-            if (doc.sites.Length >= MapRules.MaxSites) { SetStatus("最多 256 个物件。", true); return; }
+            if (!CanAssign(kind)) return;
             var site = new MapSite {
                 kind = kind,
                 x = Mathf.Clamp(Snap(x), MapRules.MinX, MapRules.MaxX),
@@ -307,7 +307,7 @@ namespace LetsTank.Editor
         {
             if (doc == null || selected < 0 || selected >= doc.sites.Length) return;
             var source = doc.sites[selected];
-            if (doc.sites.Length >= MapRules.MaxSites) { SetStatus("最多 256 个物件。", true); return; }
+            if (!CanAssign(source.kind)) return;
             var copy = new MapSite {
                 kind = source.kind,
                 x = Mathf.Clamp(source.x + 1f, MapRules.MinX, MapRules.MaxX),

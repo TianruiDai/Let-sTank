@@ -228,6 +228,11 @@ namespace LetsTank.Editor
         bool Save()
         {
             if (doc == null) return false;
+            if (firstPoint)
+            {
+                SetStatus("道路只有一个起点。请再点一处或按 Esc 取消后保存。", true);
+                return false;
+            }
             doc.name = (doc.name ?? "").Trim();
             doc.version = MapRules.Version;
             doc.sites = doc.sites ?? new MapSite[0];

@@ -131,6 +131,8 @@ namespace LetsTank.Editor
 
         void DrawWorkbench()
         {
+            // Reserve the drag ID before selection-dependent inspector controls.
+            int canvasControl = GUIUtility.GetControlID("LetsTank.MapCanvas".GetHashCode(), FocusType.Passive);
             float w = position.width, h = position.height;
             bool narrow = sceneEnabled || w < 750;
             float end = h - FooterHeight;
@@ -174,7 +176,7 @@ namespace LetsTank.Editor
                 Side(new Rect(0, HeaderHeight, SideWidth, end - HeaderHeight), ref leftScroll, true);
                 Side(new Rect(w - SideWidth, HeaderHeight, SideWidth, end - HeaderHeight - ActionHeight), ref rightScroll, false);
                 ActionPanel(new Rect(w - SideWidth, end - ActionHeight, SideWidth, ActionHeight));
-                DrawCanvas(new Rect(SideWidth + 8, HeaderHeight + 8, w - 2 * SideWidth - 16, end - HeaderHeight - 16));
+                DrawCanvas(new Rect(SideWidth + 8, HeaderHeight + 8, w - 2 * SideWidth - 16, end - HeaderHeight - 16), canvasControl);
             }
             EditorGUI.DrawRect(new Rect(0, end, w, FooterHeight), PanelColor(.02f));
             var color = GUI.color;
@@ -315,7 +317,7 @@ namespace LetsTank.Editor
                     EditorGUILayout.LabelField("选中物件 #" + (selected + 1), EditorStyles.boldLabel);
                     int kindIndex = Array.IndexOf(MapRules.Kinds, site.kind);
                     int nextKind = EditorGUILayout.Popup("类型", Mathf.Max(0, kindIndex), KindLabels);
-                    if (nextKind != kindIndex && nextKind >= 0)
+                    if (nextKind != kindIndex && nextKind >= 0 && CanAssign(MapRules.Kinds[nextKind], selected))
                     {
                         site.kind = MapRules.Kinds[nextKind];
                         site.role = MapRules.NormalizeRole(site.kind, site.role ?? "");
@@ -329,7 +331,7 @@ namespace LetsTank.Editor
                     {
                         if (!float.IsNaN(x) && !float.IsInfinity(x)) site.x = Mathf.Clamp(x, MapRules.MinX, MapRules.MaxX);
                         if (!float.IsNaN(z) && !float.IsInfinity(z)) site.z = Mathf.Clamp(z, MapRules.MinZ, MapRules.MaxZ);
-                        if (!float.IsNaN(angle) && !float.IsInfinity(angle)) site.angle = angle;
+                        if (!float.IsNaN(angle) && !float.IsInfinity(angle)) site.angle = angle % 360;
                         MarkDirty();
                     }
                     if (site.kind == "soldier")
@@ -360,6 +362,22 @@ namespace LetsTank.Editor
                     EditorGUILayout.HelpBox("点击画布上的物件查看和修改属性。", MessageType.None);
                 }
             }
+        }
+
+        bool CanAssign(string kind, int replace = -1)
+        {
+            if (replace < 0 && doc.sites.Length >= MapRules.MaxSites)
+            {
+                SetStatus("最多 " + MapRules.MaxSites + " 个物件。", true);
+                return false;
+            }
+            if (MapRules.NormalizeRole(kind, "").Length == 0) return true;
+            int actors = 0;
+            for (int i = 0; i < doc.sites.Length; i++)
+                if (i != replace && MapRules.NormalizeRole(doc.sites[i].kind, "").Length > 0) actors++;
+            if (actors < MapRules.MaxActors) return true;
+            SetStatus("最多 " + MapRules.MaxActors + " 个敌方单位。", true);
+            return false;
         }
 
         int UnitIndex(int siteIndex)

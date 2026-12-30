@@ -52,6 +52,7 @@ jobs:
           python-version: '3.11'
       - run: python -B tools/local_ai/maps.py check
       - run: python -B -m unittest discover -s tools/local_ai -v
+      - run: python -B -m unittest discover -s tools/dev -v
       - run: node tools/regression/check-unity.mjs
       - run: npm ci --prefix demo/solo
       - run: node tools/regression/export-v022.mjs --check
@@ -76,6 +77,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -B -m unittest discover -s tools/local_ai -v
+      - run: python -B -m unittest discover -s tools/dev -v
       - name: Packaging gates with Windows PowerShell 5.1
         shell: powershell
         run: ./tools/windows/check-tools.ps1
@@ -84,3 +86,23 @@ jobs:
         run: ./tools/windows/check-tools.ps1
       - run: dotnet run --project tools/regression/dotnet --configuration Release
       - run: dotnet test tools/regression/rules --configuration Release
+
+  harness:
+    name: Local DSH configuration (no inference)
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Compose an isolated local profile
+        run: |
+          npm install --prefix "$RUNNER_TEMP/tank-dsh" --no-audit --no-fund @deepseek-ai/dsh@0.4.1-alpha.1
+          export PATH="$RUNNER_TEMP/tank-dsh/node_modules/.bin:$PATH"
+          python -B tools/dev/start.py check-dsh

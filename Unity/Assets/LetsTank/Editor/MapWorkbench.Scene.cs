@@ -16,7 +16,6 @@ namespace LetsTank.Editor
         {
             var view = SceneView.lastActiveSceneView;
             if (!view) view = GetWindow<SceneView>();
-            view.Show();
             view.Focus();
             view.in2DMode = false;
             Vector3 center = new Vector3(0, 0, 18);

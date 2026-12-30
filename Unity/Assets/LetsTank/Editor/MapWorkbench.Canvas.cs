@@ -51,7 +51,7 @@ namespace LetsTank.Editor
             }
         }
 
-        void DrawCanvas(Rect region)
+        void DrawCanvas(Rect region, int control)
         {
             GUI.Label(new Rect(region.x, region.y, region.width, 22), ToolTip, footerStyle);
             region.yMin += 24;
@@ -62,7 +62,7 @@ namespace LetsTank.Editor
             canvas = new Rect(region.x + (region.width - mapW * scale) * .5f, region.y + (region.height - mapH * scale) * .5f,
                 mapW * scale, mapH * scale);
 
-            CanvasEvents();
+            CanvasEvents(control);
             if (Event.current.type != EventType.Repaint) return;
             var ground = pro ? new Color(.20f, .19f, .17f) : new Color(.91f, .88f, .82f);
             EditorGUI.DrawRect(canvas, ground);
@@ -184,7 +184,7 @@ namespace LetsTank.Editor
                 if (tool == Tool.Brush)
                     Handles.DrawWireDisc(mouse, Vector3.forward, radius * scale, 2);
                 else if (tool == Tool.Road && (firstPoint || drawingRoad >= 0))
-                    Handles.DrawAAPolyLine(2, MapToCanvas(start.x, start.y), q);
+                    Handles.DrawAAPolyLine(2f, MapToCanvas(start.x, start.y), q);
                 else if (tool == Tool.Place && MapLibrary.Describe(placeKind, out _, out _, out var size))
                 {
                     var m = GUI.matrix;
@@ -197,11 +197,10 @@ namespace LetsTank.Editor
             }
         }
 
-        void CanvasEvents()
+        void CanvasEvents(int control)
         {
             if (doc == null) return;
             Event e = Event.current;
-            int control = GUIUtility.GetControlID("LetsTank.MapCanvas".GetHashCode(), FocusType.Passive);
             if (e.type == EventType.MouseMove) Repaint();
             var p = CanvasToMap(e.mousePosition);
             if (HandleDrag(e, control, p, canvas.Contains(e.mousePosition))) return;
