@@ -1,6 +1,6 @@
 # 从沙丘关口开始做一张自己的地图
 
-第一张地图可以全程用鼠标完成。Unity 管编辑和试玩，本机 DeepSeek 可以帮你批量改图、写 C# 和跑回归。两者都读取仓库里的地图文件。请保留整个工程，尤其是 Unity 旁边的 art、tools 和 .dsh 目录。
+第一张地图可以全程用鼠标完成。Unity 管编辑和试玩，本机 DeepSeek 可以帮你批量改图、写 C# 和跑回归。两者都读取仓库里的地图文件。请保留整个工程，尤其是 Unity 旁边的 art、tools 和 .codebuddy 目录。
 
 ## 在另一台 Windows 电脑上打开
 
@@ -34,26 +34,26 @@ Unity Hub → 添加本地项目 → 选仓库里的 **Unity** 文件夹，使�
 
 ## 让本机 DeepSeek 参与开发
 
-[启动菜单](../LetsTank.cmd) 位于仓库根目录。双击后选 **5** 查环境。预先准备 Python 3.10+ 和本地推理服务。只有使用 Harness 编程时才需要 Node.js 和 dsh。Windows 没有 python 命令时，用 `py -3` 替换下面的 `python`。
+[启动菜单](../LetsTank.cmd) 位于仓库根目录。双击后选 **5** 查环境。预先准备 Python 3.10+ 和本地推理服务。只有使用 CodeBuddy 编程时才需要 Node.js 和 `codebuddy` 命令（CodeBuddy Code CLI）。Windows 没有 python 命令时，用 `py -3` 替换下面的 `python`。
 
 | 选项 | 用法 |
 | --- | --- |
-| 1 | 用本地模型启动 DeepSeek Harness，在项目根目录用中文开发和测试 |
+| 1 | 用本地模型启动 CodeBuddy Code，在项目根目录用中文开发和测试 |
 | 2 | 直接用中文提地图修改要求，查看预览，输入 YES 才新建地图 |
 | 3 | 输入已生成的草稿 ID，审阅并另存该地图 |
 | 4 | 跑地图校验、Python 和可用的 Node 工程检查 |
-| 5 | 查看 Python、dsh、Git、Node、.NET、Unity 默认位置、地图和本机模型列表 |
+| 5 | 查看 Python、codebuddy、Git、Node、.NET、Unity 默认位置、地图和本机模型列表 |
 | 6 | 关闭 Unity 编辑器后在 Windows 上调用工程测试脚本 |
 
 ### 首次准备
 
 1. 在本机模型服务加载已下载的 DeepSeek 权重。需要 OpenAI 兼容的 `GET /v1/models` 与 `POST /v1/chat/completions`。编程和地图工具调用还要求模型及推理模板支持工具调用。仅输出 JSON 的小模型可先试菜单 2。
-2. 未安装 Harness 时，先在可联网环境准备 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 和兼容的 Node.js。项目在 Node 24 上用下面的版本做配置测试。已有 dsh 可以先跑 `check-dsh`。
+2. 未安装 CodeBuddy Code 时，先在可联网环境准备 Node.js 和 [CodeBuddy Code CLI](https://www.npmjs.com/package/@tencent-ai/codebuddy-code)。项目在 Node 24 上用下面的版本做配置和冒烟测试。已有 `codebuddy` 可以先跑 `check-codebuddy`。
 3. 在仓库根目录的同一 PowerShell 窗口填写实际地址。默认是 `http://127.0.0.1:11434/v1`。服务监听 1234 时，把 11434 改成 1234。模型参数采用服务列出的完整 ID。
 
 ```powershell
-# 仅在第一次缺少 dsh 时安装
-npm install --global @deepseek-ai/dsh@0.4.1-alpha.1
+# 仅在第一次缺少 codebuddy 时安装
+npm install --global @tencent-ai/codebuddy-code@2.192.0
 $env:LETS_TANK_BASE_URL = "http://127.0.0.1:11434/v1"
 python tools/dev/start.py doctor
 ```
@@ -61,11 +61,11 @@ python tools/dev/start.py doctor
 只有一个名称带 deepseek 且不含 cloud 的模型时，启动器可以自动选择。其余情况先设置 `$env:LETS_TANK_MODEL = "从上一步复制的本机模型ID"`。默认上下文窗口为 32768，根据本机实际值设置 `LETS_TANK_CONTEXT`。本地服务有鉴权时只在环境变量 `LETS_TANK_API_KEY` 中提供本机令牌，不要将其写进仓库。
 
 ```powershell
-python tools/dev/start.py check-dsh
+python tools/dev/start.py check-codebuddy
 .\LetsTank.cmd
 ```
 
-输入 **1**。保持窗口开着，在 dsh 显示的本地页面中新开会话，确认工作区是本工程、预设为 **Let’s Tank · 本机**、模型为 **tank-local** 下的本机 ID。PowerShell 临时变量只对当前窗口和它启动的进程生效。直接从资源管理器双击时会使用系统继承的变量和默认设置。
+输入 **1**。保持窗口开着，在终端会话中确认工作区是本工程、模型为 **Let’s Tank · 本机**。本地工具执行命令或修改文件前会请求确认。启动器使用单独的配置目录 `~/.lets-tank/codebuddy`，不会读取全局 CodeBuddy 设置。PowerShell 临时变量只对当前窗口和它启动的进程生效。直接从资源管理器双击时会使用系统继承的变量和默认设置。
 
 ### 两个可以直接用的指令
 
@@ -77,9 +77,9 @@ python tools/dev/start.py check-dsh
 
 ### 离线范围
 
-启动器对推理地址只接受 HTTP 回环 IP 或 localhost，为主模型和辅助模型指定同一条本机路由。它通过临时补丁配置 dsh，单独使用用户目录下的 `.lets-tank/dsh`，禁用两个内置 DeepSeek 云端模型入口，清理常见云端凭据变量并请求关闭遥测。项目预设提供本机文件、搜索、终端和地图工具，不加载 Web 搜索。没有可用本地模型会报错。配置检查只验证 dsh 能组合配置，推理和工具调用能力要用真实权重验证。
+启动器对推理地址只接受 HTTP 回环 IP 或 localhost。它在用户目录下单独维护 `~/.lets-tank/codebuddy`，通过 `CODEBUDDY_CONFIG_DIR` 隔离配置，只写入本机模型、设置和地图 MCP 三份配置，并以 `--strict-mcp-config` 忽略其他 MCP。清理 `CODEBUDDY_*`、`CLAUDE_*`、`OPENAI_*`、`DEEPSEEK_*`、`ANTHROPIC_*` 和代理变量后，设置 `DISABLE_TELEMETRY=1`、`DISABLE_AUTOUPDATER=1`，并禁用自动记忆、计划任务、远程控制、产品缓存和远端 Web 抓取。工具白名单只含本机终端、文件、技能和地图 MCP，不含 Web 搜索、Web 抓取或子代理。没有可用本地模型会报错。`check-codebuddy` 只验证 CodeBuddy 能加载本机模型与 MCP 配置，推理和工具调用能力要用真实权重或运行 `tools/dev/smoke_codebuddy.py` 的本地回环冒烟验证。
 
-这是开发工具，Harness 仍能在获准时运行终端命令和修改文件。模型服务是否转发请求、工具联网、Unity 授权和依赖下载由所在机器控制。需要物理断网时，请先准备依赖缓存、确认服务使用本地权重，再断网运行。不使用 Relay 或需要云端的插件。
+这是开发工具，CodeBuddy 仍能在获准时运行终端命令和修改文件；启动器默认不加免确认参数，工具调用前会在会话中请求确认。模型服务是否转发请求、工具联网、Unity 授权和依赖下载由所在机器控制。需要物理断网时，请先准备依赖缓存、确认服务使用本地权重，再断网运行。不使用 Relay 或需要云端的插件。
 
 ## 工程维护入口
 
@@ -92,7 +92,7 @@ python tools/dev/start.py check-dsh
 | 自定义地图启动 | `Runtime/MapCatalog.cs` 加载 Resources/Maps。Battlefield/MapLibrary 注册校验后的副本、布局和修订标识。内置模式 0–3，自定义模式 4 |
 | 游戏逻辑与画面 | `Runtime/Simulation` 推进车辆和车组，`Runtime/Battlefield` 处理战场与命中，MapGroundView 构建地面和道路，Presentation 显示目标 |
 | 联机 | `Runtime/Networking` 中 CrewSession 驱动会话，CrewRoom 在接收自定义地图快照前核对 ID 和修订标识。各端需装同一张图，联机不会分发文件 |
-| AI 与验证 | 仓库根目录的 `tools/dev` 管启动，`tools/local_ai` 管提案、校验和 MCP，`tools/regression` 管无头测试，`.dsh/skills` 提供项目操作说明 |
+| AI 与验证 | 仓库根目录的 `tools/dev` 管启动，`tools/local_ai` 管提案、校验和 MCP，`tools/regression` 管无头测试，`.codebuddy/skills` 提供项目操作说明 |
 
 地图使用米制。纸面 x 向右、z 向下，范围分别为 [-64, 64] 和 [-76, 40]。Unity 世界位置为 (x, 地面高度, -z)。出生方向从北顺时针转，物件的历史角度换算为 Unity yaw = 180° − angle。v1 旧图仍可读，工作台保存时写 v2。空高程表示平地，否则是 33 × 30 个间距 4 米、按行存储的分米整数，地面范围 −4 到 8 米。最多 256 件物件、32 个敌方单位、32 条路。道路宽 1–16 米，每条 2–64 个点。终点半径为 0 时关闭。
 

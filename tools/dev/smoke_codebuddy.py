@@ -1,4 +1,4 @@
-"""Integration probe with the installed dsh binary and an in-memory loopback stub.
+"""Integration probe with the installed codebuddy binary and an in-memory loopback stub.
 
 The fake provider can only request the read-only list_maps tool. Never log the
 incoming prompt, keys, repository contents or process environment.
@@ -65,23 +65,21 @@ def main():
         threading.Thread(target=server.serve_forever, daemon=True).start()
         url = f"http://127.0.0.1:{server.server_port}/v1"
         with patch.dict(start.os.environ, LETS_TANK_BASE_URL=url, LETS_TANK_API_KEY="local-smoke"):
-            rows = start.config("deepseek-local-smoke", 32768, web=False)
+            profile = start.config("deepseek-local-smoke", 32768)
             env = start.environment()
-        rows.extend([{"id": "tool-registry-native", "disabled": False},
-                     {"id": "tool-registry-ptc", "disabled": True}])
-        config = Path(work) / "local.yml"
-        config.write_text(json.dumps(rows), encoding="utf-8")
-        env["DSH_HOME"] = str(Path(work) / "home")
+        config = Path(work) / "config"
+        env["CODEBUDDY_CONFIG_DIR"] = str(config)
+        paths = start.write_config(profile, config)
+        command = start.arguments(shutil.which("codebuddy"), profile, paths["mcp"], headless=True,
+                                  prompt="List maps using only mcp__tank__list_maps.")
         try:
-            result = subprocess.run([shutil.which("dsh"), "headless", "--patch", str(config),
-                                     "List maps using only mcp__tank__list_maps."],
-                                    env=env, cwd=start.ROOT, stdout=subprocess.PIPE,
-                                    stdin=subprocess.DEVNULL, timeout=100, check=True)
+            result = subprocess.run(command, env=env, cwd=start.ROOT, stdout=subprocess.PIPE,
+                                    stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, timeout=120, check=True)
         finally:
             server.shutdown()
         if not server.requested or not server.answered or b"TANK_LOCAL_OK" not in result.stdout:
             raise RuntimeError(f"Loopback check failed (requested={server.requested}, answered={server.answered})")
-        print("Local DSH -> mock chat -> map MCP -> mock chat OK")
+        print("Local CodeBuddy -> mock chat -> map MCP -> mock chat OK")
 
 
 if __name__ == "__main__":

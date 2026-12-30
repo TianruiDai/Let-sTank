@@ -1,5 +1,6 @@
-// CI copies this probe beside the installed dsh dependencies. Exercise its SDK
-// over the same stdio transport without asking a model for any response.
+// CI copies this probe into the installed CodeBuddy package so it can reuse the
+// bundled MCP client. Exercise the SDK over the same stdio transport without
+// asking a model for any response.
 import assert from 'node:assert/strict';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';

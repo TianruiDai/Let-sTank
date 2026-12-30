@@ -19,7 +19,7 @@
 
 **第一次做图**　Unity Hub 打开 `Unity/`，选 **Lets Tank → 地图工作台 Map Workbench → 沙丘关口**。在属性中换一个 ID，保存副本，再点 **3D 场景 → 聚焦**。可以刷地形、画路、拖动物件、设置出生点和终点，点 **保存并试玩** 检查效果。
 
-**本地开发**　仓库根目录双击 [LetsTank.cmd](LetsTank.cmd)，选 5 检查本机环境，选 1 用 DeepSeek Harness 编程，选 2 用中文改图，选 3 审阅草稿并另存。需自行准备本机推理服务和权重。操作步骤见 [Windows 上手与模块说明](docs/SCENE_WORKBENCH.md)，还没装模型可以先跑 [离线示例](docs/LOCAL_AI.md)。
+**本地开发**　仓库根目录双击 [LetsTank.cmd](LetsTank.cmd)，选 5 检查本机环境，选 1 用 CodeBuddy Code 连接本机模型编程，选 2 用中文改图，选 3 审阅草稿并另存。需自行准备本机推理服务和权重。操作步骤见 [Windows 上手与模块说明](docs/SCENE_WORKBENCH.md)，还没装模型可以先跑 [离线示例](docs/LOCAL_AI.md)。
 
 ## 项目地图
 
@@ -49,9 +49,9 @@ Let-sTank/
 │  │  └─ Tests/                 EditMode（CrewRules · FieldRules · LegacyParity · ProjectImport）· PlayMode（Boot）
 │  ├─ Packages/ · ProjectSettings/
 ├─ art/                         Blender 母版 · 运行时 GLB · 生成脚本 · local/（本地，不入库）
-├─ LetsTank.cmd · .dsh/         本地开发菜单和项目技能
+├─ LetsTank.cmd · .codebuddy/   本地开发菜单和项目技能
 ├─ tools/
-│  ├─ dev/ · local_ai/          本机 Harness · 地图命令行 · MCP 服务与测试
+│  ├─ dev/ · local_ai/          本机 CodeBuddy 启动 · 地图命令行 · MCP 服务与测试
 │  ├─ regression/               check-unity.mjs · export-v022.mjs · 无头 C# 回归（dotnet/）· NUnit 规则适配（rules/）
 │  ├─ windows/                  Verify.cmd · package-windows.ps1 · test-relay.ps1 · check-tools.ps1
 │  └─ verify-unity.ps1          编辑器测试 + Windows 构建 + 可选 Relay 验收
@@ -116,7 +116,7 @@ cd Let-sTank
 
 ## 测试与验收
 
-在仓库根目录执行。使用 Python 3.10+、Node.js 22 与 .NET 8 SDK，第一次运行需要联网恢复依赖。Harness 配置验证另用 Node.js 24。
+在仓库根目录执行。使用 Python 3.10+、Node.js 22 与 .NET 8 SDK，第一次运行需要联网恢复依赖。CodeBuddy 配置验证与本地回环冒烟另用 Node.js 24 和已安装的 CodeBuddy Code CLI。
 
 ```bash
 python tools/dev/start.py check

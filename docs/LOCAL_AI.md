@@ -1,6 +1,6 @@
 # 用本地 DeepSeek 改地图
 
-[场景工作台与本地 Harness](SCENE_WORKBENCH.md)
+[场景工作台与本地开发](SCENE_WORKBENCH.md)
 
 适用于 Windows 和 Linux，使用 Python 3.10+ 标准库。以下命令都从仓库根目录运行。Windows 若只有 `py`，把 `python` 换成 `py -3`。地图工具只处理数据，不执行模型返回的脚本，不修改 C# 或原图。
 
@@ -48,7 +48,7 @@ python tools/local_ai/maps.py diff yard-west
 python tools/local_ai/maps.py apply yard-west
 ```
 
-## 接入自己的 Harness
+## 接入自己的 AI 工具
 
 已有模型调用流程可以跳过内置客户端。先运行 `list` 取地图 ID，读取对应 `Resources/Maps/<id>.json` 和 `schema` 返回的提案 JSON Schema。让模型生成操作列表，以 UTF-8 从标准输入传给 `draft <底图ID> <新ID> --proposal -`。也可把 `-` 换成提案文件路径。检查返回的 `changes`，再决定是否调用 `apply <新ID>`。
 

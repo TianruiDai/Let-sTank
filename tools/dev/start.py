@@ -1,4 +1,4 @@
-"""Project-local DSH launcher. No package installation and no writes to global settings."""
+"""Project-local CodeBuddy Code launcher. No package installation and no writes to global settings."""
 import argparse
 import json
 import os
@@ -15,73 +15,93 @@ sys.path.insert(0, str(AI))
 import local_model
 import maps
 
-
-def local_preset():
-    # Web ships its own agent presets. Disabling a host tool alone does not
-    # remove the copy inside a preset. Start with an explicit local tool set.
-    shell = "tool-pwsh" if os.name == "nt" else "tool-bash"
-    names = ["persona", "agent-instructions", shell, "tool-fs", "tool-fs-search",
-             "tool-jobs", "skill-filesystem", "tool-skill", "tool-ask-user", "tool-todo"]
-    plugins = [{"id": name, "name": "@deepseek-ai/dsh-" + name} for name in names]
-    plugins[0]["config"] = {"prefix": "You are the local coding assistant for Let’s Tank. Use local tools only."}
-    plugins[1]["config"] = {"maxBytes": 65536}
-    plugins.append({"id": "compaction", "name": "cordis:group", "group": True,
-                    "isolate": {"compaction": True}, "config": [
-                        {"id": name, "name": "@deepseek-ai/dsh-" + name}
-                        for name in ("compaction-basic", "command-compact")]})
-    return {"id": "preset-tank", "name": "@deepseek-ai/dsh-agent-preset",
-            "config": {"id": "tank", "name": "Let’s Tank · 本机", "order": 0, "plugins": plugins}}
+LOCAL_TOOLS = ("Bash", "Read", "Write", "Edit", "Glob", "Grep", "Skill", "AskUserQuestion")
 
 
-def config(model, context, web=True):
-    # JSON is a YAML subset. Encode all paths, model IDs and URL values as data.
+def tools(platform=os.name):
+    # Keep the model-facing tool list local and explicit. No web, cloud or subagent tools.
+    names = [LOCAL_TOOLS[0], *(["PowerShell"] if platform == "nt" else []), *LOCAL_TOOLS[1:]]
+    return ",".join([*names, "NoDefer(mcp__tank__*)"])
+
+
+def config(model, context):
+    # Return the isolated CodeBuddy profile files. Never serialize the API key.
     host, port = local_model.endpoint()
     host = f"[{host}]" if ":" in host else host
     if not isinstance(model, str) or not model.strip() or "cloud" in model.lower() or not model.isprintable():
         raise ValueError("请选择本机模型 ID")
     if not 8192 <= context <= 1048576:
         raise ValueError("上下文窗口应在 8192 至 1048576 之间")
-    route = {"provider": "tank-local", "model": model}
-    provider = {"id": "llm-pi-ai-tank-local", "name": "@deepseek-ai/dsh-llm-pi-ai/provider",
-                "config": {"provider": route["provider"], "displayName": "Let’s Tank · 本机",
-                           "api": "openai-completions", "baseURL": f"http://{host}:{port}/v1",
-                           "apiKeyEnv": "LETS_TANK_API_KEY", "compat": {"maxTokensField": "max_tokens"},
-                           "models": [{"id": model, "contextWindow": context, "maxTokens": min(context // 4, 8192)}]}}
-    mcp = {"id": "tank-maps", "name": "@deepseek-ai/dsh-mcp-client",
-           "config": {"serverName": "tank", "transport": "stdio", "command": sys.executable,
-                      "failOnStartupError": True,
-                      "args": ["-B", "-X", "utf8", str(AI / "mcp_maps.py")], "cwd": str(ROOT)}}
-    patch = [{"insert": [provider, mcp]},
-            {"id": "agent-default-model", "config": route},
-            {"id": "auxiliary-model", "config": {"model": route}},
-            {"id": "session-log-deepseek", "config": {"enabled": False}},
-            {"id": "llm-deepseek", "disabled": True},
-            {"id": "llm-deepseek-account", "disabled": True},
-            {"id": "tool-web", "disabled": True}]
-    if web:
-        patch[0]["insert"].append(local_preset())
-        patch.append({"id": "agent-preset-registry", "config": {"default": "tank"}})
-    return patch
+    return {
+        "models": {
+            "models": [{"id": model, "name": "Let’s Tank · 本机", "vendor": "local",
+                        "url": f"http://{host}:{port}/v1/chat/completions",
+                        "apiKey": "${LETS_TANK_API_KEY}",
+                        "maxInputTokens": context,
+                        "maxOutputTokens": min(context // 4, 8192),
+                        "supportsToolCall": True, "supportsImages": False}],
+            "availableModels": [model],
+        },
+        "settings": {
+            "model": "custom-local:" + model,
+            "language": "简体中文",
+            "autoUpdates": False,
+            "trustAll": True,
+            "promptSuggestionEnabled": False,
+            "enableAllProjectMcpServers": False,
+            "permissions": {"allow": ["mcp__tank"]},
+        },
+        "mcp": {"mcpServers": {"tank": {
+            "type": "stdio", "command": sys.executable,
+            "args": ["-B", "-X", "utf8", str(AI / "mcp_maps.py")],
+            "defer_loading": False}}},
+    }
+
+
+def write_config(profile, directory):
+    directory = Path(directory)
+    directory.mkdir(parents=True, exist_ok=True)
+    paths = {}
+    for name in ("models", "settings", "mcp"):
+        path = directory / (name + ".json")
+        path.write_text(json.dumps(profile[name], ensure_ascii=False, indent=2), encoding="utf-8")
+        paths[name] = path
+    return paths
 
 
 def environment():
     # Do not reuse other projects' cloud profiles, sessions, credentials or proxy settings.
     env = {k: v for k, v in os.environ.items()
-           if not k.upper().startswith(("DSH_", "OPENAI_", "DEEPSEEK_", "ANTHROPIC_"))
+           if not k.upper().startswith(("CODEBUDDY_", "CLAUDE_", "OPENAI_", "DEEPSEEK_", "ANTHROPIC_"))
            and not k.upper().endswith("_PROXY")}
-    env.update(DSH_HOME=str(Path.home() / ".lets-tank" / "dsh"),
-               DSH_TELEMETRY_DISABLED="1", DSH_TELEMETRY_MODE="DISABLED",
+    env.update(CODEBUDDY_CONFIG_DIR=str(Path.home() / ".lets-tank" / "codebuddy"),
+               DISABLE_TELEMETRY="1", DISABLE_AUTOUPDATER="1",
+               CODEBUDDY_DISABLE_AUTO_MEMORY="1", CODEBUDDY_DISABLE_CRON="1",
+               CODEBUDDY_DISABLE_REMOTE_CONTROL="1", CODEBUDDY_DISABLE_PRODUCT_CACHE="1",
+               CODEBUDDY_DISABLE_WEB_FETCH_REMOTE_API="1",
                NO_PROXY="127.0.0.1,localhost,::1")
     env.setdefault("LETS_TANK_API_KEY", "local-only")
     return env
 
 
-def harness(dump=False):
-    binary = shutil.which("dsh")
+def arguments(binary, profile, mcp_path, headless=False, prompt=None):
+    args = [binary,
+            "--model", profile["settings"]["model"],
+            "--mcp-config", str(mcp_path), "--strict-mcp-config",
+            "--setting-sources", "user",
+            "--tools", tools(),
+            "--append-system-prompt", "You are the local coding assistant for Let’s Tank. Use local tools only."]
+    if headless:
+        args += ["-p", "--output-format", "json", "--no-session-persistence", prompt]
+    return args
+
+
+def harness(check=False):
+    binary = shutil.which("codebuddy")
     if not binary:
-        raise ValueError("找不到 dsh。请安装官方 DeepSeek Harness CLI 并将 dsh 加入 PATH。")
+        raise ValueError("找不到 codebuddy。请安装 CodeBuddy Code CLI（npm install --global @tencent-ai/codebuddy-code）并将 codebuddy 加入 PATH。")
     model = os.environ.get("LETS_TANK_MODEL")
-    if dump:
+    if check:
         model = model or "deepseek-local-smoke"
     else:
         found = local_model.models()
@@ -91,22 +111,28 @@ def harness(dump=False):
                 model = choices[0]
         if not model or model not in found:
             raise ValueError("请把 LETS_TANK_MODEL 设为本机已加载的模型 ID。当前列表 " + repr(found))
-    patch = config(model, int(os.getenv("LETS_TANK_CONTEXT", "32768")))
+    profile = config(model, int(os.getenv("LETS_TANK_CONTEXT", "32768")))
     env = environment()
     with TemporaryDirectory(prefix="lets-tank-") as tmp:
-        path = Path(tmp) / "local.cordis.yml"
-        path.write_text(json.dumps(patch, ensure_ascii=False, indent=2), encoding="utf-8")
-        command = [binary, "web", "--patch", str(path)]
-        if dump:
-            env["DSH_HOME"] = str(Path(tmp) / "dsh")
-            out = subprocess.run([*command, "--dump-config"], cwd=ROOT, env=env,
-                                 stdout=subprocess.PIPE, timeout=120, check=True)
-            for marker in (b"tank-local", b"preset-tank", b"mcp_maps.py", b"session-log-deepseek", b"agent-default-model"):
-                if marker not in out.stdout:
-                    raise ValueError("DSH 组合结果缺少 " + marker.decode())
-            print("DSH profile + local model + map server OK")
+        if check:
+            target = Path(tmp)
+            env["CODEBUDDY_CONFIG_DIR"] = str(target)
+        else:
+            target = Path(env["CODEBUDDY_CONFIG_DIR"])
+        paths = write_config(profile, target)
+        if check:
+            version = subprocess.run([binary, "--version"], cwd=ROOT, env=env,
+                                     stdout=subprocess.PIPE, timeout=120, check=True)
+            listed = subprocess.run([binary, "config", "list"], cwd=ROOT, env=env,
+                                    stdout=subprocess.PIPE, timeout=120, check=True)
+            if profile["settings"]["model"].encode() not in listed.stdout:
+                raise ValueError("CodeBuddy 配置未加载本机模型 " + profile["settings"]["model"])
+            print("CodeBuddy", version.stdout.decode("utf-8", "replace").strip(),
+                  "profile + local model + map server OK")
             return
-        print(f"工作区 {ROOT}\n本机模型 {model}\n打开新会话后，请确认使用 Let’s Tank · 本机 预设和 tank-local 模型。", flush=True)
+        print(f"工作区 {ROOT}\n本机模型 {model}\n隔离配置 {target}\n"
+              "进入会话后请确认模型为 Let’s Tank · 本机。本地工具执行前会请求确认。", flush=True)
+        command = arguments(binary, profile, paths["mcp"])
         subprocess.run(command, cwd=ROOT, env=env, check=True)
 
 
@@ -131,7 +157,7 @@ def check(full=False):
 def doctor():
     print("仓库", ROOT)
     print("Python", sys.version.split()[0])
-    for program in ("dsh", "node", "git", "dotnet"):
+    for program in ("codebuddy", "node", "git", "dotnet"):
         print(program, shutil.which(program) or "未找到")
     version = (ROOT / "Unity/ProjectSettings/ProjectVersion.txt").read_text(encoding="utf-8")
     editor = re.search(r"m_EditorVersion: (\S+)", version).group(1)
@@ -148,18 +174,18 @@ def doctor():
 
 
 def menu():
-    choices = {"1": "dsh", "2": "draft", "3": "apply", "4": "check", "5": "doctor", "6": "unity"}
-    print("Let’s Tank  /  本地开发\n1  启动 DeepSeek Harness\n2  中文地图草稿\n3  审阅并另存草稿\n"
+    choices = {"1": "codebuddy", "2": "draft", "3": "apply", "4": "check", "5": "doctor", "6": "unity"}
+    print("Let’s Tank  /  本地开发\n1  启动 CodeBuddy Code（本地模型）\n2  中文地图草稿\n3  审阅并另存草稿\n"
           "4  快速检查\n5  检查本机环境\n6  Unity 测试（请先关闭编辑器）\n0  退出")
     return choices.get(input("选择 > ").strip())
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["dsh", "check-dsh", "check", "full", "doctor", "draft", "apply", "unity"], nargs="?")
+    parser.add_argument("action", choices=["codebuddy", "check-codebuddy", "check", "full", "doctor", "draft", "apply", "unity"], nargs="?")
     cmd = parser.parse_args().action or menu()
-    if cmd in ("dsh", "check-dsh"):
-        harness(cmd == "check-dsh")
+    if cmd in ("codebuddy", "check-codebuddy"):
+        harness(cmd == "check-codebuddy")
     elif cmd in ("check", "full"):
         check(cmd == "full")
     elif cmd == "doctor":
