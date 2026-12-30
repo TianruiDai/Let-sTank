@@ -45,3 +45,20 @@ for(const pack of ['cabin','sherman','hands','crew','guns','oasis','opposition']
   if(pack==='hands')assert.equal(gltf.animations.length,2);
 }
 console.log(guids.size+' stable asset GUIDs, scene bindings, 7 source packs and cabin mounts OK');
+
+// The map kernel is an import boundary, not a second copy of the simulation.
+const game='Unity/Assets/LetsTank/';
+const maps=game+'Runtime/Maps/';
+const assembly=JSON.parse(read(maps+'LetsTank.Maps.asmdef'));
+assert.equal(assembly.name,'LetsTank.Maps');
+assert.deepEqual(assembly.references,[]);
+assert.equal(assembly.autoReferenced,false);
+for (const def of ['Runtime/LetsTank.Runtime','Editor/LetsTank.Editor','Tests/EditMode/LetsTank.Tests','Tests/PlayMode/LetsTank.PlayMode']) {
+  const config=JSON.parse(read(game+def+'.asmdef'));
+  assert(config.references.includes(assembly.name),def+' must reference the map kernel');
+}
+for (const file of readdirSync(join(root,maps)).filter(f=>f.endsWith('.cs'))) {
+  assert(!/\b(UnityEditor|WorldState|MonoBehaviour|GameObject|Resources|MapLibrary|SceneView)\b/.test(read(maps+file)),
+    file+' must not reach into the Unity host or runtime');
+}
+console.log('Map assembly boundaries OK');

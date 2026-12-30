@@ -1,6 +1,6 @@
 {
   "name": "LetsTank.PlayMode",
-  "references": ["LetsTank.Runtime", "UnityEngine.TestRunner"],
+  "references": ["LetsTank.Maps", "LetsTank.Runtime", "UnityEngine.TestRunner"],
   "overrideReferences": true,
   "precompiledReferences": ["nunit.framework.dll"],
   "autoReferenced": false,

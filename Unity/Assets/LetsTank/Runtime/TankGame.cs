@@ -19,7 +19,8 @@ namespace LetsTank
         Foley audioBus;
         CrewSession session;
         float sensitivity;
-        int chosen=1, bind=-1;
+        int chosen=1, bind=-1, customBrowse=0;
+        string customMap="";
         bool third, wheel, locked, suppressFire, probing=false;
         Vector2 wheelPoint;
         string focus="", message="", address="127.0.0.1", invite="";
@@ -66,14 +67,27 @@ namespace LetsTank
                 enabled=false;
                 return;
             }
-            session=CrewSession.Solo(1);
+            MapCatalog.EnsureLoaded();
+            bool launch=false;
+            string pending=PlayerPrefs.GetString("lt.launchMap","");
+            if (pending!="")
+            {
+                PlayerPrefs.DeleteKey("lt.launchMap"); PlayerPrefs.Save();
+                if (MapLibrary.Find(pending)!=null)
+                {
+                    try { session=CrewSession.Solo(pending); customMap=pending; launch=true; }
+                    catch (Exception e) { message="无法进入地图："+e.Message; }
+                }
+                else message="找不到地图："+pending;
+            }
+            if (session==null) session=CrewSession.Solo(1);
             vehicle=new VehicleView(transform);
             bodies=new CrewView[4];
             for (int i=0;i<bodies.Length;i++) bodies[i]=new CrewView(transform);
             hands=new FirstPerson(eye.transform);
             field=new FieldView(transform);
             audioBus=new Foley(gameObject);
-            Switch(Panel.Hangar);
+            Switch(launch?Panel.Flight:Panel.Hangar);
         }
         void Switch(Panel to)
         {
@@ -87,7 +101,9 @@ namespace LetsTank
         {
             try
             {
-                var next=host ? CrewSession.Host(chosen) : CrewSession.Solo(chosen);
+                string map=PlayableMap;
+                var next=map!="" ? (host ? CrewSession.Host(map) : CrewSession.Solo(map))
+                    : (host ? CrewSession.Host(chosen) : CrewSession.Solo(chosen));
                 var previous=session;
                 session=next;
                 previous?.Dispose();
@@ -116,6 +132,7 @@ namespace LetsTank
             var previous=session;
             session=CrewSession.Solo(1);
             previous?.Dispose();
+            customMap="";
             message=hint; Switch(Panel.Hangar);
         }
         void OnDestroy()
@@ -124,6 +141,7 @@ namespace LetsTank
             var previous=session; session=null; previous?.Dispose();
             Cursor.lockState=CursorLockMode.None; Cursor.visible=true;
             audioBus?.Dispose();
+            field?.Dispose();
             Sim.ResetAnchors();
             if (survey) Destroy(survey);
             if (face) Destroy(face);
@@ -143,6 +161,7 @@ namespace LetsTank
                 bool relay=session.IsRelay;
                 try { session.Poll(now); }
                 catch (Exception e) { ReturnHome(relay?"公网连接中断 · 请重新加入车组":"连接失败 · "+e.Message); return; }
+                if (session.MapMismatch) { ReturnHome("地图不同 · 请确认和房主使用同一份地图文件"); return; }
                 if (session.Lost) { ReturnHome(relay?"公网连接已断开 · 请确认房主仍然在线":"连接超时 · 核对房间码、IPv4 和本机防火墙"); return; }
                 if (panel==Panel.Connecting && session.Ready && session.Player>=0)
                     Switch(Panel.Flight);
@@ -203,7 +222,7 @@ namespace LetsTank
         void LateUpdate()
         {
             var t=Tank; var p=Me;
-            bool climb=p.work=="climb", cabin=!Menu && p.seat==0 && (climb ? Sim.Feet(world,local).y<1.37f : !p.outside);
+            bool climb=p.work=="climb", cabin=!Menu && p.seat==0 && (climb ? Sim.Feet(world,local).y-t.position.y<1.37f : !p.outside);
             bool act=p.emoteTime>0, chase=(third || act) && !climb && p.seat==0 && !p.aiming;
             field.Draw(world);
             vehicle.Draw(world,cabin);
@@ -251,6 +270,7 @@ namespace LetsTank
                         var point=aim+route*(n/14f);
                         var q=inv*(point-t.position);
                         if ((Mathf.Abs(q.x)<1.73f && Mathf.Abs(q.z)<3.5f && q.y<3.1f) ||
+                            (world.mode==MapLibrary.CustomMode && point.y < MapLibrary.Ground(world,point)+.18f) ||
                             Battlefield.Blocked(world,point,.12f)) break;
                     }
                     origin=aim+route*Mathf.Clamp((n-.6f)/14f,.12f,1);

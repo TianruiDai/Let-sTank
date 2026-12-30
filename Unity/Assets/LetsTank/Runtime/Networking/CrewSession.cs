@@ -19,6 +19,7 @@ namespace LetsTank
         public bool IsHost => room == null || room.IsHost;
         public bool IsRelay => room != null && room.IsRelay;
         public bool Ready => room == null || room.Ready;
+        public bool MapMismatch => room != null && room.MapMismatch;
         public bool Lost => room != null && room.Lost;
         public int Player => room == null ? 0 : room.Player;
         public string Code => room == null ? "" : room.Code;
@@ -33,14 +34,23 @@ namespace LetsTank
         public static CrewSession Solo(int mode)
             => new CrewSession(Sim.Create(mode));
 
+        public static CrewSession Solo(string mapId)
+            => new CrewSession(Sim.Create(mapId));
+
         public static CrewSession Host(int mode)
             => new CrewSession(Sim.Create(mode), new CrewRoom(LanRelay.Host()));
+
+        public static CrewSession Host(string mapId)
+            => new CrewSession(Sim.Create(mapId), new CrewRoom(LanRelay.Host()));
 
         public static CrewSession Join(string address, string invite)
             => new CrewSession(Sim.Create(1), new CrewRoom(LanRelay.Join(address, invite)));
 
         public static CrewSession Host(int mode, ICrewTransport transport)
             => new CrewSession(Sim.Create(mode), new CrewRoom(transport));
+
+        public static CrewSession Host(string mapId, ICrewTransport transport)
+            => new CrewSession(Sim.Create(mapId), new CrewRoom(transport));
 
         public static CrewSession Join(ICrewTransport transport)
             => new CrewSession(Sim.Create(1), new CrewRoom(transport));
@@ -93,7 +103,7 @@ namespace LetsTank
             if (room != null && !room.IsHost) return;
             if (room == null)
             {
-                world = Sim.Create(world.mode);
+                world = world.mode == MapLibrary.CustomMode ? Sim.Create(world.mapId) : Sim.Create(world.mode);
                 Array.Clear(frames, 0, frames.Length);
                 elapsed = 0;
             }

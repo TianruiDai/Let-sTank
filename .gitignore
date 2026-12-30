@@ -13,3 +13,8 @@
 /tools/regression/rules/bin/
 /tools/regression/rules/obj/
 **/TestResults/
+
+# Local model drafts, diagnostics and transient Python bytecode.
+/.lets-tank/
+__pycache__/
+*.py[cod]

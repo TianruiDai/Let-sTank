@@ -4,6 +4,12 @@ namespace LetsTank
 {
     public static partial class Battlefield
     {
+        static void ClearTerrain(WorldState w, FieldActor a)
+        {
+            if (UsesTerrain(w))
+                a.position.y = Mathf.Max(a.position.y, MapLibrary.Ground(w, a.position) + 3);
+        }
+
         static void Fly(FieldActor a,int index,Vector3 anchor,float dt)
         {
             // A figure eight leaves a straight attack run between banked turns.
@@ -55,7 +61,11 @@ namespace LetsTank
 
         static void Move(WorldState w,int i,FieldActor a,Vector3 goal,float step,bool tank=false)
         {
+            bool terrain = UsesTerrain(w);
+            if (terrain) goal.y = a.position.y;
             var p=Vector3.MoveTowards(a.position,goal,step);
+            if (OutsideMap(w,p)) return;
+            if (terrain) p.y = MapLibrary.Ground(w,p);
             if ((p-w.tank.position).sqrMagnitude<(tank?32:15) || Blocked(w,p,tank?1.68f:.33f,i)) return;
             if (tank)
             {
@@ -91,7 +101,7 @@ namespace LetsTank
                     float side=Mathf.Sin(2.05f*f.clock+i)>0?1:-1;
                     a.goal=site.origin+Rotate(V(side*1.6f,0,.3f),a.yaw);
                     float best=49;
-                    var sites=FieldLayout.For(w.mode);
+                    var sites=FieldLayout.For(w);
                     for(int j=0;j<sites.Length;j++)
                     {
                         var c=sites[j];
@@ -148,7 +158,7 @@ namespace LetsTank
         {
             if (ally.health<=0 || w.field.clock<ally.next) return;
             ally.next=w.field.clock+.71f;
-            var sites=FieldLayout.For(w.mode);
+            var sites=FieldLayout.For(w);
             int foe=-1;
             float closest=42*42;
             for(int i=0;i<sites.Length;i++)
@@ -170,7 +180,7 @@ namespace LetsTank
         public static void Tick(WorldState w,float dt)
         {
             var f=w.field;
-            var sites=FieldLayout.For(w.mode);
+            var sites=FieldLayout.For(w);
             for (int i=f.effects.Count-1;i>=0;i--)
             {
                 FieldFx fx=f.effects[i];
@@ -180,6 +190,16 @@ namespace LetsTank
                 for (int i=f.rounds.Count-1;i>=0;i--) if (f.rounds[i].from>=0) f.rounds.RemoveAt(i);
             Travel(w,dt);
             if(w.mode==0) return;
+            var map=MapLibrary.For(w);
+            if (!f.goalReached && map != null && map.goalRadius > 0)
+            {
+                float dx=w.tank.position.x-map.goalX, dz=w.tank.position.z+map.goalZ;
+                if (dx*dx+dz*dz<=map.goalRadius*map.goalRadius)
+                {
+                    f.goalReached=true;
+                    Message(w,"车组已抵达终点");
+                }
+            }
             if(f.live) f.clock+=dt;
             for (int i=0;i<sites.Length;i++)
             {
@@ -201,11 +221,12 @@ namespace LetsTank
                         a.next=f.clock+2.1f;
                         f.hp[i]=s.health;
                     }
-                    if(s.kind=="plane" && a.position.y>0)
+                    if(s.kind=="plane" && a.position.y>MapLibrary.Ground(w,a.position))
                     {
                         a.position+=Rotate(V(0,-11,14),a.yaw)*dt;
                         a.roll+=104*dt;
-                        if(a.position.y<=0) { a.position.y=0; Effect(w,a.position,a.position,2); }
+                        float floor=MapLibrary.Ground(w,a.position);
+                        if(a.position.y<=floor) { a.position.y=floor; Effect(w,a.position,a.position,2); }
                     }
                     continue;
                 }
@@ -216,8 +237,9 @@ namespace LetsTank
                 else
                 {
                     Fly(a,i,w.tank.position,dt);
+                    ClearTerrain(w,a);
                     var target=Target(w,a,false,out _);
-                    if (a.position.y<20 && f.clock>=a.next &&
+                    if (a.position.y-MapLibrary.Ground(w,a.position)<20 && f.clock>=a.next &&
                         Mathf.Abs(Mathf.DeltaAngle(a.yaw,Heading(target-a.position)))<25)
                     {
                         Fire(w,i,a,a.position+Vector3.up,target,"mg",1.95f);

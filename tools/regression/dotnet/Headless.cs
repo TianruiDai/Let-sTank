@@ -73,6 +73,12 @@ namespace UnityEngine
         }
     }
 
+    public readonly struct Ray
+    {
+        public readonly Vector3 origin, direction;
+        public Ray(Vector3 start, Vector3 dir) { origin = start; direction = dir.normalized; }
+    }
+
     public struct Vector3
     {
         public float x, y, z;

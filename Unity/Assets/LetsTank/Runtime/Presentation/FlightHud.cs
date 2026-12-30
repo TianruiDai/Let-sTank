@@ -67,12 +67,24 @@ namespace LetsTank
                 Box(W/2-1,H/2-1,3,3,Gold);
             }
             Box(27,22,277,58,Glass);
-            Text(43,26,253,Modes[world.mode]+"    /    "+(p.outside?"车外":Stations[p.seat]),17,Paper,TextAnchor.MiddleLeft,true);
+            Text(43,26,253,ModeName()+"    /    "+(p.outside?"车外":Stations[p.seat]),17,Paper,TextAnchor.MiddleLeft,true);
             Text(43,52,248,session.IsNetworked?"车组 0"+(local+1)+"    /    "+(session.IsRelay?"RELAY":session.Code):"RAINBIRD    07",13,Sea);
             if (world.mode==3)
             {
                 Box(W-348,22,320,56,Glass);
                 Center(W-348,34,320,"命中  "+world.field.hits+"    /    射击  "+world.field.shots+"    /    击倒  "+world.field.kills,16,Paper);
+            }
+            var map = MapLibrary.For(world);
+            if (map != null && map.goalRadius > 0)
+            {
+                float dx = map.goalX - t.position.x, dz = -map.goalZ - t.position.z;
+                float distance = Sqrt(dx*dx + dz*dz);
+                float turn = DeltaAngle(t.yaw, Atan2(dx, dz) * Rad2Deg);
+                string course = Abs(turn) < 6 ? "正前方" : (turn < 0 ? "左转 " : "右转 ") + Abs(turn).ToString("0") + "°";
+                bool done = world.field.goalReached;
+                Box(W-320,22,292,56,Glass);
+                Center(W-320,34,292,done ? "车组已抵达终点" :
+                    "终点  " + distance.ToString("0.0") + " m    /    " + course,16,done ? Sea : Gold,true);
             }
             string readout="";
             if (p.seat==1) readout=(t.engine?"运转":"熄火")+"     "+(t.speed*3.6f).ToString("0.0")+" km/h     油量 "+t.fuel.ToString("0.0")+" L";
@@ -179,7 +191,7 @@ namespace LetsTank
                 survey.SetPixels32(pixels);survey.Apply();
             }
             GUI.DrawTexture(new Rect(left,top,640,640),survey);
-            foreach (var s in FieldLayout.For(world.mode))
+            foreach (var s in FieldLayout.For(world))
             {
                 if (s.unit>=0 || Abs(s.origin.x)>=159 || Abs(s.origin.z)>=159) continue;
                 if (survey.GetPixel((int)(160+s.origin.x),(int)(160+s.origin.z)).r<.22f) continue;
@@ -199,6 +211,15 @@ namespace LetsTank
                 }
                 string title="CH "+i.ToString("00")+"     "+(known?Sim.CallSigns[i]+"班":"未接收");
                 Text(col,top+102+i*39,225,title,17,known?Sea:Dim);
+            }
+            var map = MapLibrary.For(world);
+            if (map != null && map.goalRadius > 0)
+            {
+                var color = world.field.goalReached ? Sea : Gold;
+                float x = left + 320 + 2 * map.goalX, y = top + 320 + 2 * map.goalZ;
+                Box(x-5,y-5,10,10,color);
+                Box(x+9,y-14,52,28,Ink);
+                Center(x+9,y-14,52,"终点",15,color,true);
             }
             Vector3 pos=Me.outside?Me.position:Tank.position;
             Box(left+314+Clamp(pos.x*2,-310,310),top+314-Clamp(pos.z*2,-310,310),12,12,Fire);

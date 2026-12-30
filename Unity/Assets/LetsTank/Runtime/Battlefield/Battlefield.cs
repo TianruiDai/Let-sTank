@@ -7,7 +7,7 @@ namespace LetsTank
     {
         public static void Init(WorldState w)
         {
-            var sites=FieldLayout.For(w.mode);
+            var sites=FieldLayout.For(w);
             int count=0;
             foreach (var site in sites) if (site.unit>=0) count++;
             var f=w.field=new FieldState {
@@ -27,10 +27,11 @@ namespace LetsTank
                     actor.parts=new[]{55,55,85,100,38,32,80};
                     actor.next=i==0 ? 4.8f : i==1 ? 11f : 8.4f;
                 }
-                if(s.kind=="plane" && w.mode==2)
+                if(s.kind=="plane" && (w.mode==2 || w.mode==MapLibrary.CustomMode))
                 {
                     actor.phase=i%2==0 ? -2.03f : -3.16f;
                     Fly(actor,i,w.tank.position,0);
+                    ClearTerrain(w,actor);
                 }
             }
         }
@@ -41,7 +42,9 @@ namespace LetsTank
             for(int side=-1;side<=1;side+=2)
             {
                 var p=target+Rotate(V(side*3.3f,0,2),w.tank.yaw);
-                if (Blocked(w,p,.3f)) p=target+Rotate(V(side*3.3f,0,-2),w.tank.yaw);
+                if (OutsideMap(w,p) || Blocked(w,p,.3f)) p=target+Rotate(V(side*3.3f,0,-2),w.tank.yaw);
+                if (OutsideMap(w,p)) continue;
+                p.y=MapLibrary.Ground(w,p);
                 w.field.allies.Add(new FieldActor {position=p,health=100,yaw=w.tank.yaw,next=1});
             }
         }
@@ -95,7 +98,7 @@ namespace LetsTank
         {
             var f=w.field;
             if(i<0 || f.hp[i]==0 || amount<=0) return;
-            var s=FieldLayout.For(w.mode)[i];
+            var s=FieldLayout.For(w)[i];
             string text=s.label;
             bool direct=type=="AP" || type=="HE";
             if (s.kind=="tank")
@@ -144,7 +147,7 @@ namespace LetsTank
         static void Wave(WorldState w,Vector3 p,float radius,int force,int except,bool drum)
         {
             var f=w.field;
-            var sites=FieldLayout.For(w.mode);
+            var sites=FieldLayout.For(w);
             var pending=new List<(int id,int part,int damage,Vector3 at)>();
             void Expose(int id,Vector3 target,bool armored)
             {
@@ -184,7 +187,7 @@ namespace LetsTank
             if(type=="HE") Effect(w,p,p,2);
             if(h.id>=0 && f.hp[h.id]>0)
             {
-                var s=FieldLayout.For(w.mode)[h.id];
+                var s=FieldLayout.For(w)[h.id];
                 if (s.unit>=0 || s.kind=="paper") f.hits++;
                 if (s.kind=="paper")
                 {
@@ -196,7 +199,8 @@ namespace LetsTank
                 }
                 Hit(w,h.id,h.part,Damage(type,s),type,p);
             }
-            if(type=="HE") Wave(w,p,6.8f,202,h.id,false);
+            // Keep a ground impact above the triangle for outgoing visibility tests.
+            if(type=="HE") Wave(w,h.id==Terrain ? p+Vector3.up*.01f : p,6.8f,202,h.id,false);
         }
 
         public static void Shoot(WorldState w,int player,string weapon,Vector3 origin,Vector3 direction)
@@ -211,7 +215,7 @@ namespace LetsTank
                 return;
             }
             float range=weapon=="knife"?2.05f:weapon=="rifle"?220:weapon=="smg"?85:65;
-            if(direction.y<0) range=Mathf.Min(range,-origin.y/direction.y);
+            if(direction.y<0 && !UsesTerrain(w)) range=Mathf.Min(range,-origin.y/direction.y);
             var h=Cast(w,origin,origin+direction*range,None,false,false,true);
             var contact=origin+direction*(range*h.t);
             if(weapon!="knife") Effect(w,origin+direction*.45f-Vector3.up*.14f,contact,0);
@@ -229,7 +233,7 @@ namespace LetsTank
                 d.y-=4.9f*dt*dt;
                 r.velocity.y-=9.8f*dt;
                 var h=Cast(w,r.position,r.position+d,r.from,r.from>=0);
-                if(r.position.y+h.t*d.y<0 && d.y<0) { h.t=-r.position.y/d.y; h.id=None; }
+                if(r.position.y+h.t*d.y<0 && d.y<0 && !UsesTerrain(w)) { h.t=-r.position.y/d.y; h.id=None; }
                 r.position+=d*h.t;
                 if(h.t>=1 && r.age<3) continue;
                 f.rounds.RemoveAt(i);
@@ -242,7 +246,7 @@ namespace LetsTank
                 else if (h.id<=Ally) f.allies[Ally-h.id].health-=12;
                 else if (h.id<=Player)
                     Sim.DamageCrew(w,Player-h.id,r.type=="shell"?24:r.type=="mg"?5:r.type=="sniper"?22:10);
-                else if (h.id>=0 && FieldLayout.For(w.mode)[h.id].unit<0)
+                else if (h.id>=0 && FieldLayout.For(w)[h.id].unit<0)
                     Hit(w,h.id,h.part,r.type=="shell"?85:9,r.type=="shell"?"AP":"incoming",r.position);
                 if(r.from>=0 && r.type=="shell") Effect(w,r.position,r.position,2);
             }

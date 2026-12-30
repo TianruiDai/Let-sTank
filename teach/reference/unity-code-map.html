@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unity 代码地图与命令速查 · Let's Tank 教学档案 Reference 02</title>
+<meta name="description" content="Let's Tank Unity 工程的调用链、四个程序集、关键文件职责表、回归命令与产物路径速查。">
+<link rel="stylesheet" href="../assets/archive.css">
+<script src="../assets/archive.js" defer></script>
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+<div class="vignette" aria-hidden="true"></div>
+<main class="page">
+<nav class="breadcrumb" aria-label="面包屑"><a href="../lessons/0001-unity-development-handbook.html">← 主课 · 一个 HTML 讲完 Unity 开发</a> / Reference 02</nav>
+<header class="title-block">
+  <p class="eyebrow">Let's Tank · Teaching Archive · Reference 02</p>
+  <p class="kicker">改代码之前，先在这里定位</p>
+  <h1 class="glitch" data-text="Unity 代码地图与命令速查">Unity 代码地图与命令速查</h1>
+</header>
+<p class="lede">这一页回答三个问题：一次操作会经过哪些函数、每个文件该去翻什么、改完之后该跑哪几条命令。行号以当前工作区为准（分支 <code>feat/map-workbench</code>）；源码一动行号就会偏移，所以定位时以「类型.方法」为准，行号只作第一眼参考。</p>
+<p class="meta">适用：Unity 6000.3.10f1 · Let's Tank 0.30.0-preview.2 · 四个程序集 · 实测日期 2026-12-30。</p>
+
+<h2 id="callchain">一、调用链全景<span class="en">Call Chains at a Glance</span></h2>
+<p>工程里真正重要的只有三条纵线：<strong>编辑器保存并试玩</strong>、<strong>进入场景时的启动装配</strong>、<strong>每一帧的更新与渲染</strong>。三条线在 <code>MapLibrary</code> 的地图数据上交汇。下面用注释框画出它们，箭头右侧是文件与行号。</p>
+
+<h3>1. 编辑器侧：保存并试玩</h3>
+<pre class="diagram">[编辑器] 菜单 Lets Tank → 地图工作台 Map Workbench
+  MapWorkbench.Open()                        Editor/MapWorkbench.cs:52
+    ├─ Save()                                 Editor/MapWorkbench.cs:690
+    │    MapLibrary.Validate(doc)             Battlefield/MapLibrary.cs:96
+    │    File.WriteAllText(Maps/&lt;id&gt;.json, Serialize(doc) + "\n", UTF-8 无 BOM)
+    │    AssetDatabase.ImportAsset(target, ForceUpdate) / Refresh()   :718-719
+    └─ SaveAndPlay()                          Editor/MapWorkbench.cs:731
+         Save() → 打开 ProjectSetup.Scene（即 Hangar.unity）
+         PlayerPrefs.SetString("lt.launchMap", doc.id) → Save()      :737-738
+         EditorApplication.isPlaying = true    :740</pre>
+<p>注意先后顺序：<code>ImportAsset</code> 与 <code>Refresh</code> 必须发生在 <code>isPlaying = true</code> 之前，否则进入 Play 时 <code>Resources</code> 还看不到刚写下的 JSON。</p>
+
+<h3>2. 启动侧：从 Hangar.unity 到第一帧</h3>
+<pre class="diagram">[启动] Hangar.unity ── 场景里唯一的入口物体 Rainbird 上挂着 TankGame
+  TankGame.Awake()                           Runtime/TankGame.cs:40
+    ├─ 相机 / 灯光 / 天空与雾 / 帧率上限 / 读取按键与灵敏度设置
+    ├─ Resources.Load&lt;GameObject&gt;("Stock/cabin") 为空 → 报错并禁用自己  :64-69
+    ├─ MapCatalog.EnsureLoaded()             Runtime/MapCatalog.cs:34
+    │    └─ Reload()  :14 → Resources.LoadAll&lt;TextAsset&gt;("Maps")  :18
+    │         └─ MapLibrary.Load(asset.text)  Battlefield/MapLibrary.cs:162
+    │              Parse :144 → Validate :96 → Clone :113 → BuildSites :130
+    │              （单张图抛异常只记 Debug.LogError，其余地图继续加载）
+    ├─ pending = PlayerPrefs.GetString("lt.launchMap", "")   :72
+    │    非空 → DeleteKey("lt.launchMap") + Save()（一次性口令）  :75
+    │    MapLibrary.Find(pending) 命中 → CrewSession.Solo(pending)  :78
+    │      └─ Sim.Create(mapId)              Simulation/Sim.cs:70
+    │           MapLibrary.Find(mapId) 为空 → ArgumentException("未知地图：…")  :73
+    │           Build(MapLibrary.CustomMode, doc.id, doc.name)   :74
+    │             └─ Battlefield.Init(w)     Battlefield/Battlefield.cs
+    │    未命中 → message = "找不到地图：" + pending   :81
+    ├─ session 仍为空 → CrewSession.Solo(1)（北非试验场）   :83
+    └─ Switch(launch ? Panel.Flight : Panel.Hangar)   :90
+         ——直接进 Play 面板，或停在机库</pre>
+<p>机库里的手动入口走的是另一条分支：<code>CrewInterface.Hangar()</code>（<code>CrewInterface.cs:115</code>）改 <code>chosen</code> / <code>customMap</code>，点击开始后由 <code>TankGame.StartSession(bool host)</code>（<code>TankGame.cs:100</code>）读取 <code>PlayableMap</code>（<code>CrewInterface.cs:11</code>），再调用 <code>CrewSession.Solo/Host(mapId)</code> 或 <code>Solo/Host(chosen)</code>，最后 <code>Switch(Panel.Flight)</code>。</p>
+
+<h3>3. 每帧：输入、步进、渲染</h3>
+<pre class="diagram">[更新] TankGame.Update()                    Runtime/TankGame.cs:153
+  ├─ session.Poll(now)（收网络包；含中继探测超时处理）
+  ├─ Esc / 地图键 keys[10] 切换面板
+  ├─ Menu 面板 → 直接 return               :177
+  ├─ Playing 且鼠标锁定 → session.Submit(ReadControls(), now)   :178-183
+  └─ IsHost → session.Advance(Time.unscaledDeltaTime, now)      :184-186
+       └─ CrewSession.Advance()             Networking/CrewSession.cs:84
+            while (elapsed ≥ Step = 1/60)
+              room?.BeforeTick(frames, now)  Networking/CrewRoom.cs:114
+              Sim.Step(world, frames, Step)  Simulation/Sim.cs:170
+              CrewInput.Consume(ref frames[i])
+            room?.Broadcast(world, now)      Networking/CrewRoom.cs:77
+
+[渲染] TankGame.LateUpdate()                Runtime/TankGame.cs:220
+  └─ field.Draw(world)  :225 ──────────────▶ FieldView.Draw()  Battlefield/FieldView.cs:299
+       ├─ w.mode != mode 或 (w.mapId ?? "") != layoutId → BuildScene(w)  :302
+       │    └─ FieldLayout.For(w)            Battlefield/FieldLayout.cs:53
+       │         mode == 4 → MapLibrary.Sites(w.mapId)   MapLibrary.cs:189
+       └─ 按 FieldLayout.For(w) 逐项刷新模型、血条与废墟状态
+
+[界面] CrewInterface.OnGUI()               Runtime/Presentation/CrewInterface.cs:71
+  ├─ Playing → FlightHud.Hud()              FlightHud.cs:44
+  ├─ panel == Hangar → Hangar()             :115
+  ├─ panel == Map → Chart()（战术地图）     FlightHud.cs:156
+  └─ 其余面板（暂停 / 网络 / 连接中 / 设置…）按 panel 分发</pre>
+
+<p>把步进函数单独抄出来看一遍，它只有十来行：</p>
+<pre><code>// CrewSession.cs:84
+public void Advance(double unscaledDeltaTime, double now)
+{
+    if (room != null &amp;&amp; !room.IsHost) return;
+    elapsed += Math.Min(.16, Math.Max(0, unscaledDeltaTime));
+    while (elapsed &gt;= Step)
+    {
+        room?.BeforeTick(frames, now);
+        Sim.Step(world, frames, Step);
+        for (int i = 0; i &lt; frames.Length; i++) CrewInput.Consume(ref frames[i]);
+        elapsed -= Step;
+    }
+    room?.Broadcast(world, now);
+}</code></pre>
+
+<p>渲染端的入口则决定了「换了地图为什么不用重启」：</p>
+<pre><code>// FieldView.cs:299
+public void Draw(WorldState w)
+{
+    if (w.field == null) return;
+    if (w.mode != mode || (w.mapId ?? "") != layoutId) BuildScene(w);
+    var f = w.field;
+    var sites = FieldLayout.For(w);
+    ...
+</code></pre>
+<p><code>BuildScene</code>（<code>FieldView.cs:221</code>）销毁旧场景根，把 <code>mode</code> 与 <code>layoutId = w.mapId ?? ""</code>（<code>:224</code>）记下来，再按 <code>FieldLayout.For(w)</code> 重建。只要当前世界的 <code>mode</code> 或 <code>mapId</code> 与上次不同，<code>Draw</code> 就会整场重搭。</p>
+
+<h3>4. 数据侧：一份 JSON 怎样变成战场</h3>
+<pre class="diagram">[磁盘] Unity/Assets/LetsTank/Resources/Maps/&lt;id&gt;.json
+  └─ MapCatalog.Reload()                     Runtime/MapCatalog.cs:14
+       MapLibrary.Clear() → 逐张 MapLibrary.Load(text)
+         MapLibrary.Parse(json) :144   空串/坏 JSON → FormatException
+           JsonUtility.FromJson&lt;MapDocument&gt; → Validate(doc) :96
+         MapLibrary.Load   :162        Register(doc) :154
+           Clone :113（Trim 名称、规整 role）
+           layouts[id] = BuildSites(copy)  :130 / :158
+             MapSite { kind, x, z, angle(度), role }
+               └─▶ Site（internal，FieldLayout.cs:16 构造函数）
+                     origin = new Vector3(x, 0, -z)
+                     yaw    = 180 - angle * Mathf.Rad2Deg
+                     unit   = 0,1,2…（soldier / tank / plane），否则 -1
+
+[运行时]
+  MapLibrary.Find(id) / Documents()  →  MapDocument（界面、Sim.Create 校验用）
+  MapLibrary.Sites(id)               →  Site[]（FieldLayout.For 与 Battlefield 用）
+  WorldState.mode = 4（CustomMode），mapId / mapName 随快照一起序列化</pre>
+<p>两个容器都是 <code>MapLibrary</code> 里的静态表：<code>documents</code> 存文档，<code>layouts</code> 存已编译的 <code>Site[]</code>。所以 <code>BuildSites</code> 只在载入时跑一次，运行时每次 <code>FieldLayout.For(w)</code> 只是查表。</p>
+
+<h3>第一次读代码，按这个顺序</h3>
+<ol>
+  <li><code>Runtime/TankGame.cs</code> —— 只看 <code>Awake()</code>、<code>Update()</code>、<code>LateUpdate()</code>，先建立「谁在什么时候调用谁」的地图。</li>
+  <li><code>Runtime/Networking/CrewSession.cs</code> —— 会话边界与 60 Hz 步进；<code>Solo</code> / <code>Host</code> / <code>Join</code> 全部在这里。</li>
+  <li><code>Runtime/Simulation/Sim.cs</code> —— <code>Create(int)</code> 与 <code>Create(string mapId)</code> 两个重载，以及 <code>Step</code>。</li>
+  <li><code>Runtime/Battlefield/MapLibrary.cs</code> —— 地图文档的校验、克隆与 <code>Site[]</code> 生成。</li>
+  <li><code>Runtime/Battlefield/FieldLayout.cs</code> —— <code>Site</code> 构造函数的 switch 与 17 种物件的数值。</li>
+  <li><code>Runtime/Battlefield/FieldView.cs</code> —— <code>BuildScene</code> 与 <code>Draw</code>，看模型怎样跟着数据重建。</li>
+  <li><code>Editor/MapWorkbench.cs</code> —— 最后再读。它是纯编辑器窗口，只读写 JSON 与导入资源，不参与运行时。</li>
+</ol>
+
+<h2 id="assemblies">二、四个程序集<span class="en">Assembly Definitions</span></h2>
+<p>工程按目录切成四个程序集，每个目录一个 <code>.asmdef</code>。程序集是 Unity 的编译边界：引用必须显式声明，平台可以单独过滤。<a href="https://docs.unity3d.com/Manual/assembly-definitions.html">Assembly definitions</a> 是官方说明。</p>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>程序集</th><th>路径（<code>Unity/Assets/LetsTank/</code> 下）</th><th>引用</th><th>平台与约束</th><th>里面有什么</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><code>LetsTank.Runtime</code></td>
+      <td><code>Runtime/LetsTank.Runtime.asmdef</code></td>
+      <td>Unity.Services.Core、Unity.Services.Authentication、Unity.Services.Multiplayer、Unity.Networking.Transport、Unity.Collections</td>
+      <td>无平台限制（编辑器与播放器都会编）</td>
+      <td><code>TankGame</code> 及全部 partial、<code>Simulation/</code>、<code>Battlefield/</code>、<code>Networking/</code>、<code>Presentation/</code>、<code>MapCatalog</code>、<code>NativeSmoke</code></td>
+    </tr>
+    <tr>
+      <td><code>LetsTank.Editor</code></td>
+      <td><code>Editor/LetsTank.Editor.asmdef</code></td>
+      <td><code>LetsTank.Runtime</code>、Unity.RenderPipelines.Universal.Runtime、Unity.RenderPipelines.Core.Runtime、Unity.RenderPipelines.Core.Editor</td>
+      <td><code>includePlatforms: ["Editor"]</code></td>
+      <td><code>MapWorkbench</code>、<code>ProjectSetup</code>、<code>StockArtImporter</code>、<code>TeamAssets</code></td>
+    </tr>
+    <tr>
+      <td><code>LetsTank.Tests</code></td>
+      <td><code>Tests/EditMode/LetsTank.Tests.asmdef</code></td>
+      <td><code>LetsTank.Runtime</code>、<code>LetsTank.Editor</code>、UnityEngine.TestRunner、UnityEditor.TestRunner；<code>nunit.framework.dll</code></td>
+      <td>Editor；<code>overrideReferences: true</code>、<code>autoReferenced: false</code>、<code>defineConstraints: ["UNITY_INCLUDE_TESTS"]</code></td>
+      <td>EditMode 测试 5 个文件 25 条</td>
+    </tr>
+    <tr>
+      <td><code>LetsTank.PlayMode</code></td>
+      <td><code>Tests/PlayMode/LetsTank.PlayMode.asmdef</code></td>
+      <td><code>LetsTank.Runtime</code>、UnityEngine.TestRunner；<code>nunit.framework.dll</code></td>
+      <td>未设 <code>includePlatforms</code>；同样 <code>overrideReferences: true</code>、<code>autoReferenced: false</code>、<code>defineConstraints: ["UNITY_INCLUDE_TESTS"]</code></td>
+      <td>PlayMode 测试 <code>BootTests.cs</code> 2 条</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<ul>
+  <li>依赖方向只能是 Editor → Runtime。Runtime 里一旦出现 <code>using UnityEditor</code>，打包就会失败；所以 <code>MapCatalog</code> 放在 Runtime，用 <code>Resources.LoadAll&lt;TextAsset&gt;("Maps")</code> 读图，而不是 <code>AssetDatabase</code>。反过来 <code>MapWorkbench</code> 在 <code>Editor/</code> 里，写完盘后再用 <code>AssetDatabase.ImportAsset</code> 让编辑器发现新 JSON。</li>
+  <li>编辑器程序集根命名空间是 <code>LetsTank.Editor</code>，嵌套在 <code>LetsTank</code> 之内，因此 <code>MapWorkbench.cs</code> 不写 <code>using</code> 也能直接引用 <code>MapLibrary</code>、<code>MapCatalog</code>、<code>ProjectSetup</code>。</li>
+  <li>测试文件的命名空间都是 <code>LetsTank.Tests</code>；<code>ProjectImportTests.cs</code> 整个文件包在 <code>#if UNITY_EDITOR</code> 里，无头编译时等于空文件（所以规则测试里没有它）。</li>
+</ul>
+
+<h2 id="files">三、关键文件职责表<span class="en">File Responsibility Map</span></h2>
+<p>路径默认相对 <code>Unity/Assets/LetsTank/</code>；工具脚本相对仓库根目录。行数取自当前工作区（<code>wc -l</code>），只用来判断文件大小。</p>
+
+<h3>启动、界面与总调度</h3>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>文件</th><th>行数</th><th>职责</th><th>关键成员（行号）</th></tr></thead>
+  <tbody>
+    <tr><td><code>Runtime/TankGame.cs</code></td><td>327</td><td>场景里唯一的 <code>MonoBehaviour</code> 入口（<code>partial</code>，界面、HUD、中继拆在别的文件）；启动装配、面板切换、输入读取</td><td><code>Awake :40</code>、<code>Switch :92</code>、<code>StartSession :100</code>、<code>Update :153</code>、<code>ReadControls :194</code>、<code>LateUpdate :220</code></td></tr>
+    <tr><td><code>Runtime/Presentation/CrewInterface.cs</code></td><td>319</td><td><code>TankGame</code> 的 partial：全部 IMGUI 菜单与机库（含自定义地图浏览）、系统字体与缩放</td><td><code>PlayableMap :11</code>、<code>OnGUI :71</code>、<code>Hangar :115</code>、<code>NetworkPage :175</code>、<code>PausePage :214</code>、<code>Guide :248</code>、<code>Modules :265</code>、<code>Settings :284</code></td></tr>
+    <tr><td><code>Runtime/Presentation/FlightHud.cs</code></td><td>209</td><td><code>TankGame</code> 的 partial：飞行 HUD 与战术地图</td><td><code>Hud :44</code>、<code>Chart :156</code></td></tr>
+    <tr><td><code>Runtime/NativeSmoke.cs</code></td><td>134</td><td><code>TankGame</code> 的 partial：命令行冒烟检查，写 <code>LT_SMOKE_PASSED 版本号</code> 或 <code>LT_SMOKE_FAILED 原因</code></td><td><code>CheckSmokeRequest :17</code>、<code>SmokeScene :28</code>、<code>CheckFrame :101</code></td></tr>
+    <tr><td><code>Runtime/Networking/RelayMenu.cs</code></td><td>69</td><td><code>TankGame</code> 的 partial：公网中继的登录、建房、验证码状态</td><td><code>internet</code>、<code>relayCode</code>、<code>relayRequest</code></td></tr>
+    <tr><td><code>Runtime/Networking/RelayProbe.cs</code></td><td>79</td><td><code>TankGame</code> 的 partial：仅 Windows 播放器的中继探测（<code>-ltRelayProbeHost</code> 等参数），不参与常规运行</td><td>整个文件包在 <code>#if UNITY_STANDALONE_WIN &amp;&amp; !UNITY_EDITOR</code> 内</td></tr>
+    <tr><td><code>Runtime/Presentation/{Art,CrewView,VehicleView,Foley,InteractionAnchor}.cs</code></td><td>118 / 242 / 154 / 119 / 19</td><td>模型上色与材质、乘员身体视图、载具视图、合成短音效、预制体内的交互锚点组件</td><td><code>LateUpdate</code> 中依次调用 <code>field.Draw</code>、<code>vehicle.Draw</code>、<code>bodies[i].Draw</code>、<code>hands.Draw</code></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>模拟与网络</h3>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>文件</th><th>行数</th><th>职责</th><th>关键成员（行号）</th></tr></thead>
+  <tbody>
+    <tr><td><code>Runtime/Simulation/Sim.cs</code></td><td>275</td><td>世界工厂与单步模拟入口；两个 <code>Create</code> 重载最终都汇到私有 <code>Build</code></td><td><code>Create(int) :68</code>、<code>Create(string) :70</code>、<code>Step :170</code></td></tr>
+    <tr><td><code>Runtime/Simulation/{Cabin,Inventory,Tank,CrewInput}.cs</code></td><td>194 / 292 / 339 / 26</td><td>车内座椅与舱门、背包与装备、载具运动与武器、输入帧消费</td><td><code>CrewInput.Consume</code> 在 <code>CrewSession.Advance</code> 的每个步进里调用</td></tr>
+    <tr><td><code>Runtime/Networking/CrewSession.cs</code></td><td>117</td><td>单机/联机会话门面；固定步长 1/60 的累加器；八个工厂方法决定单人还是联机</td><td><code>Step = 1f/60</code>、<code>Solo / Host / Join :33-55</code>、<code>Advance :84</code>、<code>ResetField :105</code>、<code>Dispose</code></td></tr>
+    <tr><td><code>Runtime/Networking/CrewRoom.cs</code></td><td>248</td><td>联机房间：输入提交、快照广播、每个步进前的同步</td><td><code>Broadcast :77</code>、<code>Submit :99</code>、<code>BeforeTick :114</code>、<code>Poll :200</code></td></tr>
+    <tr><td><code>Runtime/Networking/{CrewTransport,LanRelay,UnityRelay}.cs</code></td><td>19 / 98 / 173</td><td>传输接口、局域网中继（UDP 发现与转发）、Unity Cloud 中继</td><td>—</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>战场与地图</h3>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>文件</th><th>行数</th><th>职责</th><th>关键成员（行号）</th></tr></thead>
+  <tbody>
+    <tr><td><code>Runtime/Battlefield/MapLibrary.cs</code></td><td>197</td><td>自定义地图的格式、校验、注册与查询；静态表 <code>documents</code>（文档）与 <code>layouts</code>（<code>Site[]</code>）</td><td>常量 <code>:30-32</code>、<code>Kinds :33</code>、<code>IsValidId :42</code>、<code>NormalizeRole :56</code>、<code>InBounds :64</code>、<code>Describe :68</code>、<code>Validate :96</code>、<code>Clone :113</code>、<code>BuildSites :130</code>、<code>Parse :144</code>、<code>Register :154</code>、<code>Load :162</code>、<code>Remove :169</code>、<code>Find :176</code>、<code>Documents :182</code>、<code>Sites :189</code>、<code>Serialize :195</code></td></tr>
+    <tr><td><code>Runtime/MapCatalog.cs</code></td><td>44</td><td>用 <code>Resources</code> 把 <code>Resources/Maps</code> 下的 <code>TextAsset</code> 灌进 <code>MapLibrary</code>；每局只自动载一次，单张坏图只记错误日志</td><td><code>Folder = "Maps" :11</code>、<code>Reload :14</code>、<code>EnsureLoaded :34</code>、<code>Reset</code></td></tr>
+    <tr><td><code>Runtime/Battlefield/FieldLayout.cs</code></td><td>222</td><td><code>Site</code> 数据类与 17 种物件的耐久/尺寸表；旧布局 <code>Range</code> / <code>Africa</code> 写死在数组里；自定义图走 <code>MapLibrary.Sites</code></td><td><code>Site :7</code>、构造函数 <code>:16</code>、<code>Masonry / Wreck :13-14</code>、<code>For(int) :52</code>、<code>For(WorldState) :53</code></td></tr>
+    <tr><td><code>Runtime/Battlefield/Battlefield.cs</code></td><td>251</td><td>按已载入的战场布局初始化世界状态：<code>hp</code>、<code>units</code>、坦克部件血量、飞机的初始阶段</td><td><code>Init(w)</code></td></tr>
+    <tr><td><code>Runtime/Battlefield/FieldView.cs</code></td><td>339</td><td>战场表现层：按 <code>FieldLayout</code> 搭模型，按 <code>hp</code> 切换存活/废墟外观；<code>mode</code> 或 <code>mapId</code> 变化时整场重建</td><td><code>layoutId :25</code>、<code>BuildScene :221</code>、<code>Draw :299</code></td></tr>
+    <tr><td><code>Runtime/Battlefield/{FieldState,FieldContacts,Opposition}.cs</code></td><td>50 / 187 / 231</td><td>战场运行时状态容器、命中与接触结算、敌军单位行为</td><td>—</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>编辑器</h3>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>文件</th><th>行数</th><th>职责</th><th>关键成员（行号）</th></tr></thead>
+  <tbody>
+    <tr><td><code>Editor/MapWorkbench.cs</code></td><td>770</td><td>地图工作台 <code>EditorWindow</code>：三栏 IMGUI、画布命中与拖动、0.5 米吸附、校验保存、一次性试玩口令、删除文件</td><td><code>Open :52</code>、<code>OnGUI :131</code>、<code>LeftPanel :167</code>、<code>RightPanel :243</code>、<code>ActionPanel :335</code>、<code>DrawCanvas :398</code>、<code>Save :690</code>、<code>SaveAndPlay :731</code>、<code>DeleteFile :743</code></td></tr>
+    <tr><td><code>Editor/ProjectSetup.cs</code></td><td>132</td><td>工程装配与命令行入口：准备工程（把 7 套 glb.gz 导入并搭好 <code>Hangar</code>）、检查（输出 <code>LT_PROJECT_READY 版本号</code>）、构建 Win64</td><td><code>Scene :16</code>、<code>Packs :18</code>、<code>Prepare :22</code>、<code>Check :74</code>、<code>BuildWindows :105</code></td></tr>
+    <tr><td><code>Editor/StockArtImporter.cs</code></td><td>460</td><td>把 <code>art/runtime/*.glb.gz</code> 转成 Unity 可用的网格、材质、动画与预制体</td><td>—</td></tr>
+    <tr><td><code>Editor/TeamAssets.cs</code></td><td>104</td><td>把生成的库存预制体整理成带本地 GUID 的工程资产（<code>Generated/</code>、<code>Resources/Overrides/</code>），并提供菜单 <strong>Lets Tank → Show stock prefabs</strong></td><td><code>Overrides</code>、<code>Show()</code></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>测试与回归工具</h3>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>文件</th><th>行数 / 条数</th><th>职责</th><th>备注</th></tr></thead>
+  <tbody>
+    <tr><td><code>Tests/EditMode/CustomMapTests.cs</code></td><td>62 行 / 4 条</td><td>地图目录载入、模式 4 与旧布局隔离、快照往返、坏文档拒绝</td><td>每条都用 <code>MapCatalog.Reset(); MapCatalog.Reload();</code> 准备目录</td></tr>
+    <tr><td><code>Tests/EditMode/CrewRulesTests.cs</code></td><td>302 行 / 11 条</td><td>乘员与载具规则</td><td>同一条也被无头 <code>Rules.csproj</code> 编译</td></tr>
+    <tr><td><code>Tests/EditMode/FieldRulesTests.cs</code></td><td>90 行 / 5 条</td><td>战场规则</td><td>同上</td></tr>
+    <tr><td><code>Tests/EditMode/LegacyParityTests.cs</code></td><td>150 行 / 4 条</td><td>旧布局与 v0.22 基准的一致性</td><td>同上</td></tr>
+    <tr><td><code>Tests/EditMode/ProjectImportTests.cs</code></td><td>34 行 / 1 条</td><td>工程导入检查</td><td>整文件 <code>#if UNITY_EDITOR</code>，无头编译时为空</td></tr>
+    <tr><td><code>Tests/PlayMode/BootTests.cs</code></td><td>44 行 / 2 条</td><td><code>NativeSceneEntersHangar</code>、<code>LaunchMapPreferenceEntersCustomMap</code></td><td>第二条通过反射读 <code>TankGame.world</code> 验证模式 4 与 <code>mapId</code></td></tr>
+    <tr><td><code>tools/regression/check-unity.mjs</code></td><td>脚本</td><td>资产门禁：<code>.meta</code> 配对、GUID 唯一、asmdef/json 可解析、场景引用、7 套 glb.gz 结构</td><td>只读，不改文件</td></tr>
+    <tr><td><code>tools/regression/export-v022.mjs</code></td><td>脚本</td><td>调用 <code>demo/solo</code> 的 v0.22 规则导出，并与 <code>Fixtures/v022.json</code> 比对</td><td><code>--check</code> 只比对不改写</td></tr>
+    <tr><td><code>tools/regression/dotnet/</code></td><td>项目</td><td>无头回归：<code>LetsTank.Regression.csproj</code> 链接生产源码，<code>Headless.cs</code> 提供 UnityEngine 替身</td><td>输出七组 <code>PASS</code></td></tr>
+    <tr><td><code>tools/regression/rules/Rules.csproj</code></td><td>项目</td><td>NUnit 规则测试 20 条（CrewRulesTests + FieldRulesTests + LegacyParityTests）</td><td><code>Compile Include</code> 用 <code>Exclude</code> 排除依赖 <code>Resources</code> 的 <code>CustomMapTests.cs</code></td></tr>
+    <tr><td><code>tools/verify-unity.ps1</code></td><td>脚本</td><td>Unity 全链路：Import 检查 → EditMode → PlayMode →（可选）Win64 构建与冒烟</td><td>细节见下一节</td></tr>
+    <tr><td><code>tools/windows/</code></td><td>脚本集</td><td><code>check-tools.ps1</code>（脚本门禁）、<code>package-windows.ps1</code>（打包与校验）、<code>common.ps1</code>、<code>Verify.cmd</code>、<code>test-relay.ps1</code></td><td>被 CI 与 <code>verify-unity.ps1</code> 调用</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="commands">四、命令速查<span class="en">Command Cheat Sheet</span></h2>
+<p>先设环境。本机的 .NET 8 安装在用户目录、不在 PATH 里（Git Bash 写法）：</p>
+<pre><code>export DOTNET_ROOT="C:/Users/51018/AppData/Local/Microsoft/dotnet"
+export PATH="/c/Users/51018/AppData/Local/Microsoft/dotnet:$PATH"
+
+# 本机实测版本：dotnet 8.0.428，Node v26.14.0；CI 的 parity job 用 Node 22 + .NET 8
+# Unity 编辑器：D:/Unity/Editors/6000.3.10f1/Editor/Unity.exe</code></pre>
+
+<h3>本地回归（在仓库根目录，Git Bash）</h3>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>#</th><th>命令</th><th>验证什么</th><th>通过标志（2026-12-30 实测）</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td><code>node tools/regression/check-unity.mjs</code></td><td>资产门禁：meta、GUID、asmdef、场景引用、7 套 glb.gz</td><td><code>71 stable asset GUIDs, scene bindings, 7 source packs and cabin mounts OK</code></td></tr>
+    <tr><td>2</td><td><code>npm ci --prefix demo/solo</code> 后 <code>node tools/regression/export-v022.mjs --check</code></td><td>v0.22 规则与冻结基准 <code>Fixtures/v022.json</code> 一致</td><td><code>EXPORT_OK</code>（<code>v0.22.0 / 30 shots, 10 radio channels, 4 firearms, 159 map entries</code>）</td></tr>
+    <tr><td>3</td><td><code>dotnet run --project tools/regression/dotnet --configuration Release</code></td><td>无头回归：在 <code>Headless.cs</code> 替身上跑生产模拟与回环网络</td><td>七组 <code>PASS</code>：Startup、SessionRules、Armament、FieldDamage、Vehicle、Loopback、Relay</td></tr>
+    <tr><td>4</td><td><code>dotnet test tools/regression/rules --configuration Release</code></td><td>NUnit 规则测试 20 条</td><td><code>失败: 0，通过: 20，已跳过: 0，总计: 20</code></td></tr>
+    <tr><td>5</td><td><code>cd demo/solo &amp;&amp; node --test --test-concurrency=1 tests/*.test.mjs</code></td><td>冻结的 v0.22 JavaScript 测试</td><td>在 CI 的 <code>parity</code> job 运行；2026-12-30 本地未重跑</td></tr>
+  </tbody>
+</table>
+</div>
+<p>第 4 条只跑 20 条而不是 25 条：<code>Rules.csproj</code> 没有 UnityEngine 替身，<code>CustomMapTests.cs</code> 又依赖 <code>MapCatalog</code> 的 <code>Resources</code>，所以被 <code>Exclude</code> 掉，交给下一小节的 <code>verify-unity.ps1</code> 在真正的 Unity 里跑。</p>
+
+<h3>Unity 全链路（Windows PowerShell，仓库根目录）</h3>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>目的</th><th>命令</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td>导入检查 + EditMode + PlayMode</td><td><code>.\tools\verify-unity.ps1 -Unity 'D:\Unity\Editors\6000.3.10f1\Editor\Unity.exe'</code></td><td>省略 <code>-Unity</code> 时默认找 <code>C:\Program Files\Unity\Hub\Editor\版本号\Editor\Unity.exe</code></td></tr>
+    <tr><td>再加 Win64 构建与冒烟</td><td><code>.\tools\verify-unity.ps1 -Unity 'D:\Unity\Editors\6000.3.10f1\Editor\Unity.exe' -BuildWindows</code></td><td>构建到 <code>Unity/Builds/Runs/&lt;run&gt;/Windows</code>，再由 <code>package-windows.ps1</code> 打包、算校验并跑冒烟</td></tr>
+    <tr><td>同时验证公网中继</td><td>上一行加 <code>-TestRelay</code></td><td>必须与 <code>-BuildWindows</code> 同用；需要先在 Project Settings → Services 绑定 Unity Cloud 项目，否则日志出现 <code>LT_CLOUD_NOT_LINKED</code> 并报错退出</td></tr>
+    <tr><td>调整超时</td><td>加 <code>-TimeoutMinutes 60</code></td><td>范围 1–240，默认 40 分钟</td></tr>
+  </tbody>
+</table>
+</div>
+<p>脚本内部按固定顺序调 Unity（公共参数是 <code>-batchmode -projectPath Unity -buildTarget Win64</code>）：</p>
+<ol>
+  <li><strong>Import</strong>：<code>-quit -executeMethod LetsTank.Editor.ProjectSetup.Check</code>，日志必须含 <code>LT_PROJECT_READY 6000.3.10f1</code>。</li>
+  <li><strong>EditMode / PlayMode</strong>：<code>-runTests -testPlatform &lt;suite&gt; -testResults &lt;reports&gt;/&lt;suite&gt;.xml</code>。这里故意不加 <code>-quit</code>，由测试运行器自己退出。</li>
+  <li><strong>Windows</strong>（仅 <code>-BuildWindows</code>）：<code>-quit -executeMethod LetsTank.Editor.ProjectSetup.BuildWindows -ltBuildId &lt;run&gt;</code>，日志必须含 <code>bytes at Builds/Runs/&lt;run&gt;/Windows</code>。</li>
+  <li><strong>Smoke</strong>：<code>tools/windows/package-windows.ps1</code> 把构建目录打包进 <code>Unity/Builds/Artifacts/</code>，启动播放器跑冒烟，要求 <code>Smoke/Player.log</code> 出现 <code>LT_SMOKE_PASSED 0.30.0-preview.2</code>。</li>
+</ol>
+
+<h3>CI 怎么跑同一套</h3>
+<p><code>.github/workflows/unity-regression.yml</code> 有两个 job，触发条件是改动 <code>Unity/**</code>、<code>art/runtime/**</code>、<code>tools/regression/**</code>、<code>tools/windows/**</code>、<code>tools/verify-unity.ps1</code>、<code>demo/solo/**</code> 或工作流文件本身（推送到 <code>main</code> 或 PR 时）：</p>
+<ul>
+  <li><code>parity</code>（ubuntu-latest，Node 22 + .NET 8）：<code>check-unity.mjs</code> → <code>npm ci --prefix demo/solo</code> → <code>export-v022.mjs --check</code> → <code>dotnet run</code> 无头回归 → <code>dotnet test</code> 规则测试 → <code>demo/solo</code> 的 <code>node --test</code>。</li>
+  <li><code>windows</code>（windows-latest，.NET 8）：用 Windows PowerShell 5.1 与 PowerShell 7 各跑一次 <code>tools/windows/check-tools.ps1</code>，再跑无头回归与规则测试。</li>
+</ul>
+<p>两个 job 用的就是同一份 <code>Rules.csproj</code>；它链接了哪些文件，CI 就测到哪些文件。本地第 4 条挂掉，CI 也会挂。</p>
+
+<h2 id="outputs">五、报告、产物与本次实测<span class="en">Reports, Artifacts, and the Recorded Run</span></h2>
+<p>每次 <code>verify-unity.ps1</code> 生成一个 32 位十六进制的 run id，报告放在 <code>Unity/TestResults/&lt;run&gt;/</code>：</p>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>文件 / 目录</th><th>由谁写出</th><th>里面有什么、看哪一行</th></tr></thead>
+  <tbody>
+    <tr><td><code>Import.log</code></td><td>Import 步骤</td><td>必须含 <code>LT_PROJECT_READY 6000.3.10f1</code>；编译错误、meta 解析失败也会落在这里</td></tr>
+    <tr><td><code>EditMode.xml</code> / <code>EditMode.log</code></td><td>EditMode 步骤</td><td>XML 里 <code>testcasecount="25" result="Passed"</code>；失败看 <code>.log</code> 的堆栈</td></tr>
+    <tr><td><code>PlayMode.xml</code> / <code>PlayMode.log</code></td><td>PlayMode 步骤</td><td><code>testcasecount="2" result="Passed"</code></td></tr>
+    <tr><td><code>Windows.log</code></td><td>Windows 步骤（仅 <code>-BuildWindows</code>）</td><td>含 <code>bytes at Builds/Runs/&lt;run&gt;/Windows</code></td></tr>
+    <tr><td><code>Smoke/Player.log</code></td><td><code>package-windows.ps1</code></td><td>含 <code>LT_SMOKE_PASSED 0.30.0-preview.2</code>（版本取自 <code>Application.version</code>）</td></tr>
+    <tr><td><code>Smoke/Cabin.png</code>、<code>Hangar.png</code>、<code>Range.png</code></td><td><code>package-windows.ps1</code></td><td>冒烟过程截下的三张图</td></tr>
+    <tr><td><code>Unity/Builds/Runs/&lt;run&gt;/Windows/</code></td><td><code>ProjectSetup.BuildWindows</code></td><td>未压缩的 Win64 播放器目录</td></tr>
+    <tr><td><code>Unity/Builds/Artifacts/LetsTank-v0.30.0-preview.2-win-x64.zip</code> 与 <code>.sha256</code></td><td><code>package-windows.ps1</code></td><td>分发包与校验文件；校验文件内容为「哈希 + 两个空格 + 文件名」</td></tr>
+    <tr><td><code>Unity/Builds/Windows/</code></td><td>手动构建（Unity 菜单）</td><td>不经过脚本时的输出目录，见 <code>docs/UNITY.md</code></td></tr>
+  </tbody>
+</table>
+</div>
+<p><code>Unity/Builds/</code> 与 <code>Unity/TestResults/</code> 都在忽略规则内（<code>Unity/.gitignore</code> 的 <code>/[Bb]uild*/</code>、根 <code>.gitignore</code> 的 <code>**/TestResults/</code>），不会出现在 <code>git status</code> 里。</p>
+
+<div class="example">
+  <p class="callout-title">本次实测记录 · 2026-12-30</p>
+  <p>run id <code>13364f9d3bb2467a9f1866759461b6b5</code>，命令 <code>.\tools\verify-unity.ps1 -Unity 'D:\Unity\Editors\6000.3.10f1\Editor\Unity.exe' -BuildWindows</code>，退出码 0：</p>
+  <ul>
+    <li>Import：<code>LT_PROJECT_READY 6000.3.10f1</code>；EditMode：25 / 25 通过；PlayMode：2 / 2 通过。</li>
+    <li>Win64 构建完成，产物 <code>LetsTank-v0.30.0-preview.2-win-x64.zip</code>，SHA256 <code>86a6d6175445e15e1f96ca0dfa136affac33f577d51e40015906997e45b95fc7</code>。</li>
+    <li>冒烟：<code>LT_SMOKE_PASSED 0.30.0-preview.2</code>，截图 Cabin / Hangar / Range。</li>
+    <li>同一轮本地回归：check-unity 输出 71 个 GUID OK；export-v022 输出 <code>EXPORT_OK</code>；无头回归七组 <code>PASS</code>；规则测试在给 <code>Rules.csproj</code> 加上 <code>Exclude</code> 后 20 / 20 通过。</li>
+    <li>未覆盖：<code>-TestRelay</code>（未绑定 Unity Cloud 项目）；<code>docs/UNITY.md</code> 实机验收表（需真人多机）；<code>demo/solo</code> 的 <code>node --test</code> 本轮未重跑。</li>
+  </ul>
+</div>
+
+<div class="callout calm">
+  <p class="callout-title">用这一页的三条纪律</p>
+  <p>① 行号对不上时以方法名为准，别信过期的数字；② 改了 <code>MapLibrary.cs</code>、<code>MapWorkbench.cs</code> 至少跑第 1、4 条，动了 <code>Simulation/</code>、<code>Battlefield/</code>、<code>Networking/</code> 跑满四层并加 <code>verify-unity.ps1</code>；③ 不要为了让新资产或新地图过关去改 <code>FieldLayout.Range</code> / <code>Africa</code>、<code>Fixtures/v022.json</code> 或 <code>check-unity.mjs</code> 的检查规则。</p>
+</div>
+
+<div class="end-links">
+  <p class="callout-title">相关页面</p>
+  <ul class="link-list">
+    <li><a class="ref-title" href="../lessons/0001-unity-development-handbook.html">主课 · 一个 HTML 讲完 Unity 开发</a><span class="ref-desc">原理、代码引文与十道测验都在这里。</span></li>
+    <li><a class="ref-title" href="map-json-and-workbench.html">参考 · 地图 JSON 与工作台速查</a><span class="ref-desc">按钮、快捷键、JSON 字段与 17 种物件数值表。</span></li>
+    <li><a class="ref-title" href="../../docs/UNITY.md">docs/UNITY.md</a><span class="ref-desc">仓库里的本地命令、实机验收表与迁移边界。</span></li>
+    <li><a class="ref-title" href="../../tools/verify-unity.ps1">tools/verify-unity.ps1</a><span class="ref-desc">全链路脚本原文，值得直接读一遍。</span></li>
+  </ul>
+</div>
+</main>
+<div class="progress" aria-hidden="true"><i></i></div>
+</body>
+</html>

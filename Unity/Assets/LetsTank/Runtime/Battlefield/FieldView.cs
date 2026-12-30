@@ -6,7 +6,7 @@ namespace LetsTank
 {
     // Mesh bindings survive snapshot replacements. Cosmetic fragments and smoke
     // are reconstructed from a timestamp and never enter authoritative physics.
-    public sealed class FieldView
+    public sealed class FieldView : System.IDisposable
     {
         sealed class Visual
         {
@@ -22,6 +22,9 @@ namespace LetsTank
         readonly List<Transform> particles = new List<Transform>();
         readonly List<Renderer> surfaces = new List<Renderer>();
         int cursor, mode = -1;
+        string layoutId = "";
+        string revision = "";
+        MapGroundView ground;
 
         static readonly Color Sand = new Color(.91f,.69f,.46f);
         static readonly Color Stone = new Color(.71f,.44f,.29f);
@@ -179,9 +182,11 @@ namespace LetsTank
             }
         }
 
-        void Landscape(int type)
+        void Landscape(int type, MapDocument map)
         {
-            Shape(scene,type==0?new Color(.69f,.72f,.58f):Sand,V(0,-.35f,0),V(460,.7f,460));
+            bool authored = map != null && map.version >= 2;
+            if (authored) ground = new MapGroundView(scene, map, Sand);
+            else Shape(scene,type==0?new Color(.69f,.72f,.58f):Sand,V(0,-.35f,0),V(460,.7f,460));
             if (type==0) return;
             var rng=new System.Random(1942);
             for(int k=0;k<68;k++)
@@ -192,6 +197,7 @@ namespace LetsTank
                 var hill=Shape(scene,k%2==0?Stone:Sand,p,V(56,height,32),PrimitiveType.Sphere);
                 hill.localRotation=Quaternion.Euler(rng.Next(-9,10),angle,0);
             }
+            if (authored) return;
             if(type==3)
             {
                 for(int i=0;i<=5;++i)
@@ -217,14 +223,22 @@ namespace LetsTank
             }
         }
 
-        void BuildScene(int type)
+        public void Dispose()
         {
             if(scene) { scene.gameObject.SetActive(false); Object.Destroy(scene.gameObject); }
-            mode=type;
+            ground?.Dispose();
+            ground=null;
+            scene=null;
+        }
+
+        void BuildScene(WorldState w)
+        {
+            Dispose();
+            mode=w.mode; layoutId=w.mapId ?? ""; revision=w.mapRevision ?? "";
             scene=Root("Field",parent);
             particles.Clear(); surfaces.Clear(); allies.Clear();
-            Landscape(type);
-            var sites=FieldLayout.For(type);
+            Landscape(mode,MapLibrary.For(w));
+            var sites=FieldLayout.For(w);
             visuals=new Visual[sites.Length];
             for(int i=0;i<sites.Length;i++) visuals[i]=Build(sites[i]);
         }
@@ -275,14 +289,14 @@ namespace LetsTank
             while (cursor<particles.Count) particles[cursor++].gameObject.SetActive(false);
         }
 
-        static void Pose(Visual v,FieldActor a,float time,bool dead)
+        static void Pose(Visual v,FieldActor a,float time,bool dead,float groundY = 0)
         {
             v.root.localPosition=a.position;
             v.root.localRotation=Quaternion.Euler(-a.pitch,a.yaw,a.roll);
             if(v.left) v.left.localRotation=Quaternion.Euler(28*a.gait,0,0);
             if(v.right) v.right.localRotation=Quaternion.Euler(-28*a.gait,0,0);
             if(v.prop && !dead) v.prop.localRotation=Quaternion.Euler(0,0,time*1400);
-            if(v.gear) v.gear.gameObject.SetActive(a.position.y<1.6f);
+            if(v.gear) v.gear.gameObject.SetActive(a.position.y-groundY<1.6f);
             if(v.turret)
             {
                 // Elevation belongs to the gun assembly, never the chassis.
@@ -298,9 +312,10 @@ namespace LetsTank
         public void Draw(WorldState w)
         {
             if(w.field==null) return;
-            if(w.mode!=mode) BuildScene(w.mode);
+            if(!scene || w.mode!=mode || (w.mapId ?? "")!=layoutId || (w.mapRevision ?? "")!=revision) BuildScene(w);
             var f=w.field;
-            var sites=FieldLayout.For(w.mode);
+            ground?.SetComplete(f.goalReached);
+            var sites=FieldLayout.For(w);
             for (int i=0;i<sites.Length;++i)
             {
                 Site s=sites[i];
@@ -315,7 +330,11 @@ namespace LetsTank
                 bool show=!dead || s.Wreck;
                 if(v.root.gameObject.activeSelf!=show) v.root.gameObject.SetActive(show);
                 if(!show) continue;
-                if(s.unit>=0) Pose(v,f.units[s.unit],w.time,dead);
+                if(s.unit>=0)
+                {
+                    var actor=f.units[s.unit];
+                    Pose(v,actor,w.time,dead,s.kind=="plane"?MapLibrary.Ground(w,actor.position):0);
+                }
                 if(s.Masonry) Rebuild(v,s,f.holes[i]);
                 if(v.arm) v.arm.localRotation=Quaternion.Euler(0,0,f.gate?-88:0);
             }

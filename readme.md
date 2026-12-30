@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="#项目地图"><b>项目地图</b></a>
+  <a href="docs/SCENE_WORKBENCH.md"><b>场景工作台</b></a>　·　<a href="#项目地图">项目地图</a>
   　·　<a href="#本地启动">本地启动</a>
   　·　<a href="#运行结构">运行结构</a>
   　·　<a href="#开发须知">开发须知</a>
@@ -14,6 +14,12 @@
 **这份 README 写给要接手开发的人。** 先看项目地图，再按本地启动、运行结构与验收清单工作；新玩法、场景和美术改动都进入 Unity 工程。
 
 > **当前状态 · Unity 原生迁移预览 `v0.30.0-preview.2`。** 主开发入口是 [Unity/](Unity)，目标平台 Windows PC、1–4 人车组。四人局域网与 Unity Relay 公网房间代码已接入；**Windows 成品与真实公网连接仍待实机验收**。公开工程沿用原版车组与七套模型，不含受限本地素材；本次迁移不发布网页版。
+
+## 场景编辑与本地 DeepSeek
+
+**第一次做图**　Unity Hub 打开 `Unity/`，选 **Lets Tank → 地图工作台 Map Workbench → 沙丘关口**。在属性中换一个 ID，保存副本，再点 **3D 场景 → 聚焦**。可以刷地形、画路、拖动物件、设置出生点和终点，点 **保存并试玩** 检查效果。
+
+**本地开发**　仓库根目录双击 [LetsTank.cmd](LetsTank.cmd)，选 5 检查本机环境，选 1 用 CodeBuddy Code 连接本机模型编程，选 2 用中文改图，选 3 审阅草稿并另存。需自行准备本机推理服务和权重。操作步骤见 [Windows 上手与模块说明](docs/SCENE_WORKBENCH.md)，还没装模型可以先跑 [离线示例](docs/LOCAL_AI.md)。
 
 ## 项目地图
 
@@ -32,16 +38,20 @@ Let-sTank/
 │  │  ├─ Scenes/Hangar.unity    唯一入口场景；Rainbird 在运行时组装
 │  │  ├─ Runtime/
 │  │  │  ├─ TankGame.cs         MonoBehaviour 宿主：输入、相机、面板
+│  │  │  ├─ Maps/               独立地图程序集 · MapDocument · MapRules · MapSurface
 │  │  │  ├─ Simulation/         Sim · Tank · Cabin · Inventory · CrewInput
 │  │  │  ├─ Battlefield/        Battlefield · FieldLayout · FieldContacts · Opposition · FieldState · FieldView
 │  │  │  ├─ Networking/         CrewSession · CrewRoom · CrewTransport · LanRelay · UnityRelay
 │  │  │  └─ Presentation/       CrewInterface · FlightHud · CrewView · VehicleView · Foley · Art · InteractionAnchor
-│  │  ├─ Editor/                StockArtImporter · ProjectSetup · TeamAssets
+│  │  ├─ Editor/                MapWorkbench · StockArtImporter · ProjectSetup · TeamAssets
+│  │  ├─ Resources/Maps/        试炼场 v1 · 沙丘关口 v2 · 用户新地图
 │  │  ├─ Art/ · Resources/      共享美术与替换 Prefab（编辑器生成并校验）
 │  │  └─ Tests/                 EditMode（CrewRules · FieldRules · LegacyParity · ProjectImport）· PlayMode（Boot）
 │  ├─ Packages/ · ProjectSettings/
 ├─ art/                         Blender 母版 · 运行时 GLB · 生成脚本 · local/（本地，不入库）
+├─ LetsTank.cmd · .codebuddy/   本地开发菜单和项目技能
 ├─ tools/
+│  ├─ dev/ · local_ai/          本机 CodeBuddy 启动 · 地图命令行 · MCP 服务与测试
 │  ├─ regression/               check-unity.mjs · export-v022.mjs · 无头 C# 回归（dotnet/）· NUnit 规则适配（rules/）
 │  ├─ windows/                  Verify.cmd · package-windows.ps1 · test-relay.ps1 · check-tools.ps1
 │  └─ verify-unity.ps1          编辑器测试 + Windows 构建 + 可选 Relay 验收
@@ -61,17 +71,17 @@ Let-sTank/
 | Blender | [4.3.2](https://download.blender.org/release/Blender4.3/) | 修改模型时安装，直接运行工程无需安装 |
 | Node.js / .NET SDK | 22 / 8 | 命令行回归测试，日常打开编辑器无需单独安装 |
 
-1. 克隆完整仓库，或从 [main 下载源码 ZIP](https://github.com/TianruiDai/Let-sTank/archive/refs/heads/main.zip) 后解压。**保留 `Unity/` 旁边的 `art/`。**
+1. 按 [分支获取说明](docs/SCENE_WORKBENCH.md) 克隆完整仓库，或在当前分支页面点 **Code → Download ZIP** 后解压。**保留 `Unity/` 旁边的 `art/`。**
 2. 在 Unity Hub 中添加磁盘上的项目，选中 **Let-sTank/Unity** 目录。首次打开需要联网解析包。编辑器读取七套原版 GLB 并生成本机 Prefab。
 3. 等待导入完成，选择 **Lets Tank → Open Hangar**，再按 **Play**。也可直接打开 [Hangar.unity](Unity/Assets/LetsTank/Scenes/Hangar.unity)。场景中的 Rainbird 在运行时创建车辆和战场；编辑模式预览模型请用 **Show stock prefabs**。
 4. 制作 Windows 包时，安装 Windows 构建支持，关闭编辑器，双击 [Verify.cmd](tools/windows/Verify.cmd)。选 **1** 验证并打包，选 **2** 追加真实 Relay 测试，选 **3** 仅检查脚本。详情见 [Windows 和联机验收](docs/WINDOWS_RELAY.md)。
 
 ```bash
-git clone https://github.com/TianruiDai/Let-sTank.git
+git clone -b feat/scene-tools-local-ai https://github.com/TianruiDai/Let-sTank.git
 cd Let-sTank
 ```
 
-游戏内有四个模式：自由练车、北非试验场、北非交战、练枪房。房主选图后打开 **多人车组**，每辆车最多四人。
+游戏保留自由练车、北非试验场、北非交战、练枪房四种内置模式，并支持自定义地图。房主选图后打开 **多人车组**，每辆车最多四人。
 
 ## 运行结构
 
@@ -89,6 +99,7 @@ cd Let-sTank
 - **`CrewSession`**　一次车组会话的唯一入口：拥有 `World`、输入包络、固定步进累加器、房主/队友角色与联机生命周期。对外提供 `Poll`、`Submit`、`Advance`、`ReleaseInput`、`ResetField` 和只读状态。
 - **`CrewInput`**　一拍内的输入包络：持有连续控制、合并鼠标增量、保留离散点击直到被 `Consume`。
 - **`Simulation/`**　车组与坦克规则：`Sim.cs` 定义 `InputFrame` / `WorldState` 并推进；`Tank.cs` 管驾驶、炮塔与武器工位；`Cabin.cs` 管舱内坐标、可达与移动；`Inventory.cs` 管物品、装填、维修、加油和电台交互。
+- **`Maps/`**　独立的地图数据与几何规则。工作台、车辆和战场射线共用一套地形。MapCatalog 加载地图文件，MapLibrary 将地图注册为布局并计算联机修订标识。
 - **`Battlefield/`**　`Battlefield.cs` 管伤害与爆炸；`FieldLayout.cs` 是地图数据；`FieldContacts.cs` 管阻挡与射线；`Opposition.cs` 管敌军行为；`FieldState.cs` 是可序列化状态；`FieldView.cs` 负责场景绘制。
 - **`Networking/`**　`CrewSession.cs` 是会话 interface；`CrewRoom.cs` 是内部协议 implementation（握手、输入窗口、压缩分片、快照与超时）；`CrewTransport.cs` 定义 `ICrewTransport` seam；`LanRelay.cs` 与 `UnityRelay.cs` 分别实现局域网 UDP 和 Unity Relay adapter。
 - **`Editor/`**　`StockArtImporter.cs` 把七套原版 GLB 转为 Prefab、动画与材质；`ProjectSetup.cs` 初始化工程；`TeamAssets.cs` 提供编辑器菜单与共享资产校验。
@@ -105,11 +116,11 @@ cd Let-sTank
 
 ## 测试与验收
 
-在仓库根目录执行；依赖 Node.js 22 与 .NET 8 SDK，第一次运行需要联网恢复依赖。
+在仓库根目录执行。使用 Python 3.10+、Node.js 22 与 .NET 8 SDK，第一次运行需要联网恢复依赖。CodeBuddy 配置验证与本地回环冒烟另用 Node.js 24 和已安装的 CodeBuddy Code CLI。
 
 ```bash
+python tools/dev/start.py check
 npm ci --prefix demo/solo
-node tools/regression/check-unity.mjs
 node tools/regression/export-v022.mjs --check
 dotnet run --project tools/regression/dotnet --configuration Release
 dotnet test tools/regression/rules --configuration Release

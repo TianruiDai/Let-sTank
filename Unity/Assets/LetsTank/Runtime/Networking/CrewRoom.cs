@@ -26,6 +26,7 @@ namespace LetsTank
         bool joined, first = true;
         public bool IsHost => host == null;
         public bool Lost {get; private set;}
+        public bool MapMismatch {get; private set;}
         public string Code => transport.Code;
         public bool IsRelay => transport.IsRelay;
         public bool Ready => transport.Ready;
@@ -193,6 +194,11 @@ namespace LetsTank
                 }
                 var next=JsonUtility.FromJson<WorldState>(Encoding.UTF8.GetString(output.ToArray()));
                 if (next?.players==null || next.players.Length!=4 || next.tank==null || next.field==null) return;
+                if (!MapLibrary.Accepts(next))
+                {
+                    MapMismatch = Lost = true;
+                    return;
+                }
                 w=next; Player=slot; joined=true; lastMessage=now; ack=done; lastFrame=frame;
             }
         }
@@ -210,7 +216,7 @@ namespace LetsTank
                 nextHello=now+(joined?1:.45);
                 Send(host,Hello,b=>b.Write(identity.ToByteArray()));
             }
-            for (int i=0;i<96;i++)
+            for (int i=0;i<96 && !Lost;i++)
             {
                 try
                 {
@@ -229,7 +235,7 @@ namespace LetsTank
                 catch (FormatException) { }
                 catch (ArgumentException) { }
             }
-            if (!IsHost) { Lost=now-lastMessage>10; return; }
+            if (!IsHost) { Lost=Lost || now-lastMessage>10; return; }
             for (int i=1;i<4;i++)
                 if (peers[i].end!=null && now-peers[i].seen>3)
                 { Sim.Leave(w,i); peers[i].end=null; }

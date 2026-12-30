@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一个 HTML 讲完 Unity 开发 · Let's Tank 教学档案 0001</title>
+<meta name="description" content="以 Let's Tank 的地图工作台为教材，用一个完整页面讲清 Unity 的场景、生命周期、程序集、数据流、编辑器扩展、测试与回归。">
+<link rel="stylesheet" href="../assets/archive.css">
+<script src="../assets/archive.js" defer></script>
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+<div class="vignette" aria-hidden="true"></div>
+
+<main class="page">
+
+<header class="title-block">
+  <p class="eyebrow">Let's Tank · Teaching Archive · Lesson 0001</p>
+  <p class="kicker">Unity 开发 · 从地图工作台接手</p>
+  <h1 class="glitch" data-text="一个 HTML 讲完 Unity 开发">一个 HTML 讲完 Unity 开发</h1>
+</header>
+
+<p class="lede">这一页不教你做通用教程里的打砖块。它带你沿着本仓库刚搭好的「地图工作台」走一遍真实链路：从一段 JSON 到一个能试玩的地图，中间经过哪些 Unity 机制、哪些文件、哪些命令，以及改完之后怎么确认没有弄坏被锁定的旧基准。</p>
+
+<p class="meta">适用：Unity 6000.3.10f1 · Let's Tank 0.30.0-preview.2 · 分支 feat/map-workbench。建议分 2–3 次读完；每次读完打开工程或终端，把对应章节的检查亲手跑一遍。</p>
+
+<nav class="toc" aria-label="目录">
+  <p class="toc-title">目录 · Contents</p>
+  <ol>
+    <li><a href="#model">心智模型与入口</a></li>
+    <li><a href="#scene">场景、Resources 与装配</a></li>
+    <li><a href="#assembly">程序集与目录分工</a></li>
+    <li><a href="#data">数据流：一张地图的旅行</a></li>
+    <li><a href="#session">60 Hz 会话与快照</a></li>
+    <li><a href="#editor">编辑器扩展 MapWorkbench</a></li>
+    <li><a href="#launch">从保存并试玩到 Play</a></li>
+    <li><a href="#tests">测试与四层回归</a></li>
+    <li><a href="#pitfalls">踩过的坑</a></li>
+    <li><a href="#practice">接手任务清单</a></li>
+  </ol>
+</nav>
+
+<div class="callout calm">
+  <p class="callout-title">怎么用这一页</p>
+  <p>左边开 Unity 工程（<code>Unity/</code>），右边开这一页。每章末尾有一道检索小测，选项故意写得差不多长——别靠长短猜，靠回忆。读完第 10 章，你应当能独立完成：打开工程、做一张图、保存并试玩、改一个 kind、跑完四层检查并看懂失败日志。</p>
+</div>
+
+<!-- ====================================================================== -->
+<h2 id="model">一、Unity 的心智模型与入口<span class="en">01 · GameObjects, Components, Lifecycle</span></h2>
+
+<p>如果你写过别的语言，先把三个词对号入座：<strong>GameObject</strong> 是场景里的一个节点（坦克、相机、一盏灯都是它）；<strong>Component</strong> 是挂在节点上的能力模块（位置、渲染器、脚本都是组件）；<strong>MonoBehaviour</strong> 是你能写的、会被引擎按生命周期回调的脚本组件。场景不是代码里 <code>new</code> 出来的，而是保存在 <code>.unity</code> 文本里的对象树；Unity 启动时把树还原出来，再按时机调用挂在节点上的脚本。</p>
+
+<p>最常见的生命周期顺序是：<code>Awake</code>（脚本实例加载时，一次）→ <code>OnEnable</code> → <code>Start</code>（首帧前，一次）→ 每帧 <code>Update</code> → 每帧稍后 <code>LateUpdate</code> → 销毁时 <code>OnDestroy</code>。细节以官方顺序表为准，但你完全可以先记住这一条：<strong>Awake 是你搭架子、找依赖的地方</strong>。</p>
+
+<div class="primary-source">
+  <p class="callout-title">首要来源</p>
+  <p>先通读 <a href="https://docs.unity3d.com/Manual/CreatingAndUsingScripts.html" target="_blank" rel="noopener">Unity Manual: Creating and using scripts</a>，再收藏 <a href="https://docs.unity3d.com/Manual/ExecutionOrder.html" target="_blank" rel="noopener">Order of execution for event functions</a>。前者解释「脚本怎么变成组件」，后者是你以后判断「这段代码什么时候跑」的最终依据。</p>
+</div>
+
+<p>回到本仓库。整个游戏只有一个场景 <code>Unity/Assets/LetsTank/Scenes/Hangar.unity</code>，里面最关键的节点叫 <code>Rainbird</code>，挂着唯一的入口脚本 <code>TankGame</code>（<code>TankGame.cs:9</code>）。它的 <code>Awake()</code>（<code>TankGame.cs:40</code>）就是整个游戏的组合根，按顺序做了这些事：</p>
+
+<ol>
+  <li>读 <code>PlayerPrefs</code> 里的视角灵敏度、视角模式和按键绑定；</li>
+  <li>用代码创建相机（<code>AddComponent&lt;Camera&gt;()</code>，标签 <code>MainCamera</code>）、方向光和雾等环境设置；</li>
+  <li>检查原生预制体是否存在：<code>Resources.Load&lt;GameObject&gt;("Stock/cabin")</code>，缺失就报错并把自己 <code>enabled = false</code>，直接停止启动；</li>
+  <li>调用 <code>MapCatalog.EnsureLoaded()</code>，把 <code>Resources/Maps</code> 里的地图 JSON 读进内存；</li>
+  <li>读取一次性的 <code>lt.launchMap</code> 键，决定这次启动直接进某张自定义地图，还是回退到 <code>CrewSession.Solo(1)</code>；</li>
+  <li>创建各个视图（<code>VehicleView</code>、<code>CrewView</code>、<code>FieldView</code>、<code>Foley</code> 等），最后 <code>Switch(launch ? Panel.Flight : Panel.Hangar)</code> 切到对应面板。</li>
+</ol>
+
+<p>注意这里的分工：<code>TankGame</code> 是 <code>partial class</code>，其余文件（如 <code>TankGame.Update</code>、<code>CrewInterface</code> 的界面绘制）分布在多个 <code>.cs</code> 里，但运行时只有一个 MonoBehaviour 在驱动。像 <code>CrewSession</code>、<code>Sim</code>、<code>Battlefield</code>、<code>MapLibrary</code> 都是普通 C# 类或静态类——它们不依赖 Unity 的生命周期，所以能在编辑器测试里跑，也能在 .NET 的无头回归里跑。你以后加功能时，优先把逻辑写进这些普通类，把 <code>TankGame</code> 当作薄薄的粘合层。</p>
+
+<div class="callout ask">
+  <p class="callout-title">边读边问</p>
+  <p>打开 <code>Unity/Assets/LetsTank/Runtime/TankGame.cs</code>，把第 40–91 行的 <code>Awake()</code> 逐行读一遍。哪一行看不懂，直接把行号和你的猜测发给 agent，例如：「<code>TankGame.Awake</code> 第 70 行的 <code>MapCatalog.EnsureLoaded()</code> 做了什么？如果删掉会怎样？」先猜再问，记忆最牢。</p>
+</div>
+
+<div class="quiz" data-correct="对。Awake 先于 Start 和 Update，适合做组合根；对象销毁时才会走 OnDestroy。" data-wrong="还不对：回到本章开头，把 Awake → OnEnable → Start → Update → OnDestroy 的顺序再看一遍。">
+  <p class="quiz-label">检索小测 · 01</p>
+  <p class="quiz-q">关于 MonoBehaviour 的生命周期，下面哪种说法正确？</p>
+  <div class="options">
+    <button type="button" class="option">Update 在每个对象销毁之后仍会被调用</button>
+    <button type="button" class="option">Start 一定早于 Awake 执行，而且只运行一次</button>
+    <button type="button" class="option" data-ok="1">Awake 在脚本实例加载时先执行，Update 每帧调用</button>
+    <button type="button" class="option">OnDestroy 只在编辑器退出播放模式的时候触发</button>
+  </div>
+  <p class="quiz-feedback" aria-live="polite"></p>
+</div>
+
+<!-- ====================================================================== -->
+<h2 id="scene">二、场景、Resources 与启动装配<span class="en">02 · Scenes, Resources, Prefabs</span></h2>
+
+<p>既然 <code>Hangar.unity</code> 是唯一入口，为什么打开它几乎看不到东西？因为大部分对象是运行时装配的：<code>TankGame.Awake()</code> 里用 <code>Art.Group</code> 和 <code>AddComponent</code> 现场搭相机、灯光，再由各个 View 类实例化坦克、车组和战场。场景文件负责登记「谁在启动时被加载」，脚本负责「加载之后长成什么样」。</p>
+
+<p><code>ProjectSetup.Scene</code> 这个常量写着场景路径（<code>ProjectSetup.cs:16</code>），<code>EditorBuildSettings.asset</code> 只登记这一个场景；<code>tools/regression/check-unity.mjs</code> 会验证 <code>Hangar.unity</code> 确实通过 GUID 引用了 <code>TankGame.cs</code>，并且构建设置确实引用了 <code>Hangar.unity</code>。</p>
+
+<h3>Resources：按路径加载、随包进构建</h3>
+
+<p>Unity 有一个特殊约定：任何 <code>Resources</code> 文件夹里的资产，都可以在运行时代码里按相对路径加载，而且会被打进最终安装包。本仓库用到两处：</p>
+
+<ul>
+  <li><code>Resources.Load&lt;GameObject&gt;("Stock/cabin")</code>：确认七套原版 Prefab 已由编辑器导入器生成（对应 <code>Unity/Assets/LetsTank/Resources/Stock/cabin.prefab</code>）；</li>
+  <li><code>Resources.LoadAll&lt;TextAsset&gt;("Maps")</code>：读取 <code>Unity/Assets/LetsTank/Resources/Maps/</code> 下的所有地图 JSON，这就是 <code>MapCatalog</code> 的全部工作（<code>MapCatalog.cs:14-32</code>）。</li>
+</ul>
+
+<p>第二点正好解释了「工作台保存一张图，游戏里就能进」：工作台把 JSON 写进 <code>Resources/Maps/</code>，而运行时和打包后的游戏都从同一个虚拟目录读它，不需要额外注册表，也不需要改场景。<a href="https://docs.unity3d.com/ScriptReference/Resources.html" target="_blank" rel="noopener">Resources 的官方文档</a>也提醒过它不适合做大型资源系统，但本仓库只用它装七套 Prefab 和少量地图 JSON，规模完全合适。</p>
+
+<h3>Prefab 与 asset 的 GUID 约定</h3>
+
+<p>Unity 给 <code>Assets/</code> 下每一个文件和文件夹都配一个同名 <code>.meta</code>，里面的 <code>guid</code> 就是它在场景、预制体和设置文件里被引用的身份。场景 YAML 里看不到文件名，只看到 32 位十六进制 GUID。所以有两条铁律：<strong>不提交缺失或重复的 GUID</strong>，<strong>不手动改已有资产的 GUID</strong>。仓库用 <code>node tools/regression/check-unity.mjs</code> 自动检查这两件事。</p>
+
+<p><a href="https://docs.unity3d.com/Manual/Scenes.html" target="_blank" rel="noopener">Scenes</a> 与 <a href="https://docs.unity3d.com/Manual/Prefabs.html" target="_blank" rel="noopener">Prefabs</a> 的官方手册可以补齐场景序列化与预制体实例化的背景。现在你只需要记住：场景很薄，入口是 <code>Rainbird</code> 上的 <code>TankGame</code>，而工作台的地图会经由 <code>Resources/Maps</code> 自动出现在运行时里。</p>
+
+<p>编辑器菜单 <code>Lets Tank/</code> 下的几个命令也来自这个目录里的编辑器脚本：<code>ProjectSetup.cs</code> 提供 <code>Prepare project</code>（<code>:33</code>）、<code>Open Hangar</code>（<code>:65</code>）、<code>Check stock assets</code>（<code>:73</code>，即 <code>Check()</code>，会打印 <code>LT_PROJECT_READY</code> 加版本号）和 <code>Build Windows x64</code>（<code>:104</code>）。<code>verify-unity.ps1</code> 的导入阶段就是跑 <code>ProjectSetup.Check</code> 并检查日志里有没有那行 <code>LT_PROJECT_READY</code>。</p>
+
+<div class="quiz" data-correct="对。原生 Prefab 是启动的硬依赖，缺失时快速失败，避免后面出现一连串空引用。" data-wrong="再读 TankGame.cs:64-69：返回 null 时先 Debug.LogError，再 enabled=false 并 return。">
+  <p class="quiz-label">检索小测 · 02</p>
+  <p class="quiz-q"><code>TankGame.Awake()</code> 里 <code>Resources.Load&lt;GameObject&gt;("Stock/cabin")</code> 返回 null 时会发生什么？</p>
+  <div class="options">
+    <button type="button" class="option" data-ok="1">LogError 报错并禁用 TankGame，不再继续启动</button>
+    <button type="button" class="option">自动调用 Prepare project 重新导入原版模型</button>
+    <button type="button" class="option">只打一条警告，随后照常进入机库主界面</button>
+    <button type="button" class="option">临时切到练枪房模式，忽略缺失的原版资产</button>
+  </div>
+  <p class="quiz-feedback" aria-live="polite"></p>
+</div>
+
+<!-- ====================================================================== -->
+<h2 id="assembly">三、程序集与目录分工<span class="en">03 · Assembly Definitions</span></h2>
+
+<p>Unity 默认把所有脚本编进同一个程序集，但本仓库显式拆成了四个，靠 <code>.asmdef</code> 文件声明。程序集决定两件事：<strong>谁能引用谁</strong>，以及<strong>这段代码进不进 Windows 包</strong>。</p>
+
+<div class="table-wrap">
+  <table>
+    <caption>四个程序集 · 位置与边界</caption>
+    <thead>
+      <tr><th>程序集</th><th>位置</th><th>平台</th><th>引用</th><th>放什么</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>LetsTank.Runtime</code></td>
+        <td><code>Runtime/</code></td>
+        <td>全部平台</td>
+        <td>Unity Services / Networking / Collections</td>
+        <td>游戏逻辑、视图、会话；<strong>不能</strong>出现 <code>UnityEditor</code></td>
+      </tr>
+      <tr>
+        <td><code>LetsTank.Editor</code></td>
+        <td><code>Editor/</code></td>
+        <td>仅 Editor</td>
+        <td><code>LetsTank.Runtime</code> + URP/Core</td>
+        <td>地图工作台、资源导入、打包菜单</td>
+      </tr>
+      <tr>
+        <td><code>LetsTank.Tests</code></td>
+        <td><code>Tests/EditMode/</code></td>
+        <td>仅 Editor</td>
+        <td>Runtime + Editor + TestRunner + nunit</td>
+        <td>EditMode 规则、地图校验、旧版对照</td>
+      </tr>
+      <tr>
+        <td><code>LetsTank.PlayMode</code></td>
+        <td><code>Tests/PlayMode/</code></td>
+        <td>全部平台</td>
+        <td>Runtime + UnityEngine.TestRunner</td>
+        <td><code>[UnityTest]</code> 场景启动测试</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<p>一句话规则：<strong>代码里出现 <code>using UnityEditor;</code> 或 <code>namespace LetsTank.Editor</code>，它就必须待在 <code>Editor/</code> 目录（Editor 程序集）</strong>。地图工作台 <code>MapWorkbench.cs</code> 用了 <code>EditorWindow</code>、<code>EditorGUI</code>、<code>AssetDatabase</code>、<code>EditorSceneManager</code>，所以它放在 <code>Unity/Assets/LetsTank/Editor/</code>；而 <code>MapLibrary.cs</code> 只用 <code>UnityEngine</code> 的 <code>JsonUtility</code>、<code>Vector3</code> 和普通集合，放在 <code>Runtime/Battlefield/</code>，测试和游戏逻辑都能用。官方说明见 <a href="https://docs.unity3d.com/Manual/assembly-definitions.html" target="_blank" rel="noopener">Unity Manual: Assembly definitions</a>。</p>
+
+<div class="primary-source">
+  <p class="callout-title">首要来源</p>
+  <p><a href="https://docs.unity3d.com/Manual/assembly-definitions.html" target="_blank" rel="noopener">Unity Manual: Assembly definitions</a>。重点看 <code>includePlatforms</code>、<code>references</code> 与 <code>defineConstraints</code> 三段；然后对照本仓库四个 <code>.asmdef</code> 原文，就能明白为什么 <code>PlayMode</code> 不需要引用 <code>LetsTank.Editor</code>。</p>
+</div>
+
+<h3>目录地图</h3>
+
+<ul>
+  <li><code>Runtime/Simulation/</code>：车组、履带、炮塔、物品、电台等纯规则（<code>Sim.cs</code>、<code>Tank.cs</code>、<code>Cabin.cs</code>、<code>Inventory.cs</code>、<code>CrewInput.cs</code>）；</li>
+  <li><code>Runtime/Battlefield/</code>：布局、伤害、敌军、地图库与战场表现（<code>FieldLayout.cs</code>、<code>Battlefield.cs</code>、<code>MapLibrary.cs</code>、<code>FieldView.cs</code>、<code>Opposition.cs</code>、<code>FieldContacts.cs</code>）；</li>
+  <li><code>Runtime/Networking/</code>：会话与传输（<code>CrewSession.cs</code>、<code>CrewRoom.cs</code>、<code>CrewTransport.cs</code>、<code>LanRelay.cs</code>、<code>UnityRelay.cs</code>、<code>RelayMenu.cs</code>）；</li>
+  <li><code>Runtime/Presentation/</code>：车内外模型、特效、音频、HUD、菜单界面（<code>CrewInterface.cs</code>、<code>FlightHud.cs</code>、<code>Art.cs</code>、<code>VehicleView.cs</code>、<code>CrewView.cs</code>、<code>Foley.cs</code>）；</li>
+  <li><code>Runtime/MapCatalog.cs</code>：把 <code>Resources/Maps</code> 装进 <code>MapLibrary</code>；</li>
+  <li><code>Editor/</code>：<code>ProjectSetup.cs</code>、<code>StockArtImporter.cs</code>、<code>TeamAssets.cs</code>、<code>MapWorkbench.cs</code>；</li>
+  <li><code>Resources/Maps/</code>：地图 JSON（目前有 <code>trial-yard.json</code>）；</li>
+  <li><code>Tests/EditMode/</code> 与 <code>Tests/PlayMode/</code>：测试；</li>
+  <li><code>Scenes/Hangar.unity</code>：唯一场景。</li>
+</ul>
+
+<p>为什么要在意这些边界？因为无头回归（<code>tools/regression/dotnet</code>）用 .NET 8 直接链接 <code>Simulation/*.cs</code>、<code>Battlefield/*.cs</code>（排除 <code>*View*.cs</code>）、<code>CrewSession.cs</code>、<code>CrewRoom.cs</code>、<code>CrewTransport.cs</code>、<code>LanRelay.cs</code>，并由 <code>Headless.cs</code> 提供 <code>Mathf</code>、<code>Vector3</code>、<code>JsonUtility</code> 的最小替身。所以这些文件一旦偷偷依赖了 Unity 编辑器或渲染 API，就不只是风格问题——无头回归会直接编不过。反过来，无头回归能编过，也说明你改的是「纯逻辑」。</p>
+
+<div class="quiz" data-correct="对。UnityEditor 命名空间只在编辑器里存在，编辑器脚本必须放进带 includePlatforms: [Editor] 的 LetsTank.Editor 程序集。" data-wrong="再看程序集那一节：把 UnityEditor 相关脚本放进 Editor 程序集，Runtime 才能进构建。">
+  <p class="quiz-label">检索小测 · 03</p>
+  <p class="quiz-q">新脚本里用了 <code>AssetDatabase.Refresh()</code>，却把它放进了 <code>Runtime/</code> 文件夹，最可能的结果是？</p>
+  <div class="options">
+    <button type="button" class="option">一切正常，只是打出来的安装包体积稍微变大</button>
+    <button type="button" class="option">编辑器里正常，运行时程序集会自动忽略那行代码</button>
+    <button type="button" class="option">编译报错，因为 Runtime 程序集禁止引用 C# 标准库</button>
+    <button type="button" class="option" data-ok="1">打 Windows 包时失败，因为运行时程序集里没有编辑器 API</button>
+  </div>
+  <p class="quiz-feedback" aria-live="polite"></p>
+</div>
+
+<!-- ====================================================================== -->
+<h2 id="data">四、数据流：一张地图的旅行<span class="en">04 · MapLibrary, MapCatalog, WorldState</span></h2>
+
+<p>工作台真正生产的东西只有一样：一段 JSON。它的旅行路线如下，记住这张图，你就掌握了自定义地图的全部主脉络。</p>
+
+<pre class="diagram"><code>Resources/Maps/trial-yard.json
+   |  Resources.LoadAll&lt;TextAsset&gt;("Maps")      MapCatalog.Reload()
+   v
+MapLibrary.Load(text) --&gt; Validate --&gt; documents[id] + layouts[id] = BuildSites(doc)
+   |  Sim.Create("trial-yard") --&gt; Build(mode = 4, mapId, mapName)
+   v
+WorldState { mode = 4, mapId = "trial-yard", mapName = "试炼场",
+             field.hp[30], field.units[7] }
+   |  Battlefield.Init(w) --&gt; FieldLayout.For(w) --&gt; MapLibrary.Sites(w.mapId)
+   v
+FieldView.Draw(w) --&gt; mode 或 mapId 变化时 BuildScene(w)</code></pre>
+
+<p>所有状态都装在一个可序列化的 <code>WorldState</code> 里（<code>Sim.cs:18-27</code>）：<code>mode</code>、<code>mapId</code>、<code>mapName</code>、<code>time</code>、<code>tank</code>、<code>players[4]</code>、<code>field</code>。字段全部是 <code>public</code> 且类带 <code>[Serializable]</code>，这不是随手写的——Unity 的 <code>JsonUtility</code> 只序列化字段，网络快照、地图存档、测试断言都依赖这一点。</p>
+
+<h3>旧模式 0–3 与新模式 4</h3>
+
+<p>机库界面里的四个常驻选项来自 <code>CrewInterface.Modes</code>（<code>CrewInterface.cs:9</code>）：自由练车、北非试验场、北非交战、练枪房。它们对应 <code>Sim.Create(int mode)</code>（<code>Sim.cs:68</code>），内部把 <code>mode</code> 夹在 0–3，再调用 <code>Build(mode, "", "")</code>。到取布局时，<code>FieldLayout.For(int)</code>（<code>FieldLayout.cs:52</code>）把它映射到三套写死在代码里的 <code>Site[]</code>：模式 0 是空场，模式 3 是 <code>Range</code>，模式 1 和 2 共用 <code>Africa</code>。这三套数组和 <code>Fixtures/v022.json</code> 是<strong>冻结基准</strong>，被 <code>LegacyParityTests</code> 逐条锁定；教学和日常改动都不要碰它们。</p>
+
+<p>自定义地图完全是另一条旁路：<code>MapLibrary.CustomMode = 4</code>（<code>MapLibrary.cs:31</code>）。<code>Sim.Create(string mapId)</code>（<code>Sim.cs:70-75</code>）先 <code>MapLibrary.Find(mapId)</code>，找不到就抛 <code>ArgumentException("未知地图：" + mapId)</code>；找到了就 <code>Build(4, doc.id, doc.name)</code>。最关键的一行在 <code>FieldLayout.For(WorldState w)</code>（<code>FieldLayout.cs:53-54</code>）：</p>
+
+<pre><code>public static Site[] For(WorldState w) =&gt;
+    w == null ? Empty : w.mode == MapLibrary.CustomMode ? MapLibrary.Sites(w.mapId) : For(w.mode);</code></pre>
+
+<p>模式 4 查 <code>MapLibrary</code>，其它模式原样走 <code>For(w.mode)</code>。旧代码路径一行没改，新地图自然不可能破坏旧基准。</p>
+
+<div class="reverse">
+  <p>旧地图一行不改，新地图全程旁路。</p>
+  <p class="small">模式 0–3 走写死的 Site[]；模式 4 走 MapLibrary + Resources/Maps。</p>
+</div>
+
+<h3>MapLibrary：解析、校验、注册</h3>
+
+<p><code>MapLibrary.cs</code> 里有两个数据类和一组静态方法。数据类 <code>MapDocument</code> 与 <code>MapSite</code> 的字段名就是 JSON 的键名（全部小写：<code>version</code>、<code>id</code>、<code>name</code>、<code>sites</code>、<code>kind</code>、<code>x</code>、<code>z</code>、<code>angle</code>、<code>role</code>），<code>JsonUtility</code> 对字段名大小写敏感，手写 JSON 时别写成 <code>Id</code> 或 <code>Kind</code>。行为约定：</p>
+
+<ul>
+  <li><code>IsValidId(id)</code>：长度 1–32，首字符必须是小写字母或数字，其余只允许小写字母、数字、<code>-</code>、<code>_</code>；</li>
+  <li><code>Validate(doc)</code>：文档非空、ID 合法、<code>version == 1</code>、名称非空白；逐个 site 检查非空、<code>Describe(kind)</code> 认得这个 kind、坐标在边界内（<code>x</code> 在 −64 到 64，<code>z</code> 在 −76 到 40，且不能是 NaN 或无穷大）、角度有限。所有错误都抛带中文消息的 <code>ArgumentException</code>；</li>
+  <li><code>Parse(json)</code>：空串抛 <code>FormatException("地图文件为空")</code>，JSON 语法错误包成 <code>FormatException("地图 JSON 解析失败：…")</code>，然后调用 <code>Validate</code>；</li>
+  <li><code>Load(json)</code> = <code>Parse</code> + <code>Register</code>；<code>Register</code> 校验后 <code>Clone</code>（顺手 <code>Trim</code> 名称、用 <code>NormalizeRole</code> 规整角色），再用 <code>BuildSites</code> 生成布局数组；</li>
+  <li><code>Find</code> / <code>Documents()</code> / <code>Remove</code> / <code>Clear</code> 管理注册表；<code>Documents()</code> 按 ID 的 Ordinal 顺序排序，机库的自定义地图列表因此稳定；</li>
+  <li><code>Serialize(doc)</code> 就是 <code>JsonUtility.ToJson(doc)</code>，工作台保存和测试往返都用它。</li>
+</ul>
+
+<p><code>Describe(kind, out label, out health, out size)</code>（<code>MapLibrary.cs:68-85</code>）有个聪明的设计：它直接 <code>new Site(kind, 0, 0, 0)</code>，把 <code>Site</code> 构造函数当作「17 种 kind 是什么、多大、多耐打」的唯一真相来源。未知 kind 在 <code>Site</code> 里会抛异常，<code>Describe</code> 捕获后返回 <code>false</code>。所以加新 kind 时你只改一处 <code>switch</code>，校验、工作台按钮的显示名、画布色块的尺寸就全跟着更新了。</p>
+
+<h3>Site：坐标只在这里翻转一次</h3>
+
+<p>地图文档使用工作台的俯视坐标：<strong>+X 向右，+Z 向下，角度是顺时针为正的度数</strong>。而游戏世界和文档（<code>docs/UNITY.md</code>）使用 <strong>+X 向右、+Y 向上、+Z 向前</strong>。两面镜子在 <code>Site</code> 的构造函数里一次完成（<code>FieldLayout.cs:16-22</code>）：</p>
+
+<pre><code>origin = new Vector3(x, 0, -z);
+yaw    = 180f - angle * Mathf.Rad2Deg;</code></pre>
+
+<p>之后 <code>switch (kind)</code> 填 <code>label / health / size</code>；<code>soldier</code> 的 <code>role</code> 是 <code>sniper</code> 或 <code>gunner</code> 时 <code>label</code> 会改成「敌军狙击手」或「敌军机枪手」。<code>Masonry</code>（<code>house</code>、<code>wall</code>）和 <code>Wreck</code>（<code>tank</code>、<code>plane</code>）两个只读属性供战斗代码判断掩体与残骸。注意数组里写死的旧布局传的是弧度（例如 <code>0.28f</code>），而自定义地图的 <code>BuildSites</code> 会先乘 <code>Mathf.Deg2Rad</code> 再传进来——读代码时别被这两种单位弄混。</p>
+
+<p>单位索引也在 <code>BuildSites</code>（<code>MapLibrary.cs:130-142</code>）里分配：按文档顺序遍历，<code>soldier</code>、<code>tank</code>、<code>plane</code> 是 actor，依次拿到 <code>unit = 0, 1, 2…</code>，其它物件是 <code>-1</code>。<code>Battlefield.Init</code>（<code>Battlefield.cs:8-36</code>）数一遍 <code>unit &gt;= 0</code> 的 site 得到 <code>field.units</code> 的长度，再用 <code>f.units[s.unit]</code> 初始化每个 actor 的位置、朝向与部件；<code>live = w.mode &gt;= 2</code> 决定这是不是实弹战场，<code>plane</code> 只在模式 2 和自定义模式下起飞。把这些数字放到 <code>trial-yard.json</code> 上：全文 30 个 site，其中 7 个 actor（5 个步兵、1 辆坦克、1 架飞机），所以 <code>field.hp.Length == 30</code>、<code>field.units.Length == 7</code>——<code>CustomMapTests</code> 断言的就是这两个数。</p>
+
+<pre><code>// trial-yard.json 节选：注意字段名严格小写
+{
+  "version": 1,
+  "id": "trial-yard",
+  "name": "试炼场",
+  "sites": [
+    {"kind":"sandbags","x":-2.6,"z":-8,"angle":0,"role":""},
+    {"kind":"soldier","x":-3,"z":-20,"angle":15,"role":"rifle"},
+    {"kind":"tank","x":-6,"z":-34,"angle":-20,"role":"tank"},
+    {"kind":"plane","x":-24,"z":-36,"angle":-30,"role":"plane"}
+  ]
+}</code></pre>
+
+<p>运行时的表现层由 <code>FieldView</code> 负责：<code>BuildScene</code>（<code>FieldView.cs:221</code>）销毁旧场景根、记下 <code>mode</code> 和 <code>layoutId = w.mapId ?? ""</code>、按 <code>FieldLayout.For(w)</code> 逐个搭模型；<code>Draw</code> 里一旦发现 <code>mode</code> 或 <code>mapId</code> 变了就整体重建（<code>FieldView.cs:302</code>）。所以换一张自定义地图不需要重启游戏。17 种 kind 的完整数值表放在速查文档 <a href="../reference/map-json-and-workbench.html">地图 JSON 与工作台速查</a> 里。</p>
+
+<div class="quiz" data-correct="对。mode 4 是旁路而不是替换：FieldLayout.For(w) 只在 mode == CustomMode 时查 MapLibrary.Sites，旧数组和基准都不动。" data-wrong="回到数据流图：旧模式 0–3 的数组原封不动，新模式 4 单独走 MapLibrary。">
+  <p class="quiz-label">检索小测 · 04</p>
+  <p class="quiz-q">为什么新增自定义地图不会破坏被锁定的旧地图基准？</p>
+  <div class="options">
+    <button type="button" class="option">新地图坐标被追加进 Africa 数组，原有项完全没动</button>
+    <button type="button" class="option" data-ok="1">新地图走模式 4 和 MapLibrary，旧模式数组保持原样</button>
+    <button type="button" class="option">加载时先把旧布局整体复制一份，再覆盖成新的坐标</button>
+    <button type="button" class="option">同步扩充了 Fixtures/v022.json，让基准跟着新图更新</button>
+  </div>
+  <p class="quiz-feedback" aria-live="polite"></p>
+</div>
+
+<div class="callout ask">
+  <p class="callout-title">边读边问</p>
+  <p>问 agent：「<code>MapLibrary.Validate</code> 已经检查了 <code>Describe(kind)</code> 和 <code>InBounds</code>，如果去掉其中一个会漏掉哪类坏地图？<code>angle</code> 为什么还要单独查 NaN？」再自己翻 <code>CustomMapTests.ValidationRejectsBadDocuments</code> 对答案。</p>
+</div>
+
+<!-- ====================================================================== -->
+<h2 id="session">五、60 Hz 会话与快照<span class="en">05 · CrewSession, Fixed Step, Snapshots</span></h2>
+
+<p>地图进了 <code>WorldState</code> 之后，谁来推进时间？答案是 <code>CrewSession</code>（<code>Runtime/Networking/CrewSession.cs</code>）。它是「一次车组出勤」的会话接缝：拥有本地或房主的 <code>world</code>、输入包络、固定步进时钟和可选的网络房间。「接缝」的意思是——<code>TankGame</code>、无头回归和探针都只经过它，谁也不自己排列收发、步进和广播的顺序。</p>
+
+<p><code>TankGame.Update()</code> 的结尾只有三行在管这件事（<code>TankGame.cs:184-186</code>）：</p>
+
+<pre><code>if (!session.IsHost) return;
+if (session.IsSolo &amp;&amp; !Playing &amp;&amp; panel != Panel.Map) return;
+session.Advance(Time.unscaledDeltaTime, now);</code></pre>
+
+<p>客人机不推进时钟；单人模式只有在游戏面板或看地图面板时才推进，暂停或回到机库时世界是冻结的。真正的步进在 <code>CrewSession.Advance</code>（<code>CrewSession.cs:84-96</code>）：</p>
+
+<pre><code>const float Step = 1f / 60;
+
+public void Advance(double unscaledDeltaTime, double now)
+{
+    if (room != null &amp;&amp; !room.IsHost) return;
+    elapsed += Math.Min(.16, Math.Max(0, unscaledDeltaTime));
+    while (elapsed &gt;= Step)
+    {
+        room?.BeforeTick(frames, now);
+        Sim.Step(world, frames, Step);
+        for (int i = 0; i &lt; frames.Length; i++) CrewInput.Consume(ref frames[i]);
+        elapsed -= Step;
+    }
+    room?.Broadcast(world, now);
+}</code></pre>
+
+<p>读法：先把这一帧的真实耗时加进 <code>elapsed</code>（单帧最多计 0.16 秒，卡顿后不会一次补几百拍），然后每攒够 1/60 秒就推进一拍模拟。每拍结束后对每个玩家的输入包络调用 <code>CrewInput.Consume</code>，保证开火、切枪、转视角这类<strong>离散输入只消费一次</strong>，低帧率时也不会多扣子弹；而按住方向键这类连续输入可以保留到下一拍。固定步长让物理、冷却和装填在 30 帧和 144 帧的机器上表现一致。</p>
+
+<p>会话的工厂方法都在 <code>CrewSession.cs:33-55</code>：<code>Solo(int)</code> 与 <code>Solo(string mapId)</code> 创建单人会话（后者走 <code>Sim.Create(mapId)</code>），<code>Host(int)</code> 与 <code>Host(string mapId)</code> 附加一个局域网房间，<code>Join(...)</code> 连接房主，另有带 <code>ICrewTransport</code> 参数的重载专门给测试注入内存传输。调用方只选「单人 / 房主某图 / 加入」中的一种，不接触传输细节。</p>
+
+<h3>快照为什么能带上地图身份</h3>
+
+<p>联机时，房主约每秒 20 次把整个 <code>WorldState</code> 用 <code>JsonUtility</code> 序列化发出去；客人机在 <code>Poll</code> 里收到完整快照后整体替换本地 <code>world</code>，自己从不步进模拟。因为 <code>mapId</code> 和 <code>mapName</code> 是 <code>WorldState</code> 的 <code>public</code> 字段（<code>Sim.cs:22</code>），它们会自动跟着快照同步，不需要额外协议字段。<code>CustomMapTests.CustomMapSurvivesSnapshotJsonAndReinitializes</code> 验证的正是这条：把 <code>Sim.Create("trial-yard")</code> 的结果做一次 JSON 往返，<code>mode</code>、<code>mapId</code>、<code>field.hp.Length</code> 都不变，再调用 <code>Battlefield.Init(copy)</code> 重新初始化，<code>hp</code> 和 <code>units</code> 的长度仍然一致。</p>
+
+<p>暂停菜单里的「重置战场」走 <code>CrewSession.ResetField()</code>（<code>CrewSession.cs:100-110</code>）：单人的自定义地图会重新 <code>Sim.Create(world.mapId)</code> 并清空输入与计时器；联机房主只调用 <code>Battlefield.Init(world)</code>，让车组和车辆状态继续。</p>
+
+<div class="callout">
+  <p class="callout-title">已知缺口 · 诚实说明</p>
+  <p><code>CrewSession.Join(...)</code> 目前仍以 <code>Sim.Create(1)</code> 启动客机（<code>CrewSession.cs:45-46</code> 与 <code>:54-55</code>）。如果客机本地 <code>Resources/Maps</code> 里没有房主那张自定义地图，收到 mode 4 快照后 <code>FieldLayout.For(w)</code> 会通过 <code>MapLibrary.Sites(mapId)</code> 拿到空布局，表现成「没有战场物件」。本地单人、本地单机房间（<code>Host(mapId)</code>）以及客机本地也有同 ID 地图时都正常。把「客机收到未知 mapId 时如何加载或拒绝」接完，是后续可以做的加固项——动手前先写一条验证它的测试。</p>
+</div>
+
+<div class="quiz" data-correct="对。elapsed 累加 unscaledDeltaTime（单帧最多计 0.16s），每满 1/60 秒步进一拍；离散输入由 CrewInput.Consume 每拍只消费一次。" data-wrong="再看 CrewSession.cs:84-96：while (elapsed >= Step) 里才调用 Sim.Step，客机只收快照不步进。">
+  <p class="quiz-label">检索小测 · 05</p>
+  <p class="quiz-q">关于 <code>CrewSession.Advance</code> 的 60 Hz 固定步进，哪种描述正确？</p>
+  <div class="options">
+    <button type="button" class="option">每个渲染帧调用一次 Sim.Step，帧率越高模拟越快</button>
+    <button type="button" class="option">客机也在本地推进模拟，再拿房主快照来对账修正</button>
+    <button type="button" class="option" data-ok="1">先累积真实时间，每满 1/60 秒才推进一次模拟</button>
+    <button type="button" class="option">开火与切枪等离散输入会在同一拍里被反复消费</button>
+  </div>
+  <p class="quiz-feedback" aria-live="polite"></p>
+</div>
+
+<!-- ====================================================================== -->
+<h2 id="editor">六、编辑器扩展 MapWorkbench<span class="en">06 · EditorWindow, IMGUI, Canvas, AssetDatabase</span></h2>
+
+<p>现在看地图工作台本身。它是一个标准的 Unity 编辑器窗口：<code>public sealed class MapWorkbench : EditorWindow</code>，文件在 <code>Unity/Assets/LetsTank/Editor/MapWorkbench.cs</code>，命名空间 <code>LetsTank.Editor</code>。入口方法上的特性把窗口挂到顶部菜单（<code>MapWorkbench.cs:51-57</code>）：</p>
+
+<pre><code>[MenuItem("Lets Tank/地图工作台 Map Workbench")]
+public static void Open()
+{
+    var window = GetWindow&lt;MapWorkbench&gt;(false, "地图工作台", true);
+    window.minSize = new Vector2(920, 640);
+    window.Show();
+}</code></pre>
+
+<p><a href="https://docs.unity3d.com/ScriptReference/MenuItem.html" target="_blank" rel="noopener"><code>MenuItem</code></a> 把一个静态方法注册为菜单项；<a href="https://docs.unity3d.com/ScriptReference/EditorWindow.html" target="_blank" rel="noopener"><code>EditorWindow</code></a> 是编辑器窗口基类。<code>OnEnable()</code>（<code>:59-63</code>）设置标签页标题并 <code>RefreshFiles()</code>，把 <code>Assets/LetsTank/Resources/Maps/*.json</code> 逐个用 <code>MapLibrary.Parse</code> 预读一遍：能读的显示成「名称 · ID」，读不了的显示成「ID（读取失败：原因）」，不会让一个坏文件把整个列表拖垮。</p>
+
+<div class="primary-source">
+  <p class="callout-title">首要来源</p>
+  <p><a href="https://docs.unity3d.com/ScriptReference/EditorWindow.html" target="_blank" rel="noopener">EditorWindow</a>、<a href="https://docs.unity3d.com/ScriptReference/MenuItem.html" target="_blank" rel="noopener">MenuItem</a> 与 <a href="https://docs.unity3d.com/ScriptReference/EditorGUILayout.html" target="_blank" rel="noopener">EditorGUILayout</a> 三页 API 文档。IMGUI 的写法是「每帧重新描述整个界面」，看文档时重点找 <code>OnGUI</code> 与 <code>Event.current</code> 的说明，而不是找「初始化一次」的钩子。</p>
+</div>
+
+<h3>IMGUI：每帧重画一遍界面</h3>
+
+<p>工作台没有用 UI Toolkit，而是 Unity 传统的立即模式 GUI（IMGUI）：<code>OnGUI()</code>（<code>:131</code>）在需要重绘时（鼠标移动、窗口变化、调用了 <code>Repaint()</code>）从头执行一遍，依次画顶部标题栏、左侧面板（地图列表、新建、选择/拖动与 17 种物件的放置按钮）、右侧面板（选中物件的 kind、x、z、角度、兵种、复制、删除）、底部动作面板（保存并试玩、保存、重新载入、删除地图文件），最后把中间剩下的区域交给 <code>DrawCanvas(region)</code>（<code>:398</code>）。所有界面状态——当前文档 <code>doc</code>、工具是 <code>Select</code> 还是 <code>Place</code>、选中索引 <code>selected</code>、是否正在拖拽——都是窗口的普通字段，所以重画多少次结果都一样。</p>
+
+<p>画布是纯 2D 绘制的：<code>Mathf.Clamp</code> 算出 1.5–7 像素/米的缩放并居中，<code>EditorGUI.DrawRect</code> 画地面、8 米网格、x/z 轴线、边框、每个物件的色块（尺寸来自 <code>MapLibrary.Describe</code> 的 <code>size</code>，最小 7 像素）、朝向三点和 <code>(0, 0)</code> 处的橙色「我方出生点」标记。坐标转换只有两个小函数 <code>MapToCanvas</code> / <code>CanvasToMap</code>，拖动时用 <code>Snap(v) = Round(v * 2) * 0.5</code> 吸附到 0.5 米，并夹在 <code>MapLibrary</code> 的边界内。</p>
+
+<h3>事件：点击、拖动、快捷键</h3>
+
+<p><code>CanvasEvents()</code>（<code>:477-541</code>）读取 <code>Event.current</code> 处理鼠标和键盘（下面有删节）：</p>
+
+<pre><code>var e = Event.current;
+if (e == null || doc == null) return;
+if (e.type == EventType.MouseDown &amp;&amp; e.button == 0 &amp;&amp; canvas.Contains(e.mousePosition))
+{
+    if (tool == Tool.Place)
+    {
+        Vector2 point = CanvasToMap(e.mousePosition);
+        AddSite(placeKind, point.x, point.y, PlaceAngle, placeRole);
+        if (!e.shift) tool = Tool.Select;
+        e.Use(); Repaint(); return;
+    }
+    selected = HitTest(e.mousePosition);          // 逆序命中，2 像素容差
+    ...                                            // 命中就开始拖动
+}
+if (e.type != EventType.KeyDown || EditorGUIUtility.editingTextField) return;
+// Escape 取消放置 / 取消选中；Delete 或 Backspace 删除选中；R 旋转 15°（Shift 反向）</code></pre>
+
+<p>几个细节值得记住：<code>e.Use()</code> 表示这个事件已处理，防止上层再响应；放置模式下按住 <code>Shift</code> 可以连续放下多个同类物件；<code>HitTest</code> 从列表末尾往前找，后放的物件压在上层就先被选中。<code>EditorGUIUtility.editingTextField</code> 那一行是保护——当光标在名称或 ID 输入框里时，按退格是删字，不是删物件。另外，工作台在 <code>OnGUI</code> 里用 <code>EditorGUI.DisabledScope</code> 在没有打开文档时禁用保存按钮，所有改动都走 <code>MarkDirty()</code>、所有反馈都写进 <code>SetStatus(文本, 是否错误)</code> 显示在底部状态栏（错误用偏红的颜色），没有弹窗轰炸。</p>
+
+<h3>保存、导入、删除</h3>
+
+<p><code>Save()</code>（<code>:690-729</code>）的顺序是：修剪名称 → <code>MapLibrary.Validate(doc)</code> 失败就在状态栏报错并中止 → <code>Directory.CreateDirectory(MapFolder)</code> → <code>File.WriteAllText(target, MapLibrary.Serialize(doc) + "\n", new UTF8Encoding(false))</code>（无 BOM、带末尾换行）→ 如果改了 ID 就删掉旧文件 → 更新 <code>sourceId</code> 与 <code>dirty</code> → <code>AssetDatabase.ImportAsset(target, ForceUpdate)</code>、<code>AssetDatabase.Refresh()</code>、<code>RefreshFiles()</code>。为什么最后几步非有不可？因为 Unity 只认编辑器导入出来的资产：直接写磁盘的文件要经过 <code>AssetDatabase</code> 通知，Unity 才会给它生成 <code>.meta</code>、字体里才会出现在 <code>Resources/Maps</code> 的加载结果中；同时工作台自己的文件列表也靠 <code>RefreshFiles</code> 更新。</p>
+
+<p>新建走 <code>CreateNew()</code>（<code>:655</code>）：检查 <code>MapLibrary.IsValidId</code>、名称非空、不和磁盘上的文件或当前打开的文档撞 ID；<code>SuggestId()</code> 会在 <code>map-01</code> 到 <code>map-99</code> 里挑第一个空闲 ID。删除走 <code>DeleteFile()</code>（<code>:743</code>）：先 <code>EditorUtility.DisplayDialog</code> 弹确认框（同时说明 <code>.meta</code> 也会一起删），再用 <code>AssetDatabase.DeleteAsset</code> 并兜底 <code>File.Delete</code>。这些操作只对已保存的文件生效，未保存的新图删除按钮会提示「没有可删除的文件」。</p>
+
+<div class="callout ask">
+  <p class="callout-title">边读边问</p>
+  <p>在 Unity 里打开工作台，随便选一个物件点一下，然后问 agent：「如果我现在在画布上点一下鼠标左键，从 <code>OnGUI</code> 开始会依次经过哪些函数？<code>e.Use()</code> 去掉会怎样？」能自己答出来，说明 IMGUI 的事件流你已经读懂了。</p>
+</div>
+
+<div class="quiz" data-correct="对。IMGUI 里键盘事件不看焦点，输入框正在编辑时要把快捷键让给文本，否则改名字时按退格就会删掉物件。" data-wrong="想想给地图改名字时按 Backspace 的场景，再看 CanvasEvents 开头的守卫条件。">
+  <p class="quiz-label">检索小测 · 06</p>
+  <p class="quiz-q">工作台画布处理 Delete 键前，为什么先判断 <code>EditorGUIUtility.editingTextField</code>？</p>
+  <div class="options">
+    <button type="button" class="option">因为编辑器里按 Delete 键本身不产生任何键盘事件</button>
+    <button type="button" class="option">因为只有正在编辑文本框时画布才允许被重新绘制</button>
+    <button type="button" class="option">因为 MapLibrary 要求先清空所有输入框才能删除物件</button>
+    <button type="button" class="option" data-ok="1">避免在改名或改 ID 时，误删画布上选中的那个物件</button>
+  </div>
+  <p class="quiz-feedback" aria-live="polite"></p>
+</div>
+
+<!-- ====================================================================== -->
+<h2 id="launch">七、从保存并试玩到 Play<span class="en">07 · SaveAndPlay, PlayerPrefs, Boot Path</span></h2>
+
+<p>地图保存好了，怎么真正玩到它？仓库给了两条入口，最后都汇合到同一件事上：让 <code>WorldState</code> 以模式 4 启动。</p>
+
+<ul>
+  <li><strong>工作台直达</strong>：点「保存并试玩」→ 编辑器自动进入 Play 模式，直接落在 <code>Panel.Flight</code>，省去机库点选；</li>
+  <li><strong>机库选择</strong>：回主界面，在「自定义地图 / MAP WORKBENCH」列表里选中一张图 → 点「开始单人训练」。</li>
+</ul>
+
+<h3>SaveAndPlay 的六步</h3>
+
+<p><code>SaveAndPlay()</code> 在 <code>MapWorkbench.cs:731-741</code>，总共不到十行，但每一步都有理由：</p>
+
+<pre><code>void SaveAndPlay()
+{
+    if (!Save()) return;
+    if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+    if (EditorSceneManager.GetActiveScene().path != ProjectSetup.Scene)
+        EditorSceneManager.OpenScene(ProjectSetup.Scene);
+    PlayerPrefs.SetString("lt.launchMap", doc.id);
+    PlayerPrefs.Save();
+    SetStatus("正在进入 Play 模式：" + doc.name + "（" + doc.id + "）", false);
+    EditorApplication.isPlaying = true;
+}</code></pre>
+
+<ol>
+  <li><code>Save()</code> 返回 <code>false</code>（校验失败、写盘异常）时直接返回：地图没保存成功就绝不进 Play，避免「玩到的是旧文件」。</li>
+  <li><code>EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()</code> 询问是否保存当前被改动的场景；用户点「取消」时它返回 <code>false</code>，这里同样中止。</li>
+  <li>确认当前活动场景是 <code>ProjectSetup.Scene</code>（也就是 <code>Hangar.unity</code>）。Unity 的 Play 模式从「当前打开的场景」开始，如果工作台是在别的场景里打开的，不切回 <code>Hangar</code> 就点 Play，<code>Rainbird</code> 根本不会出现在场景里。</li>
+  <li><code>PlayerPrefs.SetString("lt.launchMap", doc.id)</code> + <code>PlayerPrefs.Save()</code>：把「这次要直接进哪张图」写成一条持久化键值。</li>
+  <li><code>SetStatus(...)</code>：在底部状态栏给出反馈。</li>
+  <li><code>EditorApplication.isPlaying = true</code>：等价于点了编辑器顶部的 Play 按钮，Unity 进入播放模式，发生域重载，重新执行 <code>Awake()</code>。</li>
+</ol>
+
+<p>为什么用 <code>PlayerPrefs</code> 而不是让工作台直接调用游戏代码？因为编辑器脚本（<code>LetsTank.Editor</code> 程序集）和运行时脚本（<code>LetsTank.Runtime</code>）是分层编译的，编辑器窗口不持有 <code>TankGame</code> 实例，域重载也会清空静态状态。<code>PlayerPrefs</code> 是 Unity 跨进程、跨域重载都稳定的键值存储（Windows 上落在注册表，编辑器和 Play 模式共享同一份），天然适合作「带外口令」。<a href="https://docs.unity3d.com/ScriptReference/PlayerPrefs.html" target="_blank" rel="noopener">PlayerPrefs 官方文档</a></p>
+
+<p>还有一处容易忽略的顺序：<code>Save()</code> 最后调用了 <code>AssetDatabase.ImportAsset</code> 和 <code>AssetDatabase.Refresh()</code>，紧接着才 <code>isPlaying = true</code>。如果先 Play 再刷新，Unity 进入播放时还没导入新 JSON，<code>Resources.LoadAll&lt;TextAsset&gt;("Maps")</code> 就看不到它。</p>
+
+<h3>Awake 这一侧：一次性口令</h3>
+
+<p>Play 模式一启动，<code>TankGame.Awake()</code> 就会执行下面这段（<code>TankGame.cs:70-87</code> 的删节）：</p>
+
+<pre><code>MapCatalog.EnsureLoaded();
+bool launch=false;
+string pending=PlayerPrefs.GetString("lt.launchMap","");
+if (pending!="")
+{
+    PlayerPrefs.DeleteKey("lt.launchMap"); PlayerPrefs.Save();
+    if (MapLibrary.Find(pending)!=null)
+    {
+        try { session=CrewSession.Solo(pending); customMap=pending; launch=true; }
+        catch (Exception e) { message="无法进入地图："+e.Message; }
+    }
+    else message="找不到地图："+pending;
+}
+if (session==null) session=CrewSession.Solo(1);
+...
+Switch(launch?Panel.Flight:Panel.Hangar);</code></pre>
+
+<p>逐步对照：</p>
+
+<ol>
+  <li><code>MapCatalog.EnsureLoaded()</code> 必须发生在 <code>MapLibrary.Find</code> 之前——目录还没加载时 <code>Find</code> 一律返回 <code>null</code>。这就是为什么第 4 章强调 <code>EnsureLoaded</code> 的幂等语义；</li>
+  <li>读到 <code>pending</code> 后<strong>先删键再 Save</strong>，把它做成一次性口令。否则你点「保存并试玩」进图后，停止 Play、下次再按普通 Play，又会被这条残留键拉进同一张图，永远回不到机库；</li>
+  <li><code>MapLibrary.Find(pending)!=null</code> 检查地图是否真的加载成功；如果文件被删、或 JSON 校验失败被 <code>MapCatalog</code> 跳过，就显示「找不到地图」并回退；</li>
+  <li><code>CrewSession.Solo(pending)</code> 内部走 <code>Sim.Create(mapId)</code> 的 <code>try/catch</code>：即使 <code>Find</code> 命中，<code>Sim.Create</code> 抛异常也不会卡死启动，而是把错误写进 <code>message</code>；</li>
+  <li>若前面全部失败，<code>session==null</code> 兜底为 <code>CrewSession.Solo(1)</code>（北非试验场）；</li>
+  <li>最后的 <code>Switch(launch?Panel.Flight:Panel.Hangar)</code> 决定落在游戏里还是机库菜单。</li>
+</ol>
+
+<h3>机库里的自定义地图列表</h3>
+
+<p>第二条入口在 <code>CrewInterface.cs</code>（<code>TankGame</code> 的 partial 文件之一，负责 IMGUI 主界面）。关键是三个成员：</p>
+
+<ul>
+  <li><code>PlayableMap</code>（<code>:11</code>）：<code>customMap!="" &amp;&amp; MapLibrary.Find(customMap)!=null ? customMap : ""</code>。选中不等于可玩，必须目录里仍在；</li>
+  <li><code>Hangar()</code> 里的地图浏览器（<code>:135-162</code>）：<code>MapLibrary.Documents()</code> 按 ID 排序；<code>customBrowse</code> 下标用 <code>‹</code> / <code>›</code> 循环；点卡片即 <code>customMap=doc.id</code>；选中卡片显示「已选中 · 开始训练进入 id」；没有地图时提示去工作台创建；</li>
+  <li>点四个固定模式时执行 <code>chosen=i; customMap="";</code>，把自定义地图选择清掉，保证两种选择互斥。</li>
+</ul>
+
+<p><code>StartSession(bool host)</code>（<code>TankGame.cs:100-116</code>）按是否选中自定义地图分叉：</p>
+
+<pre><code>string map=PlayableMap;
+var next=map!="" ? (host ? CrewSession.Host(map) : CrewSession.Solo(map))
+    : (host ? CrewSession.Host(chosen) : CrewSession.Solo(chosen));</code></pre>
+
+<p>运行时界面顶部显示当前地图名用的是 <code>ModeName()</code>：当 <code>world.mode == MapLibrary.CustomMode</code> 时返回 <code>world.mapName</code>（为空则「自定义地图」），否则查 <code>Modes[world.mode]</code> 四个固定名字。地图身份写在 <code>WorldState.mapId / mapName</code> 里，所以菜单、快照、界面看到的是同一份数据。</p>
+
+<h3>自动化怎么验证这条链路</h3>
+
+<p>PlayMode 测试 <code>BootTests.LaunchMapPreferenceEntersCustomMap</code>（<code>BootTests.cs:26-43</code>）替你把上面整条路走了一遍：先写入 <code>lt.launchMap</code> 并 <code>Save()</code>，再 <code>SceneManager.LoadSceneAsync("Hangar")</code>，<code>yield return null</code> 等两帧让 <code>Awake/Start</code> 跑完，然后断言：</p>
+
+<ul>
+  <li><code>lt.launchMap</code> 已被清成空串（一次性口令生效）；</li>
+  <li>用反射读取私有属性 <code>world</code>：<code>typeof(TankGame).GetProperty("world", BindingFlags.Instance | BindingFlags.NonPublic)</code>，断言 <code>mode == MapLibrary.CustomMode</code>、<code>mapId == "trial-yard"</code>；</li>
+  <li>场景里存在名为 <code>Field</code> 的节点；</li>
+  <li><code>LogAssert.NoUnexpectedReceived()</code>：整个启动过程不能出现任何 <code>Debug.LogError</code> 或未处理异常日志。</li>
+</ul>
+
+<p>测试和 <code>TankGame</code> 不在同一个程序集，<code>world</code> 又是私有字段属性，所以只能反射——这是测试里读私有状态的常规手段；如果你给 <code>TankGame</code> 加了新的公开只读属性，测试可以写得更干净。</p>
+
+<div class="callout ask">
+  <p class="callout-title">边读边问</p>
+  <p>打开 <code>TankGame.cs</code> 第 40–91 行，回答两个问题再问 agent 核对：① 如果 <code>SaveAndPlay</code> 里删掉 <code>OpenScene(ProjectSetup.Scene)</code> 这行，而工作台是在另一个场景打开的，会发生什么？② 如果 <code>Awake</code> 里删掉 <code>DeleteKey</code>，普通 Play 会怎样？</p>
+</div>
+
+<div class="quiz" data-correct="一次。它是「下一次启动专用」的口令：读到后立刻删除并落盘，之后普通 Play 或再来一局就不会被残留键拉回同一张图。" data-wrong="回到本章「Awake 这一侧」第 2 步：先 DeleteKey 再 Save 是为了不让这条键残留到下一次启动。">
+  <p class="quiz-label">检索小测 · 07</p>
+  <p class="quiz-q">为什么 <code>TankGame.Awake()</code> 读到 <code>lt.launchMap</code> 后立刻 <code>DeleteKey</code> 并 <code>Save()</code>？</p>
+  <div class="options">
+    <button type="button" class="option">因为 PlayerPrefs 的字符串键每次启动都会自动过期失效</button>
+    <button type="button" class="option" data-ok="1">让它只生效一次，之后普通 Play 不会再被拉进同一张图</button>
+    <button type="button" class="option">因为不删除的话地图 JSON 文件会在进入 Play 时被锁定</button>
+    <button type="button" class="option">为了给下一次「保存并试玩」腾出可以写入的存储空间</button>
+  </div>
+  <p class="quiz-feedback" aria-live="polite"></p>
+</div>
+
+<!-- ====================================================================== -->
+<h2 id="tests">八、测试与四层回归<span class="en">08 · Asset Gates, Frozen Baseline, Headless, Unity</span></h2>
+
+<p>「改完能跑」不算数，「每一层都证明没坏」才算数。本仓库把验证做成四层，越靠前越快、越便宜；越靠后越接近玩家真正看到的东西。日常工作里你按顺序跑，前面挂了就不用浪费时间开 Unity。</p>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>层</th><th>命令</th><th>要 Unity 吗</th><th>守住什么</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>① 资产门禁</td>
+      <td><code>node tools/regression/check-unity.mjs</code></td>
+      <td>否（Node 22）</td>
+      <td><code>Unity/Assets</code> 下每个文件/目录都有 <code>.meta</code>、GUID 唯一且格式合法、asmdef/json 能解析、场景与 BuildSettings 通过 GUID 引用了 <code>TankGame.cs</code> / <code>Hangar.unity</code>、七套 <code>art/runtime/*.glb.gz</code> 资源包与 <code>StockArtImporter</code> 的 cabin mounts 对得上</td>
+    </tr>
+    <tr>
+      <td>② 冻结基准</td>
+      <td><code>node tools/regression/export-v022.mjs --check</code></td>
+      <td>否</td>
+      <td>直接执行 <code>demo/solo</code>（v0.22.0）的原版 JS 规则，与 <code>Tests/EditMode/Fixtures/v022.json</code> 逐项比对：30 组武器命中、10 个电台频道、4 把枪、159 个地图对象的耐久与出生点。<code>--check</code> 只读，不改写基准</td>
+    </tr>
+    <tr>
+      <td>③ 无头回归</td>
+      <td><code>dotnet run --project tools/regression/dotnet --configuration Release</code><br><code>dotnet test tools/regression/rules --configuration Release</code></td>
+      <td>否（.NET 8）</td>
+      <td>前者：7 组模拟与联机协议检查；后者：20 条 NUnit 规则测试（直接链接 <code>Tests/EditMode/*Tests.cs</code>）</td>
+    </tr>
+    <tr>
+      <td>④ Unity 内</td>
+      <td><code>.\tools\verify-unity.ps1 -Unity &lt;Unity.exe&gt; -BuildWindows</code></td>
+      <td>是</td>
+      <td>导入 → EditMode 25 条 → PlayMode 2 条 → Win64 构建 → 打包 ZIP → 冒烟启动 <code>LT_SMOKE_PASSED</code></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<h3>① 资产门禁：check-unity.mjs 看什么</h3>
+
+<p>它遍历 <code>Unity/Assets</code>，核心规则来自 Unity 的资产模型：每个非隐藏文件或目录必须有同名 <code>.meta</code>，且 <code>.meta</code> 里有一行 <code>guid: &lt;32 位小写十六进制&gt;</code>；同一 GUID 不能出现两次；<code>.asmdef</code> 与 <code>.json</code> 必须能被 <code>JSON.parse</code>。随后它读取 <code>Hangar.unity</code> 和 <code>Unity/ProjectSettings/EditorBuildSettings.asset</code> 里的 GUID 引用，确认场景确实挂着 <code>TankGame.cs</code>、构建列表确实登记了 <code>Hangar.unity</code>；最后解压七套 <code>art/runtime/*.glb.gz</code>，检查 glTF 魔数、节点名与动画数量是否与导入器期望一致，包括 <code>StockArtImporter.cs</code> 里 <code>mounts</code> 列表的每个 <code>Station_&lt;key&gt;_0</code>。</p>
+
+<p>它<strong>不</strong>检查的东西也要知道：不检查 C# 能否编译、不检查 <code>.meta</code> 的 YAML 语法是否被 Unity 接受（第 9 章那个缺换行的坑就是这么溜过去的）、不检查画面。所以它是「门禁」而不是「验收」。</p>
+
+<h3>② 冻结基准：为什么不能改 v022.json</h3>
+
+<p><code>export-v022.mjs</code> 的做法很硬核：不复制公式，而是 <code>import</code> <code>demo/solo/src/</code> 下的真实 JS 模块，在 Node 里算出 v0.22 的生存规则结果，再和提交在 <code>Unity/Assets/LetsTank/Tests/EditMode/Fixtures/v022.json</code> 的基准逐项比对。当前输出是：</p>
+
+<pre><code>v0.22.0 / 30 shots, 10 radio channels, 4 firearms, 159 map entries</code></pre>
+
+<p>这份基准的作用是防止「新引擎偷偷改了旧玩法」：北非试验场和练枪房的耐久、命中、换弹、电台时间必须和旧版一致。职责要求写在 <code>docs/UNITY.md</code>：日常保留 <code>--check</code>，<strong>不得改写基准去迎合新结果</strong>；确需调整玩法，另加新版测试说明预期差异。这和第 4 章「旧地图一行不改，新地图全程旁路」是同一条纪律的两种体现。</p>
+
+<h3>③ 无头回归：在 Unity 外运行生产代码</h3>
+
+<p>两个 .NET 项目都在 <code>tools/regression/</code> 下，它们不复制游戏逻辑，而是用 MSBuild 的 <code>&lt;Compile Include&gt;</code> 直接链接生产源文件：</p>
+
+<ul>
+  <li><code>dotnet/LetsTank.Regression.csproj</code> 链接 <code>Runtime/Simulation/*.cs</code>、<code>Runtime/Battlefield/*.cs</code>（排除 <code>*View*.cs</code>，因为视图依赖 Unity 渲染）、以及 <code>Networking/</code> 下的 <code>CrewTransport.cs</code>、<code>LanRelay.cs</code>、<code>CrewRoom.cs</code>、<code>CrewSession.cs</code>；</li>
+  <li><code>dotnet/Headless.cs</code> 提供最小替身：<code>UnityEngine.JsonUtility</code>（用 <code>System.Text.Json</code>，只序列化字段并跳过 <code>[NonSerialized]</code>）、<code>Mathf</code>、<code>Vector3</code>、<code>Quaternion</code>（用 <code>System.Numerics</code> 算四元数）；</li>
+  <li><code>rules/Rules.csproj</code> 链接同样的运行时源文件，再链接 <code>Tests/EditMode/*Tests.cs</code>，因此能在命令行用 NUnit 跑编辑模式规则测试。</li>
+</ul>
+
+<p><code>dotnet run</code> 的当前输出是七组 <code>PASS</code>：<code>Startup</code>（四种模式初始化、时钟、出生点）、<code>SessionRules</code>（单人会话角色、固定步进、ReleaseInput、ResetField）、<code>Armament</code>（空仓换弹、近战打断、人工换弹、一弹一主、炮膛只装一次）、<code>FieldDamage</code>（靶场命中与油桶连爆）、<code>Vehicle</code>（履带损坏、燃油、双人协作）、<code>Loopback</code>（本机 UDP 房主 + 三客户端，含快照与丢包重排模拟）、<code>Relay</code>（模拟中继数据报大小与路由）。</p>
+
+<p>它的边界也要心里有数：<code>docs/UNITY.md</code> 明确写出，无头检查无法验证 Unity 的 <code>JsonUtility</code>、URP 画面、Prefab 保存、音频或真实跨网络延迟——这些只能靠第 ④ 层。</p>
+
+<p><code>dotnet test tools/regression/rules</code> 这次实际跑了 <strong>20</strong> 条：<code>CrewRulesTests</code> 11 条、<code>FieldRulesTests</code> 5 条、<code>LegacyParityTests</code> 4 条；<code>ProjectImportTests</code> 被 <code>#if UNITY_EDITOR</code> 包住，在无头环境里是空文件。本次开发中还真实踩到一个坑：新增的 <code>CustomMapTests.cs</code> 被通配符自动带进 rules 项目，它调用的 <code>MapCatalog</code> 依赖 Unity 的 <code>Resources</code>，导致编译报 CS0103；修复是给 <code>Rules.csproj</code> 的 <code>Compile Include</code> 加上 <code>Exclude="$(Game)/Tests/EditMode/CustomMapTests.cs"</code>，让这 4 条只在 Unity EditMode 里跑。</p>
+
+<h3>④ Unity 内测试与 verify-unity.ps1</h3>
+
+<p>Unity 测试分两种写法（官方说明见 <a href="https://docs.unity3d.com/Manual/testing-editortestsrunner.html" target="_blank" rel="noopener">Unity Manual: Testing and the Test Runner</a>）：同步的 <code>[Test]</code> 在 EditMode 里立即返回，适合纯规则；异步的 <code>[UnityTest]</code> 返回 <code>IEnumerator</code>，用 <code>yield return null</code> 等一帧，可以 <code>yield return SceneManager.LoadSceneAsync(...)</code> 真实加载场景。本仓库的 EditMode 共 25 条（<code>CrewRulesTests</code> 11、<code>FieldRulesTests</code> 5、<code>LegacyParityTests</code> 4、<code>CustomMapTests</code> 4、<code>ProjectImportTests</code> 1），PlayMode 共 2 条（<code>BootTests</code>）。</p>
+
+<p>写这类测试的三个习惯，<code>CustomMapTests.cs</code> 里都能看到：</p>
+
+<ul>
+  <li>每个用例开头 <code>MapCatalog.Reset(); MapCatalog.Reload();</code>，重置静态目录缓存，保证用例之间互不污染；</li>
+  <li>正常路径与失败路径都断言：既有 <code>Assert.Throws&lt;ArgumentException&gt;</code>，也有 <code>Assert.Throws&lt;FormatException&gt;</code>（空文档），还有 <code>Sim.Create("no-such-map")</code> 抛异常；</li>
+  <li>新建测试文件后要跑<strong>全套</strong>四层，而不是只跑 Unity——第 3 章那个通配符坑就是这么暴露的。</li>
+</ul>
+
+<p><code>tools/verify-unity.ps1</code> 把整个验收串成一条命令，参数有 <code>-Unity &lt;Unity.exe 路径&gt;</code>（不传就找默认安装位置）、<code>-BuildWindows</code>（额外构建并打包）、<code>-TestRelay</code>（必须配合 <code>-BuildWindows</code>，且需要先在 Project Settings → Services 绑定 Unity Cloud 项目）、<code>-TimeoutMinutes</code>（默认 40）。每次运行生成一个 GUID 作为 run id，报告写到 <code>Unity/TestResults/&lt;run&gt;/</code>：</p>
+
+<ol>
+  <li><strong>Import</strong>：<code>-batchmode -quit -executeMethod LetsTank.Editor.ProjectSetup.Check</code>，日志必须包含 <code>LT_PROJECT_READY 6000.3.10f1</code>；</li>
+  <li><strong>EditMode / PlayMode</strong>：<code>-runTests -testPlatform &lt;suite&gt; -testResults &lt;xml&gt;</code>（注意这里不加 <code>-quit</code>，测试运行器会自己退出编辑器），随后解析 XML 确认全部通过；</li>
+  <li><strong>Windows</strong>（可选）：<code>-quit -executeMethod LetsTank.Editor.ProjectSetup.BuildWindows -ltBuildId &lt;run&gt;</code>，日志里必须出现 <code>bytes at Builds/Runs/&lt;run&gt;/Windows</code>；</li>
+  <li><strong>Smoke</strong>（可选）：调用 <code>tools/windows/package-windows.ps1</code> 把构建打成 ZIP 放进 <code>Unity/Builds/Artifacts/</code> 并生成 SHA256，然后启动游戏冒烟，要求 <code>Smoke/Player.log</code> 里出现 <code>LT_SMOKE_PASSED</code>。</li>
+</ol>
+
+<div class="example">
+  <p class="callout-title">本次实测记录 · 2026-12-30</p>
+  <p>命令：<code>.\tools\verify-unity.ps1 -Unity 'D:\Unity\Editors\6000.3.10f1\Editor\Unity.exe' -BuildWindows -TimeoutMinutes 30</code>。结果：Import 通过（<code>LT_PROJECT_READY 6000.3.10f1</code>），EditMode 25/25、PlayMode 2/2；Win64 构建成功并打包为 <code>LetsTank-v0.30.0-preview.2-win-x64.zip</code>，SHA256 <code>86a6d6175445e15e1f96ca0dfa136affac33f577d51e40015906997e45b95fc7</code>；冒烟日志出现 <code>LT_SMOKE_PASSED 0.30.0-preview.2</code>。<code>-TestRelay</code> 与 <code>docs/UNITY.md</code> 的实机验收表未在本次覆盖。</p>
+</div>
+
+<p class="footnote">环境备注：本机 .NET 8 SDK 装在用户目录，不在默认 PATH 里；在 Git Bash 运行 dotnet 前先 <code>export DOTNET_ROOT="C:/Users/51018/AppData/Local/Microsoft/dotnet"</code> 并把它加到 <code>PATH</code>。Node 脚本不依赖它。</p>
+
+<div class="callout ask">
+  <p class="callout-title">边读边问</p>
+  <p>把四条命令依次跑一遍，把每条的<strong>最后一行输出</strong>记下来。然后问 agent：「如果让 <code>CustomMapTests</code> 回到 <code>tools/regression/rules</code> 里运行，<code>Headless.cs</code> 至少需要补哪几个类型和成员？为什么即使补上，也不等同于 Unity 的 <code>Resources.LoadAll</code>？」</p>
+</div>
+
+<div class="quiz" data-correct="对。export-v022.mjs 直接 import demo/solo 的 v0.22 规则模块，把算出的结果与已提交的 v022.json 比对；--check 是只读模式，不会改写基准。" data-wrong="再看「冻结基准」一节：这个脚本 import 的是 demo/solo 的 JS 规则，产物只和 Fixtures/v022.json 比对，且 --check 只读。">
+  <p class="quiz-label">检索小测 · 08</p>
+  <p class="quiz-q"><code>node tools/regression/export-v022.mjs --check</code> 实际做了什么？</p>
+  <div class="options">
+    <button type="button" class="option">在 Unity 里重跑 EditMode 测试并导出一份 XML 报告</button>
+    <button type="button" class="option">检查 Unity/Assets 下每个文件的 GUID 是否唯一有效</button>
+    <button type="button" class="option">用新版本规则重新生成结果并写回 v022.json 更新基准</button>
+    <button type="button" class="option" data-ok="1">运行 demo/solo 的 v0.22 规则并只读比对冻结基准文件</button>
+  </div>
+  <p class="quiz-feedback" aria-live="polite"></p>
+</div>
+
+<!-- ====================================================================== -->
+<h2 id="pitfalls">九、踩过的坑<span class="en">09 · Real Failures Worth Remembering</span></h2>
+
+<p>下面每一条都是这次开发里真实发生、并且已经修掉的问题，不是编出来的「常见错误」。读它们比读十条成功经验有用：知道一个错误长什么样，下次日志里出现时你就能认出来。</p>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>现象</th><th>根因</th><th>修复与教训</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Unity 导入时报一串 <code>CS0246</code>（找不到类型/命名空间），看起来像脚本之间引用全断了</td>
+      <td>新增的 4 个 <code>.cs.meta</code> 是手写的，末尾少了换行符，YAML 解析失败，资产身份读不出来，连带脚本编译失败</td>
+      <td>给每个 <code>.meta</code> 补上末尾换行（把 <code>guid</code> 那行与下一字段正确分行），提交为 <code>2e5ed11</code>。教训：新资产尽量让 Unity 生成 <code>.meta</code>；手写就每个字段独立成行、文件以换行结尾。注意 <code>check-unity.mjs</code> 的正则抓不住这个问题，最终以 Unity 导入日志为准</td>
+    </tr>
+    <tr>
+      <td>无头回归编译报 <code>CS0050</code>：可访问性不一致</td>
+      <td><code>MapLibrary.Sites(string id)</code> 原本是 <code>public</code>，返回类型却是 <code>FieldLayout</code> 里的 <code>internal</code> 嵌套类 <code>Site[]</code></td>
+      <td>把方法改为 <code>internal static Site[] Sites(string id)</code>。教训：公开方法的签名里不能出现比它访问级别更窄的类型；嵌套类型暴露出去时，外层方法的可见性要跟着收窄</td>
+    </tr>
+    <tr>
+      <td>Unity 编译报 <code>CS0136</code>：局部变量名冲突</td>
+      <td><code>DrawCanvas</code> 里画朝向标记的循环变量 <code>tip</code> 与外层已有的 <code>string tip</code> 重名；C# 不允许子作用域变量遮蔽外层同名变量</td>
+      <td>循环变量改名为 <code>marker</code>。教训：IMGUI 的 <code>OnGUI</code> 方法通常很长，尽量拆小；变量名带上用途（<code>marker</code> 比 <code>tip</code> 清楚）</td>
+    </tr>
+    <tr>
+      <td><code>dotnet test tools/regression/rules</code> 编译报 <code>CS0103</code>：找不到 <code>MapCatalog</code></td>
+      <td>rules 项目用 <code>$(Game)/Tests/EditMode/*Tests.cs</code> 通配符引入测试，新增的 <code>CustomMapTests.cs</code> 依赖 Unity 的 <code>Resources</code> 管道</td>
+      <td>在 <code>Rules.csproj</code> 的 <code>Compile Include</code> 上加 <code>Exclude="$(Game)/Tests/EditMode/CustomMapTests.cs"</code>，让它只在 Unity EditMode 运行。教训：往通配符目录里加文件后，必须把四层回归全跑一遍</td>
+    </tr>
+    <tr>
+      <td>终端里 <code>dotnet</code> 提示找不到命令</td>
+      <td>本机 .NET 8 安装在用户级目录，不在系统 PATH 里</td>
+      <td>先设 <code>DOTNET_ROOT</code> 再把其目录加入 PATH（Git Bash 与 PowerShell 的写法不同）。这是环境问题，不是代码问题，不要因此去改工程文件</td>
+    </tr>
+    <tr>
+      <td>新保存的地图在同一次编辑器会话里「开始训练」看不到，或 JSON 开头多出不可见字符</td>
+      <td>直接写磁盘后没通知 Unity 导入；或用带 BOM 的编码写文件</td>
+      <td><code>Save()</code> 统一用 <code>new UTF8Encoding(false)</code> 并追加 <code>"\n"</code>，随后 <code>AssetDatabase.ImportAsset</code> + <code>Refresh</code>。<code>JsonUtility.FromJson</code> 不认 BOM，这一点和部分手写解析器不同</td>
+    </tr>
+    <tr>
+      <td><code>git status</code> 里冒出一大堆没改过的文件</td>
+      <td>Unity 打开工程会自动生成或改写设置文件：<code>ProjectSettings/ShaderGraphSettings.asset</code>、<code>InputManager.asset</code>、<code>ProjectSettings.asset</code>、<code>Assets/DefaultVolumeProfile.asset</code>、<code>UniversalRenderPipelineGlobalSettings.asset</code>、<code>Assets/LetsTank/Settings/</code>、<code>Packages/packages-lock.json</code> 等</td>
+      <td>暂存时逐个点名要提交的文件，<strong>不要 <code>git add -A</code></strong>；尤其不要提交 <code>ShaderGraphSettings.asset</code>。提交前用 <code>git status --short</code> 复核暂存清单</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<div class="callout">
+  <p class="callout-title">已知缺口 · 诚实说明</p>
+  <p>自定义地图目前只完整支持单人与房主端。联机客人端 <code>CrewSession.Join(string address, string invite)</code> 和 <code>Join(ICrewTransport)</code>（<code>CrewSession.cs:45-46</code>、<code>:54-55</code>）仍然调用 <code>Sim.Create(1)</code>，客人本地没有对应地图文档时 <code>MapLibrary.Sites(mapId)</code> 会返回空布局。要做「联机玩自定义地图」，需要在握手阶段把地图 ID 与文档（或校验和）带给客人。第 10 章把它列为进阶任务。</p>
+</div>
+
+<div class="callout ask">
+  <p class="callout-title">边读边问</p>
+  <p>把 <code>git status --short</code> 的输出贴给 agent，请它把文件分成「属于本次地图工作台或教学改动」与「Unity 自动生成、不应提交」两列，自己核对一遍。以后每次提交前都做一次这个动作。</p>
+</div>
+
+<div class="quiz" data-correct="对。meta 缺末尾换行时 YAML 解析会失败，Unity 读不到资产 GUID，常连锁表现为找不到类型的编译错误；修 meta 而不是改代码。" data-wrong="回到表格第一行：问题不在 C# 代码，而在资产身份文件 .meta 的格式，Unity 读不出 GUID 后连带编译失败。">
+  <p class="quiz-label">检索小测 · 09</p>
+  <p class="quiz-q">手写的 <code>.cs.meta</code> 少了末尾换行，最典型的现象是什么？</p>
+  <div class="options">
+    <button type="button" class="option" data-ok="1">Unity 导入异常，并可能连锁报出一批找不到类型</button>
+    <button type="button" class="option">只影响版本控制记录，Unity 导入与编译都正常</button>
+    <button type="button" class="option">check-unity.mjs 必然报告 GUID 冲突并中止检查</button>
+    <button type="button" class="option">脚本仍能编译，但进入 Play 模式后场景是空的</button>
+  </div>
+  <p class="quiz-feedback" aria-live="polite"></p>
+</div>
+
+<!-- ====================================================================== -->
+<h2 id="practice">十、接手任务清单<span class="en">10 · Your First Changes, In Order</span></h2>
+
+<p>读完前九章，你已经拥有了接手 Unity 部分所需的全部地图：入口在哪、数据怎么流、怎么改、怎么验。下面三个任务由小到大，建议按顺序亲手做一遍；每做完一个，再回看对应章节，会有第二遍收获。</p>
+
+<h3>任务 1 · 做一张自己的图（30 分钟）</h3>
+
+<ol>
+  <li>打开 Unity 工程，菜单 <strong>Lets Tank → 地图工作台 Map Workbench</strong>；</li>
+  <li>点「新建」：填一个合法 ID（小写字母、数字、<code>-</code>、<code>_</code>，以字母或数字开头，例如 <code>my-yard</code>）和中文名称；</li>
+  <li>左侧点一种物件进入放置模式（如「木箱」），在画布上点一下放下；按住 <code>Shift</code> 连续放；<code>Esc</code> 取消；</li>
+  <li>切回选择工具：左键点选、拖动（吸附到 0.5 米网格，自动夹在 x∈[-64,64]、z∈[-76,40] 内）；<code>R</code> / <code>Shift+R</code> 每次旋转 ±15°；<code>Delete</code> 删除；右侧面板可精确改 X / Z / 角度，若是步兵、坦克、飞机还能改 role；</li>
+  <li>点「保存并试玩」：保存写入 <code>Unity/Assets/LetsTank/Resources/Maps/my-yard.json</code> 并自动进 Play 直接加载；停止 Play 后回到机库，也能在「自定义地图」列表里看到它；</li>
+  <li>在 EditMode 里重跑 <code>CustomMapTests</code>，再跑一遍 <code>check-unity.mjs</code> 和 <code>dotnet test tools/regression/rules</code>，确认你新增的 JSON 没有破坏任何门禁。</li>
+</ol>
+
+<h3>任务 2 · 新增一种物件类型（约 1 小时）</h3>
+
+<p>假设要加一种「地堡 <code>bunker</code>」。跟着数据流找，需要动的地方其实很少，因为 <code>Describe</code>、工作台按钮、校验都是数据驱动的：</p>
+
+<ol>
+  <li><code>FieldLayout.cs</code> 的 <code>Site</code> 构造函数里，在 <code>switch (kind)</code> 中加一个 <code>case "bunker":</code>，给出 <code>label</code>（显示名）、<code>health</code>（耐久）和 <code>size</code>（米制包围盒）。不加这一支会走到 <code>default:</code> 抛出 <code>ArgumentException</code>；</li>
+  <li><code>MapLibrary.cs:33</code> 的 <code>Kinds</code> 数组加上 <code>"bunker"</code>：校验白名单、工作台物件按钮、<code>MapLibrary.Describe</code> 全部自动生效；</li>
+  <li>若它是「会动、会开火」的单位（像 soldier / tank / plane），还要在 <code>MapLibrary.BuildSites</code>（<code>:138</code>）的 actor 判定里加上它，并在 <code>Battlefield.Init</code> 里补初始化逻辑；普通静物不需要，<code>unit</code> 为 -1 不会占用单位槽；</li>
+  <li>如果你希望它像墙/房屋一样被归类为砌体、或像残骸一样有特殊受击规则，再对照 <code>FieldLayout.Masonry</code> / <code>Wreck</code> 的定义决定是否加入；</li>
+  <li>不要碰 <code>FieldLayout.Range</code> / <code>Africa</code> 的旧数组，也不要改 <code>Fixtures/v022.json</code>：旧模式 0–3 的耐久与出生点由 <code>LegacyParityTests</code> 和 <code>export-v022.mjs --check</code> 锁死；</li>
+  <li>四层全跑，重点确认 <code>LegacyParityTests</code>、<code>CustomMapTests</code> 与 <code>export-v022.mjs --check</code> 仍然全绿，然后打开工作台确认新按钮出现并能放到 <code>my-yard.json</code> 里。</li>
+</ol>
+
+<h3>任务 3 · 让联机客人也能玩自定义地图（进阶设计）</h3>
+
+<p>这是第 5、9 章都点名的已知缺口：<code>CrewSession.Join(...)</code> 仍固定 <code>Sim.Create(1)</code>。动手之前先读 <code>CrewRoom.cs</code>（握手、输入窗口、快照替换）和 <code>CrewSession.cs</code>（<code>Host(string, ICrewTransport)</code> / <code>Join(ICrewTransport)</code>），想清楚两个问题：</p>
+
+<ul>
+  <li>房主如何把 <code>WorldState.mapId</code> 和地图文档（或整份 JSON / 哈希）交给客人？地图体量很小（一张图几十个物件），放进握手包还是单独消息更合适？</li>
+  <li>客人 <code>MapLibrary</code> 里没有这张图时怎么办：拒绝加入并提示「缺少地图」，还是接收房主下发的文档后临时注册？注册后如何不影响 <code>CustomMapTests</code> 对目录的假设？</li>
+</ul>
+
+<p>把设计方案写成一段文字（或一份 GitHub Issue），再开始改代码；改动必须同时补一条覆盖「客人收到地图并正确初始化」的测试，并跑四层回归。</p>
+
+<h3>提交纪律与最小验证表</h3>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>你改了什么</th><th>先读</th><th>至少跑这些</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>teach/</code> 教学文件</td><td>本页与 <code>RESOURCES.md</code></td><td>浏览器直接打开检查链接；不需要跑 Unity</td></tr>
+    <tr><td>工作台界面 <code>MapWorkbench.cs</code> / <code>MapLibrary.cs</code></td><td>第 4、6 章</td><td><code>check-unity.mjs</code> → <code>dotnet test tools/regression/rules</code> → <code>verify-unity.ps1</code></td></tr>
+    <tr><td>模拟、战场、数据布局</td><td>第 4、5 章</td><td>四层全跑，尤其不能跳过 <code>export-v022.mjs --check</code></td></tr>
+    <tr><td>打包脚本、构建流程</td><td><code>docs/UNITY.md</code></td><td><code>verify-unity.ps1 -BuildWindows</code>，检查 ZIP、SHA256 与冒烟日志</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>最后记住三条底线：旧地图与冻结基准不改；新文件配齐 <code>.meta</code>（让 Unity 生成或保证末尾换行）；暂存时只点名本次相关文件，把 Unity 自动改写的设置文件留在工作区之外。</p>
+
+<div class="reverse">
+  <p>改一行代码之前，先知道它会被哪一层门禁接住。</p>
+  <p class="small">单元测试接住规则，无头回归接住模拟与协议，资产门禁接住 GUID，冒烟接住真实构建；四层都没响，才轮到说「改好了」。</p>
+</div>
+
+<div class="callout ask">
+  <p class="callout-title">边读边问</p>
+  <p>做完任务 1 后，把你保存的 <code>my-yard.json</code> 前 10 行和 EditMode 测试输出发给 agent，请它像代码评审一样检查：ID 是否合法、坐标是否在边界内、<code>role</code> 是否被正确规整、有没有该加的测试还没加。这就是你以后和 agent 协作的标准姿势——<strong>先自己动手，再拿证据来讨论</strong>。</p>
+</div>
+
+<div class="quiz" data-correct="对。Site 构造函数 switch 决定 label/health/size（Describe 由它派生），MapLibrary.Kinds 决定校验白名单与工作台按钮；其余是数据驱动自动生效的。" data-wrong="回到任务 2 的第 1、2 步：一处是数据（FieldLayout.Site 的 switch），一处是白名单（MapLibrary.Kinds），其余环节会跟着自动生效。">
+  <p class="quiz-label">检索小测 · 10</p>
+  <p class="quiz-q">给自定义地图新增一种普通静物类型，最少要同步修改哪两处？</p>
+  <div class="options">
+    <button type="button" class="option">TankGame.Awake 里的启动流程与 ProjectSetup.Check</button>
+    <button type="button" class="option">Fixtures/v022.json 与 tools/regression/export-v022.mjs</button>
+    <button type="button" class="option" data-ok="1">FieldLayout.Site 构造函数的 switch 与 MapLibrary.Kinds</button>
+    <button type="button" class="option">CrewSession 的全部工厂方法与 Headless.cs 替身</button>
+  </div>
+  <p class="quiz-feedback" aria-live="polite"></p>
+</div>
+
+<div class="end-links">
+  <p class="callout-title">继续走 · Keep Going</p>
+  <ul class="link-list">
+    <li>
+      <a class="ref-title" href="../reference/map-json-and-workbench.html">参考 · 地图 JSON 与工作台速查</a>
+      <span class="ref-desc">工作台按钮与快捷键、JSON 字段表、17 种物件的耐久与尺寸、角度与 unit 约定。做图时开着这一页。</span>
+    </li>
+    <li>
+      <a class="ref-title" href="../reference/unity-code-map.html">参考 · Unity 代码地图与命令速查</a>
+      <span class="ref-desc">从 Hangar.unity 到 FieldView 的调用链、四个程序集职责、关键文件表、每一条回归命令与产物路径。</span>
+    </li>
+    <li>
+      <a class="ref-title" href="../../docs/UNITY.md">仓库文档 · Unity 迁移与验收</a>
+      <span class="ref-desc">官方维护说明：运行结构、本地回归、Windows 验收命令、实机验收清单与迁移边界。</span>
+    </li>
+    <li>
+      <a class="ref-title" href="../RESOURCES.md">资源清单 · RESOURCES</a>
+      <span class="ref-desc">本课用到的 Unity 官方文档、社区入口，以及目前没有中文官方资料的缺口说明。</span>
+    </li>
+    <li>
+      <a class="ref-title" href="https://docs.unity3d.com/Manual/ExecutionOrder.html">Unity Manual · Execution Order</a>
+      <span class="ref-desc">当你想确认某个事件（Awake、OnEnable、Update、LateUpdate、OnDestroy）的确切顺序时，回到首要来源。</span>
+    </li>
+  </ul>
+</div>
+</main>
+<div class="progress" aria-hidden="true"><i></i></div>
+</body>
+</html>

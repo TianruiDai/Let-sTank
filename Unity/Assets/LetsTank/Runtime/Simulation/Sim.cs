@@ -19,6 +19,8 @@ namespace LetsTank
     public sealed class WorldState
     {
         public int mode;
+        public string mapId = "", mapName = "";
+        public string mapRevision = "";
         public float time;
         public TankState tank = new TankState();
         public CrewState[] players = new CrewState[4];
@@ -64,11 +66,27 @@ namespace LetsTank
 
     public static partial class Sim
     {
-        public static WorldState Create(int mode)
+        public static WorldState Create(int mode) => Build(Mathf.Clamp(mode, 0, 3), "", "");
+
+        public static WorldState Create(string mapId)
         {
-            var w = new WorldState {mode = Mathf.Clamp(mode, 0, 3)};
+            var doc = MapLibrary.Find(mapId);
+            if (doc == null) throw new ArgumentException("未知地图：" + mapId);
+            return Build(MapLibrary.CustomMode, doc.id, doc.name);
+        }
+
+        static WorldState Build(int mode, string mapId, string mapName)
+        {
+            var w = new WorldState {mode = mode, mapId = mapId, mapName = mapName};
+            if (mode == MapLibrary.CustomMode) w.mapRevision = MapLibrary.Revision(mapId);
             for (int i = 0; i < 4; i++) w.players[i] = new CrewState();
             if (w.mode == 3) w.tank.position = new Vector3(-10, 0, -6);
+            var map = MapLibrary.For(w);
+            if (map != null && map.version >= 2)
+            {
+                w.tank.position = MapSurface.World(map, map.spawnX, map.spawnZ);
+                w.tank.yaw = Angle(map.spawnYaw);
+            }
             Join(w, 0);
             Battlefield.Init(w);
             return w;
@@ -233,7 +251,7 @@ namespace LetsTank
                 p.emote = 0;
                 p.emoteTime = 0;
             }
-            else if (f.emote > 0 && f.emote <= 6 && p.melee == 0 && p.position.y <= .001f)
+            else if (f.emote > 0 && f.emote <= 6 && p.melee == 0 && FootClearance(w,p) <= .001f)
             {
                 Cancel(p);
                 p.emote = f.emote;
