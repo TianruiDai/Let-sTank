@@ -1,0 +1,322 @@
+{
+  "modules": [
+    {
+      "name": "door_single",
+      "tris": 132,
+      "bounds": [
+        1.1,
+        0.18,
+        2.35
+      ],
+      "materials": [
+        "wood",
+        "metal"
+      ],
+      "colliders": 0
+    },
+    {
+      "name": "door_double",
+      "tris": 168,
+      "bounds": [
+        1.85,
+        0.22,
+        2.45
+      ],
+      "materials": [
+        "wood",
+        "metal",
+        "stone"
+      ],
+      "colliders": 0
+    },
+    {
+      "name": "door_industrial",
+      "tris": 108,
+      "bounds": [
+        2.35,
+        0.24,
+        2.75
+      ],
+      "materials": [
+        "metal",
+        "brick"
+      ],
+      "colliders": 0
+    },
+    {
+      "name": "door_roller",
+      "tris": 144,
+      "bounds": [
+        2.55,
+        0.22,
+        2.65
+      ],
+      "materials": [
+        "metal",
+        "brick"
+      ],
+      "colliders": 0
+    },
+    {
+      "name": "window_sash",
+      "tris": 132,
+      "bounds": [
+        1.25,
+        0.22,
+        1.7
+      ],
+      "materials": [
+        "glass_warm",
+        "wood",
+        "stone"
+      ],
+      "colliders": 0
+    },
+    {
+      "name": "window_arch",
+      "tris": 144,
+      "bounds": [
+        1.25,
+        0.24,
+        1.9
+      ],
+      "materials": [
+        "glass_warm",
+        "stone"
+      ],
+      "colliders": 0
+    },
+    {
+      "name": "window_factory",
+      "tris": 120,
+      "bounds": [
+        1.95,
+        0.14,
+        1.85
+      ],
+      "materials": [
+        "glass_cold",
+        "metal"
+      ],
+      "colliders": 0
+    },
+    {
+      "name": "cornice_2m",
+      "tris": 96,
+      "bounds": [
+        2.05,
+        0.3,
+        0.34
+      ],
+      "materials": [
+        "stone"
+      ],
+      "colliders": 0
+    },
+    {
+      "name": "cornice_3m",
+      "tris": 120,
+      "bounds": [
+        3.05,
+        0.3,
+        0.34
+      ],
+      "materials": [
+        "stone"
+      ],
+      "colliders": 0
+    },
+    {
+      "name": "cornice_4m",
+      "tris": 144,
+      "bounds": [
+        4.05,
+        0.3,
+        0.34
+      ],
+      "materials": [
+        "stone"
+      ],
+      "colliders": 0
+    },
+    {
+      "name": "cornice_6m",
+      "tris": 192,
+      "bounds": [
+        6.05,
+        0.3,
+        0.34
+      ],
+      "materials": [
+        "stone"
+      ],
+      "colliders": 0
+    },
+    {
+      "name": "chimney_res_a",
+      "tris": 76,
+      "bounds": [
+        0.72,
+        0.66,
+        1.75
+      ],
+      "materials": [
+        "brick",
+        "metal"
+      ],
+      "colliders": 0
+    },
+    {
+      "name": "chimney_res_b",
+      "tris": 104,
+      "bounds": [
+        0.92,
+        0.62,
+        2.15
+      ],
+      "materials": [
+        "brick",
+        "stone"
+      ],
+      "colliders": 0
+    },
+    {
+      "name": "chimney_industrial",
+      "tris": 192,
+      "bounds": [
+        1.201,
+        1.217,
+        3.2
+      ],
+      "materials": [
+        "brick",
+        "metal"
+      ],
+      "colliders": 0
+    },
+    {
+      "name": "pipe_straight",
+      "tris": 84,
+      "bounds": [
+        0.1645,
+        0.1645,
+        2.6
+      ],
+      "materials": [
+        "metal"
+      ],
+      "colliders": 0
+    },
+    {
+      "name": "pipe_elbow",
+      "tris": 84,
+      "bounds": [
+        0.2658,
+        0.1515,
+        0.3693
+      ],
+      "materials": [
+        "metal"
+      ],
+      "colliders": 0
+    },
+    {
+      "name": "pipe_hopper",
+      "tris": 64,
+      "bounds": [
+        0.42,
+        0.32,
+        0.55
+      ],
+      "materials": [
+        "metal"
+      ],
+      "colliders": 0
+    },
+    {
+      "name": "sill_stone",
+      "tris": 60,
+      "bounds": [
+        1.35,
+        0.24,
+        0.16
+      ],
+      "materials": [
+        "stone"
+      ],
+      "colliders": 0
+    },
+    {
+      "name": "sill_brick",
+      "tris": 84,
+      "bounds": [
+        1.35,
+        0.22,
+        0.14
+      ],
+      "materials": [
+        "brick"
+      ],
+      "colliders": 0
+    },
+    {
+      "name": "sign_tavern",
+      "tris": 88,
+      "bounds": [
+        0.52,
+        0.78,
+        0.8
+      ],
+      "materials": [
+        "wood",
+        "metal",
+        "signage"
+      ],
+      "colliders": 0
+    },
+    {
+      "name": "sign_fascia",
+      "tris": 62,
+      "bounds": [
+        2.55,
+        0.16,
+        0.55
+      ],
+      "materials": [
+        "metal",
+        "signage"
+      ],
+      "colliders": 0
+    },
+    {
+      "name": "sign_blade",
+      "tris": 64,
+      "bounds": [
+        0.36,
+        0.17,
+        1.35
+      ],
+      "materials": [
+        "metal",
+        "signage",
+        "glass_cold"
+      ],
+      "colliders": 0
+    },
+    {
+      "name": "clock_face",
+      "tris": 114,
+      "bounds": [
+        1.3241,
+        0.208,
+        1.3241
+      ],
+      "materials": [
+        "stone",
+        "metal",
+        "signage"
+      ],
+      "colliders": 0
+    }
+  ]
+}

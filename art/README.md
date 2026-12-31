@@ -1,5 +1,9 @@
 # 雨燕号 · Blender 资产库
 
+## 铸钟街 · 城市战地图资产
+
+原创雨夜英伦工业港口风格的共享模块库、贴图与导入管线位于 [bellfoundry](bellfoundry/README.md)，与角色及旧版资产相互独立。
+
 ## 当前默认模型 · 雨燕 07
 
 [八套 Blender 母版](masters) 对应 [八套运行资源](runtime/rainbird07)。Unity 自动导入它们。修改前请先看 [编辑、导出与回归指南](rainbird07/README.md)。

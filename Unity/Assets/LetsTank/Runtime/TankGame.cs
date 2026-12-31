@@ -97,6 +97,7 @@ namespace LetsTank
             Cursor.visible=!locked;
             wheel=false; bind=-1; focus=""; suppressFire=true;
             session?.ReleaseInput();
+            BellfoundryDirector.Sync(world,eye);
         }
         void StartSession(bool host,int rangeSeat=0)
         {
@@ -139,6 +140,7 @@ namespace LetsTank
         }
         void OnDestroy()
         {
+            BellfoundryDirector.Restore();
             CancelRelay();
             var previous=session; session=null; previous?.Dispose();
             Cursor.lockState=CursorLockMode.None; Cursor.visible=true;
@@ -224,6 +226,7 @@ namespace LetsTank
 
         void LateUpdate()
         {
+            BellfoundryDirector.Sync(world,eye);
             var t=Tank; var p=Me;
             bool climb=p.work=="climb", cabin=!Menu && p.seat==0 && (climb ? Sim.Feet(world,local).y-t.position.y<1.37f : !p.outside);
             bool act=p.emoteTime>0, chase=(third || act) && !climb && p.seat==0 && !p.aiming;
