@@ -1,0 +1,190 @@
+#rbIdentity{border:1px solid #6995a6;border-radius:22px;padding:0;width:min(418px,93vw);max-height:95vh;overflow:auto;color:#f2f9f8;background:linear-gradient(145deg,#1b3546,#0b1722 74%);box-shadow:inset 0 1px #c3efff52,0 24px 90px #000b;text-align:left;color-scheme:dark}
+#rbIdentity::backdrop{background:#030e19a6;backdrop-filter:blur(7px)}
+#rbIdentity form{padding:25px 28px 26px;display:grid;gap:12px}
+#rbIdentity header,#rbIdentity footer,#rbIdentity .rbEntry{display:flex;align-items:center;position:static;gap:10px;margin:0;padding:0;width:auto;background:none;box-shadow:none;transform:none;pointer-events:auto}
+#rbIdentity header{font:700 12px Consolas,monospace;color:#6ff3ff;letter-spacing:2px}
+#rbIdentity header i{height:2px;background:linear-gradient(90deg,#86efff66,transparent);flex:1}
+#rbIdentity label{line-height:1.3;letter-spacing:.06em;font-size:24px;font-weight:bold}
+#rbIdentity .rbEntry{border-radius:10px;background:#081622;border:1px solid #587284;padding-right:13px}
+#rbIdentity .rbEntry:focus-within{border-color:#83f8ff;box-shadow:0 0 0 3px #37d5ff16}
+#rbIdentity input{margin:0;flex:1;width:0;height:50px;outline:none;border:none;box-shadow:none;background:none;padding:0 0 0 14px;font:700 19px system-ui;color:#f4fbff;caret-color:#7ffcfe}
+#rbIdentity output{font:700 13px Consolas,monospace;color:#90cbda}
+#rbIdentity [aria-invalid=true]+output{color:#ffb66d}
+#rbIdentity p{margin:0 0 10px;font-size:13px;line-height:1.4;color:#afc8d5}
+#rbIdentity button{display:block;border:1px solid #506b7a;border-radius:9px;background:#182f40;color:#e7f4ff;font-weight:700;font-size:14px;padding:0 18px;height:40px;cursor:pointer;box-shadow:none}
+#rbIdentity #rbResetName{margin-right:auto;color:#a8d3e7;border:none;background:none;padding:0}
+#rbIdentity #rbSaveName{background:#89f1fa;border-color:#aff7ff;color:#062032}
+#rbIdentity button:hover{filter:brightness(1.18)}
+#rbIdentity button:disabled{opacity:.45;cursor:default}
+/* Rainbird cockpit. Instrument cluster and glass share a scale independent of the render target. */
+#game{
+ --cream:#eef7fa;--sun:#7decff;--glass:#0a1c2be8;--line:#91c7dd52;--enamel:#20384a;--brass:#ffba6a;
+ --hud-amber:#ffb66b;--hud-jade:#7eeac8;--hud-ivory:#f4f9f6;--hud-ink:#0a1c2b;
+ --hud-base:linear-gradient(142deg,#213c4fef 0%,#0d2233f2 60%,#0a1928f2);
+ --hud-seam:inset 0 1px #cbfbff30,0 0 0 1px #05111eaa,0 4px 12px #03111d38;
+ --hud-line:1px solid #97cfed60;--lcd:#7ceeff;--edge:clamp(11px,2.1vmin,32px);color:var(--cream)
+}
+#shade{background:linear-gradient(#05122270,transparent 18% 82%,#05122277),radial-gradient(ellipse at center,transparent 50%,#09152524)}
+#game header .brand{gap:.52em;margin:0;align-items:center;padding:.33em .75em .33em .33em;background:linear-gradient(100deg,#0b1d2ee8,#0b1d2ec9);border:1px solid #b9eeff3b;border-radius:2em .75em .75em 2em;box-shadow:0 3px 16px #0a21372b}
+#game header .brand .plate{min-width:8.75em;max-width:23vw;margin:0;padding:0;border:0;background:none;box-shadow:none}
+#game header .brand #crew{width:3.24em;height:3.21em;transform:none;filter:drop-shadow(0 0 4px #57d6ff45)}
+#game header .brand .callsign{display:flex;white-space:nowrap;gap:.6em;height:1.56em;line-height:1.2;margin:0 0 .05em}
+#game .callsign h1{font-size:1em;letter-spacing:.03em;overflow:hidden;text-overflow:ellipsis;max-width:16vw}
+#game .callsign .serial{font:700 .77em/1.2 var(--mono);letter-spacing:.02em;color:#a0c7da;margin-left:auto}
+#game .callsign .serial i{color:var(--hud-amber)}
+#game header .plate .vitals{height:1.05em;gap:.46em}
+#game header .plate .vitals i{height:.32em;background:#081727;border-radius:2px;mask:none}
+#game header .plate .vitals b{color:var(--cream);font:700 .97em var(--mono)}
+#game header .plate .vitals:not(.low){color:#8eedd0}
+#game header .plate #hull:not(.low){color:var(--lcd)}
+#game header .plate .vitals.low b{color:#ff9b70}
+#game #utils button,#game #instruments #leave,#game #bearing>div{background:var(--hud-base);color:var(--cream);border:var(--hud-line);border-radius:.74em;box-shadow:var(--hud-seam)}
+#game #bearing>div{padding:.27em .84em;border-radius:1em;font-size:.87em;letter-spacing:.06em}
+#game #utils button:hover,#game #instruments #leave:hover{background:#265870;color:var(--lcd);border-color:var(--lcd)}
+#game #capture{background:linear-gradient(#bdf9ff,#65daf8);border-color:#cdfeff;color:#0b2334;box-shadow:0 3px #328bac,0 6px 22px #03172255}
+#game :is(#keys,#cue,#guideKey,#instruments) kbd{background:#d5ecf6;color:#0a2234;border-radius:.3em;text-shadow:none;font:800 .96em/1.18 var(--mono);padding:.17em .43em;box-shadow:0 1px #6397b7}
+#game #guideKey,#game #keys,#game #cue,#game #instruments{border-radius:.82em}
+#game #guideKey>span:last-child kbd{background:#83ecff}
+#game #instruments strong{color:var(--lcd)}
+#game #instruments .readout{border-color:#79b9dd4f}
+#game .tag,#game :is(#hint,#work,#toast,#dispatch,#transceiver,#stance){background:#0c2133eb;color:var(--hud-ivory);box-shadow:var(--hud-seam);border:var(--hud-line);border-radius:.65em}
+#game .tag:before,#game #work i{background:var(--lcd)}
+#game .tag:after{border-top-color:var(--lcd)}
+#game #contact{color:#ffca86;text-shadow:0 1px 3px #13232d,0 0 5px #13232d}
+#game #dot{background:#dcfcff;box-shadow:0 0 0 1px #143546,0 0 7px #79f0ff}
+#game #belt>div{border:var(--hud-line);background:linear-gradient(160deg,#204159c7,#0a1727ed);border-radius:.72em}
+#game #belt>div.packed{background:var(--hud-base)}
+#game #belt>div.selected{box-shadow:inset 0 -3px var(--lcd),0 0 11px #12c2ff42;background:linear-gradient(#275571,#154055);border-color:var(--lcd)}
+#game #belt .selected em{color:#0c2030;background:var(--lcd)}
+#game #belt small,#game #reserveAmmo{color:var(--cream)}
+#game #magazine{background:linear-gradient(90deg,transparent,#0e2135ea 15%,#0d2335f5);border-radius:.7em}
+#game #magazine:not(.low) i{background:linear-gradient(90deg,var(--lcd) var(--ammo),#7a9cb587 var(--ammo))}
+#game #optic.gun{background:radial-gradient(circle,transparent 0 39vmin,#12395557 42vmin,#091320 42.5vmin,#608499 43vmin,#0f2336 43.3vmin,#16374c 44vmin,#102232 44.4vmin,#0a1724 48vmin)}
+#game #optic.gun::after{background:linear-gradient(#0c2939,#0c2939) center/100% 1px no-repeat,linear-gradient(#0c2939,#0c2939) center/1px 100% no-repeat;mask:radial-gradient(circle,transparent 0 1.6vmin,black 1.65vmin)}
+#game #optic.gun::before{height:4vmin;width:4vmin;border:1.5px solid #97f4ff;box-shadow:0 0 0 1px #12233a,inset 0 0 0 1px #102637;background:radial-gradient(circle,#fda843 0 2px,#182731 2px 3px,transparent 3.3px)}
+#game #optic.commander{background:radial-gradient(ellipse at center,transparent 0 53%,#152e47b5 61%,#0a1625 67%)}
+#game .rbStation{--lamp:#74ecff}
+#game .rbStation .warn{--lamp:#ffb357;color:var(--lamp)}
+#game:is(.guiding,.browsing,.performing,.atTitle) #rbConsole,#game:has(#overlay:not([hidden])) #rbConsole{display:none}
+#rbConsole{--size:clamp(11px,min(1.15vw,2.06vh),19px);font-size:var(--size);position:absolute;inset:0;pointer-events:none;color:var(--cream);font-variant-numeric:tabular-nums}
+#rbConsole .rbPod{
+ position:absolute;bottom:var(--edge);display:flex;align-items:center;gap:.76em;width:15.9em;min-height:6.12em;
+ margin:0;padding:.65em 1.15em .67em 1.03em;border-radius:1.04em;isolation:isolate;
+ background:linear-gradient(145deg,#c9dce4,#557183 50%,#345369);
+ box-shadow:0 0 0 2px #08121fc7,0 5px 15px #08162180;color:var(--lamp)
+}
+#rbConsole .rbPod:before{content:'';position:absolute;inset:1.5px;z-index:-1;border:1px solid #051220;border-radius:.99em;box-shadow:inset 0 0 0 1px #64839954,inset 0 1px 4px #020b13;
+ background:radial-gradient(ellipse at top left,#25435a,#10273a 48%,#091725 93%)}
+#rbConsole .rbPod:after{content:'';position:absolute;inset:1.5px auto auto 1.65em;height:2px;width:2.7em;border-radius:2px;background:var(--lamp);box-shadow:0 0 .5em var(--lamp)}
+#rbConsole .rbPort{left:var(--edge)}
+#rbConsole .rbStarboard{right:var(--edge)}
+#rbConsole .rbDial{width:5.75em;margin:-.18em -.15em -.12em -.23em;font-family:var(--mono)}
+#rbConsole .rbStack{min-width:0;flex:1;display:grid;gap:.23em;line-height:1.13}
+#rbConsole .rbCap{display:flex;align-items:center;justify-content:space-between;gap:.42em;color:#bfd6e3;font-weight:700;font-size:.91em;letter-spacing:.055em}
+#rbConsole .rbCap b{font-weight:800;font-size:1.02em;color:var(--lamp)}
+#rbConsole .rbData{font:700 .94em/1.1 var(--mono);letter-spacing:.02em;color:#b3c8d9}
+#rbConsole #rbGear{border:1px solid #81bfd265;border-radius:.29em;padding:.02em .45em;min-width:2.1em;text-align:center;font-family:var(--mono)}
+#rbConsole #rbEngine{font-size:1.1em;color:var(--lamp)}
+#rbConsole #rbLitres{font-size:1.48em;color:var(--lamp)}
+#rbConsole #rbRpm{color:#fff}
+#rbConsole .rbMeter{height:.44em;background:#395167;mask:repeating-linear-gradient(to right,black 0 calc(5% - 1.6px),transparent calc(5% - 1.6px) 5%);margin-top:.04em}
+#rbConsole .rbMeter i{height:100%;display:block;background:var(--lamp)}
+#rbConsole .rbSteer{margin-top:.26em;color:#7fb1c6;line-height:1em}
+#rbConsole .rbTrack{height:.41em;margin:.12em 3%;background:repeating-linear-gradient(90deg,#7a9eb5 0 1px,transparent 1px 5%),linear-gradient(#516c7d,#516c7d) center/100% 1px no-repeat;position:relative}
+#rbConsole #rbMarker{position:absolute;background:var(--lamp);top:50%;height:.85em;width:.45em;border-radius:.12em;transform:translate(-50%,-50%);transition:left 90ms;box-shadow:0 0 .5em #7ceeff99}
+#rbConsole .rbAmmo{display:flex;align-items:baseline;gap:.5em;color:#b6d5ea;font:700 1.12em/1 var(--mono)}
+#rbConsole .rbAmmo b{color:#f5fcff;font-size:2.4em;letter-spacing:-.045em}
+#rbConsole .rbAmmo svg{width:1.9em;margin-left:auto;color:var(--lamp)}
+#rbConsole .rbPivot{width:5.52em;margin-left:-.23em}
+#rbConsole .rbAngles{color:#f8fdff;font-size:1.1em;letter-spacing:0;margin:.09em 0;display:flex;justify-content:space-between}
+#rbCross,#rbRing{position:absolute;left:50%;top:50%;color:var(--lamp);filter:drop-shadow(0 1px 1px #011422) drop-shadow(0 0 1px #102335)}
+#rbCross{width:clamp(122px,25vmin,300px);transform:translate(-50%,-50%);overflow:visible}
+#rbRing{width:0;height:0}
+#rbRing i{position:absolute;top:-1px;left:0;width:clamp(5px,1.2vmin,15px);height:2px;background:currentColor;transform-origin:left center;transform:rotate(var(--axis,0deg)) translateX(var(--radius))}
+#rbRing i:nth-child(2){--axis:90deg}
+#rbRing i:nth-child(3){--axis:180deg}
+#rbRing i:nth-child(4){--axis:270deg}
+#game:is([data-station="1"],[data-station="2"]):not(.guiding) #instruments{position:absolute;bottom:var(--edge);background:none;border:none;box-shadow:none;padding:0;gap:0;font-size:clamp(11px,min(1.2vw,2.2vh),18px)}
+#game:is([data-station="1"],[data-station="2"]):not(.guiding) #instruments>:not(#leave){display:none}
+#game:is([data-station="1"],[data-station="2"]):not(.guiding) #leave{font-size:.97em;height:2.24em;gap:.56em;border-radius:.55em}
+#game:is([data-station="1"],[data-station="2"]):not(.guiding) #cue{bottom:calc(var(--edge) + 7.7em)}
+#game[data-station="2"] #hint{display:none}
+#game:is([data-station="1"],[data-station="2"]) #guideKey>span:nth-child(3){display:none}
+@media(max-width:960px),(max-height:540px){
+ #game .callsign .serial{display:none}
+ #game header .brand{font-size:.9em}
+ #game header .brand .plate{min-width:9em}
+ #game #guideKey{font-size:.88em}
+ #rbConsole .rbPod{width:15.6em;padding-left:.94em;padding-right:.94em}
+}
+@media(max-width:740px){
+ #rbConsole .rbPod{font-size:.91em;width:15.6em}
+ #game header .brand #crew{display:none}
+ #game header .brand{padding:.45em .74em;border-radius:1em}
+}
+@media(max-width:580px){
+ #game:is([data-station="1"],[data-station="2"]):not(.guiding) #instruments{bottom:var(--edge)}
+ #game #instruments #leave{padding:.4em}
+ #game #leave kbd{display:none}
+}
+
+/* Quiet view. Hold the guide to reveal the full key list and readouts. */
+#game:not(.guiding) .brand .serial,
+#game:not(.guiding) .brand .vitals.full b,
+#game:not(.guiding) .brand #moodKey,
+#game:not(.guiding) :is(#guideKey #viewCue,#guideKey #escCue),
+#game:not(.guiding) #bearing #sector,
+#game:not(.guiding)[data-station="0"]:not(.outside) #bearing,
+#game:not(.guiding) #belt:not(:has(.packed)),
+#game:not(.guiding) #belt>div:not(.packed),
+#game[data-station="1"]:not(:has(#hint:not([hidden]))) #dot,
+#game.guiding #hint,#game.browsing #rbConsole,#game:has(#overlay:not([hidden])) :is(header,footer,#hint,#dot,#bearing,#toast,#cue),
+#game:has(#hint:not([hidden])):not(.outside) #cue{display:none}
+#game:not(.guiding) .brand .vitals svg{width:1em;height:.86em}
+#game:not(.guiding) #bearing>div{padding:0;background:none;box-shadow:none;border:none;color:var(--lcd)}
+#game:not(.guiding) #degrees{color:var(--lcd);text-shadow:var(--text)}
+#game #guideKey{padding:.44em .72em;font-size:.9em;font-weight:600;gap:1em;border-radius:.64em;background:#091e2dc9;border:1px solid #c4f3ff38;box-shadow:none}
+#game #guideKey>span:nth-child(2){display:inline-flex}
+#game:not(.practice) #guideKey>span:first-child{display:inline-flex}
+#game.practice #guideKey>span:first-child{display:none}
+#game #guideKey span{color:#e2edf4}
+#game #guideKey kbd,#game #leave kbd{background:#153950;border:1px solid #72bdd580;box-shadow:none;color:#a1efff;padding:.08em .42em;font-family:var(--mono)}
+#game #instruments #leave{background:#102538de;color:#dce8ed;border:1px solid #86bdd354;box-shadow:none}
+#game #hint{font-size:1em;line-height:1.4;padding:.36em .74em;border-radius:.56em;color:#eefaff;white-space:nowrap;background:#091e2dec;box-shadow:0 2px 7px #071a2c3b;border:1px solid #8ec3db57;letter-spacing:.025em}
+#game #hint kbd{display:inline-block;font:700 .9em/1.25 var(--mono);border-radius:.27em;padding:.13em .37em;color:#052338;background:var(--lcd);margin-right:.58em;box-shadow:none}
+#game #hint:not([hidden])~#dot{background:#bdfaff;outline:1px solid #8afaff;outline-offset:3px}
+#game #tags .tag{font-size:.95em;font-weight:650;gap:.48em;box-shadow:0 1px 4px #03152866;background:#0b2133e6;border-color:#6ea9c083;padding:.29em .62em;border-radius:.52em}
+#game #tags .tag:before{background:none;border:1px solid #80dffa;transform:none;border-radius:50%;width:.43em;height:.43em}
+#game #tags .tag.close:before{background:var(--lcd)}
+#game #tags .tag:after{content:'';left:50%;height:.65em;width:1px;background:#8ee8ff;opacity:.85;border:0}
+#game #tags .tag.close{color:#a4f1ff;border-color:#81dfee}
+#game #keys{font-size:.94em;padding:.69em 1.12em;gap:.75em 1.45em}
+#game #keys span:not(:last-child):after{background:#6b92a7}
+#game #belt>div.packed:not(.selected){background:#12283be6;border-color:#88b4ca75}
+#game #belt>div.packed.selected{background:#1b425b;box-shadow:inset 0 -2px var(--lcd);border-color:#82e9f8}
+#game #crewStrip button{color:var(--cream);background:var(--glass);border:var(--hud-line)}
+#game #boot{background:radial-gradient(ellipse at center,#28475b,#0b1928 83%)}
+#game #work{max-width:90vw}
+#game #toast{font-weight:550;font-size:.95em;max-width:85vw;white-space:normal}
+#game #guideKey span:has(kbd){white-space:nowrap}
+#game #capture{font-size:1em;height:2.65em}
+@media(max-width:665px){
+ #game:not(.practice) #guideKey>span:first-child{display:none}
+ #game #guideKey{padding:.45em .58em}
+}
+body:has(#fieldChart:not([hidden])) #game>:not(#world,#shade){visibility:hidden}
+#game:not(.guiding)[data-station="2"] #work{display:none}
+#game:not(.guiding) #stance:not(.blocked){display:none}
+
+#game:not(.guiding) .brand .vitals.full{display:none}
+#game:not(.guiding) .brand:not(:has(.vitals:not(.full):not([hidden]))) #crew{width:2.6em;height:2.56em}
+#game:not(.guiding) .brand:not(:has(.vitals:not(.full):not([hidden]))) .plate{min-width:0}
+#game:not(.guiding) .brand .callsign{margin-bottom:0}
+#game #rbDriver .rbStack{gap:.36em}
+#game #rbDriver .rbCap{letter-spacing:.015em}
+#game .rbStation{position:absolute;inset:0}
+#game #rbEngine.warn{color:#ffc075}
+#game #rbBeltState{font-size:1em;white-space:nowrap}
+#game .rbPort.warn #rbRounds{color:#ffc075}
+#game #rbConsole .rbPort.warn .rbCap{color:#fed693}
+#game #rbConsole .rbStation .rbPod{font-variant-numeric:tabular-nums}

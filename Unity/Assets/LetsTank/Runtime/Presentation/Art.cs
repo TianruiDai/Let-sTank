@@ -19,7 +19,13 @@ namespace LetsTank
             if (!string.IsNullOrEmpty(node))
             {
                 var found = Find(source.transform,node);
-                if (!found) return null;
+                // Earlier team prefabs may only contain the original eight props.
+                if (!found)
+                {
+                    var stock=Resources.Load<GameObject>("Stock/"+pack);
+                    if (stock && stock!=source) found=Find(stock.transform,node);
+                    if (!found) return null;
+                }
                 source = found.gameObject;
             }
             var instance = Object.Instantiate(source,parent,false);
@@ -79,6 +85,13 @@ namespace LetsTank
             {
                 var g=Spawn("guns",new[]{"M1911","Thompson","Scout","Eagle"}[gun],parent);
                 if (g) { g.transform.localPosition=Vector3.zero; return g; }
+            }
+            else if (!string.IsNullOrEmpty(id))
+            {
+                // The library is arranged on a display rack. Grip offsets are
+                // authored in the children, so place the root at the socket.
+                var item=Spawn("items",id,parent);
+                if (item) { item.transform.localPosition=Vector3.zero; return item; }
             }
             var root=Group(id,parent);
             var metal=new Color(.29f,.34f,.40f);

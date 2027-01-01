@@ -15,7 +15,7 @@ namespace LetsTank.Editor
     {
         public const string Scene = "Assets/LetsTank/Scenes/Hangar.unity";
         const string Settings = "Assets/LetsTank/Settings/";
-        public static readonly string[] Packs = {"sherman","cabin","crew","hands","guns","opposition","oasis"};
+        public static readonly string[] Packs = {"sherman","cabin","crew","hands","guns","opposition","oasis","items"};
 
         static ProjectSetup() { EditorApplication.delayCall += Prepare; }
 
@@ -33,7 +33,7 @@ namespace LetsTank.Editor
         [MenuItem("Lets Tank/Prepare project")]
         public static void Setup()
         {
-            // A clean clone only needs the editor, the package registry and the seven shared packs.
+            // A clean clone only needs the editor, the package registry and the shared packs.
             var pipeline = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(Settings + "Desert.asset");
             if (pipeline == null)
             {

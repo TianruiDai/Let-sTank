@@ -1,0 +1,1243 @@
+{
+  "props": [
+    {
+      "model": "ruin_spire",
+      "x": -47,
+      "z": -21,
+      "yaw": 180,
+      "scale": 0.75
+    },
+    {
+      "model": "ruin_spire",
+      "x": -2,
+      "z": -69,
+      "yaw": 180,
+      "scale": 0.69
+    },
+    {
+      "model": "ruin_spire",
+      "x": 28,
+      "z": -78,
+      "yaw": 0,
+      "scale": 0.92
+    },
+    {
+      "model": "ruin_spire",
+      "x": 62,
+      "z": -28,
+      "yaw": 0,
+      "scale": 0.77
+    },
+    {
+      "model": "ruin_spire",
+      "x": 0,
+      "z": 29,
+      "yaw": 90,
+      "scale": 0.91
+    },
+    {
+      "model": "ruin_spire",
+      "x": -49,
+      "z": 21,
+      "yaw": 180,
+      "scale": 1.09
+    },
+    {
+      "model": "dead_oak",
+      "x": -72.76,
+      "z": -92.52,
+      "yaw": 179.0,
+      "scale": 1.9
+    },
+    {
+      "model": "dead_ash",
+      "x": -56.71,
+      "z": -5.59,
+      "yaw": 329.3,
+      "scale": 1.8
+    },
+    {
+      "model": "dead_oak",
+      "x": 72.54,
+      "z": 3.45,
+      "yaw": 114.8,
+      "scale": 2.06
+    },
+    {
+      "model": "dead_ash",
+      "x": 34.67,
+      "z": 52.74,
+      "yaw": 183.2,
+      "scale": 1.21
+    },
+    {
+      "model": "dead_ash",
+      "x": 53.0,
+      "z": -92.01,
+      "yaw": 9.8,
+      "scale": 1.12
+    },
+    {
+      "model": "dead_ash",
+      "x": -60.17,
+      "z": 39.36,
+      "yaw": 65.4,
+      "scale": 1.89
+    },
+    {
+      "model": "dead_oak",
+      "x": 67.86,
+      "z": 10.31,
+      "yaw": 32.0,
+      "scale": 1.15
+    },
+    {
+      "model": "dead_oak",
+      "x": -20.52,
+      "z": 59.75,
+      "yaw": 255.7,
+      "scale": 1.16
+    },
+    {
+      "model": "dead_oak",
+      "x": 18.55,
+      "z": -87.03,
+      "yaw": 1.1,
+      "scale": 1.48
+    },
+    {
+      "model": "dead_ash",
+      "x": -64.71,
+      "z": -74.35,
+      "yaw": 139.9,
+      "scale": 1.99
+    },
+    {
+      "model": "dead_ash",
+      "x": 72.01,
+      "z": -55.53,
+      "yaw": 18.6,
+      "scale": 1.21
+    },
+    {
+      "model": "dead_oak",
+      "x": 45.08,
+      "z": 58.53,
+      "yaw": 63.2,
+      "scale": 1.4
+    },
+    {
+      "model": "dead_oak",
+      "x": 53.16,
+      "z": -100.12,
+      "yaw": 95.9,
+      "scale": 1.28
+    },
+    {
+      "model": "dead_ash",
+      "x": -57.61,
+      "z": 42.6,
+      "yaw": 242.3,
+      "scale": 1.19
+    },
+    {
+      "model": "dead_ash",
+      "x": 66.75,
+      "z": -79.51,
+      "yaw": 29.0,
+      "scale": 2.08
+    },
+    {
+      "model": "dead_ash",
+      "x": 14.59,
+      "z": 69.28,
+      "yaw": 190.2,
+      "scale": 2.25
+    },
+    {
+      "model": "dead_ash",
+      "x": -3.02,
+      "z": -94.03,
+      "yaw": 284.3,
+      "scale": 1.14
+    },
+    {
+      "model": "dead_ash",
+      "x": -67.59,
+      "z": 35.29,
+      "yaw": 242.1,
+      "scale": 1.66
+    },
+    {
+      "model": "dead_ash",
+      "x": 66.66,
+      "z": -56.24,
+      "yaw": 169.4,
+      "scale": 1.59
+    },
+    {
+      "model": "dead_ash",
+      "x": 23.56,
+      "z": 60.03,
+      "yaw": 287.7,
+      "scale": 1.68
+    },
+    {
+      "model": "dead_ash",
+      "x": -58.25,
+      "z": -87.63,
+      "yaw": 273.0,
+      "scale": 1.64
+    },
+    {
+      "model": "dead_ash",
+      "x": -65.93,
+      "z": -62.47,
+      "yaw": 114.5,
+      "scale": 1.32
+    },
+    {
+      "model": "dead_ash",
+      "x": 83.13,
+      "z": -44.81,
+      "yaw": 246.0,
+      "scale": 1.63
+    },
+    {
+      "model": "dead_ash",
+      "x": -27.98,
+      "z": 61.82,
+      "yaw": 338.1,
+      "scale": 1.18
+    },
+    {
+      "model": "dead_ash",
+      "x": 32.39,
+      "z": -85.24,
+      "yaw": 203.5,
+      "scale": 2.14
+    },
+    {
+      "model": "dead_oak",
+      "x": -61.11,
+      "z": -66.62,
+      "yaw": 271.6,
+      "scale": 1.97
+    },
+    {
+      "model": "dead_oak",
+      "x": 74.82,
+      "z": -86.93,
+      "yaw": 334.8,
+      "scale": 1.19
+    },
+    {
+      "model": "dead_oak",
+      "x": -19.86,
+      "z": 51.8,
+      "yaw": 315.9,
+      "scale": 1.45
+    },
+    {
+      "model": "dead_oak",
+      "x": 9.75,
+      "z": -89.12,
+      "yaw": 334.4,
+      "scale": 1.12
+    },
+    {
+      "model": "dead_oak",
+      "x": -54.68,
+      "z": -75.04,
+      "yaw": 231.4,
+      "scale": 1.07
+    },
+    {
+      "model": "dead_oak",
+      "x": 73.77,
+      "z": -91.94,
+      "yaw": 200.0,
+      "scale": 1.62
+    },
+    {
+      "model": "dead_oak",
+      "x": 27.33,
+      "z": 53.21,
+      "yaw": 217.8,
+      "scale": 1.87
+    },
+    {
+      "model": "dead_oak",
+      "x": -36.14,
+      "z": -91.58,
+      "yaw": 46.2,
+      "scale": 1.54
+    },
+    {
+      "model": "dead_oak",
+      "x": -67.11,
+      "z": -76.1,
+      "yaw": 46.2,
+      "scale": 1.34
+    },
+    {
+      "model": "dead_oak",
+      "x": 69.42,
+      "z": -53.95,
+      "yaw": 278.0,
+      "scale": 2.06
+    },
+    {
+      "model": "dead_ash",
+      "x": -46.96,
+      "z": 53.57,
+      "yaw": 276.9,
+      "scale": 1.4
+    },
+    {
+      "model": "dead_oak",
+      "x": 29.46,
+      "z": -96.81,
+      "yaw": 334.6,
+      "scale": 1.93
+    },
+    {
+      "model": "dead_oak",
+      "x": -56.28,
+      "z": -18.24,
+      "yaw": 324.6,
+      "scale": 1.4
+    },
+    {
+      "model": "dead_ash",
+      "x": 84.57,
+      "z": -12.45,
+      "yaw": 346.7,
+      "scale": 1.29
+    },
+    {
+      "model": "dead_ash",
+      "x": -13.23,
+      "z": 51.98,
+      "yaw": 140.3,
+      "scale": 1.86
+    },
+    {
+      "model": "dead_oak",
+      "x": -53.29,
+      "z": -101.6,
+      "yaw": 275.0,
+      "scale": 2.14
+    },
+    {
+      "model": "dead_oak",
+      "x": -60.49,
+      "z": 21.01,
+      "yaw": 184.3,
+      "scale": 2.08
+    },
+    {
+      "model": "dead_ash",
+      "x": 80.0,
+      "z": -21.23,
+      "yaw": 182.1,
+      "scale": 1.06
+    },
+    {
+      "model": "dead_oak",
+      "x": 2.46,
+      "z": 60.78,
+      "yaw": 2.9,
+      "scale": 2.22
+    },
+    {
+      "model": "dead_ash",
+      "x": -0.02,
+      "z": -88.48,
+      "yaw": 208.3,
+      "scale": 1.32
+    },
+    {
+      "model": "dead_oak",
+      "x": -56.82,
+      "z": 12.76,
+      "yaw": 126.4,
+      "scale": 1.14
+    },
+    {
+      "model": "dead_ash",
+      "x": 81.92,
+      "z": -48.25,
+      "yaw": 133.9,
+      "scale": 1.3
+    },
+    {
+      "model": "dead_oak",
+      "x": -17.45,
+      "z": 52.16,
+      "yaw": 201.7,
+      "scale": 1.85
+    },
+    {
+      "model": "dead_oak",
+      "x": -39.3,
+      "z": -94.33,
+      "yaw": 286.2,
+      "scale": 1.22
+    },
+    {
+      "model": "dead_oak",
+      "x": -61.63,
+      "z": 5.41,
+      "yaw": 100.0,
+      "scale": 1.76
+    },
+    {
+      "model": "dead_ash",
+      "x": 77.37,
+      "z": -75.33,
+      "yaw": 44.5,
+      "scale": 1.46
+    },
+    {
+      "model": "dead_oak",
+      "x": -3.4,
+      "z": 54.04,
+      "yaw": 111.0,
+      "scale": 1.6
+    },
+    {
+      "model": "dead_ash",
+      "x": -49.34,
+      "z": -85.05,
+      "yaw": 156.9,
+      "scale": 1.16
+    },
+    {
+      "model": "dead_ash",
+      "x": -61.04,
+      "z": 17.63,
+      "yaw": 217.7,
+      "scale": 1.59
+    },
+    {
+      "model": "dead_oak",
+      "x": 68.7,
+      "z": -10.33,
+      "yaw": 181.3,
+      "scale": 1.24
+    },
+    {
+      "model": "dead_ash",
+      "x": -48.94,
+      "z": 55.45,
+      "yaw": 335.1,
+      "scale": 1.12
+    },
+    {
+      "model": "dead_ash",
+      "x": -11.28,
+      "z": -98.98,
+      "yaw": 82.8,
+      "scale": 1.25
+    },
+    {
+      "model": "dead_oak",
+      "x": -61.71,
+      "z": -73.12,
+      "yaw": 27.3,
+      "scale": 2.15
+    },
+    {
+      "model": "dead_oak",
+      "x": 74.12,
+      "z": -10.55,
+      "yaw": 109.6,
+      "scale": 1.22
+    },
+    {
+      "model": "dead_oak",
+      "x": -26.56,
+      "z": 64.79,
+      "yaw": 142.1,
+      "scale": 1.22
+    },
+    {
+      "model": "dead_ash",
+      "x": 64.85,
+      "z": -99.35,
+      "yaw": 164.6,
+      "scale": 1.24
+    },
+    {
+      "model": "dead_oak",
+      "x": -63.48,
+      "z": -11.59,
+      "yaw": 160.4,
+      "scale": 1.48
+    },
+    {
+      "model": "dead_oak",
+      "x": 80.07,
+      "z": -89.44,
+      "yaw": 103.0,
+      "scale": 2.25
+    },
+    {
+      "model": "dead_ash",
+      "x": 3.42,
+      "z": 64.44,
+      "yaw": 278.4,
+      "scale": 2.22
+    },
+    {
+      "model": "dead_oak",
+      "x": 56.74,
+      "z": -89.32,
+      "yaw": 91.8,
+      "scale": 1.36
+    },
+    {
+      "model": "dead_ash",
+      "x": -57.34,
+      "z": 41.16,
+      "yaw": 266.1,
+      "scale": 1.89
+    },
+    {
+      "model": "dead_ash",
+      "x": 79.4,
+      "z": -91.47,
+      "yaw": 110.3,
+      "scale": 1.21
+    },
+    {
+      "model": "dead_ash",
+      "x": 15.53,
+      "z": 59.56,
+      "yaw": 353.0,
+      "scale": 1.51
+    },
+    {
+      "model": "dead_ash",
+      "x": -14.85,
+      "z": -91.29,
+      "yaw": 283.4,
+      "scale": 1.54
+    },
+    {
+      "model": "dead_oak",
+      "x": -61.16,
+      "z": -15.79,
+      "yaw": 316.3,
+      "scale": 1.31
+    },
+    {
+      "model": "dead_oak",
+      "x": 69.26,
+      "z": 26.77,
+      "yaw": 145.4,
+      "scale": 1.4
+    },
+    {
+      "model": "dead_ash",
+      "x": -43.78,
+      "z": 51.43,
+      "yaw": 94.1,
+      "scale": 1.76
+    },
+    {
+      "model": "dead_oak",
+      "x": -5.14,
+      "z": -92.66,
+      "yaw": 254.9,
+      "scale": 1.38
+    },
+    {
+      "model": "dead_ash",
+      "x": -61.32,
+      "z": 25.73,
+      "yaw": 56.3,
+      "scale": 1.18
+    },
+    {
+      "model": "dead_oak",
+      "x": 77.32,
+      "z": -70.93,
+      "yaw": 276.2,
+      "scale": 1.9
+    },
+    {
+      "model": "dead_ash",
+      "x": 9.66,
+      "z": 58.4,
+      "yaw": 133.7,
+      "scale": 2.11
+    },
+    {
+      "model": "dead_oak",
+      "x": -30.91,
+      "z": -89.13,
+      "yaw": 352.0,
+      "scale": 1.3
+    },
+    {
+      "model": "dead_oak",
+      "x": -59.16,
+      "z": -40.39,
+      "yaw": 5.8,
+      "scale": 2.25
+    },
+    {
+      "model": "dead_oak",
+      "x": 78.73,
+      "z": 34.81,
+      "yaw": 217.9,
+      "scale": 1.16
+    },
+    {
+      "model": "dead_ash",
+      "x": 29.41,
+      "z": 55.53,
+      "yaw": 354.8,
+      "scale": 1.51
+    },
+    {
+      "model": "dead_oak",
+      "x": -64.84,
+      "z": -88.26,
+      "yaw": 127.2,
+      "scale": 1.78
+    },
+    {
+      "model": "dead_oak",
+      "x": -64.54,
+      "z": 43.89,
+      "yaw": 42.4,
+      "scale": 1.09
+    },
+    {
+      "model": "dead_ash",
+      "x": 69.25,
+      "z": -23.61,
+      "yaw": 5.4,
+      "scale": 1.87
+    },
+    {
+      "model": "dead_ash",
+      "x": 47.74,
+      "z": 55.08,
+      "yaw": 201.6,
+      "scale": 1.11
+    },
+    {
+      "model": "dead_ash",
+      "x": -60.32,
+      "z": -95.7,
+      "yaw": 307.6,
+      "scale": 1.53
+    },
+    {
+      "model": "dead_oak",
+      "x": -64.08,
+      "z": 11.48,
+      "yaw": 154.4,
+      "scale": 2.03
+    },
+    {
+      "model": "dead_ash",
+      "x": 82.47,
+      "z": -67.09,
+      "yaw": 188.3,
+      "scale": 2.05
+    },
+    {
+      "model": "dead_oak",
+      "x": -2.57,
+      "z": 66.43,
+      "yaw": 64.7,
+      "scale": 2.13
+    },
+    {
+      "model": "dead_oak",
+      "x": 30.83,
+      "z": -87.63,
+      "yaw": 253.8,
+      "scale": 1.62
+    },
+    {
+      "model": "dead_oak",
+      "x": -62.21,
+      "z": 7.55,
+      "yaw": 90.3,
+      "scale": 1.38
+    },
+    {
+      "model": "dead_ash",
+      "x": 73.59,
+      "z": -40.51,
+      "yaw": 299.9,
+      "scale": 1.93
+    },
+    {
+      "model": "dead_oak",
+      "x": -32.41,
+      "z": 62.5,
+      "yaw": 121.7,
+      "scale": 1.27
+    },
+    {
+      "model": "dead_oak",
+      "x": -70.92,
+      "z": -89.05,
+      "yaw": 155.1,
+      "scale": 2.05
+    },
+    {
+      "model": "dead_ash",
+      "x": -66.7,
+      "z": -33.77,
+      "yaw": 61.5,
+      "scale": 1.34
+    },
+    {
+      "model": "dead_ash",
+      "x": 78.06,
+      "z": -53.3,
+      "yaw": 105.9,
+      "scale": 1.66
+    },
+    {
+      "model": "dead_oak",
+      "x": 15.77,
+      "z": 66.44,
+      "yaw": 107.5,
+      "scale": 2.09
+    },
+    {
+      "model": "dead_oak",
+      "x": -7.12,
+      "z": -99.57,
+      "yaw": 159.2,
+      "scale": 1.15
+    },
+    {
+      "model": "dead_ash",
+      "x": -61.94,
+      "z": -35.02,
+      "yaw": 67.0,
+      "scale": 1.6
+    },
+    {
+      "model": "dead_ash",
+      "x": 82.36,
+      "z": -12.92,
+      "yaw": 61.2,
+      "scale": 1.41
+    },
+    {
+      "model": "dead_oak",
+      "x": -6.42,
+      "z": 58.42,
+      "yaw": 335.2,
+      "scale": 2.24
+    },
+    {
+      "model": "dead_ash",
+      "x": -66.18,
+      "z": -97.92,
+      "yaw": 8.4,
+      "scale": 1.73
+    },
+    {
+      "model": "dead_ash",
+      "x": -60.37,
+      "z": -29.3,
+      "yaw": 257.5,
+      "scale": 2.07
+    },
+    {
+      "model": "dead_oak",
+      "x": 71.08,
+      "z": -85.09,
+      "yaw": 206.3,
+      "scale": 1.65
+    },
+    {
+      "model": "dead_ash",
+      "x": -38.36,
+      "z": 56.0,
+      "yaw": 145.9,
+      "scale": 1.42
+    },
+    {
+      "model": "barbed_wire",
+      "x": -31.2,
+      "z": 38.85,
+      "yaw": 0,
+      "scale": 0.96
+    },
+    {
+      "model": "barbed_wire",
+      "x": -24.6,
+      "z": 38.85,
+      "yaw": 0,
+      "scale": 0.96
+    },
+    {
+      "model": "barbed_wire",
+      "x": 28.4,
+      "z": -11.6,
+      "yaw": 0,
+      "scale": 0.96
+    },
+    {
+      "model": "barbed_wire",
+      "x": 31.7,
+      "z": -11.6,
+      "yaw": 0,
+      "scale": 0.96
+    },
+    {
+      "model": "barbed_wire",
+      "x": 35.0,
+      "z": -11.6,
+      "yaw": 0,
+      "scale": 0.96
+    },
+    {
+      "model": "barbed_wire",
+      "x": -18.9,
+      "z": 37,
+      "yaw": 90,
+      "scale": 0.96
+    },
+    {
+      "model": "barbed_wire",
+      "x": 23.22,
+      "z": -51.5,
+      "yaw": 0,
+      "scale": 0.96
+    },
+    {
+      "model": "barbed_wire",
+      "x": 35.15,
+      "z": -60.5,
+      "yaw": 0,
+      "scale": 0.96
+    },
+    {
+      "model": "barbed_wire",
+      "x": 13.75,
+      "z": -6.05,
+      "yaw": 0,
+      "scale": 0.96
+    },
+    {
+      "model": "barbed_wire",
+      "x": 25.25,
+      "z": -14.52,
+      "yaw": 0,
+      "scale": 0.96
+    },
+    {
+      "model": "barbed_wire",
+      "x": -19.1,
+      "z": 17.45,
+      "yaw": 90,
+      "scale": 0.96
+    },
+    {
+      "model": "barbed_wire",
+      "x": -19.1,
+      "z": 30.45,
+      "yaw": 90,
+      "scale": 0.96
+    },
+    {
+      "model": "barbed_wire",
+      "x": 44.25,
+      "z": -30.1,
+      "yaw": 90,
+      "scale": 0.96
+    },
+    {
+      "model": "barbed_wire",
+      "x": -5.8,
+      "z": -2.05,
+      "yaw": 0,
+      "scale": 0.96
+    },
+    {
+      "model": "barbed_wire",
+      "x": 1.1,
+      "z": -10.75,
+      "yaw": 90,
+      "scale": 0.96
+    },
+    {
+      "model": "barbed_wire",
+      "x": 9.7,
+      "z": -3.9,
+      "yaw": 90,
+      "scale": 0.96
+    },
+    {
+      "model": "barbed_wire",
+      "x": 26.1,
+      "z": -28.4,
+      "yaw": 0,
+      "scale": 0.96
+    },
+    {
+      "model": "barbed_wire",
+      "x": 12.15,
+      "z": -43.05,
+      "yaw": 0,
+      "scale": 0.96
+    },
+    {
+      "model": "barbed_wire",
+      "x": 44.35,
+      "z": -43.9,
+      "yaw": 90,
+      "scale": 0.96
+    },
+    {
+      "model": "dead_oak",
+      "x": -39,
+      "z": 30,
+      "yaw": 145.8,
+      "scale": 0.96
+    },
+    {
+      "model": "dead_ash",
+      "x": -25.32,
+      "z": 22.9,
+      "yaw": 321.5,
+      "scale": 0.66
+    },
+    {
+      "model": "wreck_heap",
+      "x": -25.32,
+      "z": 22.16,
+      "yaw": 74.5,
+      "scale": 0.75
+    },
+    {
+      "model": "dead_oak",
+      "x": -39.25,
+      "z": 17,
+      "yaw": 81.1,
+      "scale": 0.75
+    },
+    {
+      "model": "wreck_heap",
+      "x": -39.25,
+      "z": 16.26,
+      "yaw": 64.0,
+      "scale": 0.97
+    },
+    {
+      "model": "dead_ash",
+      "x": -26,
+      "z": 12.45,
+      "yaw": 214.4,
+      "scale": 1.13
+    },
+    {
+      "model": "dead_oak",
+      "x": -38,
+      "z": 1.8,
+      "yaw": 39.7,
+      "scale": 1.0
+    },
+    {
+      "model": "wreck_heap",
+      "x": -38,
+      "z": 1.06,
+      "yaw": 60.9,
+      "scale": 0.86
+    },
+    {
+      "model": "dead_ash",
+      "x": -21.7,
+      "z": -3.2,
+      "yaw": 346.1,
+      "scale": 1.05
+    },
+    {
+      "model": "wreck_heap",
+      "x": -21.7,
+      "z": -3.94,
+      "yaw": 103.8,
+      "scale": 0.83
+    },
+    {
+      "model": "dead_oak",
+      "x": -19.9,
+      "z": 8,
+      "yaw": 144.4,
+      "scale": 1.25
+    },
+    {
+      "model": "dead_ash",
+      "x": -5,
+      "z": 8.8,
+      "yaw": 100.6,
+      "scale": 1.01
+    },
+    {
+      "model": "wreck_heap",
+      "x": -5,
+      "z": 8.06,
+      "yaw": 95.9,
+      "scale": 0.69
+    },
+    {
+      "model": "dead_oak",
+      "x": 12,
+      "z": 9,
+      "yaw": 126.3,
+      "scale": 0.99
+    },
+    {
+      "model": "wreck_heap",
+      "x": 12,
+      "z": 8.26,
+      "yaw": 101.3,
+      "scale": 0.91
+    },
+    {
+      "model": "dead_ash",
+      "x": -32,
+      "z": -19.8,
+      "yaw": 108.8,
+      "scale": 1.0
+    },
+    {
+      "model": "dead_oak",
+      "x": -30,
+      "z": -36.4,
+      "yaw": 226.9,
+      "scale": 0.73
+    },
+    {
+      "model": "wreck_heap",
+      "x": -30,
+      "z": -37.14,
+      "yaw": 101.5,
+      "scale": 0.82
+    },
+    {
+      "model": "dead_ash",
+      "x": -4,
+      "z": -40,
+      "yaw": 255.6,
+      "scale": 1.3
+    },
+    {
+      "model": "wreck_heap",
+      "x": -4,
+      "z": -40.74,
+      "yaw": 102.3,
+      "scale": 0.75
+    },
+    {
+      "model": "dead_oak",
+      "x": 12,
+      "z": -21,
+      "yaw": 291.3,
+      "scale": 1.25
+    },
+    {
+      "model": "dead_ash",
+      "x": 2,
+      "z": -43,
+      "yaw": 3.7,
+      "scale": 0.67
+    },
+    {
+      "model": "wreck_heap",
+      "x": 2,
+      "z": -43.74,
+      "yaw": 84.4,
+      "scale": 0.75
+    },
+    {
+      "model": "dead_oak",
+      "x": 20,
+      "z": -32,
+      "yaw": 263.5,
+      "scale": 0.97
+    },
+    {
+      "model": "wreck_heap",
+      "x": 20,
+      "z": -32.74,
+      "yaw": 111.6,
+      "scale": 0.82
+    },
+    {
+      "model": "dead_ash",
+      "x": 31,
+      "z": -46,
+      "yaw": 106.2,
+      "scale": 0.85
+    },
+    {
+      "model": "dead_oak",
+      "x": 49,
+      "z": -31,
+      "yaw": 183.0,
+      "scale": 0.82
+    },
+    {
+      "model": "wreck_heap",
+      "x": 49,
+      "z": -31.74,
+      "yaw": 72.0,
+      "scale": 0.72
+    },
+    {
+      "model": "dead_ash",
+      "x": 49,
+      "z": -46,
+      "yaw": 139.9,
+      "scale": 1.19
+    },
+    {
+      "model": "wreck_heap",
+      "x": 49,
+      "z": -46.74,
+      "yaw": 105.5,
+      "scale": 0.7
+    },
+    {
+      "model": "dead_oak",
+      "x": 35,
+      "z": -58,
+      "yaw": 222.9,
+      "scale": 1.25
+    },
+    {
+      "model": "dead_ash",
+      "x": 50,
+      "z": -65,
+      "yaw": 89.7,
+      "scale": 0.69
+    },
+    {
+      "model": "wreck_heap",
+      "x": 50,
+      "z": -65.74,
+      "yaw": 79.9,
+      "scale": 0.94
+    },
+    {
+      "model": "shell_crater",
+      "x": -29,
+      "z": 22,
+      "yaw": 302.4,
+      "scale": 1
+    },
+    {
+      "model": "shell_crater",
+      "x": -35,
+      "z": 12.6,
+      "yaw": 141.7,
+      "scale": 0.85
+    },
+    {
+      "model": "shell_crater",
+      "x": -28.5,
+      "z": 4.8,
+      "yaw": 311.3,
+      "scale": 0.65
+    },
+    {
+      "model": "shell_crater",
+      "x": -17,
+      "z": 1,
+      "yaw": 96.1,
+      "scale": 0.76
+    },
+    {
+      "model": "shell_crater",
+      "x": -4,
+      "z": 5.5,
+      "yaw": 114.4,
+      "scale": 1.12
+    },
+    {
+      "model": "shell_crater",
+      "x": 5,
+      "z": -6,
+      "yaw": 270.1,
+      "scale": 0.66
+    },
+    {
+      "model": "shell_crater",
+      "x": 11,
+      "z": -23,
+      "yaw": 64.3,
+      "scale": 0.9
+    },
+    {
+      "model": "shell_crater",
+      "x": -19,
+      "z": -19,
+      "yaw": 145.0,
+      "scale": 0.94
+    },
+    {
+      "model": "shell_crater",
+      "x": -22,
+      "z": -34,
+      "yaw": 47.4,
+      "scale": 0.78
+    },
+    {
+      "model": "shell_crater",
+      "x": 1,
+      "z": -33,
+      "yaw": 268.7,
+      "scale": 1.1
+    },
+    {
+      "model": "shell_crater",
+      "x": 20,
+      "z": -42,
+      "yaw": 290.9,
+      "scale": 0.76
+    },
+    {
+      "model": "shell_crater",
+      "x": 27,
+      "z": -39,
+      "yaw": 35.7,
+      "scale": 0.66
+    },
+    {
+      "model": "shell_crater",
+      "x": 44,
+      "z": -41,
+      "yaw": 278.9,
+      "scale": 1.12
+    },
+    {
+      "model": "shell_crater",
+      "x": 43,
+      "z": -53,
+      "yaw": 205.2,
+      "scale": 0.9
+    },
+    {
+      "model": "shell_crater",
+      "x": 39,
+      "z": -66,
+      "yaw": 279.2,
+      "scale": 0.82
+    }
+  ]
+}

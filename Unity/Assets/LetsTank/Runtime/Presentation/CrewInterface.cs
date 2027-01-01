@@ -1,4 +1,6 @@
 using System;
+using System.Globalization;
+using System.Text;
 using UnityEngine;
 using static UnityEngine.Mathf;
 
@@ -6,8 +8,10 @@ namespace LetsTank
 {
     public sealed partial class TankGame
     {
-        static readonly string[] Modes={"自由练车","北非试验场","北非交战","练枪房"};
-        static readonly string[] Descriptions={"独自熟悉舱内设备、登车和维修","拆掉墙体，观察装甲与油桶连爆","与步兵、装甲车和低空飞机交战","移动靶、实弹还击与自动换弹"};
+        enum StartAction { Settings, Range, Street }
+        public static System.Collections.Generic.IReadOnlyList<string> HangarLabels {get;} =
+            Array.AsReadOnly(new[] {"设置","射击场","国王大道试玩"});
+        static readonly string[] Modes={"自由练车","北非试验场","北非交战","射击场"};
         string PlayableMap => customMap!="" && MapLibrary.Revision(customMap)!="" ? customMap : "";
         string ModeName()
         {
@@ -16,23 +20,90 @@ namespace LetsTank
                 return string.IsNullOrEmpty(world.mapName) ? "自定义地图" : world.mapName;
             return world.mode>=0 && world.mode<Modes.Length ? Modes[world.mode] : "训练";
         }
-        string SelectedModeName()
-        {
-            var doc=MapLibrary.Find(PlayableMap);
-            if (doc!=null) return doc.name;
-            return chosen>=0 && chosen<Modes.Length ? Modes[chosen] : Modes[1];
-        }
         static readonly string[] Stations={"自由活动","驾驶席","车首机枪","主炮瞄具","无线电"};
         static readonly string[] Parts={"左履带","右履带","发动机","装甲","炮管","车首机枪"};
         static readonly string[] Faces={"哈哈大笑","敬礼","气鼓鼓","吓一跳","呜呜呜","干得漂亮"};
         static readonly string[] Points={"驾驶席","车首机枪","主炮瞄具","无线电","舱盖","弹架 1","弹架 2","弹架 3","弹架 4",
             "炮膛","扳手","油桶 A","油桶 B","加油口","枪架","弹带箱","补给","弹匣"};
-        static readonly Color Ink=new Color(.058f,.106f,.139f,.96f), Glass=new Color(.04f,.088f,.109f,.82f),
-            Gold=new Color(1,.758f,.325f), Paper=new Color(.972f,.97f,.9f), Sea=new Color(.49f,.886f,.81f),
-            Dim=new Color(.68f,.766f,.78f), Fire=new Color(1,.454f,.35f);
+        // Neutral instruments, amber controls and red damage warnings.
+        static readonly Color Ink=new Color(.036f,.044f,.052f,.98f), Glass=new Color(.032f,.043f,.052f,.83f),
+            Gold=new Color(1,.711f,.307f), Paper=new Color(.976f,.98f,.985f), Sea=new Color(.811f,.862f,.889f),
+            Dim=new Color(.644f,.682f,.704f), Fire=new Color(1,.298f,.239f),
+            Recess=new Color(.017f,.021f,.026f,.96f), Rim=new Color(.798f,.843f,.868f,.31f),
+            Steel=new Color(.137f,.164f,.185f), Hover=new Color(.207f,.245f,.275f);
+        static readonly Color Silver=new Color(.78f,.822f,.851f), Chalk=Color.white,
+            Soot=new Color(.03f,.038f,.046f,.96f);
         GUIStyle label,entry;
         Font face;
         float W,H;
+        const string PlateKey="lt.vehicleName";
+        const string DefaultName="雨燕号";
+        string vehicleName, nameDraft="";
+        Texture2D menuArt, menuShade;
+        Panel previousPage;
+
+        public string VehicleName => vehicleName ?? (vehicleName=SanitizeVehicleName(PlayerPrefs.GetString(PlateKey,DefaultName)));
+
+        public static string SanitizeVehicleName(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return DefaultName;
+            var clean=new StringBuilder();
+            for (int i=0;i<value.Length;i++)
+            {
+                char ch=value[i];
+                if (char.IsSurrogatePair(value,i)) { clean.Append(ch).Append(value[++i]); continue; }
+                if (char.IsSurrogate(ch) || char.IsControl(ch) || ch=='<' || ch=='>') continue;
+                if (char.GetUnicodeCategory(ch)==UnicodeCategory.Format && ch!='\u200d') continue;
+                if (char.IsWhiteSpace(ch))
+                {
+                    if (clean.Length>0 && clean[clean.Length-1]!=' ') clean.Append(' ');
+                }
+                else clean.Append(ch);
+            }
+            string text=clean.ToString().Trim(' ','\u200d').Normalize();
+            if (text.Length==0) return DefaultName;
+            // Mono may report emoji sequences as individual text elements.
+            // Apply both limits at whole cluster boundaries, as in the trial.
+            int count=0, flags=0, accepted=0;
+            var starts=StringInfo.ParseCombiningCharacters(text);
+            for (int i=0;i<starts.Length;i++)
+            {
+                int start=starts[i], cp=char.ConvertToUtf32(text,start);
+                int end=i+1==starts.Length?text.Length:starts[i+1];
+                flags=cp>=0x1f1e6 && cp<=0x1f1ff && end-start==2 ? flags+1 : 0;
+                if (start>0 && (cp==0x200d || (text[start-1]=='\u200d' && char.GetUnicodeCategory(text,start)==UnicodeCategory.OtherSymbol) ||
+                    (cp>=0x1f3fb && cp<=0x1f3ff) || (flags!=0 && flags%2==0))) continue;
+                if (Encoding.UTF8.GetByteCount(text,0,start)>192) break;
+                accepted=start;
+                if (++count>12) break;
+            }
+            if (count<=12 && Encoding.UTF8.GetByteCount(text)<=192) accepted=text.Length;
+            text=text.Substring(0,accepted).TrimEnd(' ','\u200d');
+            return text.Length==0 ? DefaultName : text;
+        }
+        void SaveVehicleName()
+        {
+            vehicleName=nameDraft=SanitizeVehicleName(nameDraft);
+            PlayerPrefs.SetString(PlateKey,vehicleName);
+            PlayerPrefs.Save();
+            GUI.FocusControl(null);
+        }
+        void EditVehicleName(float x,float y,float width)
+        {
+            var rect=new Rect(x,y,width,42);
+            if (Event.current.type==EventType.MouseDown && rect.Contains(Event.current.mousePosition)) bind=-1;
+            GUI.SetNextControlName("VehicleName");
+            nameDraft=GUI.TextField(rect,nameDraft,192,entry);
+        }
+        void Nameplate(float x,float y,float width,int size,Color tint)
+        {
+            label.fontSize=size;
+            label.fontStyle=FontStyle.Bold;
+            float measured=label.CalcSize(new GUIContent(VehicleName)).x;
+            int fit=Min(size,Max(12,FloorToInt(size*(width-4)/Max(1,measured))));
+            Text(x,y+(size-fit)/2f,width,VehicleName,fit,tint,TextAnchor.MiddleLeft,true);
+        }
+
         static string NameOf(string id)
         {
             switch (id)
@@ -46,12 +117,43 @@ namespace LetsTank
                 default: return "—";
             }
         }
-        static void Box(float x,float y,float width,float height,Color c)
+        static void Box(float x,float y,float width,float height,Color c,float radius=0,float stroke=0)
         {
-            var old=GUI.color; GUI.color=c;
-            GUI.DrawTexture(new Rect(x,y,width,height),Texture2D.whiteTexture);
-            GUI.color=old;
+            if (width<=0 || height<=0 || Event.current.type!=EventType.Repaint) return;
+            GUI.DrawTexture(new Rect(x,y,width,height),Texture2D.whiteTexture,
+                ScaleMode.StretchToFill,true,0,c,stroke,radius);
         }
+
+        static void Plate(float x,float y,float width,float height,Color body,float radius=2)
+        {
+            radius=Min(radius,2);
+            Box(x,y+2,width,height,new Color(0,0,0,.29f),radius);
+            Box(x,y,width,height,body,radius);
+            Box(x,y,width,height,Rim,radius,1);
+        }
+
+        static void Lens(float cx,float cy,float r)
+        {
+            void Disc(float size,Color c) => Box(cx-r*size,cy-r*size,2*r*size,2*r*size,c,r*size);
+            Disc(1,Paper); Disc(.86f,Steel); Disc(.77f,Recess);
+            Disc(.58f,Sea); Disc(.49f,Hover); Disc(.37f,Sea); Disc(.21f,Paper);
+            Box(cx-.43f*r,cy-.55f*r,.2f*r,.2f*r,Paper,.1f*r);
+        }
+
+        string Key(int index)
+        {
+            switch (keys[index])
+            {
+                case KeyCode.LeftControl: return "Ctrl";
+                case KeyCode.RightControl: return "右 Ctrl";
+                case KeyCode.LeftShift: return "Shift";
+                case KeyCode.RightShift: return "右 Shift";
+                case KeyCode.Space: return "空格";
+                case KeyCode.Return: return "回车";
+                default: return keys[index].ToString();
+            }
+        }
+
         void Text(float x,float y,float width,string text,int size,Color c,TextAnchor anchor=TextAnchor.MiddleLeft,bool bold=false)
         {
             label.normal.textColor=c; label.fontSize=size; label.alignment=anchor;
@@ -64,19 +166,27 @@ namespace LetsTank
         {
             Rect r=new Rect(x,y,width,height);
             bool hover=r.Contains(Event.current.mousePosition);
-            Box(x,y,width,height,primary?(hover?Paper:Gold):(hover?Sea:new Color(.16f,.245f,.288f)));
-            Center(x,y+(height-31)*.5f,width,title,18,primary||hover?Ink:Paper,true);
+            Box(x,y,width,height,primary?(hover?Chalk:Gold):(hover?Hover:Steel),2);
+            Box(x,y,width,height,hover?Paper:Rim,2,1);
+            Center(x+3,y+(height-31)*.5f,width-6,title,18,primary?Ink:Paper,true);
             return GUI.Button(r,GUIContent.none,GUIStyle.none);
         }
         void OnGUI()
         {
-            if (world==null || !enabled || probing) return;
+            if (!enabled || session==null || world==null || probing || (Playing && Event.current.type!=EventType.Repaint)) return;
             if (label==null)
             {
                 face=Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC","WenQuanYi Micro Hei","Arial"},24);
-                label=new GUIStyle(GUI.skin.label) {font=face,wordWrap=false,clipping=TextClipping.Clip,padding=new RectOffset()};
-                entry=new GUIStyle(GUI.skin.textField) {font=face,fontSize=22,padding=new RectOffset(12,10,6,6)};
+                label=new GUIStyle(GUI.skin.label) {font=face,richText=false,wordWrap=false,clipping=TextClipping.Clip,padding=new RectOffset()};
+                entry=new GUIStyle(GUI.skin.textField) {font=face,richText=false,fontSize=20,padding=new RectOffset(12,10,6,6)};
             }
+            if (previousPage!=panel)
+            {
+                if (panel==Panel.Settings) nameDraft=VehicleName;
+                GUI.FocusControl(null);
+                previousPage=panel;
+            }
+            // Keep the 4:3 safe area for panels and cap peripheral HUD travel on wide screens.
             Matrix4x4 old=GUI.matrix;
             float scale=Min(Screen.width/1240f,Screen.height/760f);
             if (scale<=0) return;
@@ -84,14 +194,27 @@ namespace LetsTank
             GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
             if (Playing) { Hud(); GUI.matrix=old; return; }
             if (panel==Panel.Hangar) { Hangar(); GUI.matrix=old; return; }
-            Box(0,0,W,H,new Color(.023f,.049f,.065f,.56f));
+            bool findingCrew=panel==Panel.Net || panel==Panel.Connecting;
+            if (Menu && menuArt) GUI.DrawTexture(new Rect(0,0,W,H),menuArt,ScaleMode.ScaleAndCrop,false);
+            Box(0,0,W,H,findingCrew ? new Color(.035f,.038f,.036f,.51f) : new Color(.025f,.028f,.028f,.67f));
             if (panel==Panel.Map) Chart();
             else
             {
                 float width=panel==Panel.Settings || panel==Panel.Guide || panel==Panel.Workshop ? 750:542;
                 GUI.BeginGroup(new Rect((W-width)/2,(H-626)/2,width,626));
-                Box(0,0,width,626,Ink);Box(0,0,82,5,Gold);
-                Text(38,25,width-70,"RAINBIRD   /   M4A3      •      07",14,Sea);
+                if (findingCrew || panel==Panel.Settings)
+                {
+                    Box(0,0,width,626,Soot,2);
+                    Box(0,0,width,2,Gold);
+                    Nameplate(38,20,width-110,15,Silver);
+                }
+                else
+                {
+                    Plate(0,0,width,626,Ink);
+                    Box(0,0,width,2,Gold);
+                    Lens(56,40,16);
+                    Nameplate(85,26,width-210,15,Sea);
+                }
                 switch (panel)
                 {
                     case Panel.Pause: PausePage(); break;
@@ -114,100 +237,126 @@ namespace LetsTank
         }
         void Hangar()
         {
-            float y=(H-696)*.5f;
-            Box(0,0,495,H,Ink);Box(493,0,2,H,new Color(.95f,.72f,.37f,.4f));
-            Text(54,y+9,410,"L E T ’ S    T A N K       /       0 7",17,Sea);
-            Text(50,y+45,400,"雨燕号",64,Paper,TextAnchor.MiddleLeft,true);
-            Text(55,y+132,409,"北非车组     •     训练与交战",19,Dim);
-            for (int i=0;i<4;i++)
+            if (!menuShade)
             {
-                float top=y+186+i*62;
-                bool sel=PlayableMap=="" && chosen==i;
-                var rect=new Rect(52,top,392,56);
-                bool hover=rect.Contains(Event.current.mousePosition);
-                Box(52,top,392,56,sel?new Color(.20f,.305f,.317f):hover?new Color(.17f,.225f,.27f):Glass);
-                if (sel) Box(52,top,4,56,Gold);
-                Text(69,top+14,46,"0"+(i+1),18,sel?Gold:Dim);
-                Text(116,top+3,314,Modes[i],20,sel?Gold:Paper,TextAnchor.MiddleLeft,true);
-                Text(116,top+29,320,Descriptions[i],13,Dim);
-                if (GUI.Button(rect,GUIContent.none,GUIStyle.none)) { chosen=i; customMap=""; }
+                menuArt=Resources.Load<Texture2D>("BellfoundryMenu");
+                menuShade=new Texture2D(128,1,TextureFormat.RGBA32,false) {wrapMode=TextureWrapMode.Clamp};
+                for (int i=0;i<menuShade.width;i++)
+                {
+                    float t=Clamp01(i/(.74f*(menuShade.width-1)));
+                    menuShade.SetPixel(i,0,new Color(.022f,.024f,.027f,SmoothStep(.94f,0,t)));
+                }
+                menuShade.Apply(false,true);
             }
-            var docs=MapLibrary.Menu();
-            float cy=y+432, ry=cy+26;
-            Text(54,cy,360,"自定义地图  /  MAP WORKBENCH",12,Sea);
-            if (docs.Length==0)
-                Text(54,ry,390,"尚无地图 · 打开 Lets Tank → 地图工作台创建",14,Dim);
+            var screen=new Rect(0,0,W,H);
+            if (menuArt) GUI.DrawTexture(screen,menuArt,ScaleMode.ScaleAndCrop,false);
+            GUI.DrawTexture(screen,menuShade);
+
+            float x=W*.077f, width=Min(W*.26f,336), top=H*.5f-200;
+            Text(x-3,top,width,"LET’S",59,Chalk,TextAnchor.MiddleLeft,true);
+            for (int i=0;i<3;i++) Box(x+198,top+18+i*17,86,5,Gold);
+            Text(x-6,top+47,width+30,"TANK",99,Paper,TextAnchor.MiddleLeft,true);
+            float y=top+198;
+            for (int i=0;i<HangarLabels.Count;i++)
+            {
+                var action=(StartAction)i;
+                if (!HangarButton(x,y+i*68,width,action)) continue;
+                switch (action)
+                {
+                    case StartAction.Settings: OpenSettings(); break;
+                    case StartAction.Range: PlayTraining(); break;
+                    case StartAction.Street: PlayStreet(); break;
+                }
+                return;
+            }
+            if (message!="") Text(x,y+211,W-x*2,message,17,Gold);
+        }
+        void OpenSettings()
+        {
+            // Both the title screen and pause menu share the same editor.
+            back=panel;
+            Switch(Panel.Settings);
+        }
+
+        bool HangarButton(float x,float y,float width,StartAction action)
+        {
+            const float height=60;
+            var rect=new Rect(x,y,width,height);
+            bool hover=rect.Contains(Event.current.mousePosition);
+            bool street=action==StartAction.Street;
+            Color edge=street || hover ? Gold : Silver;
+            Box(x,y,width,height,hover ? new Color(.209f,.163f,.102f,.95f) : Glass,2);
+            Box(x,y,width,height,hover ? Gold : Rim,2,1);
+            if (street || hover) Box(x,y,4,height,Gold);
+            float cx=x+29,cy=y+height*.5f;
+            if (street)
+            {
+                Box(cx-8,cy-3,16,12,edge,1,1.6f);
+                Box(cx-4,cy-11,8,9,edge,1,1.6f);
+                Box(cx-2,cy+2,4,7,edge);
+                Box(cx-11,cy+8,22,1.6f,edge);
+            }
+            else if (action==StartAction.Range)
+            {
+                Box(cx-9,cy-9,18,18,edge,9,1.6f);
+                for (int i=-1;i<=1;i+=2)
+                {
+                    Box(cx+i*9-3,cy-1,6,2,edge);
+                    Box(cx-1,cy+i*9-3,2,6,edge);
+                }
+                Box(cx-1.5f,cy-1.5f,3,3,edge,1.5f);
+            }
             else
             {
-                customBrowse=Clamp(customBrowse,0,docs.Length-1);
-                var doc=docs[customBrowse];
-                bool sel=PlayableMap==doc.id;
-                var mapRect=new Rect(90,ry,314,50);
-                bool hover=mapRect.Contains(Event.current.mousePosition);
-                Box(52,ry,392,50,sel?new Color(.20f,.305f,.317f):hover?new Color(.17f,.225f,.27f):Glass);
-                if (sel) Box(52,ry,4,50,Gold);
-                if (Button(54,ry+3,32,44,"‹"))
+                for (int i=-1;i<=1;i++)
                 {
-                    customBrowse=(customBrowse+docs.Length-1)%docs.Length;
-                    if (PlayableMap!="") customMap=docs[customBrowse].id;
+                    Box(cx-11,cy+8*i-1,22,2,edge);
+                    Box(cx+(i==0 ? 3 : -7),cy+8*i-3,5,6,edge,1);
                 }
-                if (Button(408,ry+3,32,44,"›"))
-                {
-                    customBrowse=(customBrowse+1)%docs.Length;
-                    if (PlayableMap!="") customMap=docs[customBrowse].id;
-                }
-                if (GUI.Button(mapRect,GUIContent.none,GUIStyle.none)) customMap=doc.id;
-                Text(96,ry+5,300,doc.name,16,sel?Gold:Paper,TextAnchor.MiddleLeft,true);
-                Text(96,ry+26,300,sel?"已选中 · 开始训练进入      "+doc.id:doc.id+" · "+doc.sites.Length+" 个物件",12,Dim);
             }
-            if (Button(52,y+526,392,58,"开始单人训练     ›",true)) StartSession(false);
-            if (Button(52,y+596,191,48,"多人车组   1–4")) { message=""; Switch(Panel.Net); }
-            if (Button(253,y+596,191,48,"设置")) { back=panel; Switch(Panel.Settings); }
-            Text(53,y+654,435,"UNITY    /    0.30.0   PREVIEW     •     "+Application.version,13,Dim);
-            if (message!="")
-            {
-                Box(520,H-100,W-542,64,Ink);
-                Text(535,H-85,W-566,message,17,Gold);
-            }
-            if (Button(W-148,30,112,44,"退出游戏")) Application.Quit();
-            Text(W-404,H-62,354,"M4A3     /     NORTH AFRICA     /     1943",15,Paper,TextAnchor.MiddleRight);
+            Text(x+56,cy-17,width-102,HangarLabels[(int)action],21,hover?Gold:Chalk,TextAnchor.MiddleLeft,true);
+            Center(x+width-45,cy-22,40,"›",30,edge);
+            return GUI.Button(rect,GUIContent.none,GUIStyle.none);
         }
         void NetworkPage()
         {
-            Text(38,63,455,"多人车组",32,Paper);
+            Text(38,63,225,"国王大道 · 前线",24,Paper);
+            if (Button(278,56,226,48,"单人试玩",true)) { PlayStreetSolo(); return; }
             if (Button(38,123,226,44,"公网中继",internet)) { internet=true; message=""; }
             if (Button(278,123,226,44,"局域网",!internet)) { internet=false; message=""; }
             if (internet && !UnityRelay.Linked)
             {
                 Text(38,212,466,"此版本尚未绑定 Unity Cloud 项目",22,Gold);
-                Text(38,267,466,"开发者可在 Unity 的 Project Settings → Services",16,Dim);
-                Text(38,297,466,"关联项目，启用 Relay 后重新打包。",16,Dim);
+                Text(38,267,466,"开发者可在 Unity 的 Project Settings → Services",16,Silver);
+                Text(38,297,466,"关联项目，启用 Relay 后重新打包。",16,Silver);
                 if (Button(38,372,466,52,"改用局域网")) internet=false;
             }
             else
             {
-                Text(38,181,466,internet?"通过 Unity Relay 加密连接，无需交换 IP。":"仅限可信局域网或私有虚拟组网。",16,Dim);
-                if (Button(38,224,466,53,"创建房间   /   "+SelectedModeName(),true))
+                Text(38,181,466,internet?"通过 Unity Relay 加密连接，无需交换 IP。":"仅限可信局域网或私有虚拟组网。",16,Silver);
+                if (Button(38,224,466,53,"创建四人协作房间",true))
                 {
                     if (internet) BeginRelay(true); else StartSession(true);
+                    return;
                 }
                 if (internet)
                 {
-                    Text(38,295,466,"公网房间码",16,Sea);
+                    Text(38,295,466,"公网房间码",16,Silver);
                     relayCode=GUI.TextField(new Rect(38,332,466,44),relayCode,12,entry).Trim().ToUpperInvariant();
                 }
                 else
                 {
-                    Text(38,295,285,"房主 IPv4",16,Sea);Text(331,295,174,"房间码",16,Sea);
+                    Text(38,295,285,"房主 IPv4",16,Silver);Text(331,295,174,"房间码",16,Silver);
                     address=GUI.TextField(new Rect(38,332,277,44),address,15,entry);
                     invite=GUI.TextField(new Rect(331,332,173,44),invite,8,entry);
                 }
                 if (Button(38,395,466,53,"加入车组"))
                 {
                     if (internet) BeginRelay(false); else Connect();
+                    return;
                 }
                 Text(38,459,466,message!=""?message:"房主按 Esc 查看邀请信息。房主退出时，对局结束。",16,message!=""?Gold:Dim);
-                Text(38,489,466,"请使用相同版本，仅将房间码告知队友。",15,Dim);
+                Text(38,489,466,"请使用相同版本，仅将房间码告知队友。",15,Silver);
             }
             if (Button(38,534,466,53,"返回")) ReturnHome();
         }
@@ -222,7 +371,7 @@ namespace LetsTank
                 GUIUtility.systemCopyBuffer=session.Code;
             if (Button(38,171,466,53,"继续",true)) Switch(Panel.Flight);
             if (Button(38,238,226,47,third?"改用第一人称":"改用第三人称")) ToggleView();
-            if (Button(278,238,226,47,"设置")) { back=panel;Switch(Panel.Settings); }
+            if (Button(278,238,226,47,"设置")) OpenSettings();
             if (Button(38,299,226,47,"操作指南")) Switch(Panel.Guide);
             if (Button(278,299,226,47,"车库与故障演练")) Switch(Panel.Workshop);
             if (Owner)
@@ -235,8 +384,10 @@ namespace LetsTank
                     Switch(Panel.Flight);
                 }
             }
-            Text(38,438,465,"机组成员    "+Roster(),16,Dim);
-            if (Button(38,534,466,53,session.IsNetworked && Owner?"解散房间并返回":"返回主菜单")) ReturnHome();
+            Box(38,433,466,54,Steel,2);
+            Text(51,445,442,"车组    "+Roster(),16,Paper);
+            if (Button(38,534,226,53,session.IsNetworked && Owner?"解散房间并返回":"返回主菜单")) ReturnHome();
+            if (Button(278,534,226,53,"退出游戏")) Application.Quit();
         }
         string Roster()
         {
@@ -250,16 +401,22 @@ namespace LetsTank
             Text(38,65,680,"操作指南",31,Paper);
             string[] lines={
                 "走近设备，对准金色标记并点击。右键退出工位，中键切换视角。",
-                "前舱需要蹲下。驾驶位按操作键点火，方向键位控制履带，空格刹车。",
+                "蹲下进入前舱。驾驶位按 "+Key(7)+" 点火，按 "+Key(6)+" 刹车。",
+                "机枪位按住左键连射，按 "+Key(8)+" 换带。准星随散布扩大，松开可恢复。",
                 "从左侧弹架拿炮弹，对准炮膛按住左键。入座瞄准后左键开火。",
                 "北非场地的炮手还可按装弹键装穿甲弹，按近战键装榴弹。",
                 "用 1–4 收纳或取出物品。走到舱盖下，空手连续操作两次出舱。",
                 "停车并带扳手出舱，靠近故障部位按住左键。加油在车内完成。",
                 "无线电滚轮换台，听完情报后左键呼叫支援。按地图键看已侦察区域。",
-                "车外左键开火、右键瞄准。空仓自动换弹，冲刺、切枪、挥刀可打断。",
+                "车外左键开火、右键瞄准，I 检视。空仓自动换弹，切枪或冲刺可打断。",
                 "按住表情键再移动鼠标，松开表演。操作键位可在设置中查看。"
             };
-            for (int i=0;i<lines.Length;i++) Text(38,132+41*i,683,lines[i],17,i%2==0?Paper:Dim);
+            for (int i=0;i<lines.Length;i++)
+            {
+                float y=125+39*i;
+                Box(39,y+11,6,6,Sea,3);
+                Text(60,y,651,lines[i],17,i%2==0?Paper:Dim);
+            }
             if (Button(38,534,674,53,"返回")) Switch(Panel.Pause);
         }
         void Modules()
@@ -295,7 +452,9 @@ namespace LetsTank
                 }
                 bind=-1; e.Use();
             }
-            Text(38,60,640,"控制与画面",32,Paper);
+            Text(38,60,236,"设置",32,Paper);
+            Text(283,69,135,"车名 · 最多 12 字",15,Dim);
+            EditVehicleName(421,60,291);
             Text(38,116,235,"鼠标灵敏度    "+sensitivity.ToString("0.00"),17,Paper);
             sensitivity=GUI.HorizontalSlider(new Rect(249,126,218,26),sensitivity,.2f,6f);
             if (Button(510,110,202,41,Screen.fullScreen?"切换窗口":"切换全屏"))
@@ -303,16 +462,17 @@ namespace LetsTank
             for (int i=0;i<keys.Length;i++)
             {
                 float x=38+(i/7)*344, y=180+i%7*45;
-                Text(x,y+2,125,KeyNames[i],17,Dim);
-                if (Button(x+125,y,183,37,bind==i?"请按键":keys[i].ToString(),bind==i)) bind=i;
+                Text(x,y+2,125,KeyNames[i],17,Paper);
+                if (Button(x+125,y,183,37,bind==i?"请按键":Key(i),bind==i)) { GUI.FocusControl(null); bind=i; }
             }
+            Text(382,452,125,"步行视角",17,Paper);
             if (Button(507,450,183,37,third?"第三人称":"第一人称")) ToggleView();
             if (Button(38,534,230,53,"恢复默认"))
-            { Array.Copy(Defaults,keys,keys.Length); sensitivity=2.15f; bind=-1; }
+            { Array.Copy(Defaults,keys,keys.Length); sensitivity=2.15f; bind=-1; nameDraft=DefaultName; }
             if (Button(282,534,430,53,"保存并返回",true))
             {
                 for (int i=0;i<keys.Length;i++) PlayerPrefs.SetInt("lt.bind."+i,(int)keys[i]);
-                PlayerPrefs.SetFloat("lt.look",sensitivity);PlayerPrefs.Save();Switch(back);
+                PlayerPrefs.SetFloat("lt.look",sensitivity);SaveVehicleName();Switch(back);
             }
         }
     }

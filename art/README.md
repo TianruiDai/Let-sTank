@@ -1,8 +1,16 @@
 # 雨燕号 · Blender 资产库
 
-## v0.22.0 武器与动作预览
+## 铸钟街 · 城市战地图资产
 
-仓库中的七套[母版](masters)和[运行资源](runtime)可直接用于常规构建。在 `demo/solo` 执行 `npm ci` 后，回到仓库根目录运行 `node art/src/gallery.mjs`，打开 `art/generated/Gallery.html` 查看模型。
+原创雨夜英伦工业港口风格的共享模块库、贴图与导入管线位于 [bellfoundry](bellfoundry/README.md)，与角色及旧版资产相互独立。
+
+## 当前默认模型 · 雨燕 07
+
+[八套 Blender 母版](masters) 对应 [八套运行资源](runtime/rainbird07)。Unity 自动导入它们。修改前请先看 [编辑、导出与回归指南](rainbird07/README.md)。
+
+## 历史记录 · v0.22.0 武器与动作预览
+
+以下说明对应旧版独立工作树。七套基准运行资源保留在 [runtime](runtime) 顶层。在 `demo/solo` 执行 `npm ci` 后，回到仓库根目录运行 `node art/src/gallery.mjs`，打开 `art/generated/Gallery.html` 查看模型。
 
 游戏和展台共用 `demo/solo/src/crewCry.js`。载入仓库中的原版车组时，它会在内存中把站立哭泣改为坐姿。直接打开 `crew.blend` 仍会看到旧动作。需要在 Blender 中编辑坐姿时，可用 `art/src/crew.py` 重新生成车组。
 

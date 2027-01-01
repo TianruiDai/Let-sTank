@@ -30,21 +30,55 @@ for(const path of ['Unity/Assets/LetsTank/Scenes/Hangar.unity','Unity/ProjectSet
   assert(refs.includes(path.endsWith('.unity')?'Unity/Assets/LetsTank/Runtime/TankGame.cs':'Unity/Assets/LetsTank/Scenes/Hangar.unity'),path);
 }
 const source=read('Unity/Assets/LetsTank/Editor/StockArtImporter.cs');
-for(const pack of ['cabin','sherman','hands','crew','guns','oasis','opposition']) {
-  const data=gunzipSync(readFileSync(join(root,'art/runtime/'+pack+'.glb.gz')));
+const packs=['cabin','sherman','hands','crew','guns','oasis','opposition','items'];
+const setup=read('Unity/Assets/LetsTank/Editor/ProjectSetup.cs');
+const declared=setup.match(/string\[\] Packs\s*=\s*\{([^}]+)\}/)[1].match(/\w+/g);
+assert.deepEqual(declared.sort(),[...packs].sort(),'Unity stock pack list');
+for(const pack of packs) {
+  const data=gunzipSync(readFileSync(join(root,'art/runtime/rainbird07/'+pack+'.glb.gz')));
   assert.equal(data.subarray(0,4).toString(),'glTF');
   assert.equal(data.readUInt32LE(8),data.length);
   const gltf=JSON.parse(data.subarray(20,20+data.readUInt32LE(12)).toString());
   const names=gltf.nodes.map(n=>n.name);
+  const roots=gltf.scenes[gltf.scene??0].nodes.map(i=>names[i]);
+  for(const mesh of gltf.meshes) {
+    assert.equal(mesh.primitives.length,1,pack+' '+mesh.name);
+    const primitive=mesh.primitives[0];
+    assert.equal(primitive.mode??4,4);
+    for(const attr of ['POSITION','NORMAL','COLOR_0'])
+      assert(gltf.accessors[primitive.attributes[attr]],pack+' '+mesh.name+' '+attr);
+    if(primitive.indices!=null)
+      assert([5121,5123].includes(gltf.accessors[primitive.indices].componentType),pack+' index width');
+  }
   if(pack==='cabin')for (const key of source.match(/var mounts=new\[\]\{([^}]+)\}/)[1].match(/\w+/g))
     assert(names.includes('Station_'+key+'_0'),'Cabin mount '+key);
+  if(pack==='cabin'){
+    for(let slot=0;slot<4;slot++)for(let variant=0;variant<3;variant++)
+      assert(roots.includes('Station_slot'+slot+'_'+variant),'shell rack / AP / HE');
+    const liner=JSON.parse(read('art/rainbird07/liner.json'));
+    for(const key of ['Hulldriversandenginebulkhead','Castturretringandrevolvingplatform']){
+      assert(roots.includes('Station_'+key+'_0'),key);
+      assert(liner[key].length>0 && liner[key].length<=16000);
+      for(const p of liner[key])assert(p.length===13 && /^[a-f0-9]{6}$/.test(p[0]) && p.slice(1).every(Number.isFinite));
+    }
+  }
   if(pack==='sherman')for (const key of ['Hull','BowGun','HeavyMG','Mantlet','Turret','Cannon','LongGun'])
     assert(names.includes(key),key);
   if(pack==='guns')for (const key of ['M1911','Thompson','Scout','Eagle']) assert(names.includes(key),key);
-  if(pack==='crew')assert.equal(gltf.animations.length,6);
-  if(pack==='hands')assert.equal(gltf.animations.length,2);
+  if(pack==='items')for(const key of ['knife','wrench','AP','HE','canA','canB']) assert(roots.includes(key),key);
+  if(pack==='oasis') {
+    for(const key of ['house','tower','wall','tent','drum','cache','crate','sandbags','gate','truck','paper','palm','flak','wire'])
+      assert(roots.includes(key),key);
+    const gate=gltf.nodes[names.indexOf('gate')],pivot=gate.children.map(i=>gltf.nodes[i]).find(n=>n.name==='Pivot');
+    assert(pivot?.mesh!=null && Math.abs(pivot.translation[0]-2.92)<.001 && Math.abs(pivot.translation[1]-1.14)<.001,'gate hinge');
+  }
+  if(pack==='sherman')assert.equal(names.filter(n=>n.startsWith('Link')).length,168);
+  if(pack==='opposition')for(const role of ['rifle','sniper','gunner','tank','plane'])
+    assert(roots.includes('Axis_'+role+'_body'),role);
+  if(pack==='crew')assert.deepEqual(gltf.animations.map(a=>a.name).sort(),['angry','happy','sad','salute','shock','wink']);
+  if(pack==='hands')assert.deepEqual(gltf.animations.map(a=>a.name).sort(),['Gauntlet_L','Gauntlet_R']);
 }
-console.log(guids.size+' stable asset GUIDs, scene bindings, 7 source packs and cabin mounts OK');
+console.log(guids.size+' stable asset GUIDs, scene bindings, '+packs.length+' source packs and cabin mounts OK');
 
 // The map kernel is an import boundary, not a second copy of the simulation.
 const game='Unity/Assets/LetsTank/';

@@ -7,8 +7,8 @@ using UnityEngine;
 namespace LetsTank.Editor
 {
     // One draft shared by the 2D canvas and Scene view. It reads and writes the same
-    // JSON files MapCatalog loads from Resources/Maps, so a saved map appears
-    // in the hangar and can be launched straight into Play mode.
+    // JSON files MapCatalog loads from Resources/Maps. Any saved map can launch
+    // directly into Play mode from this workbench.
     public sealed partial class MapWorkbench : EditorWindow
     {
         public const string MapFolder = "Assets/LetsTank/Resources/Maps";

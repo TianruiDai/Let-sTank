@@ -14,6 +14,7 @@ namespace LetsTank
             public long mask;
             public Transform[] blocks;
             public bool dead;
+            public SentinelView soldier;
         }
         readonly Transform parent;
         Transform scene;
@@ -25,10 +26,13 @@ namespace LetsTank
         string layoutId = "";
         string revision = "";
         MapGroundView ground;
+        BellfoundryStreet street;
+        FrontlineEffects front;
+        GameObject infantry;
 
-        static readonly Color Sand = new Color(.91f,.69f,.46f);
-        static readonly Color Stone = new Color(.71f,.44f,.29f);
-        static readonly Color Bone = new Color(1,.87f,.68f);
+        static readonly Color Sand = new Color(.795f,.682f,.546f);
+        static readonly Color Stone = new Color(.61f,.48f,.36f);
+        static readonly Color Bone = new Color(.92f,.91f,.84f);
         static readonly Color Steel = new Color(.17f,.19f,.22f);
         static readonly Color Rust = new Color(.68f,.23f,.14f);
         static readonly Color Khaki = new Color(.45f,.41f,.28f);
@@ -114,11 +118,53 @@ namespace LetsTank
             for(int k=0;k<3;k++)
                 Shape(t,Steel,V(0,.26f+.35f*k,0),V(3.38f,.039f,.05f)).localRotation=Quaternion.Euler(0,0,k==1?-7:0);
         }
-        Visual Build(Site s)
+        Visual Build(Site s,bool enemy=true)
         {
             var v=new Visual { root=Root(s.label,scene) };
             var t=v.root;
             t.localPosition=s.origin; t.localRotation=Quaternion.Euler(0,s.yaw,0);
+            if(street!=null)
+            {
+                v.art=street.Bind(s,t);
+                if(v.art) return v;
+            }
+            if (enemy && infantry && s.kind=="soldier")
+            {
+                v.soldier=new SentinelView(infantry.transform,t,s.role);
+                return v;
+            }
+            bool unit=s.unit>=0;
+            string key=unit?"Axis_"+s.role+"_body":s.kind;
+            var g=Art.Spawn(unit?"opposition":"oasis",key,t);
+            if (g)
+            {
+                v.art=g.transform;
+                v.art.localPosition=Vector3.zero;
+                // FieldContacts fixes the gate hinge at local +2.92 m and
+                // the bar extends towards -X. Do not turn the hinge around.
+                v.art.localRotation=s.kind=="gate"?Quaternion.identity:Quaternion.Euler(0,180,0);
+                switch (s.kind)
+                {
+                    case "gate":
+                        v.arm=Find(v.art,"Pivot");
+                        break;
+                    case "tank":
+                        v.turret=Find(v.art,"Axis_tank_turret");
+                        v.mantlet=Find(v.art,"Axis_tank_mantlet");
+                        break;
+                    case "plane":
+                        v.prop=Find(v.art,"Axis_plane_prop");
+                        v.gear=Find(v.art,"Axis_plane_gear");
+                        break;
+                    case "soldier":
+                        v.left=Find(v.art,"Axis_"+s.role+"_left");
+                        v.right=Find(v.art,"Axis_"+s.role+"_right");
+                        break;
+                }
+                return v;
+            }
+
+            // Fallback for missing scenery in development builds.
             switch(s.kind)
             {
                 case "paper": Paper(t); break;
@@ -134,37 +180,13 @@ namespace LetsTank
                         Shape(v.arm,k%2==0?Bone:Rust,V(-.295f-.59f*k,0,0),V(.59f,.2f,.14f));
                     break;
                 default:
-                    bool unit=s.unit>=0;
-                    string key=unit?"Axis_"+s.role+"_body":s.kind;
-                    var g=Art.Spawn(unit?"opposition":"oasis",key,t);
-                    if (g)
-                    {
-                        v.art=g.transform;
-                        v.art.localPosition=Vector3.zero;
-                        v.art.localRotation=Quaternion.Euler(0,180,0);
-                    }
-                    else v.art=Shape(t,unit?Khaki:Stone,V(0,s.size.y*.5f,0),s.size);
-                    if (s.kind=="tank")
-                    {
-                        v.turret=Find(t,"Axis_tank_turret");
-                        v.mantlet=Find(t,"Axis_tank_mantlet");
-                    }
-                    else if(s.kind=="plane")
-                    {
-                        v.prop=Find(t,"Axis_plane_prop");
-                        v.gear=Find(t,"Axis_plane_gear");
-                    }
-                    else if(s.kind=="soldier")
-                    {
-                        v.left=Find(t,"Axis_"+s.role+"_left");
-                        v.right=Find(t,"Axis_"+s.role+"_right");
-                    }
+                    v.art=Shape(t,unit?Khaki:Stone,V(0,s.size.y*.5f,0),s.size);
                     break;
             }
             return v;
         }
 
-        static void Rebuild(Visual v,Site s,long mask)
+        void Rebuild(Visual v,Site s,long mask)
         {
             if(v.mask==mask) return;
             v.mask=mask;
@@ -176,7 +198,10 @@ namespace LetsTank
                 if(show && !v.blocks[k])
                 {
                     Column(s,k,out var c,out var size);
-                    v.blocks[k]=Shape(v.root,k==34?Stone:Bone,c,size);
+                    Color surface=front!=null ? (k==34 ? new Color(.17f,.16f,.15f) : new Color(.31f,.29f,.27f))
+                        : street==null ? (k==34?Stone:Bone)
+                        : k==34 ? new Color(.21f,.24f,.28f) : new Color(.46f,.25f,.21f);
+                    v.blocks[k]=Shape(v.root,surface,c,size);
                 }
                 if(v.blocks[k]) v.blocks[k].gameObject.SetActive(show);
             }
@@ -185,18 +210,14 @@ namespace LetsTank
         void Landscape(int type, MapDocument map)
         {
             bool authored = map != null && map.version >= 2;
-            if (authored) ground = new MapGroundView(scene, map, Sand);
-            else Shape(scene,type==0?new Color(.69f,.72f,.58f):Sand,V(0,-.35f,0),V(460,.7f,460));
-            if (type==0) return;
-            var rng=new System.Random(1942);
-            for(int k=0;k<68;k++)
+            if (type==0)
             {
-                float radius=143+rng.Next(38),height=rng.Next(14,40);
-                float angle=k*137.5f;
-                Vector3 p=Quaternion.Euler(0,angle,0)*V(0,-height*.15f,radius);
-                var hill=Shape(scene,k%2==0?Stone:Sand,p,V(56,height,32),PrimitiveType.Sphere);
-                hill.localRotation=Quaternion.Euler(rng.Next(-9,10),angle,0);
+                Shape(scene,new Color(.69f,.72f,.58f),V(0,-.35f,0),V(460,.7f,460));
+                return;
             }
+            // Legacy fields have a level deck. Only the original airfield
+            // carries the painted strip, never an authored road or the range.
+            ground = new MapGroundView(scene, map ?? new MapDocument(), Sand, !authored && type != 3);
             if (authored) return;
             if(type==3)
             {
@@ -211,14 +232,13 @@ namespace LetsTank
                 Shape(scene,Stone,V(0,2.27f,59),V(34,4.55f,.61f));
                 return;
             }
-            Shape(scene,new Color(.76f,.56f,.4f),V(24,.005f,37),V(10,.01f,95));
-            for(int i=0;i<20;i++) Shape(scene,Bone,V(24,.016f,i*4.6f-7),V(.18f,.015f,2.5f));
+            var rng = new System.Random(1942);
             for(int i=0;i<116;i++)
             {
                 float x=rng.Next(-76,76), z=rng.Next(-53,87);
-                if((x*x+z*z)<36) continue;
+                if((x*x+z*z)<36 || (Mathf.Abs(x-24)<5.4f && z>-11)) continue;
                 float width=rng.Next(9,35)*.01f;
-                Shape(scene,i%2==0?Stone:Bone,V(x,0,z),V(width,.13f,width*1.38f)).localRotation=
+                Shape(scene,i%2==0?Stone:Sand,V(x,0,z),V(width,width*.40f,width*1.38f)).localRotation=
                     Quaternion.Euler(i*27,i*49,12);
             }
         }
@@ -226,6 +246,11 @@ namespace LetsTank
         public void Dispose()
         {
             if(scene) { scene.gameObject.SetActive(false); Object.Destroy(scene.gameObject); }
+            street?.Dispose();
+            street=null;
+            front?.Dispose();
+            front=null;
+            infantry=null;
             ground?.Dispose();
             ground=null;
             scene=null;
@@ -237,8 +262,16 @@ namespace LetsTank
             mode=w.mode; layoutId=w.mapId ?? ""; revision=w.mapRevision ?? "";
             scene=Root("Field",parent);
             particles.Clear(); surfaces.Clear(); allies.Clear();
-            Landscape(mode,MapLibrary.For(w));
+            var map=MapLibrary.For(w);
+            Landscape(mode,map);
+            if(BellfoundryDirector.AppliesTo(w) && map!=null)
+                street=new BellfoundryStreet(scene,map);
             var sites=FieldLayout.For(w);
+            if (BellfoundryLocks.Frontline(w))
+            {
+                front=new FrontlineEffects(scene);
+                infantry=SentinelView.Library();
+            }
             visuals=new Visual[sites.Length];
             for(int i=0;i<sites.Length;i++) visuals[i]=Build(sites[i]);
         }
@@ -261,6 +294,7 @@ namespace LetsTank
             Vector3 d=end-start;
             if (d.sqrMagnitude<.00001f) return;
             Fx((start+end)*.5f,V(width,width,d.magnitude),color).localRotation=Quaternion.LookRotation(d);
+            if (front!=null) surfaces[cursor-1].sharedMaterial=front.Tracer(color==Orange);
         }
         void SmokePuff(Vector3 p,float seconds,bool fire)
         {
@@ -279,10 +313,15 @@ namespace LetsTank
         {
             cursor=0;
             foreach (var r in w.field.rounds)
-                Streak(r.position-r.velocity*.013f,r.position,r.type=="AP"||r.type=="HE"?.083f:.031f,r.from>=0?Orange:Bright);
+            {
+                bool heavy=r.type=="AP" || r.type=="HE" || (front!=null && r.type=="shell");
+                float tail=front!=null ? Mathf.Min(.026f,r.age+.003f) : .013f;
+                Streak(r.position-r.velocity*tail,r.position,heavy?.083f:.031f,r.from>=0?Orange:Bright);
+            }
             foreach (var fx in w.field.effects)
             {
-                if (fx.kind==4) Fx(fx.a,Vector3.one*.13f,Steel);
+                if (front!=null && fx.kind>=2 && fx.kind!=4) front.Impact(fx,w.time-fx.born);
+                else if (fx.kind==4) Fx(fx.a,Vector3.one*.13f,Steel);
                 else if(fx.kind>=2) SmokePuff(fx.a,w.time-fx.born,fx.kind==2);
                 else Streak(fx.a,fx.b,.016f,fx.kind==0?Bright:Orange);
             }
@@ -309,11 +348,14 @@ namespace LetsTank
             v.dead=dead;
         }
 
-        public void Draw(WorldState w)
+        public void Draw(WorldState w, Camera eye=null)
         {
             if(w.field==null) return;
             if(!scene || w.mode!=mode || (w.mapId ?? "")!=layoutId || (w.mapRevision ?? "")!=revision) BuildScene(w);
             var f=w.field;
+            var focus=eye ? eye.transform.position : w.tank.position;
+            street?.Follow(focus,f);
+            front?.Begin(w.time,focus,street?.Embers);
             ground?.SetComplete(f.goalReached);
             var sites=FieldLayout.For(w);
             for (int i=0;i<sites.Length;++i)
@@ -334,6 +376,8 @@ namespace LetsTank
                 {
                     var actor=f.units[s.unit];
                     Pose(v,actor,w.time,dead,s.kind=="plane"?MapLibrary.Ground(w,actor.position):0);
+                    v.soldier?.Draw(actor,f,w.time);
+                    if (dead && s.kind=="tank") front?.Wreck(actor.position,i);
                 }
                 if(s.Masonry) Rebuild(v,s,f.holes[i]);
                 if(v.arm) v.arm.localRotation=Quaternion.Euler(0,0,f.gate?-88:0);
@@ -342,7 +386,7 @@ namespace LetsTank
             {
                 if (allies.Count<=i)
                 {
-                    var v=Build(new Site("soldier",0,0,0,0,"rifle"));
+                    var v=Build(new Site("soldier",0,0,0,0,"rifle"),false);
                     Shape(v.root,new Color(.14f,.79f,.79f),V(0,2.07f,0),V(.35f,.12f,.12f));
                     Shape(v.root,new Color(.14f,.79f,.79f),V(0,2.07f,0),V(.12f,.35f,.12f));
                     allies.Add(v);
@@ -352,6 +396,180 @@ namespace LetsTank
             }
             for(int i=f.allies.Count;i<allies.Count;i++) allies[i].root.gameObject.SetActive(false);
             Effects(w);
+            front?.End();
+        }
+    }
+
+    // One fixed billboard batch and one unshadowed light for the entire district.
+    // Rebuild from the host clock, so joining mid-battle shows existing wreck fires
+    // without replicating individual smoke particles or advancing a second clock.
+    internal sealed class FrontlineEffects : System.IDisposable
+    {
+        static readonly Vector3[] Rooftops = {
+            new Vector3(-30.6f,5,5), new Vector3(14.1f,5,10.2f), new Vector3(-12.5f,5,39),
+            new Vector3(49,5,43.5f), new Vector3(-4.3f,5,17), new Vector3(30.8f,5,62)
+        };
+        static readonly Color Flame = new Color(1,.28f,.035f,.92f);
+        static readonly Color Hot = new Color(1,.77f,.32f,1);
+        readonly ParticleSystem.Particle[] buffer = new ParticleSystem.Particle[256];
+        readonly ParticleSystem clouds;
+        readonly Light flash;
+        readonly Material smoke, incoming, friendly;
+        Vector3 focus;
+        float time, best;
+        int count;
+
+        public FrontlineEffects(Transform parent)
+        {
+            incoming=Glow(new Color(1,.23f,.05f));
+            friendly=Glow(new Color(1,.73f,.23f));
+            flash=Art.Group("炮火反光",parent).gameObject.AddComponent<Light>();
+            flash.type=LightType.Point;
+            flash.shadows=LightShadows.None;
+            flash.color=new Color(1,.46f,.15f);
+            flash.enabled=false;
+            var shader=Resources.Load<Shader>("BellfoundryDrizzle");
+            if (!shader) return;
+            smoke=new Material(shader) { name="前线烟尘" };
+            clouds=Art.Group("前线烟尘",parent).gameObject.AddComponent<ParticleSystem>();
+            clouds.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main=clouds.main;
+            main.simulationSpace=ParticleSystemSimulationSpace.Local;
+            main.maxParticles=buffer.Length;
+            main.playOnAwake=false;
+            var emission=clouds.emission;
+            emission.enabled=false;
+            var renderer=clouds.GetComponent<ParticleSystemRenderer>();
+            renderer.sharedMaterial=smoke;
+            renderer.renderMode=ParticleSystemRenderMode.Billboard;
+            renderer.sortMode=ParticleSystemSortMode.Distance;
+            renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows=false;
+            clouds.Play();
+            clouds.Pause();
+        }
+
+        static Material Glow(Color tint)
+        {
+            var mat=new Material(Art.Paint(tint));
+            mat.EnableKeyword("_EMISSION");
+            mat.SetColor("_EmissionColor",tint*2.8f);
+            return mat;
+        }
+
+        public Material Tracer(bool hostile) => hostile ? incoming : friendly;
+
+        void Puff(Vector3 position,float size,Color color,float angle=0)
+        {
+            if (count==buffer.Length) return;
+            buffer[count++]=new ParticleSystem.Particle {
+                position=position, startSize=size, startColor=color, rotation=angle,
+                startLifetime=1, remainingLifetime=1
+            };
+        }
+
+        void LightAt(Vector3 p,float intensity,float range)
+        {
+            float score=intensity/(16+(p-focus).sqrMagnitude);
+            if (score<=best) return;
+            best=score;
+            flash.transform.localPosition=p;
+            flash.intensity=intensity;
+            flash.range=range;
+        }
+
+        void Plume(Vector3 p,int seed,float scale,bool embers)
+        {
+            // The transparent drizzle shader has no fog pass. Fade the smoke
+            // with its supporting roof so it cannot float over an invisible street.
+            float distance=Vector3.Distance(focus,p);
+            float haze=1-Mathf.SmoothStep(0,1,(distance-20)/75);
+            for (int j=0;j<12;++j)
+            {
+                float u=Mathf.Repeat(time*.19f+j/12f+seed*.21f,1);
+                float phase=seed+j*3.8f;
+                var drift=new Vector3(3*u*u+.44f*Mathf.Sin(phase+u*7),9*u,.58f*Mathf.Cos(phase+u*5));
+                var tint=new Color(.14f,.136f,.13f,.61f*(1-u)*haze);
+                Puff(p+drift*scale,(1.45f+5.8f*u)*scale,tint,phase*67+u*90);
+            }
+            if (!embers) return;
+            for (int j=0;j<5;++j)
+            {
+                float u=Mathf.Repeat(time*1.65f+j/6f+seed*.25f,1);
+                var tint=Color.Lerp(Hot,Flame,u*2);
+                tint.a*=.76f*(1-u)*haze;
+                var tongue=new Vector3(.42f*Mathf.Sin(j*11+time*4),u*1.8f,.32f*Mathf.Cos(j*7));
+                Puff(p+tongue*scale,(1.6f-u)*scale,tint,30+j*21);
+            }
+        }
+
+        public const float SalvoPeriod=5.7f;
+        public void Begin(float clock,Vector3 eye,IReadOnlyList<Vector3> embers)
+        {
+            time=clock;
+            focus=eye;
+            best=0;
+            count=0;
+            if (embers!=null)
+                for (int i=0;i<embers.Count;++i)
+                    if ((embers[i]-eye).sqrMagnitude<42*42) Plume(embers[i],i,.42f,true);
+            int salvo=Mathf.FloorToInt(time/SalvoPeriod);
+            float age=time-salvo*SalvoPeriod;
+            for (int i=0;i<Rooftops.Length;++i)
+            {
+                var p=Rooftops[i];
+                if ((p-eye).sqrMagnitude<95*95) Plume(p,i,1.35f,false);
+                if (i!=salvo%Rooftops.Length || age>.32f) continue;
+                p+=Vector3.up*3;
+                float strength=1-age/.32f;
+                Puff(p,10, new Color(1,.57f,.3f,.58f*strength));
+                Puff(p,4*strength,Hot);
+                LightAt(p,52*strength,18);
+            }
+        }
+
+        public void Wreck(Vector3 position,int id)
+        {
+            if ((position-focus).sqrMagnitude>70*70) return;
+            var p=position+Vector3.up*1.74f;
+            Plume(p,id,.9f,true);
+            LightAt(p,6+1.5f*Mathf.Sin(time*13+id),7);
+        }
+
+        public void Impact(FieldFx fx,float age)
+        {
+            bool spark=fx.kind==FieldFx.Ricochet;
+            bool shot=fx.kind==FieldFx.Muzzle || fx.kind==FieldFx.Cannon;
+            bool heavy=fx.kind==2 || fx.kind==FieldFx.Cannon;
+            float u=Mathf.Clamp01(age/(shot || spark?.25f:.74f));
+            float scale=heavy?2.8f:.74f;
+            var p=fx.a;
+            if (u<.42f && (heavy || shot))
+            {
+                float pulse=1-u/.42f;
+                Puff(p,scale*2*pulse,Hot);
+                LightAt(p,(heavy?45:5)*pulse,heavy?12:4);
+            }
+            for (int j=0;j<5;++j)
+            {
+                var drift=new Vector3(Mathf.Sin(j*15),1.2f+.18f*j-u,Mathf.Cos(j*15));
+                var tint=spark ? Hot : new Color(.39f,.33f,.29f,.66f);
+                tint.a*=1-u;
+                Puff(p+drift*(u*scale),spark?.15f:scale*(.46f+u),tint,j*51+u*180);
+            }
+        }
+
+        public void End()
+        {
+            if (clouds) clouds.SetParticles(buffer,count);
+            flash.enabled=best>0;
+        }
+
+        public void Dispose()
+        {
+            Object.Destroy(smoke);
+            Object.Destroy(incoming);
+            Object.Destroy(friendly);
         }
     }
 }

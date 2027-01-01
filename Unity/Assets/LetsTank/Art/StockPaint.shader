@@ -8,6 +8,8 @@ Shader "LetsTank/Stock Paint"
         [HideInInspector] _CabinClip ("Near cabin cutaway", Float) = 0
         _Smoothness ("Smoothness", Range(0,1)) = 0.28
         _Metallic ("Metallic", Range(0,1)) = 0.08
+        _IndicatorLight ("Indicator emission", Range(0,3)) = 0
+        [HideInInspector] _FieldKit ("Field material codes", Float) = 0
     }
     SubShader
     {
@@ -20,12 +22,15 @@ Shader "LetsTank/Stock Paint"
             float _CabinClip;
             half _Smoothness;
             half _Metallic;
+            half _IndicatorLight;
+            half _FieldKit;
         CBUFFER_END
         struct Attributes
         {
             float3 positionOS : POSITION;
             half3 normalOS : NORMAL;
             half4 color : COLOR;
+            float2 surface : TEXCOORD1;
             UNITY_VERTEX_INPUT_INSTANCE_ID
         };
         ENDHLSL
@@ -50,20 +55,26 @@ Shader "LetsTank/Stock Paint"
                 float4 positionCS : SV_POSITION;
                 float3 positionWS : TEXCOORD0;
                 half3 normalWS : TEXCOORD1;
-                half3 tint : TEXCOORD2;
+                half4 tint : TEXCOORD2;
                 half fog : TEXCOORD3;
                 half3 localLights : TEXCOORD4;
+                float4 kit : TEXCOORD5;
             };
             Varyings Vert(Attributes input)
             {
                 UNITY_SETUP_INSTANCE_ID(input);
                 Varyings output;
                 output.positionWS = TransformObjectToWorld(input.positionOS);
+                output.kit = float4(input.positionOS, input.surface.x);
                 output.positionCS = TransformWorldToHClip(output.positionWS);
                 output.normalWS = TransformObjectToWorldNormal(input.normalOS);
-                output.tint = input.color.rgb * _BaseColor.rgb;
+                // The baked Rainbird palette reserves saturated cyan, amber
+                // and red for lamps. Classify linear colours before tint/gamma.
+                half cool = step(0.94h, input.color.b) * step(0.55h, input.color.g);
+                half warm = step(0.99h, input.color.r) * step(input.color.b, 0.20h);
+                output.tint = half4(input.color.rgb * _BaseColor.rgb, max(cool, warm) * _IndicatorLight);
                 #if defined(UNITY_COLORSPACE_GAMMA)
-                    output.tint = LinearToSRGB(output.tint);
+                    output.tint.rgb = LinearToSRGB(output.tint.rgb);
                 #endif
                 output.fog = ComputeFogFactor(output.positionCS.z);
                 output.localLights = VertexLighting(output.positionWS, output.normalWS);
@@ -90,9 +101,29 @@ Shader "LetsTank/Stock Paint"
                         extra += lamp.color * (saturate(dot(n, lamp.direction)) * lamp.distanceAttenuation);
                     }
                 #endif
-                half3 lit = input.tint * (sky + direct * band + extra);
-                half spec = pow(saturate(dot(n, SafeNormalize(sun.direction + v))), 24.0h + 52.0h * _Smoothness);
-                lit += direct * spec * diffuse * (0.12h * _Smoothness + 0.4h * _Metallic);
+                half3 paint = input.tint.rgb;
+                half smoothness = _Smoothness, metal = _Metallic;
+                half3 reflection = 0;
+                if (_FieldKit > .5h)
+                {
+                    // Evaluate small fibres in bind space, fading before they alias.
+                    float code = floor(input.kit.w + .5);
+                    float3 p = input.kit.xyz;
+                    float detail = saturate(1 - length(fwidth(p)) * 130);
+                    float grain = sin(dot(p, float3(1130, -840, 467))) * sin(dot(p, float3(397, 829, 1173)));
+                    if (code == 5) grain = sin(148 * p.y + 3 * sin(27 * p.x + 4 * p.z));
+                    bool cloth = code < .5 || code == 7;
+                    paint *= 1 + grain * detail * (cloth ? .15 : .065);
+                    smoothness = cloth ? .11h : (code == 4 ? .86h : code == 6 ? .54h : .36h);
+                    metal = (code == 2 || code == 6) ? .47h : .03h;
+                    half edge = pow(1.0h-saturate(dot(v,n)),3.0h);
+                    if (code == 4)
+                        reflection = half3(.44h,.55h,.59h) * (.35h * edge + .10h * saturate(reflect(-v,n).y));
+                    else if (code == 8 || code == 6) reflection = sky * edge * .066h;
+                }
+                half3 lit = paint * (sky + direct * band + extra + input.tint.a) + reflection;
+                half spec = pow(saturate(dot(n, SafeNormalize(sun.direction + v))), 24.0h + 52.0h * smoothness);
+                lit += direct * spec * diffuse * (0.12h * smoothness + 0.4h * metal);
                 return half4(MixFog(lit, input.fog), 1);
             }
             ENDHLSL

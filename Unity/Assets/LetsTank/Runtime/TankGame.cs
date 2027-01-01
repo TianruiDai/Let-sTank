@@ -18,8 +18,10 @@ namespace LetsTank
         CrewView[] bodies;
         Foley audioBus;
         CrewSession session;
-        float sensitivity;
-        int chosen=1, bind=-1, customBrowse=0;
+        float sensitivity, shoulderAim;
+        float inspectStart;
+        string inspected;
+        int chosen=1, bind=-1;
         string customMap="";
         bool third, wheel, locked, suppressFire, probing=false;
         Vector2 wheelPoint;
@@ -49,7 +51,7 @@ namespace LetsTank
             eye.tag="MainCamera";
             eye.gameObject.AddComponent<AudioListener>();
             eye.nearClipPlane=.018f; eye.farClipPlane=520;
-            eye.clearFlags=CameraClearFlags.SolidColor; eye.backgroundColor=new Color(.5f,.762f,.86f);
+            eye.clearFlags=CameraClearFlags.SolidColor; eye.backgroundColor=new Color(.52f,.69f,.79f);
             var sun=Art.Group("Late afternoon",transform).gameObject.AddComponent<Light>();
             sun.type=LightType.Directional; sun.shadows=LightShadows.Soft;
             sun.color=new Color(1,.89f,.75f); sun.intensity=1.7f;
@@ -60,7 +62,7 @@ namespace LetsTank
             RenderSettings.ambientEquatorColor=new Color(.57f,.55f,.50f);
             RenderSettings.ambientGroundColor=new Color(.48f,.36f,.32f);
             RenderSettings.fog=true; RenderSettings.fogMode=FogMode.ExponentialSquared;
-            RenderSettings.fogDensity=.0063f; RenderSettings.fogColor=new Color(.93f,.81f,.68f);
+            RenderSettings.fogDensity=.0063f; RenderSettings.fogColor=new Color(.78f,.82f,.81f);
             if (!Resources.Load<GameObject>("Stock/cabin"))
             {
                 Debug.LogError("Missing native prefabs. Run Lets Tank > Prepare project.");
@@ -91,18 +93,40 @@ namespace LetsTank
         }
         void Switch(Panel to)
         {
+            if (to==Panel.Flight && panel!=Panel.Map) hintSeat=-1;
             panel=to; locked=Playing && !probing;
             Cursor.lockState=locked?CursorLockMode.Locked:CursorLockMode.None;
             Cursor.visible=!locked;
             wheel=false; bind=-1; focus=""; suppressFire=true;
+            inspected=null;
             session?.ReleaseInput();
+            BellfoundryDirector.Sync(world,eye);
         }
-        void StartSession(bool host)
+        void PlayTraining()
+        {
+            chosen=3;
+            customMap="";
+            StartSession(false);
+        }
+        void PlayStreet()
+        {
+            if (MapLibrary.Revision(BellfoundryLocks.FrontId)=="")
+            {
+                message="无法试玩国王大道，请检查地图资源 "+BellfoundryLocks.FrontId;
+                return;
+            }
+            customMap=BellfoundryLocks.FrontId;
+            message="";
+            Switch(Panel.Net);
+        }
+        void PlayStreetSolo() => StartSession(false,drive:true);
+        void StartSession(bool host,bool drive=false)
         {
             try
             {
                 string map=PlayableMap;
-                var next=map!="" ? (host ? CrewSession.Host(map) : CrewSession.Solo(map))
+                var next=!host && drive ? CrewSession.SoloDriver(map)
+                    : map!="" ? (host ? CrewSession.Host(map) : CrewSession.Solo(map))
                     : (host ? CrewSession.Host(chosen) : CrewSession.Solo(chosen));
                 var previous=session;
                 session=next;
@@ -110,7 +134,7 @@ namespace LetsTank
                 message="";
                 Switch(Panel.Flight);
             }
-            catch (Exception e) { ReturnHome("建房失败 · "+e.Message); }
+            catch (Exception e) { ReturnHome((host?"建房失败 · ":"无法进入关卡 · ")+e.Message); }
         }
         void Connect()
         {
@@ -137,6 +161,7 @@ namespace LetsTank
         }
         void OnDestroy()
         {
+            BellfoundryDirector.Restore();
             CancelRelay();
             var previous=session; session=null; previous?.Dispose();
             Cursor.lockState=CursorLockMode.None; Cursor.visible=true;
@@ -144,6 +169,7 @@ namespace LetsTank
             field?.Dispose();
             Sim.ResetAnchors();
             if (survey) Destroy(survey);
+            if (menuShade) Destroy(menuShade);
             if (face) Destroy(face);
         }
         void OnApplicationFocus(bool active)
@@ -166,7 +192,8 @@ namespace LetsTank
                 if (panel==Panel.Connecting && session.Ready && session.Player>=0)
                     Switch(Panel.Flight);
             }
-            if (!probing && bind<0 && Input.GetKeyDown(KeyCode.Escape))
+            if (!probing && bind<0 && Input.GetKeyDown(KeyCode.Escape) &&
+                (panel!=Panel.Settings || string.IsNullOrEmpty(Input.compositionString)))
             {
                 if (Playing) Switch(Panel.Pause);
                 else if (panel==Panel.Map || panel==Panel.Pause) Switch(Panel.Flight);
@@ -181,12 +208,41 @@ namespace LetsTank
             {
                 if (Input.GetMouseButtonDown(2)) ToggleView();
                 if (!Input.GetMouseButton(0)) suppressFire=false;
-                session.Submit(ReadControls(),now);
+                var controls=ReadControls();
+                InspectWeapon(controls,Input.GetKeyDown(KeyCode.I) && Array.IndexOf(keys,KeyCode.I)<0);
+                session.Submit(controls,now);
             }
             if (!session.IsHost) return;
             if (session.IsSolo && !Playing && panel!=Panel.Map) return;
             session.Advance(Time.unscaledDeltaTime,now);
         }
+        // Local view animation only. Never intercept or defer a trigger edge.
+        void InspectWeapon(InputFrame f,bool toggle)
+        {
+            var p=Me;
+            if (wheel || p.hp<=0 || !p.outside || p.seat!=0 || p.aiming || p.running ||
+                p.melee>0 || p.reload>0 || p.work!="" || p.emote!=0 || Sim.SelectedGun(p)<0 ||
+                p.fireBuffer>0 || f.fire || f.click || f.aim || f.reload || f.use || f.melee ||
+                f.jump || f.run || f.slot!=0 || f.emote!=0 || f.heal)
+            {
+                inspected=null;
+                return;
+            }
+            if (!toggle) return;
+            inspected=inspected==null ? p.holding : null;
+            inspectStart=world.time;
+        }
+
+        float InspectPhase()
+        {
+            if (inspected==null) return 0;
+            float phase=(world.time-inspectStart)/2.6f;
+            if (phase>=0 && phase<1 && inspected==Me.holding && Me.reload==0 && !Me.aiming && Me.hp>0)
+                return phase;
+            inspected=null;
+            return 0;
+        }
+
         int Wedge()
         {
             if (wheelPoint.magnitude<22) return 0;
@@ -221,19 +277,25 @@ namespace LetsTank
 
         void LateUpdate()
         {
+            BellfoundryDirector.Sync(world,eye);
             var t=Tank; var p=Me;
             bool climb=p.work=="climb", cabin=!Menu && p.seat==0 && (climb ? Sim.Feet(world,local).y-t.position.y<1.37f : !p.outside);
-            bool act=p.emoteTime>0, chase=(third || act) && !climb && p.seat==0 && !p.aiming;
-            field.Draw(world);
+            bool act=p.emoteTime>0;
+            bool chase=(third || act) && !climb && p.seat==0 && (!p.aiming || p.outside);
+            bool shoulder=chase && p.outside && !act && !Menu;
+            shoulderAim=shoulder ? Mathf.Lerp(shoulderAim,p.aiming?1:0,
+                1-Mathf.Exp(-Time.unscaledDeltaTime*17)) : 0;
+            float inspect=InspectPhase();
+            field.Draw(world,eye);
             vehicle.Draw(world,cabin);
             vehicle.Cutaway(cabin && chase);
             for (int i=0;i<4;i++)
             {
                 var q=world.players[i];
                 bool show=!Menu && (i==local ? chase : q.outside!=cabin && q.seat==0);
-                bodies[i].Draw(world,i,show);
+                bodies[i].Draw(world,i,show,i==local?inspect:0);
             }
-            hands.Draw(p,!Menu && !chase && !climb && p.seat==0 && p.hp>0,world.time);
+            hands.Draw(p,!Menu && !chase && !climb && p.seat==0 && p.hp>0,world.time,inspect);
             Vector3 origin=Sim.Eye(world,local);
             Vector3 dir=Sim.Aim(world,local);
             float fov=p.aiming?44:72;
@@ -255,11 +317,12 @@ namespace LetsTank
             }
             else if (chase)
             {
-                var aim=origin-Vector3.up*(act?.49f:.22f);
+                var aim=origin-Vector3.up*(act?.49f:Mathf.Lerp(.22f,.107f,shoulderAim));
                 if (act) dir=Quaternion.Euler(14,156,0)*dir;
                 var follow=Quaternion.LookRotation(dir);
-                float distance=cabin?.72f:(act?2.55f:2.05f);
-                origin=aim+follow*new Vector3(act?0:cabin?.21f:.44f,.27f,-distance);
+                float distance=cabin?.72f:(act?2.55f:Mathf.Lerp(2.05f,.99f,shoulderAim));
+                origin=aim+follow*new Vector3(act?0:cabin?.21f:Mathf.Lerp(.44f,.38f,shoulderAim),
+                    Mathf.Lerp(.27f,.15f,shoulderAim),-distance);
                 if (!cabin)
                 {
                     var route=origin-aim;
@@ -275,8 +338,11 @@ namespace LetsTank
                     }
                     origin=aim+route*Mathf.Clamp((n-.6f)/14f,.12f,1);
                 }
-                dir=(act?aim:Sim.Eye(world,local)+dir*(cabin?.84f:12))-origin;
-                fov=cabin?88:63;
+                var sight=Sim.Eye(world,local);
+                var aimTarget=act ? aim : shoulder ? Battlefield.SightPoint(world,sight,dir)
+                                                : sight+dir*(cabin?.84f:12);
+                dir=aimTarget-origin;
+                fov=cabin?88:Mathf.Lerp(63,42,shoulderAim);
             }
             var orientation=Quaternion.LookRotation(dir);
             if (!Owner && !Menu && (eye.transform.position-origin).sqrMagnitude<.32f)

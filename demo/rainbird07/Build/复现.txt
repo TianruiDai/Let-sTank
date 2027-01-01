@@ -1,0 +1,17 @@
+Let’s Tank · 双闸行动 Windows 试玩版
+
+在仓库根目录运行
+python demo/rainbird07/Build/rebuild.py .
+
+构建需要 Python 3.10+、Node.js 22.12+ 或 24、npm、Go 1.25.7 与其依赖。
+脚本在 .lets-tank 内创建独立目录，输出 dist/LetsTank-Bellfoundry-win-x64.exe。
+如已安装 go-winres v0.3.3，可用 GO_WINRES 环境变量指定其绝对路径。
+
+manifest.json 中的哈希和版本信息属于旧版 Rainbird 07，仅用作基础资源校验。
+场景读取 Unity 工程中的 bellfoundry-front.json、BellfoundryStreet.json、BellfoundryLocks.json 和 FrontDress.json。
+若重建了街景几何或纹理，请安装 Pillow 后在根目录先运行 python -B art/bellfoundry/export_windows.py。
+覆盖层只在临时目录应用，不会修改 demo/solo。
+Windows 包使用 WebView2。Unity 工程的主菜单独立实现，编译方式见 docs/BELLFOUNDRY.md。
+
+前线美术随 Build/overlay/src 提供，不需要重新建模。FieldTank、FieldEnemy、fieldCrew 替换桌面版的旧模型。FrontRuins 包含 12 种废墟模块。
+开发说明和重建方法请看 docs/BELLFOUNDRY.md。

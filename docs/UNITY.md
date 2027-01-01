@@ -49,7 +49,7 @@ git worktree add --detach ../LetsTank-reference fe43d2a987db1635a94cf609d0a9a13e
 
 ## 编辑器和 Windows 验收
 
-进入 **Window → General → Test Runner**，分别运行 EditMode 和 PlayMode。编辑器首次完成导入后，用 **Lets Tank → Check stock assets** 检查七套 Prefab。缺资产时检查是否克隆了完整仓库，再运行 **Rebuild stock art**。若需要在 Windows 上自动执行，先关闭占用该工程的编辑器，在 PowerShell 进入仓库根目录。
+进入 **Window → General → Test Runner**，分别运行 EditMode 和 PlayMode。编辑器首次完成导入后，用 **Lets Tank → Check stock assets** 检查八套 Prefab。缺资产时检查是否克隆了完整仓库，再运行 **Rebuild stock art**。若需要在 Windows 上自动执行，先关闭占用该工程的编辑器，在 PowerShell 进入仓库根目录。
 
 ```powershell
 .\tools\verify-unity.ps1 -BuildWindows
@@ -68,7 +68,7 @@ git worktree add --detach ../LetsTank-reference fe43d2a987db1635a94cf609d0a9a13e
 
 ## 迁移边界
 
-- 公开版沿用原版车组和七套原版模型。五套私人角色资源未上传，旧版的私人选角功能尚未接入 Unity。
+- 本分支使用[雨燕 07 的八套模型](../art/rainbird07/README.md)。五套私人角色资源未上传，旧版的私人选角功能尚未接入 Unity。
 - 已移植主要游戏规则，坦克行驶、舱内通行和弹道仍采用可回归的自定义模拟。设备拾取使用 Unity 物理查询。履带没有逐节刚体模拟。
 - 动作使用原版动画与程序姿势混合。部分外观、地形、特效和受损构件做了简化。墙体按区段破坏，战场地面按平面计算。尚未逐帧对齐旧版视觉和手感。
 - 已接入局域网与 Unity Relay 两条传输路径。公网模式需要关联 Cloud 项目。暂不支持房主迁移、跨版本互通和完整的客户端预测。不要公开转发 UDP 端口。
