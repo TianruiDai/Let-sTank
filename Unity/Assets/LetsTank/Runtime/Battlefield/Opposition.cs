@@ -209,7 +209,8 @@ namespace LetsTank
             if (now>=a.scan)
             {
                 a.scan=now+.18f+.012f*(i%6);
-                a.visible=FrontSight(w,i,a,armor?48:gunner?44:sniper?85:31);
+                float range=armor?48:gunner?44:sniper?85:31;
+                a.visible=FrontSight(w,i,a,armor,range);
                 if (a.visible)
                 {
                     if (now>=a.alertUntil)
