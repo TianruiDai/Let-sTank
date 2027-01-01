@@ -13,7 +13,7 @@ export function cabinParts(root){
   function visit(o,parent){
     const id=o.userData.interact||parent;
     // Weapons are independent assets. Do not depend on their mesh ordering.
-    if(['rifle','pistol','pistol2','smg'].includes(id))return;
+    if(o.userData.chamberRound||['rifle','pistol','pistol2','smg'].includes(id))return;
     if(o.isMesh&&o.geometry?.attributes.color?.itemSize===3&&o.material.vertexColors&&!o.material.transparent&&!o.material.map){
       const b='Station_'+clean(id||o.name||'fixed');
       const i=serial.get(b)||0;serial.set(b,i+1);
@@ -53,6 +53,9 @@ export function refitVehicle(model){
     for(const o of sources){owner.remove(o);o.geometry.dispose();}
     for(const [i,g] of shapes.entries()){
       const mesh=new T.Mesh(g,finish);mesh.castShadow=mesh.receiveShadow=true;
+      if(name==='Cannon'||name==='LongGun'){
+        mesh.scale.x=mesh.scale.y=.65;
+      }
       mesh.name=keys[i];owner.add(mesh);
     }
   }

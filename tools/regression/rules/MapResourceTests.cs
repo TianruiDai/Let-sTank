@@ -11,12 +11,20 @@ namespace LetsTank.Tests
     [NonParallelizable]
     public sealed class MapResourceTests
     {
-        [TestCase("trial-yard")]
-        [TestCase("dune-pass")]
-        public void ShippedMapBuildsRunsAndSurvivesRoundTrips(string id)
+        const string Street = "bellfoundry-street";
+
+        static MapDocument ReadShipped(string id)
         {
             var path = Path.Combine(TestContext.CurrentContext.TestDirectory, "Maps", id + ".json");
-            var map = MapLibrary.Parse(File.ReadAllText(path));
+            return MapLibrary.Parse(File.ReadAllText(path));
+        }
+
+        [TestCase("trial-yard")]
+        [TestCase("dune-pass")]
+        [TestCase(Street)]
+        public void ShippedMapBuildsRunsAndSurvivesRoundTrips(string id)
+        {
+            var map = ReadShipped(id);
             Assert.AreEqual(id, map.id);
             var previous = MapLibrary.Find(id);
             try
@@ -76,6 +84,51 @@ namespace LetsTank.Tests
             finally
             {
                 MapLibrary.Remove(id);
+                if (previous != null) MapLibrary.Register(previous);
+            }
+        }
+
+        [Test]
+        public void BellfoundryOpensTheCustomsGateAndReportsArrival()
+        {
+            var previous = MapLibrary.Find(Street);
+            try
+            {
+                var map = ReadShipped(Street);
+                MapLibrary.Register(map);
+                var world = Sim.Create(Street);
+                Assert.IsTrue(world.field.live);
+                Assert.AreEqual(9, world.field.units.Length);
+                // Isolate the last approach from moving combatants. The gate,
+                // vehicle collision and objective still run on the normal tick.
+                world.field.live = false;
+                var gate = map.sites.Single(s => s.kind == "gate");
+                var barrier = MapSurface.World(map, gate.x, gate.z);
+                world.tank.position = MapSurface.World(map, gate.x, gate.z + 10);
+                world.tank.yaw = 0;
+                world.players[0].seat = 1;
+                Assert.IsFalse(world.field.goalReached);
+                Assert.IsTrue(Battlefield.Blocked(world, barrier, 1.75f));
+                var drive = new[] { new InputFrame { z = 1 } };
+                bool open = false;
+                for (int tick = 0; tick < 240 && !world.field.goalReached; ++tick)
+                {
+                    Sim.Step(world, drive, 1f / 60);
+                    if (!open && world.field.gate)
+                    {
+                        Assert.Less(world.tank.position.z, barrier.z);
+                        Assert.IsFalse(Battlefield.Blocked(world, barrier, 1.75f));
+                        open = true;
+                    }
+                }
+                Assert.IsTrue(open, "Gate did not open on approach");
+                Assert.IsTrue(world.field.goalReached);
+                Assert.Greater(world.tank.position.z, barrier.z);
+                Assert.IsFalse(Sim.Create(Street).field.goalReached);
+            }
+            finally
+            {
+                MapLibrary.Remove(Street);
                 if (previous != null) MapLibrary.Register(previous);
             }
         }

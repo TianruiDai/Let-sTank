@@ -318,5 +318,1591 @@
       ],
       "colliders": 0
     }
+  ],
+  "buildings": [
+    {
+      "name": "house_narrow",
+      "category": "residential",
+      "tier": "row",
+      "base": "",
+      "lods": [
+        {
+          "lod": 0,
+          "name": "house_narrow_lod0",
+          "tris": 2978,
+          "bounds": [
+            6.26,
+            5.44,
+            5.48
+          ],
+          "materials": [
+            "brick",
+            "stone",
+            "wood",
+            "metal",
+            "glass_warm",
+            "glass_dark"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 1,
+          "name": "house_narrow_lod1",
+          "tris": 1050,
+          "bounds": [
+            6.114,
+            5.37,
+            5.48
+          ],
+          "materials": [
+            "brick",
+            "stone",
+            "wood",
+            "metal",
+            "glass_warm",
+            "glass_dark"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 2,
+          "name": "house_narrow_lod2",
+          "tris": 202,
+          "bounds": [
+            6.114,
+            5.134,
+            5.48
+          ],
+          "materials": [
+            "brick",
+            "stone",
+            "wood",
+            "glass_warm",
+            "glass_dark"
+          ],
+          "colliders": 0
+        }
+      ]
+    },
+    {
+      "name": "house_wide",
+      "category": "residential",
+      "tier": "row",
+      "base": "",
+      "lods": [
+        {
+          "lod": 0,
+          "name": "house_wide_lod0",
+          "tris": 2618,
+          "bounds": [
+            6.26,
+            5.44,
+            5.48
+          ],
+          "materials": [
+            "brick",
+            "stone",
+            "wood",
+            "metal",
+            "glass_warm",
+            "glass_dark"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 1,
+          "name": "house_wide_lod1",
+          "tris": 888,
+          "bounds": [
+            6.114,
+            5.37,
+            5.48
+          ],
+          "materials": [
+            "brick",
+            "stone",
+            "wood",
+            "metal",
+            "glass_warm",
+            "glass_dark"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 2,
+          "name": "house_wide_lod2",
+          "tris": 178,
+          "bounds": [
+            6.114,
+            5.134,
+            5.48
+          ],
+          "materials": [
+            "brick",
+            "stone",
+            "wood",
+            "glass_warm",
+            "glass_dark"
+          ],
+          "colliders": 0
+        }
+      ]
+    },
+    {
+      "name": "house_corner",
+      "category": "residential",
+      "tier": "row",
+      "base": "",
+      "lods": [
+        {
+          "lod": 0,
+          "name": "house_corner_lod0",
+          "tris": 3434,
+          "bounds": [
+            6.25,
+            5.44,
+            5.48
+          ],
+          "materials": [
+            "brick",
+            "stone",
+            "wood",
+            "metal",
+            "glass_warm",
+            "glass_dark"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 1,
+          "name": "house_corner_lod1",
+          "tris": 1328,
+          "bounds": [
+            6.187,
+            5.37,
+            5.48
+          ],
+          "materials": [
+            "brick",
+            "stone",
+            "wood",
+            "metal",
+            "glass_warm",
+            "glass_dark"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 2,
+          "name": "house_corner_lod2",
+          "tris": 216,
+          "bounds": [
+            6.114,
+            5.134,
+            5.48
+          ],
+          "materials": [
+            "brick",
+            "stone",
+            "wood",
+            "glass_warm",
+            "glass_dark"
+          ],
+          "colliders": 0
+        }
+      ]
+    },
+    {
+      "name": "tavern",
+      "category": "tavern",
+      "tier": "landmark",
+      "base": "",
+      "lods": [
+        {
+          "lod": 0,
+          "name": "tavern_lod0",
+          "tris": 4246,
+          "bounds": [
+            6.36,
+            5.75,
+            5.76
+          ],
+          "materials": [
+            "brick",
+            "stone",
+            "wood",
+            "metal",
+            "glass_warm",
+            "glass_dark",
+            "signage"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 1,
+          "name": "tavern_lod1",
+          "tris": 1580,
+          "bounds": [
+            6.287,
+            5.62,
+            5.76
+          ],
+          "materials": [
+            "brick",
+            "stone",
+            "wood",
+            "metal",
+            "glass_warm",
+            "glass_dark",
+            "signage"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 2,
+          "name": "tavern_lod2",
+          "tris": 260,
+          "bounds": [
+            6.217,
+            5.477,
+            5.76
+          ],
+          "materials": [
+            "brick",
+            "stone",
+            "wood",
+            "metal",
+            "glass_warm",
+            "glass_dark",
+            "signage"
+          ],
+          "colliders": 0
+        }
+      ]
+    },
+    {
+      "name": "shop_a",
+      "category": "commercial",
+      "tier": "row",
+      "base": "",
+      "lods": [
+        {
+          "lod": 0,
+          "name": "shop_a_lod0",
+          "tris": 3318,
+          "bounds": [
+            6.26,
+            5.52,
+            5.41
+          ],
+          "materials": [
+            "brick",
+            "stone",
+            "wood",
+            "metal",
+            "glass_warm",
+            "glass_dark",
+            "signage"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 1,
+          "name": "shop_a_lod1",
+          "tris": 1406,
+          "bounds": [
+            6.114,
+            5.51,
+            5.41
+          ],
+          "materials": [
+            "brick",
+            "stone",
+            "wood",
+            "metal",
+            "glass_warm",
+            "glass_dark",
+            "signage"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 2,
+          "name": "shop_a_lod2",
+          "tris": 296,
+          "bounds": [
+            6.114,
+            5.247,
+            5.41
+          ],
+          "materials": [
+            "brick",
+            "stone",
+            "wood",
+            "glass_warm",
+            "glass_dark",
+            "signage"
+          ],
+          "colliders": 0
+        }
+      ]
+    },
+    {
+      "name": "shop_b",
+      "category": "commercial",
+      "tier": "row",
+      "base": "",
+      "lods": [
+        {
+          "lod": 0,
+          "name": "shop_b_lod0",
+          "tris": 3416,
+          "bounds": [
+            6.26,
+            5.52,
+            5.41
+          ],
+          "materials": [
+            "brick",
+            "stone",
+            "wood",
+            "metal",
+            "glass_warm",
+            "glass_cold",
+            "glass_dark",
+            "signage"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 1,
+          "name": "shop_b_lod1",
+          "tris": 1406,
+          "bounds": [
+            6.114,
+            5.51,
+            5.41
+          ],
+          "materials": [
+            "brick",
+            "stone",
+            "wood",
+            "metal",
+            "glass_warm",
+            "glass_dark",
+            "signage"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 2,
+          "name": "shop_b_lod2",
+          "tris": 296,
+          "bounds": [
+            6.114,
+            5.257,
+            5.41
+          ],
+          "materials": [
+            "brick",
+            "stone",
+            "wood",
+            "glass_warm",
+            "glass_dark",
+            "signage"
+          ],
+          "colliders": 0
+        }
+      ]
+    },
+    {
+      "name": "arch_porch",
+      "category": "arcade_porch",
+      "tier": "ornament",
+      "base": "",
+      "lods": [
+        {
+          "lod": 0,
+          "name": "arch_porch_lod0",
+          "tris": 324,
+          "bounds": [
+            2.54,
+            1.0,
+            3.2245
+          ],
+          "materials": [
+            "stone",
+            "metal",
+            "glass_warm"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 1,
+          "name": "arch_porch_lod1",
+          "tris": 184,
+          "bounds": [
+            2.54,
+            1.0,
+            3.16
+          ],
+          "materials": [
+            "stone",
+            "metal",
+            "glass_warm"
+          ],
+          "colliders": 0
+        }
+      ]
+    },
+    {
+      "name": "balcony_2m",
+      "category": "balcony",
+      "tier": "ornament",
+      "base": "",
+      "lods": [
+        {
+          "lod": 0,
+          "name": "balcony_2m_lod0",
+          "tris": 360,
+          "bounds": [
+            2.0,
+            0.461,
+            1.048
+          ],
+          "materials": [
+            "metal",
+            "stone"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 1,
+          "name": "balcony_2m_lod1",
+          "tris": 192,
+          "bounds": [
+            2.0,
+            0.46,
+            0.97
+          ],
+          "materials": [
+            "metal",
+            "stone"
+          ],
+          "colliders": 0
+        }
+      ]
+    },
+    {
+      "name": "balcony_3m",
+      "category": "balcony",
+      "tier": "ornament",
+      "base": "",
+      "lods": [
+        {
+          "lod": 0,
+          "name": "balcony_3m_lod0",
+          "tris": 460,
+          "bounds": [
+            3.0,
+            0.461,
+            1.048
+          ],
+          "materials": [
+            "metal",
+            "stone"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 1,
+          "name": "balcony_3m_lod1",
+          "tris": 228,
+          "bounds": [
+            3.0,
+            0.46,
+            0.97
+          ],
+          "materials": [
+            "metal",
+            "stone"
+          ],
+          "colliders": 0
+        }
+      ]
+    },
+    {
+      "name": "balcony_4m",
+      "category": "balcony",
+      "tier": "ornament",
+      "base": "",
+      "lods": [
+        {
+          "lod": 0,
+          "name": "balcony_4m_lod0",
+          "tris": 580,
+          "bounds": [
+            4.0,
+            0.461,
+            1.048
+          ],
+          "materials": [
+            "metal",
+            "stone"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 1,
+          "name": "balcony_4m_lod1",
+          "tris": 264,
+          "bounds": [
+            4.0,
+            0.46,
+            0.97
+          ],
+          "materials": [
+            "metal",
+            "stone"
+          ],
+          "colliders": 0
+        }
+      ]
+    },
+    {
+      "name": "clocktower",
+      "category": "clock_tower",
+      "tier": "landmark",
+      "base": "",
+      "lods": [
+        {
+          "lod": 0,
+          "name": "clocktower_lod0",
+          "tris": 3066,
+          "bounds": [
+            3.34,
+            3.34,
+            10.05
+          ],
+          "materials": [
+            "stone",
+            "metal",
+            "glass_cold",
+            "signage"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 1,
+          "name": "clocktower_lod1",
+          "tris": 1250,
+          "bounds": [
+            3.44,
+            3.44,
+            10.05
+          ],
+          "materials": [
+            "stone",
+            "metal",
+            "glass_cold",
+            "signage"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 2,
+          "name": "clocktower_lod2",
+          "tris": 346,
+          "bounds": [
+            3.16,
+            3.16,
+            10.05
+          ],
+          "materials": [
+            "stone",
+            "metal",
+            "glass_cold",
+            "signage"
+          ],
+          "colliders": 0
+        }
+      ]
+    },
+    {
+      "name": "clocktower_far",
+      "category": "clock_tower",
+      "tier": "far",
+      "base": "",
+      "lods": [
+        {
+          "lod": 0,
+          "name": "clocktower_far_lod0",
+          "tris": 3066,
+          "bounds": [
+            9.5,
+            9.5,
+            28.3
+          ],
+          "materials": [
+            "stone",
+            "metal",
+            "glass_cold",
+            "signage"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 1,
+          "name": "clocktower_far_lod1",
+          "tris": 1250,
+          "bounds": [
+            9.5,
+            9.5,
+            28.3
+          ],
+          "materials": [
+            "stone",
+            "metal",
+            "glass_cold",
+            "signage"
+          ],
+          "colliders": 0
+        }
+      ]
+    },
+    {
+      "name": "tram_shelter",
+      "category": "tram_shelter",
+      "tier": "ornament",
+      "base": "",
+      "lods": [
+        {
+          "lod": 0,
+          "name": "tram_shelter_lod0",
+          "tris": 350,
+          "bounds": [
+            2.46,
+            1.4,
+            2.78
+          ],
+          "materials": [
+            "wood",
+            "metal",
+            "glass_cold",
+            "signage"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 1,
+          "name": "tram_shelter_lod1",
+          "tris": 174,
+          "bounds": [
+            2.46,
+            1.4,
+            2.78
+          ],
+          "materials": [
+            "wood",
+            "metal",
+            "glass_cold",
+            "signage"
+          ],
+          "colliders": 0
+        }
+      ]
+    },
+    {
+      "name": "bellfoundry_far",
+      "category": "bell_foundry",
+      "tier": "far",
+      "base": "",
+      "lods": [
+        {
+          "lod": 0,
+          "name": "bellfoundry_far_lod0",
+          "tris": 3886,
+          "bounds": [
+            18.48,
+            23.72,
+            12.57
+          ],
+          "materials": [
+            "brick",
+            "stone",
+            "metal",
+            "glass_cold",
+            "signage"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 1,
+          "name": "bellfoundry_far_lod1",
+          "tris": 1070,
+          "bounds": [
+            18.48,
+            23.72,
+            12.57
+          ],
+          "materials": [
+            "brick",
+            "stone",
+            "metal",
+            "glass_cold",
+            "signage"
+          ],
+          "colliders": 0
+        }
+      ]
+    },
+    {
+      "name": "factory_shed",
+      "category": "bell_foundry",
+      "tier": "row",
+      "base": "",
+      "lods": [
+        {
+          "lod": 0,
+          "name": "factory_shed_lod0",
+          "tris": 2054,
+          "bounds": [
+            6.2645,
+            5.33,
+            5.13
+          ],
+          "materials": [
+            "brick",
+            "stone",
+            "metal",
+            "glass_cold",
+            "glass_dark",
+            "signage"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 1,
+          "name": "factory_shed_lod1",
+          "tris": 756,
+          "bounds": [
+            6.3,
+            5.33,
+            5.13
+          ],
+          "materials": [
+            "brick",
+            "stone",
+            "metal",
+            "glass_cold",
+            "glass_dark",
+            "signage"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 2,
+          "name": "factory_shed_lod2",
+          "tris": 130,
+          "bounds": [
+            6.154,
+            5.2,
+            5.13
+          ],
+          "materials": [
+            "brick",
+            "metal",
+            "glass_cold",
+            "glass_dark",
+            "signage"
+          ],
+          "colliders": 0
+        }
+      ]
+    },
+    {
+      "name": "boiler_house",
+      "category": "boiler_house",
+      "tier": "row",
+      "base": "",
+      "lods": [
+        {
+          "lod": 0,
+          "name": "boiler_house_lod0",
+          "tris": 2244,
+          "bounds": [
+            6.2645,
+            5.491,
+            5.13
+          ],
+          "materials": [
+            "brick",
+            "stone",
+            "metal",
+            "glass_cold",
+            "glass_dark"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 1,
+          "name": "boiler_house_lod1",
+          "tris": 884,
+          "bounds": [
+            6.3,
+            5.491,
+            5.13
+          ],
+          "materials": [
+            "brick",
+            "stone",
+            "metal",
+            "glass_cold",
+            "glass_dark"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 2,
+          "name": "boiler_house_lod2",
+          "tris": 164,
+          "bounds": [
+            6.154,
+            5.3669,
+            5.13
+          ],
+          "materials": [
+            "brick",
+            "metal",
+            "glass_cold",
+            "glass_dark"
+          ],
+          "colliders": 0
+        }
+      ]
+    },
+    {
+      "name": "chimney_stack",
+      "category": "chimney",
+      "tier": "far",
+      "base": "",
+      "lods": [
+        {
+          "lod": 0,
+          "name": "chimney_stack_lod0",
+          "tris": 1208,
+          "bounds": [
+            3.044,
+            3.044,
+            7.31
+          ],
+          "materials": [
+            "brick",
+            "stone",
+            "metal",
+            "glass_warm"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 1,
+          "name": "chimney_stack_lod1",
+          "tris": 332,
+          "bounds": [
+            3.0,
+            3.0,
+            7.31
+          ],
+          "materials": [
+            "brick",
+            "metal",
+            "glass_warm"
+          ],
+          "colliders": 0
+        }
+      ]
+    },
+    {
+      "name": "chimney_far",
+      "category": "chimney",
+      "tier": "far",
+      "base": "",
+      "lods": [
+        {
+          "lod": 0,
+          "name": "chimney_far_lod0",
+          "tris": 1208,
+          "bounds": [
+            4.26,
+            4.26,
+            22.9
+          ],
+          "materials": [
+            "brick",
+            "stone",
+            "metal",
+            "glass_warm"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 1,
+          "name": "chimney_far_lod1",
+          "tris": 332,
+          "bounds": [
+            4.26,
+            4.26,
+            22.9
+          ],
+          "materials": [
+            "brick",
+            "metal",
+            "glass_warm"
+          ],
+          "colliders": 0
+        }
+      ]
+    },
+    {
+      "name": "warehouse",
+      "category": "warehouse",
+      "tier": "row",
+      "base": "",
+      "lods": [
+        {
+          "lod": 0,
+          "name": "warehouse_lod0",
+          "tris": 2064,
+          "bounds": [
+            6.2645,
+            5.31,
+            4.71
+          ],
+          "materials": [
+            "brick",
+            "stone",
+            "metal",
+            "glass_cold",
+            "glass_dark"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 1,
+          "name": "warehouse_lod1",
+          "tris": 744,
+          "bounds": [
+            6.3,
+            5.33,
+            4.71
+          ],
+          "materials": [
+            "brick",
+            "stone",
+            "metal",
+            "glass_cold",
+            "glass_dark"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 2,
+          "name": "warehouse_lod2",
+          "tris": 128,
+          "bounds": [
+            6.154,
+            5.184,
+            4.71
+          ],
+          "materials": [
+            "brick",
+            "metal",
+            "glass_cold",
+            "glass_dark"
+          ],
+          "colliders": 0
+        }
+      ]
+    },
+    {
+      "name": "customs_far",
+      "category": "customs",
+      "tier": "landmark",
+      "base": "",
+      "lods": [
+        {
+          "lod": 0,
+          "name": "customs_far_lod0",
+          "tris": 4498,
+          "bounds": [
+            16.0,
+            12.849,
+            12.85
+          ],
+          "materials": [
+            "stone",
+            "metal",
+            "glass_warm",
+            "signage"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 1,
+          "name": "customs_far_lod1",
+          "tris": 1756,
+          "bounds": [
+            16.0,
+            12.835,
+            12.85
+          ],
+          "materials": [
+            "stone",
+            "metal",
+            "glass_warm",
+            "signage"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 2,
+          "name": "customs_far_lod2",
+          "tris": 394,
+          "bounds": [
+            16.0,
+            12.765,
+            12.85
+          ],
+          "materials": [
+            "stone",
+            "metal",
+            "glass_warm",
+            "signage"
+          ],
+          "colliders": 0
+        }
+      ]
+    },
+    {
+      "name": "customs_annex",
+      "category": "customs",
+      "tier": "row",
+      "base": "",
+      "lods": [
+        {
+          "lod": 0,
+          "name": "customs_annex_lod0",
+          "tris": 3156,
+          "bounds": [
+            6.26,
+            5.52,
+            5.03
+          ],
+          "materials": [
+            "stone",
+            "wood",
+            "metal",
+            "glass_warm",
+            "glass_dark",
+            "signage"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 1,
+          "name": "customs_annex_lod1",
+          "tris": 1026,
+          "bounds": [
+            6.114,
+            5.51,
+            5.03
+          ],
+          "materials": [
+            "stone",
+            "wood",
+            "metal",
+            "glass_warm",
+            "glass_dark",
+            "signage"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 2,
+          "name": "customs_annex_lod2",
+          "tris": 192,
+          "bounds": [
+            6.114,
+            5.247,
+            5.03
+          ],
+          "materials": [
+            "stone",
+            "wood",
+            "metal",
+            "glass_warm",
+            "glass_dark",
+            "signage"
+          ],
+          "colliders": 0
+        }
+      ]
+    },
+    {
+      "name": "house_narrow_ruined",
+      "category": "residential",
+      "tier": "ruined_row",
+      "base": "house_narrow",
+      "lods": [
+        {
+          "lod": 0,
+          "name": "house_narrow_ruined_lod0",
+          "tris": 850,
+          "bounds": [
+            5.89,
+            4.85,
+            1.5774
+          ],
+          "materials": [
+            "brick",
+            "wood"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 1,
+          "name": "house_narrow_ruined_lod1",
+          "tris": 390,
+          "bounds": [
+            5.89,
+            4.85,
+            1.4895
+          ],
+          "materials": [
+            "brick",
+            "wood"
+          ],
+          "colliders": 0
+        }
+      ]
+    },
+    {
+      "name": "house_wide_ruined",
+      "category": "residential",
+      "tier": "ruined_row",
+      "base": "house_wide",
+      "lods": [
+        {
+          "lod": 0,
+          "name": "house_wide_ruined_lod0",
+          "tris": 850,
+          "bounds": [
+            5.89,
+            4.85,
+            1.5849
+          ],
+          "materials": [
+            "brick",
+            "wood"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 1,
+          "name": "house_wide_ruined_lod1",
+          "tris": 390,
+          "bounds": [
+            5.89,
+            4.85,
+            1.3172
+          ],
+          "materials": [
+            "brick",
+            "wood"
+          ],
+          "colliders": 0
+        }
+      ]
+    },
+    {
+      "name": "house_corner_ruined",
+      "category": "residential",
+      "tier": "ruined_row",
+      "base": "house_corner",
+      "lods": [
+        {
+          "lod": 0,
+          "name": "house_corner_ruined_lod0",
+          "tris": 850,
+          "bounds": [
+            5.89,
+            4.85,
+            1.5578
+          ],
+          "materials": [
+            "brick",
+            "wood"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 1,
+          "name": "house_corner_ruined_lod1",
+          "tris": 390,
+          "bounds": [
+            5.89,
+            4.85,
+            1.3589
+          ],
+          "materials": [
+            "brick",
+            "wood"
+          ],
+          "colliders": 0
+        }
+      ]
+    },
+    {
+      "name": "tavern_ruined",
+      "category": "tavern",
+      "tier": "ruined_landmark",
+      "base": "tavern",
+      "lods": [
+        {
+          "lod": 0,
+          "name": "tavern_ruined_lod0",
+          "tris": 1414,
+          "bounds": [
+            5.89,
+            4.85,
+            1.578
+          ],
+          "materials": [
+            "brick",
+            "metal"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 1,
+          "name": "tavern_ruined_lod1",
+          "tris": 590,
+          "bounds": [
+            5.89,
+            4.85,
+            1.3767
+          ],
+          "materials": [
+            "brick",
+            "metal"
+          ],
+          "colliders": 0
+        }
+      ]
+    },
+    {
+      "name": "shop_a_ruined",
+      "category": "commercial",
+      "tier": "ruined_row",
+      "base": "shop_a",
+      "lods": [
+        {
+          "lod": 0,
+          "name": "shop_a_ruined_lod0",
+          "tris": 850,
+          "bounds": [
+            5.89,
+            4.85,
+            1.5842
+          ],
+          "materials": [
+            "brick",
+            "metal"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 1,
+          "name": "shop_a_ruined_lod1",
+          "tris": 390,
+          "bounds": [
+            5.89,
+            4.85,
+            1.4903
+          ],
+          "materials": [
+            "brick",
+            "metal"
+          ],
+          "colliders": 0
+        }
+      ]
+    },
+    {
+      "name": "shop_b_ruined",
+      "category": "commercial",
+      "tier": "ruined_row",
+      "base": "shop_b",
+      "lods": [
+        {
+          "lod": 0,
+          "name": "shop_b_ruined_lod0",
+          "tris": 850,
+          "bounds": [
+            5.89,
+            4.85,
+            1.5662
+          ],
+          "materials": [
+            "brick",
+            "metal"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 1,
+          "name": "shop_b_ruined_lod1",
+          "tris": 390,
+          "bounds": [
+            5.89,
+            4.85,
+            1.3449
+          ],
+          "materials": [
+            "brick",
+            "metal"
+          ],
+          "colliders": 0
+        }
+      ]
+    },
+    {
+      "name": "clocktower_ruined",
+      "category": "clock_tower",
+      "tier": "ruined_landmark",
+      "base": "clocktower",
+      "lods": [
+        {
+          "lod": 0,
+          "name": "clocktower_ruined_lod0",
+          "tris": 1414,
+          "bounds": [
+            2.88,
+            2.88,
+            3.3757
+          ],
+          "materials": [
+            "stone",
+            "metal"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 1,
+          "name": "clocktower_ruined_lod1",
+          "tris": 590,
+          "bounds": [
+            2.88,
+            2.88,
+            3.192
+          ],
+          "materials": [
+            "stone",
+            "metal"
+          ],
+          "colliders": 0
+        }
+      ]
+    },
+    {
+      "name": "factory_shed_ruined",
+      "category": "bell_foundry",
+      "tier": "ruined_row",
+      "base": "factory_shed",
+      "lods": [
+        {
+          "lod": 0,
+          "name": "factory_shed_ruined_lod0",
+          "tris": 850,
+          "bounds": [
+            5.89,
+            4.85,
+            1.4596
+          ],
+          "materials": [
+            "brick",
+            "metal"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 1,
+          "name": "factory_shed_ruined_lod1",
+          "tris": 390,
+          "bounds": [
+            5.89,
+            4.85,
+            1.3069
+          ],
+          "materials": [
+            "brick",
+            "metal"
+          ],
+          "colliders": 0
+        }
+      ]
+    },
+    {
+      "name": "boiler_house_ruined",
+      "category": "boiler_house",
+      "tier": "ruined_row",
+      "base": "boiler_house",
+      "lods": [
+        {
+          "lod": 0,
+          "name": "boiler_house_ruined_lod0",
+          "tris": 850,
+          "bounds": [
+            5.89,
+            4.85,
+            1.4857
+          ],
+          "materials": [
+            "brick",
+            "metal"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 1,
+          "name": "boiler_house_ruined_lod1",
+          "tris": 390,
+          "bounds": [
+            5.89,
+            4.85,
+            1.2757
+          ],
+          "materials": [
+            "brick",
+            "metal"
+          ],
+          "colliders": 0
+        }
+      ]
+    },
+    {
+      "name": "chimney_stack_ruined",
+      "category": "chimney",
+      "tier": "ruined_row",
+      "base": "chimney_stack",
+      "lods": [
+        {
+          "lod": 0,
+          "name": "chimney_stack_ruined_lod0",
+          "tris": 850,
+          "bounds": [
+            2.88,
+            2.88,
+            3.6317
+          ],
+          "materials": [
+            "brick",
+            "metal"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 1,
+          "name": "chimney_stack_ruined_lod1",
+          "tris": 390,
+          "bounds": [
+            2.88,
+            2.88,
+            3.3384
+          ],
+          "materials": [
+            "brick",
+            "metal"
+          ],
+          "colliders": 0
+        }
+      ]
+    },
+    {
+      "name": "warehouse_ruined",
+      "category": "warehouse",
+      "tier": "ruined_row",
+      "base": "warehouse",
+      "lods": [
+        {
+          "lod": 0,
+          "name": "warehouse_ruined_lod0",
+          "tris": 850,
+          "bounds": [
+            5.89,
+            4.85,
+            1.3513
+          ],
+          "materials": [
+            "brick",
+            "metal"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 1,
+          "name": "warehouse_ruined_lod1",
+          "tris": 390,
+          "bounds": [
+            5.89,
+            4.85,
+            1.2709
+          ],
+          "materials": [
+            "brick",
+            "metal"
+          ],
+          "colliders": 0
+        }
+      ]
+    },
+    {
+      "name": "customs_annex_ruined",
+      "category": "customs",
+      "tier": "ruined_row",
+      "base": "customs_annex",
+      "lods": [
+        {
+          "lod": 0,
+          "name": "customs_annex_ruined_lod0",
+          "tris": 850,
+          "bounds": [
+            5.89,
+            4.85,
+            1.4063
+          ],
+          "materials": [
+            "stone",
+            "metal"
+          ],
+          "colliders": 0
+        },
+        {
+          "lod": 1,
+          "name": "customs_annex_ruined_lod1",
+          "tris": 390,
+          "bounds": [
+            5.89,
+            4.85,
+            1.4458
+          ],
+          "materials": [
+            "stone",
+            "metal"
+          ],
+          "colliders": 0
+        }
+      ]
+    }
   ]
 }

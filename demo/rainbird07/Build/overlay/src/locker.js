@@ -2,7 +2,7 @@ import {createWorkshop} from './workshop.js';
 import {isGun,kitNames,ammoFor,magSize,reserve} from './kit.js';
 const el=id=>document.getElementById(id);
 const gear=['smg','rifle','pistol','pistol2'];
-const captions={pistol:'单发',pistol2:'高后坐',smg:'连射',rifle:'栓动'};
+const captions={pistol:'单发',pistol2:'后坐力大',smg:'连射',rifle:'栓动'};
 const brass='#ffae52';
 const shapes={
  pistol2:`<path d="M20 14L31 9H148L160 17V32H43L29 27H16Z" fill="#ecf3f2"/><path d="M39 30H115L106 40H81L72 65H37L47 40Z" fill="#6696ae"/><path d="M49 37H77L67 62H42Z" fill="#193247"/><path d="M36 16H142M100 14V31M34 13L31 24M42 13L39 24M50 13L47 24M58 13L55 24M76 42Q96 62 99 38" stroke-width="3"/><path fill="${brass}" d="M142 6H151V11H142Z"/>` ,
@@ -32,7 +32,7 @@ export function createLocker(sim,audio){
     if(mode==='tools')return workshop.paint(note);
     const k=s.kit,free=k.slots.filter(t=>!t).length;
     el('lockerTitle').textContent='车载枪架';
-    el('lockerLimit').textContent='随身格  '+(4-free)+' / 4';
+    el('lockerLimit').textContent='物品栏  '+(4-free)+' / 4';
     el('cards').innerHTML=gear.map((id,i)=>{
       const taken=k.slots.includes(id),busy=s.claimed?.includes(id);
       return `<button data-task="${id}" ${busy?'disabled':''} class="gearCard ${taken?'taken':''}">
@@ -43,7 +43,7 @@ export function createLocker(sim,audio){
     el('lockerOptions').innerHTML=
       `<button data-task="mag">＋ 手枪弹匣　${reserve(k,'pistol')} 发</button>
        <button data-task="returnMag" ${k.slots.includes('mag')?'':'disabled'}>退回弹匣</button><button data-task="ammo">补满弹药</button>`;
-    el('lockerNote').textContent=note||'轻点枪械拿取或归还';
+    el('lockerNote').textContent=note||'点击枪械即可取用或归还';
   }
   function open(id,locked){
     if(id==='tools')workshop.reset();
@@ -65,7 +65,7 @@ export function createLocker(sim,audio){
     if(mode==='tools'){
       note=workshop.action(id);
       if(!s.hp){close();return;}
-    }else if(id==='ammo'){kit.replenish();note='全部枪械和弹匣已补满';}
+    }else if(id==='ammo'){kit.replenish();note='弹药已补满';}
     else if(id==='returnMag'||isGun(id)&&k.slots.includes(id)){
       const idx=k.slots.indexOf(id==='returnMag'?'mag':id);
       if(idx===-1)return;
@@ -76,7 +76,7 @@ export function createLocker(sim,audio){
     }else if(isGun(id)||id==='mag'){
       const idx=k.slots.indexOf(null);
       kit.take(id);
-      note=idx<0?'随身格已满，先归还一件装备':'已放入第 '+(idx+1)+' 格 · '+kitNames[id];
+      note=idx<0?'物品栏已满，请先归还装备':'已放入第 '+(idx+1)+' 格 · '+kitNames[id];
     }
     paint(note);if(!cursor.hidden)point();
   }

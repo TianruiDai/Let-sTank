@@ -45,7 +45,7 @@ export function identity(saved,publish){
     if(dialog.open)return;
     field.value=name;validate();dialog.showModal();field.select();
   }
-  for(const id of ['rbNameEdit','rbNameSettings'])document.getElementById(id).onclick=edit;
+  document.getElementById('rbNameSettings').onclick=edit;
   let composing=false;
   field.oncompositionstart=()=>composing=true;
   field.oncompositionend=()=>{composing=false;validate();};

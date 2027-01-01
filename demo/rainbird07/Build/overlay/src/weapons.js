@@ -27,8 +27,8 @@ export function directDamage(type,target){
 const deg=Math.PI/180;
 const tuning={
   // pitch impulse (peak degrees), lateral kick, spring frequency
-  pistol:[2.55,.49,16],pistol2:[7.8,1.32,9.4],smg:[1.18,.32,13.5],rifle:[4.25,.62,13.5],
-  mg:[.39,.17,20],AP:[4.75,1.34,5.25],HE:[4.10,1.13,5.25]
+  pistol:[2.24,.38,22],pistol2:[7.8,1.12,13.2],smg:[.96,.25,18.6],rifle:[4.25,.62,16.4],
+  mg:[.34,.095,32],AP:[4.75,1.34,5.25],HE:[4.10,1.13,5.25]
 };
 export const barrelStroke=.27;
 const spring=()=>({yaw:0,pitch:0,vy:0,vp:0,w:20,count:0});
@@ -43,14 +43,21 @@ export function kick(s,type){
   const run=s.outdoor?.airborne?.43:Math.min(1,(s.outdoor?.moveSpeed||0)/4.75)*.24;
   const scale=slot==='main'?s.weapons.recoil:slot==='hand'?
     (1-.36*s.kit.aim)*(braced?.82:1)*(1+run):1;
-  const climb=type==='smg'?s.kick.burst:0;
-  if(type==='smg')s.kick.burst=Math.min(1,climb+.21);
+  // The shoulder takes the first few impulses. Build climb continuously
+  // from the decaying burst meter so that a tap never inherits a queued shot.
+  let climb=0;
+  if(type==='smg'){
+    const progress=Math.max(0,Math.min(1,(s.kick.burst-.19)/.67));
+    climb=progress*progress*(3-2*progress);
+    s.kick.burst=Math.min(1,s.kick.burst+.21);
+  }
   k.w=freq;k.count++;
+  if(slot==='main')k.elapsed=0;
   // A critically damped impulse peaks after 1/w seconds.
   const rate=Math.E*freq*deg*scale;
-  k.vp+=up*rate*(1+.85*climb);
+  k.vp+=up*rate*(1+.85*climb)*(slot==='mg'?1+.62*s.kick.heat:1);
   k.vy+=side*rate*(Math.sin(k.count*2.17)+climb*1.6*Math.sin(k.count*.67));
-  if(type==='mg')s.kick.heat=Math.min(1,s.kick.heat+.245);
+  if(type==='mg')s.kick.heat=Math.min(1,s.kick.heat+.235);
 }
 export function settleHand(kick,dt){
   damp(kick.hand,dt);
@@ -65,8 +72,26 @@ function damp(k,dt,threshold=1e-6){
     if(Math.abs(k.pitch)+Math.abs(k.yaw)+Math.abs(k.vp)+Math.abs(k.vy)<threshold)
       k.pitch=k.yaw=k.vp=k.vy=0;
 }
+function shockTime(t,w){
+  return t+1.55*t*Math.max(0,1-t*w)**2+2.85*Math.max(0,t-.6);
+}
+// Shared by the mesh, hit volume and loader. Hold for a beat on the
+// rear stop, then run forward and decelerate before the breech locks.
+export function returnStroke(t){
+  const u=Math.min(1,Math.max(0,(t-.045)/.335));
+  return 1-u*u*(3-2*u);
+}
 export function settleKick(kick,dt){
-  settleHand(kick,dt);damp(kick.main,dt,.00032);damp(kick.mg,dt);
+  settleHand(kick,dt);
+  const k=kick.main;
+  if(k.elapsed!==undefined){
+    // A steep initial impulse, then a hydraulic stop after the recoil
+    // stroke. Integrate the response clock, including across a substep.
+    const t=k.elapsed;
+    k.elapsed=Math.min(t+dt,2);
+    damp(k,shockTime(k.elapsed,k.w)-shockTime(t,k.w),.00032);
+  }else damp(k,dt,.00032);
+  damp(kick.mg,dt);
   kick.heat=Math.max(0,kick.heat-dt*1.05);
 }
 // The sight and the actual hitscan ray share footfall sway, including ADS.
@@ -74,7 +99,7 @@ export function handAxis(s){
   const p=s.outdoor,k=s.kick?.hand||{pitch:0,yaw:0};
   const speed=Math.min(1,(p?.moveSpeed||0)/4.75);
   if(!speed)return k;
-  const gain=speed*(.006+.004*speed)*(1-.68*(s.kit?.aim||0));
+  const gain=speed*(.002+.0016*speed)*(1-(s.kit?.aim||0))**2;
   const phase=p.stride||0;
   return {yaw:k.yaw+gain*.62*Math.sin(phase),pitch:k.pitch+gain*Math.sin(2*phase)};
 }
@@ -83,10 +108,10 @@ export function handAxis(s){
 export function gunAxis(s){
   const k=s.kick.main,motion=Math.min(1,Math.abs(s.speed||0)/10);
   const t=s.time||0;
-  return {yaw:s.yaw+s.turret+k.yaw+motion*.007*Math.sin(5*t),
-    pitch:s.pitch+k.pitch+motion*(.013*Math.sin(7*t)+.004*Math.sin(15*t))};
+  return {yaw:s.yaw+s.turret+k.yaw+motion*.003*Math.sin(5*t),
+    pitch:s.pitch+k.pitch+motion*(.0055*Math.sin(7*t)+.0018*Math.sin(15*t))};
 }
-export const mgSpread=heat=>(.16+1.96*heat)*deg;
+export const mgSpread=heat=>(.13+1.73*heat*heat)*deg;
 export function shotDirection(s,kind){
   if(kind==='main')return gunAxis(s);
   const k=s.kick.mg;

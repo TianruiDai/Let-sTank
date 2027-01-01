@@ -13,7 +13,7 @@ import specs  # noqa: E402
 
 MANIFEST = ROOT / "Unity/Assets/LetsTank/Art/Bellfoundry/Settings/BellfoundryArtManifest.json"
 MODELS_DIR = ROOT / "Unity/Assets/LetsTank/Art/Bellfoundry/Models/Buildings"
-PREFABS_DIR = ROOT / "Unity/Assets/LetsTank/Art/Bellfoundry/Prefabs/Buildings"
+PREFABS_DIR = ROOT / "Unity/Assets/LetsTank/Art/Bellfoundry/Resources/BellfoundryBuildings"
 
 
 def normal_buildings():
@@ -225,6 +225,29 @@ class BuildingLibraryTests(unittest.TestCase):
         report = self.mod.build_report(self.built)
         self.assertEqual(specs.validate_building_report(report), [])
 
+    def test_checked_in_lod_manifest_matches_generator(self):
+        saved = json.loads(MANIFEST.read_text(encoding="utf-8"))
+        self.assertEqual(saved["buildings"], self.mod.build_report(self.built)["buildings"])
+
+    def test_surface_area_and_street_facing_signs(self):
+        for name, building in self.built.items():
+            for level, mesh in enumerate(building.lods):
+                label = f"{name}_lod{level}"
+                has_street_sign = False
+                for indices, slot, _ in mesh.faces:
+                    # Newell's method covers the circular end caps as well as quads.
+                    points = [mesh.verts[i] for i in indices]
+                    nx = ny = nz = 0.0
+                    for a, b in zip(points, points[1:] + points[:1]):
+                        nx += (a[1] - b[1]) * (a[2] + b[2])
+                        ny += (a[2] - b[2]) * (a[0] + b[0])
+                        nz += (a[0] - b[0]) * (a[1] + b[1])
+                    self.assertGreater(nx*nx + ny*ny + nz*nz, 1e-14, label)
+                    if slot == "signage" and ny < 0 and max(p[1] for p in points) < 0:
+                        has_street_sign = True
+                if "signage" in specs.BUILDING_SPECS[name]["required_slots"]:
+                    self.assertTrue(has_street_sign, label)
+
     def test_every_lod_mesh_is_well_formed(self):
         for name, spec in specs.BUILDING_SPECS.items():
             building = self.built[name]
@@ -350,7 +373,15 @@ class UnityBuildingAssetPresenceTests(unittest.TestCase):
             for lod_name in self.mod_model_lod_names(name):
                 self.assertIn(lod_name.encode("ascii"), data, f"{fbx} missing {lod_name}")
             text = prefab.read_text(encoding="utf-8", errors="replace")
-            self.assertIn("LODGroup", text, prefab)
+            # These variants inherit their LODGroup from the imported FBX.
+            # The Unity tests inspect the actual renderer lists and triangle counts.
+            model_meta = Path(str(fbx) + ".meta").read_text(encoding="utf-8")
+            guid = next(line.split()[1] for line in model_meta.splitlines() if line.startswith("guid:"))
+            self.assertIn("m_SourcePrefab: {fileID: 100100000, guid: " + guid + ", type: 3}", text, prefab)
+            self.assertTrue(Path(str(prefab) + ".meta").is_file())
+            for lod in next(b for b in report["buildings"] if b["name"] == name)["lods"]:
+                for slot in lod["materials"]:
+                    self.assertIn("name: BF_" + slot, model_meta, name)
 
     def mod_model_lod_names(self, name):
         import buildings

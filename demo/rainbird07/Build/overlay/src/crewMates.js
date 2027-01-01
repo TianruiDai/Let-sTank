@@ -1,3 +1,4 @@
+import {roundPose} from './loadingStroke.js';
 import {rainbirdCrew} from './rainbirdCrew.js';
 import {moveCrew,itemTransition} from './crewMotion.js';
 import {member} from './cast.js';
@@ -87,7 +88,23 @@ function playerSlot(root,local){
     if(prop)prop.visible=false;
     if(tag)tag.sprite.visible=false;
   }
-  function equip(m,angle,kick,action){
+  const base=vec(),axis=vec(),goal=vec(),scale=vec(),position=vec();
+  const orientation=new T.Quaternion(),aligned=new T.Quaternion(),inverse=new T.Matrix4();
+  // Hold the rear of the cartridge with the right palm. Release the nose
+  // before it reaches the lip, so the left glove stays outside the chamber.
+  function hands(){
+    const {blend,push}=grip.stroke;
+    inverse.copy(grip.body).invert();
+    const press=T.MathUtils.smoothstep(push,0,.43);
+    goal.copy(base).addScaledVector(axis,.095-.158*press);
+    goal.y-=.064*(1-press)+.053*Math.sin(PI*press);
+    right.lerp(goal.applyMatrix4(inverse),blend);
+    goal.copy(base).addScaledVector(axis,.327);goal.y-=.061;
+    goal.applyMatrix4(inverse).lerp(ray.set(.212,.186,.328),T.MathUtils.smoothstep(push,0,.26));
+    left.lerp(goal,blend);
+  }
+  function equip(m,angle,kick,action,tank){
+    grip.stroke=null;
     grip.pitch=clamp(angle,-.42,.35)*.66;
     grip.left=grip.right=grip.rightElbow=grip.leftElbow=null;
     prop=held=null;
@@ -138,6 +155,11 @@ function playerSlot(root,local){
       holder.position.set(-.295,.163,.456);
       holder.rotation.set(0,0,-1.34);
       right.set(-.193,.113,.455);left.set(.189,.214,.455);
+      if(tank&&Number.isFinite(m.feed)){
+        grip.stroke=roundPose(clamp(m.feed,0,1),tank.turret,tank.recoil,base,axis);
+        grip.alignHands=hands;
+        aligned.setFromUnitVectors(up,axis);
+      }
     }else return grip;
     grip.right=right;
     if(id!=='wrench'&&id!=='knife')grip.left=left;
@@ -147,10 +169,12 @@ function playerSlot(root,local){
       if(armed){
         const bolt=mesh.getObjectByName('rifle.bolt');
         const slide=mesh.getObjectByName('sidearm.slide');
+        const carrier=mesh.getObjectByName('Thompson_bolt');
         const mag=mesh.getObjectByName(long?'smg.magazine':'sidearm.magazine');
         const boltZ=bolt?.position.z,slideZ=slide?.position.z,magY=mag?.position.y;
         mesh.userData.cycle=(kick,exchange,cycle)=>{
-          if(slide)slide.position.z=slideZ+.036*kick;
+          if(slide)slide.position.z=slideZ+(id==='pistol2'?.05:.036)*kick;
+          if(carrier)carrier.position.z=.043*kick;
           if(mag)mag.position.y=magY-(long?.167:.126)*exchange;
           if(bolt){bolt.position.z=boltZ+.089*cycle;bolt.rotation.z=.86*cycle;}
         };
@@ -164,7 +188,18 @@ function playerSlot(root,local){
   }
   function attach(){
     if(!prop)return;
-    prop.matrix.multiplyMatrices(grip.body,holder.matrix);
+    // The cabin model scales the crew to fit the turret. A cartridge
+    // docking with the breech must regain its full size in hull space.
+    const blend=grip.stroke?.blend||0;
+    if(blend===1)prop.matrix.compose(base,aligned,scale.setScalar(1));
+    else{
+      prop.matrix.multiplyMatrices(grip.body,holder.matrix);
+      if(blend){
+        prop.matrix.decompose(position,orientation,scale);
+        prop.matrix.compose(position.lerp(base,blend),orientation.slerp(aligned,blend),
+          scale.lerp(goal.setScalar(1),blend));
+      }
+    }
     prop.matrixWorldNeedsUpdate=true;prop.visible=true;
   }
   // The custom skeleton uses metres and local +Z. Keep the same prop meshes
@@ -414,9 +449,16 @@ export function crewRenderer(root,inside,local=false){
         yaw+=s.yaw;
       }
       const distance=local?Infinity:Math.hypot(camera.position.x-x,camera.position.z-z);
-      if(distance<(inside?.52:.83)&&Math.abs(camera.position.y-slot.y)<1.1)continue;
+      if(distance<(inside?.52:.83)&&Math.abs(camera.position.y-slot.y)<1.1){
+        // Hide a nearby face, but keep a round already guided by the gun.
+        if(inside&&Number.isFinite(m.feed)){
+          const grip=slot.equip(m,slot.pitch,slot.kick,null,s);
+          if(grip.stroke?.blend===1)slot.attach();
+        }
+        continue;
+      }
       const action=gesture(slot,m,dt);
-      const gear=slot.equip(m,slot.pitch,slot.kick,action);
+      const gear=slot.equip(m,slot.pitch,slot.kick,action,inside?s:null);
       // Roster indices can change when someone leaves. Never inherit the
       // previous occupant's appearance or finger rig just because a slot fits.
       const character=m.character===undefined?'player':m.character;

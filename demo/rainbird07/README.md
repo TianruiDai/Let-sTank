@@ -1,4 +1,8 @@
-# 雨燕 07 · Windows 试玩版 0.22.2
+# 国王大道 · 双闸前线
+
+本目录工作副本使用新版地图和暗色界面。构建前线版请在仓库根目录执行 `python demo/rainbird07/Build/rebuild.py .`，详见 [版本边界与验证](../../docs/BELLFOUNDRY.md)。本次交付的 Windows 包和本目录同版。
+
+## 历史版 0.22.2
 
 [下载试玩包和 Unity 工程](https://github.com/TianruiDai/Let-sTank/releases/tag/v0.22.2) · [驾驶与车内操作](开始试玩.txt) · [Unity 工程说明](雨燕07_界面与地图.md)
 

@@ -30,6 +30,25 @@ namespace LetsTank.Tests
         }
 
         [Test]
+        public void OnlyTheShooterGetsConfirmationAndOnlyForDamage()
+        {
+            var w=Sim.Create(3);
+            Sim.Join(w,1);
+            var shot=new Vector3(0,1.4f,0);
+            Battlefield.Shoot(w,1,"pistol",shot,Vector3.forward);
+            Assert.AreEqual(0f,w.players[0].hitUntil);
+            Assert.Greater(w.players[1].hitUntil,w.time);
+            Assert.IsFalse(w.players[1].lethalHit);
+            Battlefield.Shoot(w,1,"pistol",shot,Vector3.forward);
+            Assert.IsTrue(w.players[1].lethalHit);
+            Advance(w,16);
+            Assert.Less(w.players[1].hitUntil,w.time);
+            var armor=Sim.Create(1);
+            Battlefield.Shoot(armor,0,"pistol",new Vector3(0,1.1f,4),Vector3.forward);
+            Assert.AreEqual(0f,armor.players[0].hitUntil);
+        }
+
+        [Test]
         public void NeighboringDrumsChainAndDamageAnExposedCrewman()
         {
             var w=Sim.Create(1);

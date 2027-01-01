@@ -1,3 +1,5 @@
+import {fieldPalette} from './fieldTheme.mjs';
+import {gzipSync} from 'node:zlib';
 import {cast,handId,artPrefix} from './src/cast.js';
 import { build } from 'esbuild';
 import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
@@ -11,6 +13,11 @@ for(const file of (await readdir(source)).sort()){
   if(file.endsWith('.glb.gz'))assets[file.slice(0,-7)]=(await readFile(source+file)).toString('base64');
 }
 if(Object.keys(assets).sort().join()!=='cabin,crew,guns,hands,items,oasis,opposition,sherman') throw Error('Check Rainbird model set');
+assets.street=(await readFile('../../art/runtime/bellfoundry/street.glb.gz')).toString('base64');
+for(const [name,file] of Object.entries({sherman:'FieldTank',opposition:'FieldEnemy',crew:'fieldCrew',hands:'ForgeHands'}))
+  assets[name]=(await readFile('src/'+file+'.glb.gz')).toString('base64');
+assets.guns=(await readFile('../../art/runtime/frontline/guns.glb.gz')).toString('base64');
+assets.ruins=gzipSync(await readFile('src/FrontRuins.glb')).toString('base64');
 let badges=null;
 if(local){
   for(const name of cast.flatMap(c=>[c.id,handId(c.id)])){
@@ -30,8 +37,8 @@ if(local){
 const blocks=Object.entries(assets).map(([id,data])=>
   '<script type="application/octet-stream" id="mesh-'+id+'">'+data+'</script>').join('\n');
 const refs=Object.fromEntries(Object.keys(assets).map(id=>[id,'#mesh-'+id]));
-const css = await read('src/style.css')+'\n'+await read('src/crew-ui.css')+'\n'+await read('src/hud.css')+'\n'+await read('src/menu.css')+'\n'+await read('src/field.css')+'\n'+await read('src/cockpit.css');
-const postcard=local?'':(await readFile('src/Rainbird07.jpg')).toString('base64');
+const css = fieldPalette(await read('src/style.css')+'\n'+await read('src/crew-ui.css')+'\n'+await read('src/hud.css')+'\n'+await read('src/menu.css')+'\n'+await read('src/field.css')+'\n'+await read('src/cockpit.css')+'\n'+await read('src/street.css'))+'\n'+(await read('src/fieldTheme.css')).replace('/* STREET_COVER */',(await readFile('src/streetCover.jpg')).toString('base64'));
+const postcard=local?'':(await readFile('src/streetCover.jpg')).toString('base64');
 let template=(await read('src/index.html')).replace('<!-- MODELS -->',()=>blocks);
 if(local){
   template=template.replace(' src="data:image/webp;base64,/* POSTCARD */"','')

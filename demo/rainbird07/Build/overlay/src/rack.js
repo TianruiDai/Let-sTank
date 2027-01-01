@@ -1,3 +1,6 @@
+import {cannonGeometry} from './chamber.js';
+import {seatDepth,strokeState,strokeTravel} from './loadingStroke.js';
+import {Enamel} from './enamel.js';
 import {portable} from './models.js';
 import * as T from 'three';
 import {makeCan} from './fuelmesh.js';
@@ -177,96 +180,38 @@ export function buildRack(tower,add){
     slots.push({ap,he,light:lamp(slot,.043,.257,.14,.011)});
   }
 
-  // A cast cradle and a pair of recoil cylinders run into the front wall.
-  // Only the carriage moves under recoil. The bore is modelled all the way
-  // back to its dark end so it can receive an actual three-dimensional round.
-  const mount=group(tower,mouth.x,mouth.y,mouth.z),frame=batch(mount);
-  frame.box(0,.101,-1.277,.822,.51,.16,deep);
-  frame.box(0,.129,-1.181,.68,.371,.048,drab);
-  frame.tube(0,0,-1.096,.246,.259,blue,20);
-  for(const k of [-1,1]){
-    frame.box(k*.238,.052,-.97,.07,.36,.476,deep);
-    frame.box(k*.228,.033,-.755,.081,.333,.082,drab);
-    for(const v of [-1,1])frame.bolt(k*.235,.034+v*.119,-.708,.021);
-    frame.tube(k*.278,.034,-.886,.13,.06,steel,16,0,0,PI/2);
-    frame.tube(k*.308,.034,-.886,.097,.041,blue,14,0,0,PI/2);
-    frame.tube(k*.171,.15,-.82,.073,.641,deep,14);
-    frame.tube(k*.171,.15,-.76,.069,.465,drab,14);
-    for(const z of [-.973,-.862,-.54]){
-      frame.tube(k*.171,.15,z,.082,.047,blue);
-      frame.tube(k*.171,.15,z+.016,.083,.015,steel);
-    }
-    frame.tube(k*.171,.15,-.428,.041,.27,light);
-    frame.box(k*.193,-.144,-.672,.066,.045,.694,blue);
-    frame.box(k*.194,-.139,-.656,.075,.011,.643,light);
+  const mount=group(tower,mouth.x,mouth.y,mouth.z);
+  mount.name='gun.mount';
+  function metal(parent,name){
+    const mesh=new T.Mesh(cannonGeometry(name),new Enamel());
+    mesh.name=name==='Station_fixed_0'?'fixed':name;mesh.userData.keepFinish=true;parent.add(mesh);
   }
-  frame.flush();
-  const carriage=group(mount),gun=batch(carriage);
+  metal(mount,'Station_fixed_0');
+  const carriage=group(mount);carriage.name='gun.carriage';
   add('breech',carriage);
-  // Reach is measured to the lip, not the dark back wall of the chamber.
   const clear=new T.MeshBasicMaterial({colorWrite:false,depthWrite:false});
-  carriage.add(new T.Mesh(new T.CircleGeometry(.091,28),clear));
-  const bore=(radius,outer,z1,z2,paint,n=28)=>{
-    const points=[[radius,z1],[outer,z1],[outer,z2],[radius,z2],[radius,z1]].map(([x,y])=>new T.Vector2(x,y));
-    const g=new T.LatheGeometry(points,n);
-    gun.paint(g,0,0,0,1,1,1,paint,PI/2);g.dispose();
-  };
-  bore(.08,.178,-1.07,-.335,steel);
-  for(const z of [-.927,-.521,-.406])bore(.081,.198,z-.028,z+.028,blue);
-  gun.tube(0,0,-.765,.101,.013,black,24);
-  // The octagonal casting has a real negative space at its centre.
-  const casting=new T.Shape();
-  const outline=[[-.229,-.155],[-.229,.155],[-.173,.211],[.173,.211],[.229,.155],[.229,-.155],[.154,-.193],[-.154,-.193]];
-  for(const [i,[x,y]] of outline.entries())i?casting.lineTo(x,y):casting.moveTo(x,y);
-  casting.closePath();
-  const hole=new T.Path();hole.absarc(0,0,.118,0,tau,false);casting.holes.push(hole);
-  const cast=new T.ExtrudeGeometry(casting,{depth:.298,bevelEnabled:true,bevelThickness:.01,bevelSize:.012,bevelSegments:1,curveSegments:12});
-  gun.paint(cast,0,0,-.366,1,1,1,0x596f69);cast.dispose();
-  for(const k of [-1,1]){
-    gun.box(k*.218,.015,-.19,.066,.277,.204,blue);
-    gun.box(k*.244,.015,-.199,.022,.207,.169,steel);
-    for(const z of [-.245,-.149])gun.tube(k*.258,.018,z,.024,.026,dark,6,0,0,PI/2);
-    gun.box(k*.169,.158,-.318,.139,.122,.09,deep);
-    gun.bolt(k*.164,.165,-.268,.024);
-    gun.bolt(k*.181,-.119,-.057,.017);
-    gun.bolt(k*.188,.109,-.058,.015);
-    gun.box(k*.151,-.186,-.13,.048,.264,.132,blue);
-    gun.box(k*.151,-.189,-.06,.032,.238,.026,steel);
+  // The invisible picking disc measures reach at the lip. It never draws
+  // into the depth buffer or seals the actual hole.
+  const mouthHit=new T.Mesh(new T.CircleGeometry(.101,48),clear);
+  mouthHit.name='breech.pick';mouthHit.position.z=.002;carriage.add(mouthHit);
+  metal(carriage,'Station_breech_0');
+  mark(carriage,'M3  ·  75 MM',0,.183,-.011,.196,.038,'#d1cdb6');
+  const ready=lamp(carriage,-.204,.02,.023,.017);
+  const handle=group(carriage,.193,-.096,.022);
+  metal(handle,'Station_breech_1');
+  const block=group(carriage,0,0,.02);block.name='breech.slide';
+  metal(block,'Station_breech_2');
+  const capAP=mark(block,'AP',0,.012,.079,.068,.042,'#e4cd9b');
+  const capHE=mark(block,'HE',0,.012,.079,.068,.042,'#e4cd9b');
+  // One visible owner. The held round hands off to an identical seated
+  // mesh on commit, so the brass head stays visible until the slide closes.
+  const seated={};
+  for(const type of ['AP','HE']){
+    const r=seated[type]=makeItem(type);
+    r.name='chamber.'+type;r.position.z=-seatDepth;r.rotation.x=-PI/2;
+    r.visible=false;r.userData.chamberRound=true;r.traverse(o=>{o.userData.keepFinish=true;});
+    carriage.add(r);
   }
-  bore(.084,.111,-.368,-.041,0x162329);
-  bore(.087,.162,-.055,-.024,blue);
-  bore(.087,.142,-.025,-.012,light);
-  bore(.087,.113,-.014,-.003,steel);
-  bore(.088,.097,-.004,0,0xeeb34d);
-  for(let i=0;i<8;i++){
-    const a=(i+.5)*tau/8;
-    gun.tube(.127*Math.cos(a),.127*Math.sin(a),-.009,.009,.01,dark,6);
-  }
-  gun.box(0,-.29,-.12,.351,.049,.19,deep);
-  gun.box(0,-.30,-.012,.355,.033,.036,blue);
-  for(let i=-3;i<=3;i++)gun.box(i*.045,-.30,.007,.023,.03,.004,gold,-.36);
-  plate(gun,0,.176,-.045,.281,.063);
-  mark(carriage,'M3  ·  75 MM',0,.176,-.033,.209,.044);
-  gun.tube(-.173,.021,-.03,.029,.072,dark);
-  const ready=lamp(carriage,-.173,.021,.014,.019);
-  gun.flush();
-  const handle=group(carriage,.193,-.096,.022),h=batch(handle);
-  h.tube(0,0,-.039,.041,.106,blue);
-  h.box(0,.112,0,.032,.224,.028,light);
-  h.tube(0,.218,0,.026,.12,rust,12,0);
-  for(let i=0;i<5;i++)h.tube(0,.171+.021*i,0,.03,.018,i%2?red:orange,12,0);
-  h.bolt(0,0,.022,.019);
-  h.flush();
-  const block=group(carriage,0,0,.02),gate=batch(block);
-  gate.box(0,0,0,.249,.211,.031,blue);
-  gate.box(0,0,.018,.226,.178,.015,steel);
-  gate.tube(0,0,.032,.081,.017,dark,14);
-  gate.tube(0,0,.046,.067,.014,0xc78836,14);
-  gate.tube(0,0,.056,.055,.007,gold,14);
-  for(const side of [-1,1])gate.bolt(side*.091,0,.028,.014);
-  gate.flush();
-  const capAP=mark(block,'AP',0,0,.061,.08,.045,'#402017');
-  const capHE=mark(block,'HE',0,0,.061,.08,.045,'#402017');
 
   // A spanner clips to an inclined tool locker on the left rear of the basket.
   const tools=group(tower,-.86,0,.62),tool=batch(tools);
@@ -296,7 +241,7 @@ export function buildRack(tower,add){
   // Catch a click in the spanner's open jaw, also from an oblique view.
   const target=new T.Mesh(new T.BoxGeometry(.093,.346,.036),clear);
   target.position.y=.17;wrench.add(target);
-  let closed;
+  let closed,lastTime;
   return function update(s,dt=1/60){
     const target=s.motion?.reverse?s.motion.anchor:null;
     for(let j=0;j<4;j++){
@@ -307,13 +252,21 @@ export function buildRack(tower,add){
       a.ap.position.y=a.he.position.y=.23-.62*(1-filled);
       a.light.material.color.setHex(!type?0xf5be50:type==='AP'?0xff7855:0x9ee669);
     }
-    if(closed===undefined)closed=+s.loaded;
-    closed=T.MathUtils.damp(closed,+s.loaded,23,dt);
-    carriage.position.z=.115*s.recoil;
-    block.position.y=-.213*(1-closed);
-    capAP.visible=s.round==='AP';capHE.visible=s.round==='HE';
-    handle.rotation.z=-.62+closed*.84;
-    ready.material.color.setHex(s.loaded?0x9ff089:0xffad30);
+    const stroke=strokeState(s)??s.mates?.find(m=>m.feed!=null&&
+      (m.holding==='AP'||m.holding==='HE'));
+    if(stroke)closed=1-(stroke.opening??1);
+    else if(closed===undefined||s.time<lastTime)closed=+s.loaded;
+    else if(s.loaded)closed=Math.min(1,closed+Math.max(0,dt)/.185);
+    else closed=Math.max(0,closed-Math.max(0,dt)/.145);
+    lastTime=s.time;
+    const lock=T.MathUtils.smoothstep(closed,0,1);
+    carriage.position.z=strokeTravel(s.recoil);
+    block.position.y=-.256*(1-lock);
+    handle.rotation.z=-.61+lock*.69;
+    const ap=s.loaded&&s.round==='AP',he=s.loaded&&s.round==='HE';
+    seated.AP.visible=ap;seated.HE.visible=he;
+    capAP.visible=ap&&closed>.88;capHE.visible=he&&closed>.88;
+    ready.material.color.setHex(s.loaded&&closed>=1?0x9ff089:0xffad30);
     wrench.visible=!s.claimed?.includes('wrench')&&s.holding!=='wrench'&&!s.kit.slots.includes('wrench')&&!s.loose?.some(x=>x.type==='wrench')&&target!==hook;
     warning.material.color.setHex(!s.fault?0x9ff089:(Math.sin(12*s.time)>.1?0xff4b24:0x982613));
   };

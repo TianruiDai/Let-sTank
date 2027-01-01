@@ -1,4 +1,7 @@
+import {cannonGeometry} from './chamber.js';
+import {finishGloves} from './forgeLeather.js';
 import {Enamel} from './enamel.js';
+import {finishArmoury} from './armouryFinish.js';
 import {Group} from 'three';
 import {adaptCrewCry} from './crewCry.js';
 import {cast,member,handId} from './cast.js';
@@ -41,8 +44,34 @@ export async function loadModels(){
       }
       const raw=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
       const {scene,animations}=await loader.parseAsync(raw,'');
+      if(id==='hands'&&scene.getObjectByName('Glove_R')?.material.name==='Forge field gloves')finishGloves(scene);
+      else if(id==='hands'||id==='guns')finishArmoury(scene,id==='hands');
+      if(id==='oasis'||id==='items'||id==='cabin'){
+        const seen=new Set();
+        scene.traverse(o=>{
+          const c=o.geometry?.attributes.color;
+          if(!c||seen.has(c))return;
+          seen.add(c);
+          for(let i=0;i<c.count;i++){
+            const r=c.getX(i),g=c.getY(i),b=c.getZ(i);
+            const l=.018+.255*Math.pow(.22*r+.68*g+.1*b,.67);
+            if(id==='cabin'&&r>.72&&g<.36)c.setXYZ(i,.45,.125,.021);
+            else if(id==='cabin'&&b>.73&&g>.44&&r<.4)c.setXYZ(i,.43,.37,.227);
+            else if(r>b*1.55)c.setXYZ(i,l*1.21,l*.86,l*.49);
+            else if(b>r*1.33)c.setXYZ(i,l*.69,l*.75,l*.68);
+            else c.setXYZ(i,l*.94,l,l*.83);
+          }
+          c.needsUpdate=true;
+        });
+      }
+      // The stock artist's preview has a solid receiver AND a capped
+      // cradle. Substitute the four working parts before registering pivots
+      // so the turntable, refit and fallback share the same opening.
+      if(id==='cabin')scene.traverse(o=>{
+        if(o.isMesh)o.geometry=cannonGeometry(o.name)??o.geometry;
+      });
       if(id==='crew')adaptCrewCry({scene,animations});
-      if(['crew','hands','guns','items','oasis'].includes(id)){
+      if(['crew','items','oasis'].includes(id)){
         const paint=new Enamel();
         scene.traverse(o=>{if(o.isMesh&&o.geometry.attributes.color)o.material=paint;});
       }

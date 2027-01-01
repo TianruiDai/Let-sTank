@@ -56,6 +56,26 @@ namespace LetsTank.Tests
         }
 
         [Test]
+        public void FrontlineMeshesProvideTheAtlasAndLinearPaintChannels()
+        {
+            const string path = "Bellfoundry/Front/";
+            var shader = Resources.Load<Shader>(path + "FrontMasonry");
+            Assert.IsNotNull(shader);
+            Assert.IsFalse(UnityEditor.ShaderUtil.ShaderHasError(shader));
+            Assert.IsNotNull(Resources.Load<Texture2D>(path + "FrontAtlas"));
+            Assert.IsNotNull(Resources.Load<TextAsset>("FrontDress"));
+            foreach (var name in new[] { "ruin_a", "ruin_b", "ruin_c", "ruin_d", "ruin_spire",
+                "ruin_stack", "dead_oak", "dead_ash", "shell_crater", "wreck_heap", "barbed_wire", "broken_wall" })
+            {
+                var model = Resources.Load<GameObject>(path + name);
+                Assert.IsNotNull(model, name);
+                var mesh = model.GetComponentInChildren<MeshFilter>().sharedMesh;
+                Assert.IsTrue(mesh.HasVertexAttribute(VertexAttribute.Color), name);
+                Assert.IsTrue(mesh.HasVertexAttribute(VertexAttribute.TexCoord0), name);
+            }
+        }
+
+        [Test]
         public void NightVolumeProfileMatchesArtDirection()
         {
             var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(VolumePath);
@@ -174,6 +194,19 @@ namespace LetsTank.Tests
                 Assert.AreEqual(ReflectionProbeMode.Realtime, probe.mode);
                 Assert.IsTrue(probe.boxProjection);
 
+                var street = new WorldState { mode = MapLibrary.CustomMode, mapId = BellfoundryLocks.FrontId };
+                BellfoundryDirector.Sync(street, camera);
+                var rain = RenderSettings.skybox;
+                Assert.AreNotSame(sky, rain);
+                Assert.AreEqual(0, rain.GetFloat("_StarBrightness"));
+                Assert.Greater(RenderSettings.fogColor.r, .65f);
+                Assert.Greater(RenderSettings.ambientSkyColor.b, profile.ambientSky.b);
+                Assert.Less(sun.shadowStrength, .5f);
+                street.mapId = BellfoundryLocks.MapId;
+                BellfoundryDirector.Sync(street, camera);
+                Assert.IsTrue(!rain);
+                Assert.AreSame(sky, RenderSettings.skybox);
+                Assert.AreEqual(profile.fogDensity, RenderSettings.fogDensity);
                 BellfoundryDirector.Restore();
                 Assert.IsFalse(BellfoundryDirector.IsActive);
                 Assert.IsNull(GameObject.Find(BellfoundryDirector.EnvironmentName));

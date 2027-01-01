@@ -20,6 +20,8 @@ namespace LetsTank.Editor
 
         public const int VisualLayer = 2; // Ignore Raycast
 
+        static readonly string[] Furniture = { "gas_lamp", "signal", "tram", "tram_wire", "brick_wall" };
+
         public static readonly string[] Slots =
         {
             "brick", "stone", "wood", "metal",
@@ -61,9 +63,17 @@ namespace LetsTank.Editor
         }
 
         [Serializable]
+        public class BuildingEntry
+        {
+            public string name;
+            public ModuleEntry[] lods;
+        }
+
+        [Serializable]
         public class ArtManifest
         {
             public ModuleEntry[] modules;
+            public BuildingEntry[] buildings;
         }
 
         public static string MaterialPath(string slot) => MaterialsDir + "BF_" + slot + ".mat";
@@ -71,7 +81,7 @@ namespace LetsTank.Editor
         public static string PrefabPath(string name) => PrefabsDir + name + ".prefab";
         public static string TexturePath(string set, string kind) => TexturesDir + set + "_" + kind + ".png";
 
-        [MenuItem("Lets Tank/Bellfoundry/Build M1 art assets")]
+        [MenuItem("Lets Tank/Bellfoundry/Build street art assets")]
         public static void SetupAll()
         {
             var manifest = LoadManifest();
@@ -83,6 +93,9 @@ namespace LetsTank.Editor
             EnsureFolder(Root + "Prefabs");
             EnsureFolder(PrefabsDir.TrimEnd('/'));
 
+            if (manifest.buildings == null || manifest.buildings.Length == 0)
+                throw new InvalidOperationException("Missing Bellfoundry buildings. Run tools/bellfoundry/rebuild.py first.");
+            EnsureFolder(Root + "Resources/BellfoundryBuildings");
             ConfigureTextures();
             foreach (var slot in Slots)
             {
@@ -93,10 +106,17 @@ namespace LetsTank.Editor
 
             foreach (var module in manifest.modules)
                 ConfigureModel(module.name);
+            foreach (var building in manifest.buildings)
+                ConfigureModel("Buildings/" + building.name);
+            foreach (var name in Furniture) ConfigureModel("Street/" + name);
             AssetDatabase.Refresh();
 
             foreach (var module in manifest.modules)
-                BuildPrefab(module.name);
+                BuildPrefab(module.name, PrefabPath(module.name));
+            foreach (var building in manifest.buildings)
+                BuildPrefab("Buildings/" + building.name, Root + "Resources/BellfoundryBuildings/" + building.name + ".prefab");
+            foreach (var name in Furniture)
+                BuildPrefab("Street/" + name, Root + "Resources/BellfoundryBuildings/" + name + ".prefab");
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             Debug.Log("LT_BELLFOUNDRY_ART_SETUP_READY modules=" + manifest.modules.Length);
@@ -238,7 +258,7 @@ namespace LetsTank.Editor
             importer.SaveAndReimport();
         }
 
-        static void BuildPrefab(string name)
+        static void BuildPrefab(string name, string destination)
         {
             string modelPath = ModelPath(name);
             var model = AssetDatabase.LoadAssetAtPath<GameObject>(modelPath);
@@ -258,7 +278,8 @@ namespace LetsTank.Editor
                     renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
                     renderer.receiveShadows = true;
                 }
-                PrefabUtility.SaveAsPrefabAsset(instance, PrefabPath(name));
+                if (!PrefabUtility.SaveAsPrefabAsset(instance, destination))
+                    throw new InvalidOperationException("Cannot save " + destination);
             }
             finally
             {

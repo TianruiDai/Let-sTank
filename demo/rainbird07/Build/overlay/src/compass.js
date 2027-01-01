@@ -15,17 +15,17 @@ export function compass(canvas){
       const cardinal=angle%45===0;
       const marked=angle%15===0;
       g.globalAlpha=Math.min(1,Math.max(0,Math.min(x,300-x)/46));
-      const color=angle===0?'#ffb360':cardinal?'#78f4ff':'#eaf6ff';
+      const color=angle===0?'#d7b27a':cardinal?'#d8b57d':'#f3f2e8';
       if(marked){
         g.font=cardinal?'900 12px Arial':'bold 10px Consolas, monospace';
-        g.fillStyle=cardinal?color:'#c3d8e3';
+        g.fillStyle=cardinal?color:'#d4d3ca';
         g.fillText(cardinal?rose[angle/45]:String(angle),x,12);
       }
-      g.strokeStyle=marked?color:'#aabfd5';
+      g.strokeStyle=marked?color:'#bcbbb3';
       g.beginPath();g.moveTo(x,16);g.lineTo(x,marked?23:19);g.stroke();
     }
     g.globalAlpha=1;
-    g.fillStyle='#56f2ff';g.strokeStyle='#0b1b29';
+    g.fillStyle='#d8b57d';g.strokeStyle='#111110';
     g.beginPath();g.moveTo(150,18);g.lineTo(157,30);g.lineTo(143,30);g.closePath();
     g.fill();g.stroke();
   };

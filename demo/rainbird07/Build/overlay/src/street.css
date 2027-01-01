@@ -1,0 +1,26 @@
+#streetGuide{pointer-events:none;position:absolute;left:50%;transform:translateX(-50%);top:10.8%;padding:.55em 1.1em;border:1px solid #e6ce9944;color:#ffe6ae;background:#09172bd6;letter-spacing:.04em;white-space:nowrap;border-radius:.35em;font:600 clamp(12px,1.6vh,22px) "Microsoft YaHei",sans-serif}
+#streetGuide[hidden],#game.browsing #streetGuide{display:none}
+#game:has(#toast:not([hidden])) #streetGuide,#game.atRest #streetGuide,#game.guiding #streetGuide{display:none}
+#streetGuide.secure{color:#83ffce;box-shadow:0 0 16px #78ffe436}
+#locksBrief{border:1px solid #91d1ee4a;padding:0;border-radius:1em;width:min(91vw,150vh,1600px);font:500 clamp(12px,min(1.29vw,2.12vh),23px)/1.56 "Microsoft YaHei",sans-serif;color:#f0f5ff;background:#0e2538;box-shadow:0 1.5em 8em #000b;margin:auto}
+#locksBrief::backdrop{background:#07111dc2;backdrop-filter:blur(9px)}
+.lockLayout{display:grid;grid-template-columns:52% 48%;align-items:center;background:linear-gradient(105deg,#0b1c2a 52%,#172f43)}
+#locksPlan{width:100%;height:auto}
+.briefBody{display:grid;gap:1.04em;padding:1.3em 2.1em 1.6em 1.55em}
+#locksBrief button{cursor:pointer;font:inherit;color:#e4f3ff;letter-spacing:.04em;border-radius:.45em;border:1px solid #95c1df52;background:#163248}
+#locksBrief button:hover,#locksBrief button:focus-visible{background:#254863;outline:1px solid #86cff0}
+#locksBrief .briefTop{display:flex;justify-content:space-between;align-items:center;color:#8ed9ff;letter-spacing:.1em;font-weight:650}
+#locksBrief #locksBack{font-size:.9em;border:0;background:none;color:#b9cede;line-height:2;padding:0 .35em}
+#locksTitle{margin:.1em 0 0;font-size:2.4em;line-height:1;letter-spacing:.08em}
+#locksBrief p{margin:0;color:#c9dfed}
+.post{display:flex;align-items:center;gap:1em;border-top:1px solid #bad8ff23;padding-top:1em}
+.post i{border:1.5px solid #ffd382;width:1.85em;height:1.85em;display:grid;place-items:center;font:800 1.2em Arial;color:#ffd382;flex:none;border-radius:50%}
+.post b{font-size:1.1em;letter-spacing:.07em}
+.post span{display:block;font-size:.91em;color:#aec9dd}
+.post strong{margin-left:auto;white-space:nowrap;color:#ffd382}
+#locksBrief .briefTip{font-size:.91em;background:#071a2b70;padding:.87em 1em;border-left:2px solid #86cff0}
+.briefActions{display:grid;grid-template-columns:1.21fr 1fr;gap:.84em}
+#locksBrief .briefActions button{font-weight:700;min-height:3.12em;font-size:1.06em}
+#locksBrief #locksCrew{background:linear-gradient(130deg,#ffe0a2,#ffbf63);color:#152435}
+#locksBrief #locksCrew:hover{background:#ffdf9f}
+@media(max-aspect-ratio:11/10){.lockLayout{grid-template-columns:1fr}#locksPlan{width:50vh;max-width:90%;margin:auto}.briefBody{gap:.65em}}

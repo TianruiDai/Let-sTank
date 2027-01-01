@@ -1,11 +1,11 @@
-"""One-click regeneration of the Bellfoundry M1 art set.
+"""One-click regeneration of the Bellfoundry M1 and M2 art sets.
 
 Run from the repository root:
     python tools/bellfoundry/rebuild.py [--skip-unity] [--unity PATH] [--blender PATH]
 
 Steps:
   1. Regenerate the six shared texture sets (albedo, normal, mask).
-  2. Run Blender headless to export the 23 module FBX files and the art manifest.
+  2. Run Blender headless to export the 23 modules, 33 building variants and the art manifest.
   3. Run Unity in batch mode to import settings, build the eight slot materials and
      save the module prefabs (LetsTank.Editor.BellfoundryArtSetup.SetupAll).
 Close the Unity editor for this project before step 3.
@@ -97,7 +97,7 @@ def find_unity(explicit=None):
 
 
 def blender_command(blender):
-    return [os.fspath(blender), "-b", "--factory-startup", "-P", str(ART / "build_blender.py")]
+    return [os.fspath(blender), "-b", "--factory-startup", "--python-exit-code", "1", "-P", str(ART / "build_blender.py")]
 
 
 def unity_command(unity, log_path):
@@ -115,6 +115,10 @@ def main(argv=None):
 
     blender = find_blender(args.blender)
     subprocess.run(blender_command(blender), check=True)
+    subprocess.run([os.fspath(blender), "-b", "--factory-startup", "--python-exit-code", "1",
+                    "-P", str(ART / "street_props.py")], check=True)
+    from prepare_variants import prepare
+    prepare()
     print("LT_BF_REBUILD_MODELS ok")
 
     if args.skip_unity:

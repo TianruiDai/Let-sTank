@@ -268,13 +268,38 @@ namespace LetsTank.Editor
         void SaveAndPlay()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode || !Save()) return;
-            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            if (PlaySavedMap(doc.id))
+                SetStatus("正在进入 Play 模式：" + doc.name + "（" + doc.id + "）", false);
+        }
+
+        const string StreetPlay = "Lets Tank/Bellfoundry/试玩雾港·铸钟街";
+
+        [MenuItem(StreetPlay, true)]
+        static bool CanPlayStreet() => !EditorApplication.isPlayingOrWillChangePlaymode &&
+            !EditorApplication.isCompiling && !EditorApplication.isUpdating;
+
+        [MenuItem(StreetPlay)]
+        static void PlayStreet()
+        {
+            const string id = BellfoundryDirector.MapId;
+            var asset = Resources.Load<TextAsset>(MapCatalog.Folder + "/" + id);
+            if (!asset || MapLibrary.Parse(asset.text).id != id)
+            {
+                Debug.LogError("找不到铸钟街地图或地图 ID 不匹配。");
+                return;
+            }
+            PlaySavedMap(id);
+        }
+
+        static bool PlaySavedMap(string id)
+        {
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return false;
             if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().path != ProjectSetup.Scene)
                 EditorSceneManager.OpenScene(ProjectSetup.Scene);
-            PlayerPrefs.SetString("lt.launchMap", doc.id);
+            PlayerPrefs.SetString("lt.launchMap", id);
             PlayerPrefs.Save();
-            SetStatus("正在进入 Play 模式：" + doc.name + "（" + doc.id + "）", false);
             EditorApplication.isPlaying = true;
+            return true;
         }
 
         void DeleteFile()

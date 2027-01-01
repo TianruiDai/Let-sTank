@@ -1,3 +1,4 @@
+import {gunStatus} from './vehicleFeel.js';
 import {instruments} from './instruments.js';
 import {isCan,tankCapacity,visibleFuel} from './fuel.js';
 import {compass} from './compass.js';
@@ -21,7 +22,7 @@ const paths={
   reset:'M5 5v9h9M5 14a11 11 0 1 1 2 9',
 };
 function icon(which){return '<svg width="26" height="26" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[which]+'"/></svg>';}
-const names={canA:itemName('canA'),canB:itemName('canB'),canRack:'油桶架',filler:'加油口',chart:'战地态势图',armory:'随身枪架',pistol:'M1911 手枪',pistol2:'沙漠之鹰',smg:'汤普森冲锋枪',rifle:'M1903A4 栓狙',mag:'备用弹匣',ammo:'弹药补给盒',drive:'驾驶台',forward:'油门踏板',brake:'制动踏板',left:'左转向杆',right:'右转向杆',ignition:'点火开关',mg:'车首机枪',trigger:'扳机',belt:'弹带箱',scope:'主炮瞄具',gun:'炮塔控制台',fire:'击发钮',traverse:'回转手轮',elevate:'俯仰手轮',observe:'车长观察镜',radio:'车载电台',channel:'调频旋钮',mic:'话筒',power:'电台电源',rack:'备用弹架',breech:'炮尾',wrench:'扳手',lamp:'舱灯',hatch:'舱盖',tools:'维修工具箱'};
+const names={canA:itemName('canA'),canB:itemName('canB'),canRack:'油桶架',filler:'加油口',chart:'战地态势图',armory:'车载枪架',pistol:'M1911 手枪',pistol2:'沙漠之鹰',smg:'冲锋枪',rifle:'栓动步枪',mag:'手枪弹匣',ammo:'弹药补给盒',drive:'驾驶台',forward:'油门踏板',brake:'制动踏板',left:'左转向杆',right:'右转向杆',ignition:'点火开关',mg:'车首机枪',trigger:'扳机',belt:'弹带箱',scope:'主炮瞄具',gun:'炮塔控制台',fire:'击发钮',traverse:'回转手轮',elevate:'俯仰手轮',observe:'车长观察镜',radio:'车载电台',channel:'调频旋钮',mic:'话筒',power:'电台电源',rack:'备用弹架',breech:'炮尾',wrench:'扳手',lamp:'舱灯',hatch:'舱盖',tools:'维修工具箱'};
 const stationsArt=['','driver','machine','cannon','outside'];
 const namesByMode=['步行','驾驶台','车首机枪','主炮瞄具','车长观察镜'];
 export function actionText(id,s,near){
@@ -31,30 +32,30 @@ export function actionText(id,s,near){
   if(s.holding){
     if(isCan(s.holding)){
       if(id==='canRack'||isCan(id))return '左键 · 放回'+itemName(s.holding);
-      if(id==='filler')return s.cans[s.holding]>0?'按住左键 · 加油':'空桶 · 放回架上补给';
+      if(id==='filler')return s.cans[s.holding]>0?'按住左键 · 加油':'空桶 · 放回架上后按 F 补满';
       return '';
     }
-    if(isRound(s.holding)&&id.startsWith('slot'))return slot?'这里已有炮弹':'左键 · 放回弹架';
-    if(isRound(s.holding)&&id==='breech')return s.loaded?'炮膛已满':'按住左键 · 推入炮膛';
+    if(isRound(s.holding)&&id.startsWith('slot'))return slot?'弹位已占用':'左键 · 放回弹架';
+    if(isRound(s.holding)&&id==='breech')return s.loaded?'炮膛已满':'按住左键 · 推弹入膛';
     if(s.holding==='wrench'&&id==='tools')return '左键 · 挂回扳手';
     return '';
   }
   if(isCan(id))return '左键 · 拿起'+name+'　'+canLabel(s.cans[id]);
   if(id==='canRack')return 'F · 补满油桶';
-  if(id==='filler')return '加油口 · 先取燃油桶';
-  if(isGun(id))return s.kit.slots.includes(id)?name+' · 已携带':'左键 · 拿取'+name;
+  if(id==='filler')return '先从油桶架取油桶';
+  if(isGun(id))return s.kit.slots.includes(id)?name+' · 已携带':'左键 · 取'+name;
   if(id.startsWith('loose')||id==='wrench')return '左键 · 拿起'+name;
   if(id.startsWith('slot'))return slot?'左键 · 拿起'+name:'空弹位';
   if(id==='chart')return 'M · 地图';
   if(id==='armory')return '左键 · 打开枪架';
-  if(id==='breech'&&!s.loaded)return '空膛 · 从弹架取弹';
+  if(id==='breech'&&!s.loaded)return '空膛 · 到左侧弹架取弹';
   if(id==='tools'&&s.fault)return wrenchHint(s);
   const verb={drive:'驾驶',ignition:s.engine?'熄火':'启动引擎',left:'向左转',right:'向右转',
     forward:'前进',brake:'制动',mg:'接手机枪',belt:'换弹带',trigger:'连射',
     scope:'主炮瞄准',gun:'接管主炮',fire:'开火',traverse:'旋转炮塔',elevate:'调节俯仰',
     mag:'拿弹匣',ammo:'补满弹药',radio:s.radio?'关闭电台':'开启电台',channel:'调频',
-    mic:s.intel.known.includes(s.channel)?'呼叫增援':'请求通报',power:s.radio?'关闭电台':'开启电台',observe:'车长观察',
-    breech:'取回'+ammoName(s.round),tools:'测试履带故障',hatch:s.hatch?'出舱':'打开舱盖',
+    mic:s.intel.known.includes(s.channel)?'呼叫增援':'请求通报',power:s.radio?'关闭电台':'开启电台',observe:'使用观察镜',
+    breech:'取回'+ammoName(s.round),tools:'模拟履带故障',hatch:s.hatch?'出舱':'打开舱盖',
     lamp:s.lights?'关灯':'开灯',rack:'补满弹架'}[id];
   if(!verb)return name||'';
   const button=['left','right','forward','brake','trigger'].includes(id)?'按住左键':
@@ -94,7 +95,7 @@ export function panel(s,walk,audio){
   const belt=el('belt'),magazine=document.createElement('div');
   magazine.id='magazine';
   magazine.hidden=true;
-  magazine.innerHTML='<div><span id="gunLabel"></span><i></i></div><strong id="loadedAmmo"></strong><span id="reserveAmmo"></span>';
+  magazine.innerHTML='<div><span id="gunLabel"></span><span id="selector"></span><i></i></div><strong id="loadedAmmo"></strong><span id="reserveAmmo"></span>';
   belt.after(magazine);
   let beltKey='';
   const pockets=Array.from({length:4},(_,i)=>{
@@ -112,6 +113,8 @@ export function panel(s,walk,audio){
       const gun=k.slots[k.active],spare=drill?'∞':reserve(k),capacity=magSize(gun);
       belt.dataset.rounds=k.ammo+' / '+spare;
       set('gunLabel',kitNames[gun]);
+      set('selector',k.reload?'换弹中':gun==='smg'?'全自动':gun==='rifle'?'栓动':'半自动');
+      magazine.style.setProperty('--round',100/capacity+'%');
       set('loadedAmmo',String(k.ammo));
       set('reserveAmmo','/ '+spare);
       magazine.classList.toggle('low',k.ammo<=Math.max(1,Math.floor(capacity*.2)));
@@ -133,7 +136,7 @@ export function panel(s,walk,audio){
     box.hidden=!near;
     if(near){
       const linked=i.known.includes(s.channel);
-      const caption=s.radio&&linked?signal(s):channelName(s.channel)+' · '+(!s.radio?'电源关闭':s.transmit?'正在呼叫':'接收中');
+      const caption=s.radio&&linked?signal(s):channelName(s.channel)+' · '+(!s.radio?'已关机':s.transmit?'正在呼叫':'接收中');
       if(box.querySelector('b').textContent!==caption){
         box.querySelector('b').textContent=caption;
         box.querySelector('span').textContent=s.radio?format('B '+(linked?'呼叫增援':'请求通报')):'';
@@ -151,15 +154,15 @@ export function panel(s,walk,audio){
     for(const key of document.querySelectorAll('#moodKey,#guideKey kbd,#mapKey kbd,#locker .lockerFoot kbd')){
       key.dataset.default??=key.textContent;key.textContent=format(key.dataset.default);
     }
-    el('moodKey').title=format('按住 Q 打开动作盘');
+    el('moodKey').title=format('按住 Q 选动作');
   }
   const shortcuts=[
-    [['WASD','走动'],[crouchKey,'蹲起'],['左键','操作设备'],['中键','视角'],['M','地图'],['V','舱盖']],
-    [['W S','前进 / 倒车'],['A D','转向'],['空格','制动'],['E','启停']],
+    [['WASD','走动'],[crouchKey,'蹲起'],['左键','操作设备'],['中键','切换视角'],['M','地图'],['V','前往舱盖']],
+    [['W S','前进 / 倒车'],['A D','转向'],['空格','制动'],['E','发动机启停']],
     [['鼠标','转向'],['空格','连射'],['R','换带'],['Z','变倍'],['C','回正']],
-    [['鼠标','瞄准'],['单击','试射'],['Z','变倍'],['C','回正']],
-    [['鼠标','环视'],['F','对准炮塔'],['空格','呼叫'],['Q R','调频']],
-    [['WASD','走动'],[crouchKey,'蹲起'],['Shift','跑步'],['空格','跳跃'],['E','车侧上车']]
+    [['鼠标','瞄准'],['左键','开火'],['Z','变倍'],['C','回正']],
+    [['鼠标','环视'],['F','炮塔对准视线'],['空格','呼叫'],['Q / R','调频']],
+    [['WASD','走动'],[crouchKey,'蹲起'],['Shift','跑步'],['空格','跳跃'],['E','车侧登车']]
   ];
   function toast(msg,duration=2.25){
     until=msg?s.time+duration:0;el('toast').textContent=format(msg);el('toast').hidden=!msg;
@@ -174,18 +177,18 @@ export function panel(s,walk,audio){
     let line=hint;
     if(s.external){
       if(s.work==='repair')line='正在检修';
-      else if(s.holding&&s.holding!=='wrench')line='先收好手中炮弹';
+      else if(s.holding&&s.holding!=='wrench')line='先按 1–4 收起物品';
       else if(slot>=0||s.holding==='wrench'){
         const hit=trackHit(s);
         if(!hit?.near)line='前往'+hit.location;
         else if(slot>=0)line=hint;
-        else line=hit.aimed?'接头已对准':'对准亮起的接头';
+        else line=hit.aimed?'按住左键维修':'对准发亮的检修点';
       }
-    }else if(s.seat)line='离开驾驶位检修';
+    }else if(s.seat)line='右键离座后检修';
     else if(atDesk(walk,s)==='tools'&&slot<0&&!s.loose.some(o=>o.type==='wrench'))line='左键拿扳手 · 1–4 收好';
     else if(isRound(s.holding))line='收好手中炮弹';
     else if(slot>=0)line='V 找舱盖 · 出舱检修';
-    else if(s.holding==='wrench'&&!s.kit.slots.includes(null))line='物品栏已满 · 先腾出一格';
+    else if(s.holding==='wrench'&&!s.kit.slots.includes(null))line='物品栏已满 · 腾出一格';
     const update=(e,text)=>{if(e.textContent!==text)e.textContent=text;};
     const waiting=targets(s),target=trackHit(s)||waiting[0];
     update(fault.querySelector('b'),!s.external&&waiting.length>1?'待修模块 × '+waiting.length:target.name+(s.damage[target.id]?'损坏':'受损'));
@@ -229,12 +232,14 @@ export function panel(s,walk,audio){
     el('game').classList.toggle('practice',!!drill);
     el('drillScore').hidden=!drill;
     el('drillLife').hidden=!drill||!!s.hp;
-    el('drillMark').hidden=!drill?.marker||!s.hp;
+    const confirm=drill||s.kit;
+    el('drillMark').hidden=!confirm.marker||!s.hp||!s.external;
+    el('drillMark').classList.toggle('lethal',!!confirm.lethal);
     if(drill){
       set('drillHits',drill.hits+' / '+drill.shots);
       set('drillPercent',drill.shots?Math.round(100*drill.hits/drill.shots)+'%':'—');
       set('drillKills',String(drill.kills));
-      el('drillMark').classList.toggle('lethal',drill.lethal);
+
       if(!s.hp)set('drillClock',Math.ceil(drill.revive||2.4)+' 秒后回到射击线');
     }
     el('med').hidden=!!drill||!!s.hp||!!s.bandage;
@@ -248,12 +253,12 @@ export function panel(s,walk,audio){
     const key=[desk,sidearm,!!s.melee,!!s.range,!!s.range?.combat,!!s.range?.ceasefire,!!drill,s.seat===1&&s.fuel===0,isCan(s.holding)&&s.cans[s.holding]===0,s.kit.active,s.hp,!!s.bandage,s.fault,...s.kit.slots,s.seat,s.external,s.holding,s.work,s.hatch,!!s.climb,audio.muted,look].join('|');
     if(last!==key){
       last=key;
-      el('outside').innerHTML=icon('inside')+'<span>'+(s.external?'登车':'舱盖')+'</span><kbd>'+format('V')+'</kbd>';
+      el('outside').innerHTML=icon('inside')+'<span>'+(s.external?'登车提示':'找舱盖')+'</span><kbd>'+format('V')+'</kbd>';
       el('outside').title=format(s.external?'登车提示 V':'寻找舱盖 V');
       el('optic').hidden=s.seat<3;el('optic').className=s.seat===3?'gun':'commander';
       el('keys').hidden=!!s.climb;
       el('guideKey').hidden=!!s.climb||!s.hp||!!s.bandage;
-      set('guideLabel',desk==='armory'?'枪架':desk==='tools'?'工坊':s.seat?'操作':'导览');
+      set('guideLabel',desk==='armory'?'打开枪架':desk==='tools'?'打开工坊':s.seat||s.external?'按住看操作':'按住看设备');
       el('outside').hidden=!!s.seat||!!s.climb;
       el('sound').innerHTML=icon(audio.muted?'mute':'sound');el('reset').innerHTML=icon('reset');
       el('instruments').hidden=!s.seat;
@@ -267,56 +272,56 @@ export function panel(s,walk,audio){
       el('capture').hidden=look!=='ready'||!!s.climb;
       set('capture',drill?'开始训练':s.range&&s.seat===3?'接管主炮':'点击环视');
       let hints=shortcuts[s.external?5:s.seat];
-      if(s.seat===1&&s.fuel===0)hints=[['右键','离开驾驶台'],['Tab','找油桶架']];
-      if(s.range&&s.seat===3)hints=[['左键','开火'],['R','穿甲弹'],['F','榴弹'],['Z','变倍'],['C','归中']];
-      if(desk==='fuel')hints=[['左键','取油桶'],['F','补给架上油桶']];
+      if(s.seat===1&&s.fuel===0)hints=[['右键','离座'],['按住 Tab','找油桶架']];
+      if(s.range&&s.seat===3)hints=[['左键','开火'],['R','穿甲弹'],['F','榴弹'],['Z','变倍'],['C','回正']];
+      if(desk==='fuel')hints=[['左键','取油桶'],['F','补满油桶']];
       if(desk==='tools'){
         const kept=s.kit.slots.indexOf('wrench');
-        hints=[kept<0?['左键','拿扳手']:[kept+1,'取扳手'],['1–4','收纳'],['V','舱盖']];
+        hints=[kept<0?['左键','拿扳手']:[kept+1,'取扳手'],['1–4','收纳'],['V','前往舱盖']];
         hints.unshift(['Tab','模块工坊']);
       }
-      if(desk==='armory')hints=[['Tab','打开枪架'],['左键','拿取'],['1–4','选格'],['X','归还'],['V','舱盖']];
-      if(desk==='radio')hints=[['左键','操作'],['Q / R','调频'],['B','呼叫'],['M','展开地图']];
+      if(desk==='armory')hints=[['Tab','打开枪架'],['左键','拿取'],['1–4','选物品槽'],['X','归还装备'],['V','前往舱盖']];
+      if(desk==='radio')hints=[['左键','开关电台'],['Q / R','调频'],['B','呼叫'],['M','地图']];
       if(s.external&&s.fault&&s.kit.slots.includes('wrench'))hints=[['WASD','走动'],[s.kit.slots.indexOf('wrench')+1,'取扳手'],['E','登车']];
-      if(sidearm)hints=[['左键',s.kit.slots[s.kit.active]==='smg'?'连射':'试射'],['右键','瞄准'],['R','换弹'],[s.kit.active+1,'收枪'],['E','登车']];
+      if(sidearm)hints=[['左键',s.kit.slots[s.kit.active]==='smg'?'连射':'开火'],['右键','瞄准'],['R','换弹'],['I','检视'],[s.kit.active+1,'收枪'],['E','登车']];
       if(s.holding){
         hints=[[itemName(s.holding),''],['1–4','收纳']];
         if(!s.external&&isCan(s.holding)){
-          if(s.cans[s.holding]>0)hints.push(['Tab','找加油口'],['按住左键','加油']);
-          else hints.push(['Tab','找油桶架'],['左键','放回']);
+          if(s.cans[s.holding]>0)hints.push(['按住 Tab','找加油口'],['按住左键','加油']);
+          else hints.push(['按住 Tab','找油桶架'],['左键','放回']);
           hints.push(['右键','放下']);
         }
-        else if(!s.external)hints.push(['滚轮','伸缩'],['右键','放下'],isRound(s.holding)?['按住左键','推弹']:['左键','挂回']);
+        else if(!s.external)hints.push(['滚轮','调节距离'],['右键','放下'],isRound(s.holding)?['按住左键','推弹入膛']:['左键','挂回']);
         else if(s.holding==='wrench'&&s.fault)hints.push(['按住左键','维修']);
-        else hints.push(['收好后 E','登车']);
+        else hints.push(['E','空手登车']);
       }
       if(s.work==='refuel')hints=[['按住左键','持续加油'],['松开','停止']];
       if(s.work==='repair')hints=[['按住左键','维修'],['松开','中断']];
       if(s.work==='load')hints=[['鼠标前推','加快装填'],['松开左键','收回炮弹']];
-      if(s.hp<100&&!s.climb&&!s.work&&!s.seat&&!s.holding)hints=s.hp?[['Y','包扎'],...hints]:[['长按 Y','自救']];
+      if(s.hp<100&&!s.climb&&!s.work&&!s.seat&&!s.holding)hints=s.hp?[['按住 Y','包扎'],...hints]:[['按住 Y','自救']];
       if(s.bandage)hints=[['松开 Y','中断包扎']];
-      if(drill)hints=[['1','手枪'],['2','冲锋枪'],['3','栓狙'],['4','沙鹰'],['右键','瞄准'],['R','换弹'],[crouchKey,'蹲下'],['Y','包扎']];
+      if(drill)hints=[['1','手枪'],['2','冲锋枪'],['3','栓狙'],['4','沙鹰'],['滚轮','换枪'],['右键','瞄准'],['R','换弹'],['I','检视'],[crouchKey,'蹲下'],['按住 Y','包扎']];
       hints=hints.map(hint=>[...hint]);
       if(locked&&(!s.seat||look==='free'))hints=[...hints,['Esc','菜单']];
       if(s.seat===1)hints.push(['C','回正']);
       if(locked&&!s.external&&s.seat===2)hints[1]=['左键','连射'];
-      if(!s.seat&&desk!=='radio'&&!s.work&&s.hp&&!s.bandage)hints.push(['Q','动作']);
+      if(!s.seat&&desk!=='radio'&&!s.work&&s.hp&&!s.bandage)hints.push(['按住 Q','动作']);
       const canSlash=s.external&&!s.work&&!s.bandage&&s.hp&&(!s.holding||s.holding==='wrench');
-      if(canSlash)hints.push(['F','匕首']);
+      if(canSlash)hints.push(['F','近战']);
       const shortcutsHTML=rows=>rows.map(([cap,desc])=>'<span><kbd>'+format(cap)+'</kbd>'+desc+'</span>').join('');
       el('keys').innerHTML=shortcutsHTML(hints);
       // Keep only a next step visible. The full command list is momentary.
       let cue=[];
-      if(s.seat===1&&!s.fuel)cue=[['右键','离座'],['Tab','油桶架']];
+      if(s.seat===1&&!s.fuel)cue=[['右键','离座'],['按住 Tab','找油桶架']];
       else if(!s.seat&&!s.climb&&s.hp&&!s.work&&!s.bandage){
-        if(isCan(s.holding)&&!s.external)cue=[['Tab',s.cans[s.holding]?'加油口':'油桶架'],['1–4','收纳']];
+        if(isCan(s.holding)&&!s.external)cue=[['按住 Tab',s.cans[s.holding]?'找加油口':'找油桶架'],['1–4','收纳']];
         else if(s.holding&&!s.external)cue=[['1–4','收纳'],['右键','放下']];
-        else if(desk==='fuel')cue=[['F','补给架上油桶']];
-        else if(desk==='armory')cue=[['X','归还']];
-        else if(s.hp<100&&!s.holding)cue=[['长按 Y','包扎']];
+        else if(desk==='fuel')cue=[['F','补满油桶']];
+        else if(desk==='armory')cue=[['X','归还装备']];
+        else if(s.hp<100&&!s.holding)cue=[['按住 Y','包扎']];
         else if(sidearm)cue=[['R','换弹'],[s.kit.active+1,'收枪']];
       }
-      if(drill&&s.hp&&!s.bandage&&!s.melee)cue=s.hp<100?[['Y','包扎']]:sidearm?[]:[['1–4','装备']];
+      if(drill&&s.hp&&!s.bandage&&!s.melee)cue=s.hp<100?[['按住 Y','包扎']]:sidearm?[]:[['1–4','装备']];
       if(sidearm&&s.hp===100)cue=[];
       el('cue').hidden=!cue.length;
       el('cue').innerHTML=shortcutsHTML(cue);
@@ -324,19 +329,34 @@ export function panel(s,walk,audio){
     }
     el('game').classList.toggle('aiming',!!(sidearm&&s.kit.aim>.6));
     el('game').classList.toggle('outside',s.external);
-    el('dot').style.opacity=sidearm?1-s.kit.aim:1;
+    const dot=el('dot');
+    dot.style.opacity=s.inspection?0:sidearm?(1-s.kit.aim)*(s.kit.reload?.24:1):1;
+    dot.classList.toggle('sight',sidearm);
+    if(sidearm){
+      const k=s.kit,v=s.outdoor;
+      const base={smg:6,rifle:4,pistol:5,pistol2:6}[k.slots[k.active]];
+      const move=v?.airborne?7:Math.min(5,(v?.moveSpeed||0)*1.12);
+      const gap=(base+move+9*k.kick+3*(s.kick?.burst||0))*(1-.58*k.aim);
+      dot.style.setProperty('--gap',Math.round(gap*2)*.5+'px');
+    }
     if(s.time>=until)el('toast').hidden=true;
     const alert=el('battleAlert'),r=s.range;
-    const statusLine=r?.ceasefire?'敌军停火中':r?.warning;
+    const statusLine=r?.ceasefire?'敌军已停火':r?.warning;
     alert.hidden=!r?.combat||!statusLine||!s.hp||!s.combatLive;
     if(!alert.hidden){
       set('battleAlert',statusLine);
       alert.classList.toggle('hold',!!r.ceasefire);
     }
+    const breech=el('gunState');
+    breech.hidden=s.seat!==3||s.external||!!s.climb||!s.hp;
+    if(!breech.hidden){
+      set('gunState',gunStatus(s));
+      breech.classList.toggle('ready',!!s.loaded&&!s.damage.barrel&&s.gunDelay<=0);
+    }
     const contact=el('contact');
     contact.hidden=!s.range||!!s.climb||(!s.range.timeout&&!(s.seat===3&&!s.loaded&&!s.damage.barrel));
     if(!contact.hidden){
-      set('contact',s.range.timeout?s.range.feedback:s.slots.some(Boolean)?format('R 穿甲弹　F 榴弹'):'弹架已空 · 离座补给');
+      set('contact',s.range.timeout?s.range.feedback:s.slots.some(Boolean)?format('R 穿甲弹　F 榴弹'):'弹架已空 · 右键离座补给');
       contact.classList.toggle('next',!s.range.timeout);
     }
     const posture=s.seat||s.climb?'':walk.body.status();
@@ -348,7 +368,7 @@ export function panel(s,walk,audio){
     const dir=['车首','右舷','车尾','左舷'][((Math.round(relative/(Math.PI/2))%4)+4)%4];
     set('sector',s.external?'车外':dir);set('degrees',heading(s.yaw+relative)+'°');
     const status=[ '', (s.engine?'发动机运转':'已熄火')+'　'+Math.round(s.speed*3.6)+' km/h',
-      s.damage.mg?'机枪损坏':s.mgReload?'更换弹带中':s.belt+' / 100 发',
+      s.damage.mg?'机枪损坏':s.mgReload?'换带中':s.belt+' / 100 发',
       s.damage.barrel?'炮管损坏':ammoName(s.round)+'　'+heading(s.turret)+'°　'+(s.pitch/rad).toFixed(1)+'°',
       'CH 0'+s.channel+'　'+(!s.radio?'关机':s.transmit?'发送中':s.intel.listen?'收听中':s.intel.known.includes(s.channel)?stations[s.channel].name+'班':'待机') ];
     set('gauge',status[s.seat]);
@@ -361,7 +381,7 @@ export function panel(s,walk,audio){
     const busy=s.work||s.mgReload||s.kit.reload||s.bandage;
     el('work').hidden=!busy;
     if(busy){
-      set('worktitle',s.work==='refuel'?'正在加油　'+itemName(s.holding)+' 剩 '+canLabel(s.cans[s.holding]):s.bandage?'包扎中 · 按住 Y':s.work==='repair'?'修复'+trackName(s)+'　'+Math.floor(s.progress*100)+'%':s.work?workNames[s.work]:s.mgReload?'正在换带':kitNames[s.kit.slots[s.kit.active]]+' · 换弹中');
+      set('worktitle',s.work==='refuel'?'正在加油　'+itemName(s.holding)+' 剩 '+canLabel(s.cans[s.holding]):s.bandage?format(s.hp?'包扎中 · 按住 Y':'自救中 · 按住 Y'):s.work==='repair'?'修复'+trackName(s)+'　'+Math.floor(s.progress*100)+'%':s.work?workNames[s.work]:s.mgReload?'正在换带':kitNames[s.kit.slots[s.kit.active]]+' · 换弹中');
       el('work').lastElementChild.style.width=100*(s.bandage?s.bandage/2:s.work?s.progress:s.mgReload?1-s.mgReload/1.4:1-s.kit.reload/reloadPeriod(s.kit))+'%';
     }
   }

@@ -5,7 +5,8 @@ import {actorKey} from './refit.js';
 // Bake each design once. Every instance still owns its paint for hit effects.
 import * as T from 'three';
 import {sculpt} from './crewman.js';
-import {attachMotion} from './axisMotion.js';
+import {fieldSentinel} from './fieldCrew.js';
+import {attachMotion,muzzle,scopeGlint} from './axisMotion.js';
 
 const pi=Math.PI,half=pi/2,signs=[-1,1],V=(...a)=>new T.Vector3(...a);
 const canvas=0x685985,sand=0x8980aa,sun=0xdad4f2,dust=0xad4160,ochre=0x40304d;
@@ -611,6 +612,7 @@ function bake(kind,role){
 }
 
 export function buildAxis(kind,role='rifle'){
+  if(kind==='soldier'&&imported('crew','sentinelBelt'))return fieldSentinel(role,contact(kind),muzzle,scopeGlint);
   const key=kind==='soldier'?role:kind;
   if(!cache.has(key))cache.set(key,bake(kind,role));
   const {parts,shade}=cache.get(key),group=new T.Group(),rig={};

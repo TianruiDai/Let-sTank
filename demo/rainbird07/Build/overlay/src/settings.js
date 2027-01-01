@@ -12,11 +12,20 @@ export function settings({enter,leave,refresh}){
   const input=createBindings(saved),box=el('settings'),notice=el('prefNotice');
   const look=el('lookGain'),aim=el('aimGain'),buttons=new Map();
   let recording=null,pending=null,native=false;
-  let third=saved?.thirdPerson===true;
+  let third=saved?.thirdPerson===true,raw=saved?.standardMouse!==true;
+  function mouseMode(){
+    el('rawLook').setAttribute('aria-pressed',raw);
+    el('systemLook').setAttribute('aria-pressed',!raw);
+    el('inputHint').textContent=raw?'进场自动锁定鼠标，按 Esc 释放。步行时可连续转身。':'自动锁定鼠标，优先使用系统指针速度。按 Esc 释放。';
+  }
+  function setMouse(next){raw=next;mouseMode();publish();}
+  el('rawLook').onclick=()=>setMouse(true);
+  el('systemLook').onclick=()=>setMouse(false);
+  mouseMode();
   function cameraButtons(){
     el('firstView').setAttribute('aria-pressed',!third);
     el('thirdView').setAttribute('aria-pressed',third);
-    el('povHint').textContent='按鼠标中键可切换视角。开镜、就座和攀爬时使用第一人称。';
+    el('povHint').textContent='中键切换。瞄准和操作载具时使用第一人称。';
   }
   function changeView(enabled){
     third=enabled;cameraButtons();publish();return third;
@@ -32,7 +41,7 @@ export function settings({enter,leave,refresh}){
   }
   function publish(info='已保存到本机'){
     try{
-      const value=JSON.stringify({...input.serialize(),character:getCharacter(),thirdPerson:third,vehicleName:tank.name});
+      const value=JSON.stringify({...input.serialize(),standardMouse:!raw,character:getCharacter(),thirdPerson:third,vehicleName:tank.name});
       if(__WINDOWS_APP__)window.chrome.webview.postMessage('cabin:settings-'+value);
       else localStorage.setItem(key,value);
     }
@@ -46,7 +55,7 @@ export function settings({enter,leave,refresh}){
       btn.classList.toggle('listen',id===k);
       btn.lastElementChild.textContent=id===k?'按键…':input.cap(id);
     }
-    notice.textContent=k?'按下新的键位，Esc 取消':'点击改键 · Esc 取消录入';
+    notice.textContent=k?'按下新的键位，Esc 取消':'选择一项，再按下新按键';
   }
   function sliders(){
     look.value=Math.round(input.gain(0)*100);
@@ -70,7 +79,7 @@ export function settings({enter,leave,refresh}){
   }
   function tab(keys){
     record(null);cameraButtons();
-    if(!keys)notice.textContent='调整后自动保存 · Esc 返回';
+    if(!keys)notice.textContent='修改会自动保存到本机';
     el('bindings').hidden=!keys;el('screenPrefs').hidden=keys;
     el('tabKeys').setAttribute('aria-pressed',keys);
     el('tabLook').setAttribute('aria-pressed',!keys);
@@ -82,9 +91,6 @@ export function settings({enter,leave,refresh}){
   function updateScreen(){
     el('full').setAttribute('aria-pressed',active());
     el('full').textContent=active()?'退出全屏':'进入全屏';
-    el('quickFull').title=el('full').textContent;
-    el('quickFull').setAttribute('aria-label',el('full').textContent);
-    el('quickFull').classList.toggle('isFull',active());
   }
   document.addEventListener('fullscreenchange',updateScreen);
   window.addEventListener('swiftsettingsfailed',()=>{notice.textContent='无法写入本机，设置仅在本局生效';});
@@ -102,7 +108,7 @@ export function settings({enter,leave,refresh}){
   function open(){
     if(box.open)return;
     enter();cameraButtons();sliders();tab(false);updateScreen();
-    box.showModal();
+    box.showModal();el("tabLook").focus({preventScroll:true});
   }
   function close(){
     if(!box.open)return;
@@ -112,7 +118,7 @@ export function settings({enter,leave,refresh}){
   box.onpointerdown=e=>{if(recording&&!e.target.closest('#bindings button'))record(null);};
   box.onclick=e=>{if(e.target===box)close();};
   el('prefDone').onclick=close;
-  el('full').onclick=el('quickFull').onclick=fullscreen;
+  el('full').onclick=fullscreen;
   for(const button of document.querySelectorAll('[data-settings]'))button.onclick=open;
   updateScreen();refresh(input);
   function handle(e){
@@ -128,7 +134,7 @@ export function settings({enter,leave,refresh}){
         const owner=!combo&&input.conflict(recording,e.code);
         if(owner&&pending!==e.code){
           pending=e.code;
-          notice.textContent='已用于「'+owner+'」，再按一次交换键位';
+          notice.textContent='已用于「'+owner+'」，再按一次即可交换';
           return true;
         }
         pending=null;
@@ -139,5 +145,5 @@ export function settings({enter,leave,refresh}){
     }
     return true;
   }
-  return {open,handle,input,saveCharacter:()=>publish(),get thirdPerson(){return third;},toggleView:()=>changeView(!third),get vehicleName(){return tank.name;},get visible(){return box.open||tank.open;}};
+  return {open,handle,input,saveCharacter:()=>publish(),get raw(){return raw;},get thirdPerson(){return third;},toggleView:()=>changeView(!third),get vehicleName(){return tank.name;},get visible(){return box.open||tank.open;}};
 }

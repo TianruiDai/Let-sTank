@@ -4,8 +4,8 @@ using UnityEngine.Rendering.Universal;
 
 namespace LetsTank
 {
-    // Single entry point for entering and leaving the Bellfoundry night look.
-    // Only the authored Bellfoundry map switches pipelines; every other map
+    // Own both the prewar night scene and the overcast front, including transitions.
+    // Only the authored Bellfoundry maps switch pipelines; every other map
     // keeps the stock baseline untouched.
     public static class BellfoundryDirector
     {
@@ -18,21 +18,25 @@ namespace LetsTank
         static ReflectionProbe activeProbe;
         static int appliedFrame;
         static bool probeRequested;
+        static Material rainSky;
         public static bool IsActive { get; private set; }
+
+        public static bool Matches(string mapId) => mapId == MapId || BellfoundryLocks.Matches(mapId);
 
         public static bool AppliesTo(WorldState world)
         {
-            return world != null && world.mode == MapLibrary.CustomMode && world.mapId == MapId;
+            return world != null && world.mode == MapLibrary.CustomMode && Matches(world.mapId);
         }
 
         public static void Sync(WorldState world, Camera camera)
         {
             if (AppliesTo(world))
             {
-                if (!IsActive || appliedCamera != camera)
+                bool front = BellfoundryLocks.Frontline(world);
+                if (!IsActive || appliedCamera != camera || (rainSky != null) != front)
                 {
                     if (IsActive) Restore();
-                    Apply(camera);
+                    Apply(camera, front);
                 }
                 TickProbe();
             }
@@ -47,7 +51,9 @@ namespace LetsTank
             activeProbe.RenderProbe();
         }
 
-        public static bool Apply(Camera camera)
+        public static bool Apply(Camera camera) => Apply(camera, false);
+
+        static bool Apply(Camera camera, bool front)
         {
             if (IsActive) return true;
             if (camera == null) return false;
@@ -80,12 +86,56 @@ namespace LetsTank
                 sun.enabled = true;
             }
             BuildEnvironment(profile);
+            if (front) Overcast(camera, profile.skybox, sun);
             baseline = snapshot;
             appliedCamera = camera;
             appliedFrame = Time.frameCount;
             probeRequested = false;
             IsActive = true;
             return true;
+        }
+
+        static void Overcast(Camera camera, Material original, Light sun)
+        {
+            // The source sky and volume are shared with the older night maps.
+            // Clone only for this outing and never write into their assets.
+            var horizon = new Color(.74f, .75f, .75f);
+            rainSky = new Material(original) { name = "低云与硝烟" };
+            rainSky.SetColor("_HorizonColor", horizon);
+            rainSky.SetColor("_ZenithColor", new Color(.44f, .48f, .51f));
+            rainSky.SetColor("_GroundColor", new Color(.36f, .36f, .34f));
+            rainSky.SetColor("_CloudColor", new Color(.35f, .37f, .39f));
+            rainSky.SetFloat("_CloudCoverage", .94f);
+            rainSky.SetFloat("_CloudScale", 2.1f);
+            rainSky.SetFloat("_Exposure", 1.1f);
+            rainSky.SetColor("_MoonColor", Color.black);
+            rainSky.SetVector("_MoonDirection", new Vector4(0, -1, 0, 0));
+            rainSky.SetFloat("_StarBrightness", 0);
+            RenderSettings.skybox = rainSky;
+            camera.backgroundColor = RenderSettings.fogColor = horizon;
+            RenderSettings.fogDensity = .014f;
+            RenderSettings.ambientSkyColor = new Color(.68f, .71f, .74f);
+            RenderSettings.ambientEquatorColor = new Color(.49f, .49f, .48f);
+            RenderSettings.ambientGroundColor = new Color(.29f, .27f, .24f);
+            if (sun)
+            {
+                sun.color = new Color(.99f, .98f, .95f);
+                sun.transform.rotation = Quaternion.Euler(54, -39, 0);
+                sun.intensity = .98f;
+                sun.shadows = LightShadows.Soft;
+                sun.shadowStrength = .42f;
+            }
+            var grades = environment.GetComponent<Volume>().profile;
+            if (grades.TryGet<ColorAdjustments>(out var grade))
+            {
+                grade.colorFilter.Override(Color.white);
+                grade.saturation.Override(-39);
+                grade.contrast.Override(12);
+                grade.postExposure.Override(.09f);
+            }
+            if (grades.TryGet<ShadowsMidtonesHighlights>(out var split)) split.active = false;
+            if (grades.TryGet<Bloom>(out var bloom)) bloom.intensity.Override(.12f);
+            if (grades.TryGet<Vignette>(out var vignette)) vignette.intensity.Override(.15f);
         }
 
         static void BuildEnvironment(BellfoundryEnvironmentProfile profile)
@@ -118,6 +168,7 @@ namespace LetsTank
         {
             if (environment != null)
             {
+                environment.SetActive(false);
                 if (Application.isPlaying) Object.Destroy(environment);
                 else Object.DestroyImmediate(environment);
             }
@@ -128,6 +179,12 @@ namespace LetsTank
             {
                 baseline.Restore();
                 baseline = null;
+            }
+            if (rainSky)
+            {
+                if (Application.isPlaying) Object.Destroy(rainSky);
+                else Object.DestroyImmediate(rainSky);
+                rainSky = null;
             }
             appliedCamera = null;
             IsActive = false;

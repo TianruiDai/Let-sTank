@@ -10,6 +10,48 @@ namespace LetsTank
         public static readonly float[] ReloadTime = {1.25f, 1.75f, 2.2f, 1.5f};
         static readonly float[] Interval = {.22f, .10f, 1.1f, .43f};
         static readonly float[] Kick = {2.55f, 1.18f, 4.25f, 7.8f};
+        const float BufferWindow = .105f;
+        internal static float ShotAge(CrewState p, int g) =>
+            g >= 0 && p.delays[g] > 0 ? Interval[g]-p.delays[g] : 10f;
+
+        internal static void DropTrigger(CrewState p)
+        {
+            p.queuedGun = -1;
+            p.fireBuffer = 0;
+        }
+
+        static readonly float[] Recovery = {28f, 38f, 21f, 18f};
+
+        static void Recoil(CrewState p, int gun)
+        {
+            // The first bullet uses the pre-shot ray. Only the following shots
+            // see muzzle rise, leaving the player's mouse pitch independent.
+            float impulse = Kick[gun] * (p.aiming ? .68f : 1) * (p.crouched ? .86f : 1);
+            p.handRecovery = Recovery[gun];
+            p.handVelocity += 1.97f * p.handRecovery * impulse;
+            p.recoilPitch = Mathf.Min(12f, p.recoilPitch + .28f * impulse);
+            p.kick = 1;
+        }
+
+        static void RecoverSight(CrewState p, float dt)
+        {
+            if (p.handRecovery <= 0 || p.seat != 0)
+            {
+                p.handVelocity = p.handRecovery = 0;
+                p.kick = Count(p.kick, dt * 4.5f);
+                p.recoilPitch *= Mathf.Exp(-dt * (p.seat == 3 ? 5.25f : 10f));
+                return;
+            }
+            // Exact critically damped solution, in degrees and seconds.
+            float rate = p.handRecovery;
+            float decay = Mathf.Exp(-dt * rate);
+            float travel = (p.handVelocity + rate * p.recoilPitch) * dt;
+            p.recoilPitch = Mathf.Clamp((p.recoilPitch + travel) * decay, 0, 12);
+            p.handVelocity = (p.handVelocity - rate * travel) * decay;
+            p.kick = Count(p.kick, dt * rate / 5f);
+            if (p.recoilPitch < .0005f && Mathf.Abs(p.handVelocity) < .01f)
+                p.handRecovery = p.handVelocity = p.recoilPitch = p.kick = 0;
+        }
 
         public static int SelectedGun(CrewState p) => Array.IndexOf(Guns, p.holding);
 
@@ -33,6 +75,7 @@ namespace LetsTank
 
         static void Cancel(CrewState p)
         {
+            DropTrigger(p);
             p.work = p.focus = "";
             p.progress = p.period = p.reload = p.melee = p.emoteTime = 0;
             p.emote = 0;
@@ -66,6 +109,7 @@ namespace LetsTank
 
         static void Release(CrewState p)
         {
+            DropTrigger(p);
             if (p.selected >= 0) p.slots[p.selected] = "";
             p.selected = -1;
             p.holding = "";
@@ -207,6 +251,7 @@ namespace LetsTank
             {
                 case "climb":
                     p.outside = !p.climbingBack;
+                    if (p.outside && BellfoundryLocks.Frontline(w)) p.enemyHitAllowedAt = w.time + 4;
                     p.position = p.outside ? p.destination : Cap(t);
                     p.yaw = p.outside ? t.yaw + 15f : t.turret;
                     p.eye = p.outside ? 1.59f : 1.36f;
@@ -263,7 +308,16 @@ namespace LetsTank
             bool blocked = p.running || f.jump;
             if (blocked || aimTap || (f.click && p.ammo[g] > 0)) p.reload = 0;
             p.aiming = f.aim && !blocked && p.reload == 0;
+            if (blocked || f.reload || p.queuedGun != g) DropTrigger(p);
             if (blocked) return;
+            // Capture at most one rising edge near readiness. A held SMG
+            // trigger is still sampled normally, never queued on release.
+            float wait = Mathf.Max(p.delays[g], p.reload);
+            if (f.click && !f.reload && wait > 0 && wait <= BufferWindow)
+            {
+                p.queuedGun = g;
+                p.fireBuffer = BufferWindow + dt;
+            }
             if (p.reload > 0)
             {
                 p.reload = Count(p.reload, dt);
@@ -278,15 +332,15 @@ namespace LetsTank
                 p.ammo[g] += n;
             }
             if (f.reload) { Reload(w, p, g); return; }
-            if (!f.click && !(g == 1 && f.fire)) return;
+            if (!f.click && !(g == 1 && f.fire) && !(p.queuedGun == g && p.fireBuffer > 0)) return;
             if (p.ammo[g] == 0) { if (f.click) Reload(w, p, g); return; }
             if (p.delays[g] > 0) return;
+            DropTrigger(p);
             Vector3 dir = Aim(w, id);
             p.ammo[g]--;
             p.delays[g] = Interval[g];
             p.shotCount++;
-            p.kick = 1;
-            p.recoilPitch = Mathf.Min(12f, p.recoilPitch + Kick[g] * (p.aiming ? .68f : 1f));
+            Recoil(p, g);
             if (p.ammo[g] == 0) Reload(w, p, g);
             Battlefield.Shoot(w, id, Guns[g], Eye(w, id), dir);
         }

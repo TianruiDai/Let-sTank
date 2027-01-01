@@ -1,0 +1,126 @@
+{
+  "facades": [
+    {
+      "x": 14.88,
+      "z": -29.63,
+      "model": "chimney_stack"
+    },
+    {
+      "x": -43,
+      "z": 8.1,
+      "model": "tavern"
+    },
+    {
+      "x": -43,
+      "z": 2,
+      "model": "house_corner"
+    },
+    {
+      "x": -42.45,
+      "z": -3.7,
+      "model": "house_narrow"
+    },
+    {
+      "x": -36.3,
+      "z": -3.7,
+      "model": "shop_a"
+    },
+    {
+      "x": -31,
+      "z": -30.1,
+      "model": "warehouse"
+    },
+    {
+      "x": -30.8,
+      "z": -35.8,
+      "model": "factory_shed"
+    },
+    {
+      "x": -24.7,
+      "z": -38.7,
+      "model": "house_corner"
+    },
+    {
+      "x": -18.6,
+      "z": -38.7,
+      "model": "shop_b"
+    },
+    {
+      "x": 5.825,
+      "z": -39.5,
+      "model": "warehouse"
+    },
+    {
+      "x": 6,
+      "z": -44.65,
+      "model": "factory_shed"
+    },
+    {
+      "x": 5.8,
+      "z": -49.8,
+      "model": "boiler_house"
+    },
+    {
+      "x": 23.1,
+      "z": -55.2,
+      "model": "factory_shed"
+    },
+    {
+      "x": 30.8,
+      "z": -68.1,
+      "model": "warehouse"
+    },
+    {
+      "x": 31.1,
+      "z": -73.72,
+      "model": "house_corner"
+    },
+    {
+      "x": 50.9,
+      "z": -37.8,
+      "model": "customs_annex",
+      "flip": true
+    },
+    {
+      "x": 46.65,
+      "z": -25.3,
+      "model": "warehouse",
+      "flip": true
+    },
+    {
+      "x": 44.8,
+      "z": -15.35,
+      "model": "factory_shed",
+      "flip": true
+    },
+    {
+      "x": 14.1,
+      "z": 4.35,
+      "model": "house_corner",
+      "flip": true
+    },
+    {
+      "x": 14.1,
+      "z": -1.85,
+      "model": "shop_b",
+      "flip": true
+    },
+    {
+      "x": 19.3,
+      "z": -5.25,
+      "model": "house_wide",
+      "flip": true
+    },
+    {
+      "x": 19.8,
+      "z": -16.2,
+      "model": "warehouse"
+    },
+    {
+      "x": 23.3,
+      "z": -10.8,
+      "model": "boiler_house"
+    }
+  ],
+  "props": []
+}

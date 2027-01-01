@@ -8,24 +8,24 @@ export const aimRadius=(height,zoom,heat)=>height*.5*Math.tan(mgSpread(heat))/Ma
 function dial(){
   const ticks=Array.from({length:41},(_,i)=>{
     const major=i%5===0;
-    return `<path d="M0 -46v${major?7:3}" transform="rotate(${i*6.5-130})" stroke="${i>=35?'#ffb264':major?'#cbfaff':'#69879b'}" stroke-width="${major?2:1.5}"/>`;
+    return `<path d="M0 -46v${major?7:3}" transform="rotate(${i*6.5-130})" stroke="${i>=35?'#d7b27a':major?'#efeee4':'#706f6a'}" stroke-width="${major?2:1.5}"/>`;
   }).join('');
   return `<svg class="rbDial" viewBox="-56 -56 112 98" fill="none">
-    <g transform="rotate(140)"><circle r="51" stroke="#3d5669" stroke-width="4" pathLength="360" stroke-dasharray="260 360"/>
+    <g transform="rotate(140)"><circle r="51" stroke="#383836" stroke-width="4" pathLength="360" stroke-dasharray="260 360"/>
     <circle id="rbSweep" r="51" stroke="currentColor" stroke-width="4" pathLength="360" stroke-dasharray="0 360"/></g>
-    ${ticks}<path id="rbVane" d="M-3 -54H3L0 -39Z" fill="#ffb969"/>
-    <text id="rbSpeed" x="0" y="8" text-anchor="middle" fill="#fbffff" font-size="40" font-weight="bold">0</text>
-    <text x="0" y="25" text-anchor="middle" fill="#a6d4e4" font-size="11" letter-spacing="1.2">KM/H</text></svg>`;
+    ${ticks}<path id="rbVane" d="M-3 -54H3L0 -39Z" fill="#d7b27a"/>
+    <text id="rbSpeed" x="0" y="8" text-anchor="middle" fill="#fdfcf1" font-size="40" font-weight="bold">0</text>
+    <text x="0" y="25" text-anchor="middle" fill="#d8b57d" font-size="11" letter-spacing="1.2">KM/H</text></svg>`;
 }
 const meter=id=>`<div class="rbMeter"><i id="${id}"></i></div>`;
 function positionGauge(){
   return `<svg class="rbPivot" viewBox="-40 -42 80 74" fill="none">
-    <path d="M-32.6 -15.2A36 36 0 0 1 32.6 -15.2" stroke="#395166" stroke-width="6"/>
-    ${Array.from({length:11},(_,i)=>`<path d="M0 -39v${i%5?3:7}" stroke="${i%5?'#a3c9dc':'#ffb969'}" stroke-width="1.6" transform="rotate(${i*13-65})"/>`).join('')}
-    <path d="M-12 -16H12V26H-12Z" fill="#54768d"/>
-    <rect x="-20" y="-17" width="6" height="44" rx="3" fill="#a7baca"/>
-    <rect x="14" y="-17" width="6" height="44" rx="3" fill="#a7baca"/>
-    <circle r="9" cy="9" stroke="#daedf4" stroke-width="2"/>
+    <path d="M-32.6 -15.2A36 36 0 0 1 32.6 -15.2" stroke="#353533" stroke-width="6"/>
+    ${Array.from({length:11},(_,i)=>`<path d="M0 -39v${i%5?3:7}" stroke="${i%5?'#c2c1b9':'#d7b27a'}" stroke-width="1.6" transform="rotate(${i*13-65})"/>`).join('')}
+    <path d="M-12 -16H12V26H-12Z" fill="#61605c"/>
+    <rect x="-20" y="-17" width="6" height="44" rx="3" fill="#b7b6ae"/>
+    <rect x="14" y="-17" width="6" height="44" rx="3" fill="#b7b6ae"/>
+    <circle r="9" cy="9" stroke="#e8e7de" stroke-width="2"/>
     <path id="rbTraverse" d="M0 -40 5 -28 2 -28 2 1H-2V-28H-5Z" fill="currentColor"/>
   </svg>`;
 }
@@ -52,7 +52,7 @@ export function instruments(s){
           <path d="M-70 -5v10M70 -5v10M-81 -3v6M81 -3v6M-5 67H5"/>
           <path opacity=".87" d="M-54 -19a58 58 0 0 1 35 -35m38 0a58 58 0 0 1 35 35m0 38a58 58 0 0 1-35 35m-38 0a58 58 0 0 1-35 -35"/>
         </g>
-        <circle r="2.8" fill="#ffb346" stroke="#172636" stroke-width="1.1"/>
+        <circle r="2.8" fill="#d7b27a" stroke="#191918" stroke-width="1.1"/>
       </svg>
       <section class="rbPod rbPort"><div class="rbStack">
         <div class="rbCap">车首机枪 <b id="rbBeltState"></b></div>

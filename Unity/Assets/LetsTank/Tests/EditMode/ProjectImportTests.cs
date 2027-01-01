@@ -8,6 +8,12 @@ namespace LetsTank.Tests
 {
     public sealed class ProjectImportTests
     {
+        [Test]
+        public void HangarShowsOnlySettingsRangeAndStreetTrial()
+        {
+            CollectionAssert.AreEqual(new[] {"设置","射击场","国王大道试玩"},TankGame.HangarLabels);
+        }
+
         [TestCase(null,"雨燕号")]
         [TestCase("  \n\u200b\t ","雨燕号")]
         [TestCase("  白鲸\t07  ","白鲸07")]
@@ -53,6 +59,19 @@ namespace LetsTank.Tests
                         Assert.IsNotNull(mat, id);
                         Assert.IsFalse(ShaderUtil.ShaderHasError(mat.shader),id);
                     }
+            }
+            var uniform=Resources.Load<GameObject>("Stock/fieldCrew");
+            if (uniform)
+            {
+                foreach (string prefix in new[] {"patrol","sentinel"})
+                    foreach (string part in new[] {"Head","Jacket","Belt","Thigh","Sleeve","Cuff"})
+                        Assert.IsNotNull(Art.Find(uniform.transform,prefix+part));
+                foreach (var filter in uniform.GetComponentsInChildren<MeshFilter>())
+                {
+                    var mesh = filter.sharedMesh;
+                    Assert.AreEqual(mesh.vertexCount, mesh.uv2.Length);
+                    Assert.AreEqual(1f,mesh.colors[0].a);
+                }
             }
             var crew=Resources.Load<GameObject>("Stock/crew");
             var hands=Resources.Load<GameObject>("Stock/hands");

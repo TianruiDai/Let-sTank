@@ -1,7 +1,7 @@
 //go:build windows
 
 // The standalone player hosts the same offline game as the web build.
-// Only fixed renderer, settings and window messages are accepted. No server or global hotkeys.
+// Only fixed renderer, input, settings and window messages are accepted. No server or global hotkeys.
 package main
 
 import (
@@ -24,7 +24,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-const title = "雨燕 07  ·  Let’s Tank"
+const title = "Let’s Tank · 国王大道"
 const runtimeHint = "请安装或更新 Microsoft Edge WebView2 运行时后重新打开游戏。\nhttps://developer.microsoft.com/microsoft-edge/webview2/"
 
 //go:embed desktop.html
@@ -98,12 +98,13 @@ func (name *vehicleName) UnmarshalJSON(raw []byte) error {
 // only typed, validated fields, both at the message boundary and on startup.
 func cleanControls(raw []byte) string {
 	var prefs struct {
-		Look        float64           `json:"look"`
-		Aim         float64           `json:"aim"`
-		Bindings    map[string]string `json:"bindings"`
-		Character   string            `json:"character,omitempty"`
-		ThirdPerson bool              `json:"thirdPerson,omitempty"`
-		VehicleName vehicleName       `json:"vehicleName,omitempty"`
+		Look          float64           `json:"look"`
+		Aim           float64           `json:"aim"`
+		Bindings      map[string]string `json:"bindings"`
+		Character     string            `json:"character,omitempty"`
+		ThirdPerson   bool              `json:"thirdPerson,omitempty"`
+		StandardMouse bool              `json:"standardMouse,omitempty"`
+		VehicleName   vehicleName       `json:"vehicleName,omitempty"`
 	}
 	if len(raw) > maxControls || json.Unmarshal(raw, &prefs) != nil ||
 		prefs.Look < .2 || prefs.Look > 3 || prefs.Aim < .2 || prefs.Aim > 3 || len(prefs.Bindings) == 0 {
@@ -169,7 +170,7 @@ func writePage(root, controlsPath string) (string, func(), error) {
 	}
 	remove := func() { _ = os.Remove(f.Name()) }
 	// Initialize only this temporary launch page, before the game scripts run.
-	init := "<script>window.swiftControls=" + loadControls(controlsPath) + ";</script>"
+	init := "<script>window.swiftControls=" + loadControls(controlsPath) + ";window.swiftRelativeAvailable=true;</script>"
 	_, writeErr := f.WriteString(strings.Replace(game, "</head>", init+"</head>", 1))
 	err = f.Close()
 	if writeErr != nil {
@@ -276,6 +277,7 @@ func run() error {
 		flush()
 	}()
 	var mode windowMode
+	var mouse relativeMouse
 	var stage = "初始化车舱"
 	bg := w32.CreateSolidBrush(0x232617)
 	// Embed runs its own pump while creating the controller.
@@ -289,10 +291,34 @@ func run() error {
 			w32.FillRect(dc, rect, bg)
 			w32.SetTextColor(dc, 0xc8f1ff)
 			w32.SetBkMode(dc, w32.TRANSPARENT)
-			w32.DrawText(dc, "雨燕 07  ·  正在进入车舱…", rect, w32.DT_CENTER|w32.DT_VCENTER|w32.DT_SINGLELINE)
+			w32.DrawText(dc, "Let’s Tank  ·  正在载入…", rect, w32.DT_CENTER|w32.DT_VCENTER|w32.DT_SINGLELINE)
 			w32.EndPaint(hwnd, &paint)
 			return 0
+		case w32.WM_TIMER:
+			if w == mouseWatchdog {
+				mouse.watch(hwnd)
+				return 0
+			}
+		case w32.WM_ACTIVATEAPP, w32.WM_SHOWWINDOW:
+			if w == 0 {
+				mouse.stop(true)
+			}
+		case w32.WM_CANCELMODE, w32.WM_ENTERMENULOOP, w32.WM_ENTERSIZEMOVE:
+			mouse.stop(true)
+		case w32.WM_INPUT:
+			if w == 0 && !minimized { // RIM_INPUT, then DefWindowProc for cleanup.
+				mouse.rawInput(hwnd, l)
+			}
+		case w32.WM_ACTIVATE:
+			if uint16(w) == w32.WA_INACTIVE {
+				mouse.stop(true)
+			}
+		case w32.WM_KEYDOWN:
+			if w == w32.VK_ESCAPE {
+				mouse.stop(true)
+			}
 		case w32.WM_CLOSE:
+			mouse.stop(false)
 			if starting {
 				os.Exit(0)
 			}
@@ -300,8 +326,10 @@ func run() error {
 			minimized = w == w32.SIZE_MINIMIZED
 			if ready {
 				if minimized {
+					mouse.stop(true)
 					_ = view.Hide()
 				} else {
+					mouse.reposition(hwnd)
 					view.Resize()
 					_ = view.Show()
 				}
@@ -315,6 +343,7 @@ func run() error {
 			}
 			if !minimized && w32.GetForegroundWindow() == hwnd {
 				mode.set(hwnd, w != 0)
+				mouse.reposition(hwnd)
 				view.Resize()
 				// Leave the active WebView child alone if it retained focus.
 				if focus := w32.GetFocus(); (focus == 0 || focus == hwnd) && w32.GetForegroundWindow() == hwnd {
@@ -327,6 +356,7 @@ func run() error {
 			if ready && mode.fullscreen && !minimized {
 				coverMonitor(hwnd)
 			}
+			mouse.reposition(hwnd)
 		case checkStartup, failedFrame:
 			if !ready || (msg == checkStartup && loaded) {
 				return 0
@@ -335,12 +365,14 @@ func run() error {
 				time.AfterFunc(5*time.Second, func() { w32.PostMessage(hwnd, msg, 0, 0) })
 				return 0
 			}
+			mouse.stop(false)
 			ready = false
 			log.Printf("LetsTank: startup failed at %s", stage)
 			w32.MessageBox(hwnd, "车舱没有完成渲染（"+stage+"）。\n请确认显卡驱动和 WebView2 运行时支持 WebGL 2 后重试。", title, w32.MB_ICONERROR|w32.MB_OK)
 			w32.PostMessage(hwnd, w32.WM_CLOSE, 0, 0)
 			return 0
 		case w32.WM_MOVE:
+			mouse.reposition(hwnd)
 			if ready {
 				_ = view.NotifyParentWindowPositionChanged()
 			}
@@ -349,6 +381,7 @@ func run() error {
 				view.Focus()
 			}
 		case w32.WM_DESTROY:
+			mouse.stop(false)
 			ready = false
 			view.ShuttingDown()
 			w32.PostQuitMessage(0)
@@ -358,7 +391,7 @@ func run() error {
 	}
 	instance := w32.GetModuleHandle("")
 	className, _ := windows.UTF16PtrFromString("LetsTank.Rainbird07")
-	label, _ := windows.UTF16PtrFromString(title + " · 正在进入车舱")
+	label, _ := windows.UTF16PtrFromString(title + " · 正在载入")
 	class := w32.WNDCLASSEX{
 		Instance: instance, ClassName: className, WndProc: windows.NewCallback(handle),
 		Cursor: w32.LoadCursor(0, w32.MakeIntResource(w32.IDC_ARROW)),
@@ -375,19 +408,23 @@ func run() error {
 	if hwnd == 0 {
 		return fmt.Errorf("无法创建游戏窗口")
 	}
+	mouse = newRelativeMouse(hwnd, view.Eval)
+	defer mouse.stop(false)
 	w32.ShowWindow(hwnd, w32.SW_SHOW)
 	w32.UpdateWindow(hwnd)
 	view.NavigationCompletedCallback = func(_ *edge.ICoreWebView2, _ *edge.ICoreWebView2NavigationCompletedEventArgs) {
+		mouse.stop(false)
 		log.Print("LetsTank: navigation complete")
 	}
 	view.ProcessFailedCallback = func(_ *edge.ICoreWebView2, args *edge.ICoreWebView2ProcessFailedEventArgs) {
+		mouse.stop(false)
 		kind, err := args.GetProcessFailedKind()
 		log.Printf("LetsTank: process failed %d %v", kind, err)
 	}
 	launchURL, _ := url.Parse(page)
 	view.MessageCallback = func(message string, _ *edge.ICoreWebView2, args *edge.ICoreWebView2WebMessageReceivedEventArgs) {
-		if data, ok := strings.CutPrefix(message, "cabin:settings-"); ok {
-			if !ready || len(data) > maxControls {
+		if strings.HasPrefix(message, "cabin:settings-") || strings.HasPrefix(message, "cabin:relative-") {
+			if !ready || len(message) > maxControls+len("cabin:settings-") {
 				return
 			}
 			source, err := args.GetSource()
@@ -398,6 +435,11 @@ func run() error {
 			if err != nil || u.Scheme != "file" || u.Host != "" || !strings.EqualFold(u.Path, launchURL.Path) {
 				return
 			}
+			if command, ok := strings.CutPrefix(message, "cabin:relative-"); ok {
+				mouse.command(command, !minimized && w32.GetForegroundWindow() == hwnd)
+				return
+			}
+			data := strings.TrimPrefix(message, "cabin:settings-")
 			if prefs := cleanControls([]byte(data)); prefs != "" {
 				pending = prefs
 				const delay = 180 * time.Millisecond
@@ -430,6 +472,9 @@ func run() error {
 		}
 		log.Print("LetsTank: ", message)
 	}
+	// go-webview2 releases non-nil object collections only through this callback.
+	// Route them through the same validation, including high-rate movement ACKs.
+	view.MessageWithAdditionalObjectsCallback = view.MessageCallback
 	if !view.Embed(uintptr(hwnd)) {
 		return fmt.Errorf("无法初始化游戏画面。\n%s", runtimeHint)
 	}
