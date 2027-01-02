@@ -6,7 +6,8 @@ import {loadModels} from './src/models.js';
 import {createSim} from './src/sim.js';
 import {buildArms} from './src/arms.js';
 import {buildGloves} from './src/gloves.js';
-import {reloadPeriod} from './src/kit.js';
+import {equipDrill} from './src/drill.js';
+import {gunTypes,reloadPeriod} from './src/kit.js';
 import {birdColors,setBird,getBird} from './src/profile.js';
 
 globalThis.__ASSETS__={hands:readFileSync(new URL('./src/ForgeHands.glb.gz',import.meta.url)).toString('base64')};
@@ -34,9 +35,9 @@ test('both wings keep the sight line clear, change colour, reload and follow car
     s.time+=.3;draw(s,.3,s.outdoor);
     return feathers(camera,count);
   }
-  for(const [i,type] of k.slots.entries()){
-    k.active=i;
-    setBird({color:i+2});
+  for(const [i,type] of gunTypes.entries()){
+    assert.ok(equipDrill(sim,[type,...gunTypes.filter(t=>t!==type).slice(0,3)],0));
+    setBird({color:(i+2)%birdColors.length});
     for(const aim of [0,.45,1]){
       k.aim=aim;s.outdoor.lean=aim;k.opticBlend=aim;
       const tips=pose(type==='rifle'&&aim===1?0:2);

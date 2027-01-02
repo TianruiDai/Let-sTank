@@ -6,17 +6,49 @@ import (
 	"time"
 )
 
+// ShowCursor adjusts a signed counter on the window thread. Balance only
+// this session's changes, even when the pointer was already hidden or
+// another component changed the count during capture.
+type cursorVisibility struct {
+	show  func(bool) int
+	hides int
+}
+
+func (v *cursorVisibility) hide() bool {
+	if v.show == nil || v.hides != 0 {
+		return true
+	}
+	// A broken hook must never stall the UI thread. If we cannot hide the
+	// pointer, undo the attempt and allow WebView pointer lock to take over.
+	for v.hides < 32 {
+		v.hides++
+		if v.show(false) < 0 {
+			return true
+		}
+	}
+	v.restore()
+	return false
+}
+
+func (v *cursorVisibility) restore() {
+	for v.hides > 0 {
+		v.hides--
+		v.show(true)
+	}
+}
+
 // Owned by the window thread. Only one motion message can be in flight,
 // regardless of mouse polling rate or how long the renderer takes to respond.
 type relativeMouse struct {
-	register func(bool) bool
-	emit     func(id uint64, kind string, x, y int64)
-	id       uint64
-	x, y     int64
-	sent     time.Time
-	alive    time.Time
-	pinging  bool
-	lock     *centerLock
+	register   func(bool) bool
+	emit       func(id uint64, kind string, x, y int64)
+	id         uint64
+	x, y       int64
+	sent       time.Time
+	alive      time.Time
+	pinging    bool
+	lock       *centerLock
+	visibility cursorVisibility
 }
 
 func (r *relativeMouse) command(data string, foreground bool) {
@@ -31,7 +63,8 @@ func (r *relativeMouse) command(data string, foreground bool) {
 	switch action {
 	case "on":
 		r.stop(true)
-		if !foreground || !r.register(true) {
+		if !foreground || !r.visibility.hide() || !r.register(true) {
+			r.visibility.restore()
 			r.emit(id, "failed", 0, 0)
 			return
 		}
@@ -64,6 +97,7 @@ func (r *relativeMouse) stop(notify bool) {
 	id := r.id
 	r.id, r.x, r.y, r.sent = 0, 0, 0, time.Time{}
 	r.register(false)
+	r.visibility.restore()
 	if notify {
 		r.emit(id, "lost", 0, 0)
 	}

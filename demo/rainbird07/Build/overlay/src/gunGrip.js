@@ -2,17 +2,18 @@
 // The physical model is held at the middle metacarpal. Each costume's wrist
 // and the length of its actual fingers determine where the palm must go.
 import {Vector3,Quaternion,Euler} from 'three';
+import {isLongGun} from './kit.js';
+import {rangeRigs} from './rangeArms.js';
 
 function guide(type,right,pressed){
-  const eagle=type==='pistol2',smg=type==='smg',rifle=type==='rifle';
-  const r99=type==='r99',ak=type==='ak47',long=smg||rifle||r99||ak;
+  const eagle=type==='pistol2',rifle=type==='rifle',long=isLongGun(type);
   const w=eagle?4:0;
   if(right){
     const trigger=-(eagle?61:long?50:53)+pressed*7;
     const x=long?31:27+w;
     // The support thumb overlaps the primary thumb on sidearms. Long guns
     // instead keep the primary thumb beside the wrist and under the stock.
-    const thumb=smg||r99||ak?[[22,-31,34],[21,-14,6],[19,-15,-28]]:
+    const thumb=long&&!rifle?[[22,-31,34],[21,-14,6],[19,-15,-28]]:
       rifle?[[33,-29,78],[30,-4,61],[29,1,31]]:
       [[1,-34,46+w],[-22-w,-27,24],[-29-w,-26,-9]];
     const fingers=[thumb,[[24,-24,trigger],[2,-22,trigger],[-13,-21,trigger+16]]];
@@ -79,7 +80,7 @@ function prepare(hand,right,type,pressed){
   }
   // Keep the whole pose, thumb included, on the rear part of the
   // fore-end. The box magazine limits rearward travel on the SMG.
-  if(!right)mount.z+=type==='rifle'?.071:(type==='smg'||type==='r99'||type==='ak47')?.015:0;
+  if(!right)mount.z+=rangeRigs[type]?rangeRigs[type].grip+.282:type==='rifle'?.071:isLongGun(type)?.015:0;
   mount.sub(new Vector3((right?1:-1)*(.019+radius),0,0).applyQuaternion(q));
   return {q,mount,pose};
 }

@@ -25,9 +25,12 @@ export function createLocker(sim,audio){
     if(locked)point();
     audio.play('clunk');
   }
+  function releasePointer(){
+    cursor.hidden=true;hover?.classList.remove('over');hover=null;
+  }
   function close(){
     if(!mode)return;
-    mode='';kiosk.hidden=true;hover?.classList.remove('over');hover=null;
+    mode='';kiosk.hidden=true;releasePointer();
     audio.play('switch');document.activeElement?.blur();
   }
   function action(id){
@@ -44,5 +47,5 @@ export function createLocker(sim,audio){
   });
   kiosk.oncontextmenu=e=>{e.preventDefault();close();};
   return {open,close,move,press:button=>button===2?close():button===0&&action(hover?.dataset.task),
-    get active(){return !!mode;},get mode(){return mode;},releasePointer(){cursor.hidden=true;hover?.classList.remove('over');hover=null;}};
+    get active(){return !!mode;},get mode(){return mode;},releasePointer};
 }

@@ -1,10 +1,8 @@
 import * as T from 'three';
 
-// The AK-47's laser is a world-perspective beam from the handguard module
-// to the same yaw/pitch axis the hitscan shot uses. It lives in camera
-// space, so recoil visibly walks the dot off the reticle while firing and
-// footfall sway carries it with the shot. It does not depend on renderer
-// state or on the rifle's CSS optic layer.
+// The AK-47 projects the beam from its handguard while firing from the hip.
+// The weapon camera already follows the firing axis. Fade the beam out
+// before the prism takes over so there's only one aiming point.
 const RANGE=52;
 export function laserSight(parent){
   const positions=new Float32Array(6);

@@ -11,6 +11,9 @@ function range(type,rounds=1){
   const k=s.kit,walk=traveler(sim),hatch=hatchRoute(sim,walk);
   k.active=0;k.slots=[type,'mag','mag',type==='rifle'?'smg':'rifle'];
   k.loaded[type]=rounds;k.rounds=[0,2,3,0];k.spares.smg=13;k.spares.rifle=3;k.spares.r99=5;k.spares.ak47=5;
+  // Exercise finite ammunition even for range-only weapons, independently
+  // of current unlocks. The accompanying two magazines are pistol ammo.
+  Object.assign(k.spares,{pulse:5,forge:5,halo:5});
   s.external=true;s.outdoor.x=6;
   const advance=frames=>{
     for(let i=0;i<frames;i++){sim.tick(1/60);hatch.step(1/60);}
@@ -113,5 +116,18 @@ test('releasing aim during a reload suppresses automatic re-aim',()=>{
     k.aiming=true;advance(24);assert.ok(k.aim>.98);
     kit.trigger();advance(20);assert.ok(k.aim<.02);
     k.aiming=held;advance(95);assert.ok(held?k.aim>.98:k.aim<.02);
+  }
+});
+
+test('range-only long guns cannot consume unrelated carried pistol magazines',()=>{
+  for(const gun of ['pulse','forge','halo']){
+    const {s,kit}=createSim(),k=s.kit;
+    k.slots[0]=gun;k.slots[1]='mag';k.rounds[1]=7;
+    k.active=0;k.loaded[gun]=1;
+    s.external=true;s.outdoor.x=6;
+    assert.equal(reserve(k),0,gun);
+    kit.trigger();kit.reload();kit.step(3);
+    assert.equal(k.reload,0);assert.equal(k.ammo,0);
+    assert.equal(k.rounds[1],7);
   }
 });

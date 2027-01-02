@@ -42,12 +42,12 @@ export const poses={
   ...Object.fromEntries(Object.entries(fuelPoints).map(([id,p])=>[id,fuelPose(p)])),
   drive:[-.625,-1.4,0,-.19],mg:[.625,-1.4,0,.14],
   scope:[.56,.10,0,-.18],observe:[.43,.24,Math.PI,.55],
-  radio:[.015,.37,Math.PI,.135],armory:[.42,.38,1.13,.06],rack:[-.39,.38,-1.08,-.8],
+  radio:[.015,.37,Math.PI,.135],armory:[.42,.38,1.31,.192],rack:[-.39,.38,-1.08,-.8],
   breech:[-.31,.80,.41,-.17],tools:[-.27,.44,-1.802,-.944],
   hatch:[.46,.39,Math.PI,Math.atan2(2.02-1.36,.43-.39)]
 };
 function station(id){
-  if(['armory','pistol','pistol2','smg','rifle','r99','ak47','mag','ammo'].includes(id))return 'armory';
+  if(isGun(id)||['armory','mag','ammo'].includes(id))return 'armory';
   if(id==='chart')return 'radio';
   const n=rigOf(id);
   return n===1?'drive':n===2?'mg':n===3?'scope':n===4?(id==='observe'?id:'radio'):

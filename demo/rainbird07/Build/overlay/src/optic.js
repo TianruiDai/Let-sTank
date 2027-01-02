@@ -1,4 +1,6 @@
-import {armed,opticPower} from './kit.js';
+import {rangeGlass} from './rangeGlass.js';
+import {northGlass} from './northOptics.js';
+import {armed,opticPower,forgeSpread,weaponFov} from './kit.js';
 
 // Eye-space view of the sight at the end of the raise. The reticle is
 // independently collimated: recoil can move the housing, never the zero.
@@ -33,22 +35,50 @@ const art=glass+'<div class="foTube"><i class="foDial"></i><i class="foDial foSi
 const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
 export function paintOptic(el,s){
   if(!el)return;
-  const k=s.kit,gun=k.slots[k.active],rifle=gun==='rifle',redDot=gun==='smg'||gun==='r99';
-  // Pistols and the AK-47's physical laser sight use the scene rather than
-  // this glass layer. Never draw a collimated dot over those weapon views.
-  el.hidden=(!rifle&&!redDot)||!armed(s)||k.aim<.27||!!s.inspection;
+  const k=s.kit,gun=k.slots[k.active],rifle=gun==='rifle';
+  const custom=northGlass[gun]||rangeGlass[gun];
+  el.hidden=(!rifle&&gun!=='smg'&&!custom)||!armed(s)||k.aim<.27||!!s.inspection;
   if(el.hidden)return;
-  if(!el.firstElementChild){el.innerHTML=art;el.setAttribute('aria-hidden','true');}
-  const tube=rifle?1:gun==='smg'?smooth((k.opticBlend-.22)/.56):0;
-  const raise=smooth((k.aim-.27)/(rifle?.3:.57));
-  const mode=rifle?'long':'carbine';
+  const family=custom?gun:'classic';
+  if(el.dataset.lens!==family){
+    el.dataset.lens=family;el.innerHTML=custom||art;el.setAttribute('aria-hidden','true');
+  }
+  const mix=smooth(k.opticBlend||0);
+  const tube=rifle||gun==='ak47'||gun==='halo'?1:gun==='smg'?smooth((k.opticBlend-.22)/.56):0;
+  const raise=smooth((k.aim-.27)/(rifle?.3:custom?.51:.57));
+  const mode=gun==='r99'?(k.r99Dot?'reflex':'holo'):gun==='ak47'?'falcon':
+    gun==='forge'?(k.forgeDot?'ember':'spread'):gun==='pulse'||gun==='halo'?gun:rifle?'long':'carbine';
   if(el.dataset.mode!==mode)el.dataset.mode=mode;
+  if(custom){
+    el.style.setProperty('--mix',mix.toFixed(3));
+    el.style.setProperty('--dial',(mix*15).toFixed(2)+'deg');
+    if(gun==='forge'){
+      // Project the current pellet radius through the same vertical FOV
+      // as the world. The ring remains accurate through a partial raise.
+      const diameter=100*Math.tan(forgeSpread(k))/Math.tan(weaponFov(k)*Math.PI/360);
+      el.style.setProperty('--pattern',diameter.toFixed(4)+'vh');
+    }
+    if(gun==='pulse'){
+      const remaining=String(k.burstLeft||(k.delay>0?0:3));
+      if(el.dataset.volley!==remaining)el.dataset.volley=remaining;
+    }
+    if(gun==='r99'){
+      const count=el.querySelector('.nbCount');
+      const drill=!!s.range?.drill;
+      const digits=drill?'∞':String(k.ammo).padStart(2,'0');
+      if(count.textContent!==digits){
+        count.textContent=digits;
+        el.dataset.low=!drill&&k.ammo<=6?'yes':'no';
+        el.style.setProperty('--spent',(drill?0:100*(1-k.ammo/30)).toFixed(1)+'%');
+      }
+    }
+  }
   const text=opticPower(k)+'×',label=el.querySelector('span');
   if(label.textContent!==text)label.textContent=text;
   const style=el.style;
   style.setProperty('--tube',tube.toFixed(3));
   style.setProperty('--raise',raise.toFixed(3));
-  style.setProperty('--roll',((s.outdoor.lean||0)*8).toFixed(2)+'deg');
-  style.setProperty('--lift',((1-raise)*13-(k.kick||0)*.85).toFixed(2)+'vmin');
+  style.setProperty('--roll',((s.outdoor?.lean||0)*(custom?-8:8)).toFixed(2)+'deg');
+  style.setProperty('--lift',((1-raise)*13-(k.kick||0)*(custom?.34:.85)).toFixed(2)+'vmin');
   style.setProperty('--size',(1-.21*(1-raise)).toFixed(3));
 }

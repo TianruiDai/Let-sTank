@@ -7,7 +7,8 @@ import {compass} from './compass.js';
 import {targets,trackName,wrenchHint,trackHit} from './repair.js';
 import {visibleHull} from './health.js';
 import {paintOptic} from './optic.js';
-import {armed,opticPower,kitNames,reserve,isGun,isAutomatic,gunOnRack,ammoFor,magSize,reloadPeriod,slotCount} from './kit.js';
+import {nearBench} from './drill.js';
+import {armed,sightLabel,hasOptics,kitNames,reserve,isGun,isAutomatic,gunOnRack,ammoFor,magSize,reloadPeriod,slotCount} from './kit.js';
 import {signal,stations,channelName} from './intel.js';
 import {rotate,maxReach} from './walk.js';
 import {crouchKey} from './movement.js';
@@ -25,12 +26,12 @@ const paths={
   reset:'M5 5v9h9M5 14a11 11 0 1 1 2 9',
 };
 function icon(which){return '<svg width="26" height="26" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[which]+'"/></svg>';}
-const names={canA:itemName('canA'),canB:itemName('canB'),canRack:'油桶架',filler:'加油口',chart:'战地态势图',armory:'车载枪架',pistol:'M1911 手枪',pistol2:'沙漠之鹰',smg:'冲锋枪',rifle:'栓动步枪',r99:'R-99 冲锋枪',ak47:'AK-47 步枪',mag:'手枪弹匣',ammo:'弹药补给盒',drive:'驾驶台',forward:'油门踏板',brake:'制动踏板',left:'左转向杆',right:'右转向杆',ignition:'点火开关',mg:'车首机枪',trigger:'扳机',belt:'弹带箱',scope:'主炮瞄具',gun:'炮塔控制台',fire:'击发钮',traverse:'回转手轮',elevate:'俯仰手轮',observe:'车长观察镜',radio:'车载电台',channel:'调频旋钮',mic:'话筒',power:'电台电源',rack:'备用弹架',breech:'炮尾',wrench:'扳手',lamp:'舱灯',hatch:'舱盖',tools:'维修工具箱'};
+const names={canA:itemName('canA'),canB:itemName('canB'),canRack:'油桶架',filler:'加油口',chart:'战地态势图',armory:'车载枪架',mag:'手枪弹匣',ammo:'弹药补给盒',drive:'驾驶台',forward:'油门踏板',brake:'制动踏板',left:'左转向杆',right:'右转向杆',ignition:'点火开关',mg:'车首机枪',trigger:'扳机',belt:'弹带箱',scope:'主炮瞄具',gun:'炮塔控制台',fire:'击发钮',traverse:'回转手轮',elevate:'俯仰手轮',observe:'车长观察镜',radio:'车载电台',channel:'调频旋钮',mic:'话筒',power:'电台电源',rack:'备用弹架',breech:'炮尾',wrench:'扳手',lamp:'舱灯',hatch:'舱盖',tools:'维修工具箱'};
 const stationsArt=['','driver','machine','cannon','outside'];
 const namesByMode=['步行','驾驶台','车首机枪','主炮瞄具','车长观察镜'];
 export function actionText(id,s,near){
   const slot=id.startsWith('slot')?s.slots[+id[4]]:undefined;
-  const name=slot!==undefined?(slot?ammoName(slot):'空弹位'):names[id]||itemName(s.loose.find(x=>x.id===id)?.type);
+  const name=slot!==undefined?(slot?ammoName(slot):'空弹位'):kitNames[id]||names[id]||itemName(s.loose.find(x=>x.id===id)?.type);
   if(!near||id==='armory'||s.range?.run&&(id==='mag'||id==='ammo'))return '';
   if(s.range?.run&&!s.holding){
     if(['mic','channel','radio','power'].includes(id))return '';
@@ -98,6 +99,9 @@ const itemArt={canA:jerryArt,canB:jerryArt,
   rifle:'<path fill="#c0d2c9" d="M6 18h40v-2h2v5H6zm10-5v-2h4v1h7v-1h5v5h-5v-1h-7v1h-4zM20 15h2v3h-2zm6 0h2v3h-2z"/><path fill="#e5a260" d="M2 19h38v3H25l-2 2h-5l-4-2-12 5z"/><path d="M16 23q1 4 4 1" fill="none"/>',
   r99:'<path fill="#c0d2c9" d="M9 15h3v-3h10v3h18v7h-5l-2 5h-6l2-5h-8l-2 8h-6l2-9H9z"/><path fill="#e5a260" d="M12 19h6l-2 14h-6z"/><path fill="#526366" d="M32 13h10v7H32z"/><path d="M19 19h12M7 22h7" fill="none"/>',
   ak47:'<path fill="#e5a260" d="M2 20h10l4-3h8v6h-6l-2 2-5 1-9 4zm35 0h13v5H37zM18 25h6l-3 11h-6z"/><path fill="#c0d2c9" d="M12 15h26v3H21v2h21v-2h2v5H26l-3 4h-5v-7H12zm28-3v2h2v-2z"/><path d="M29 18q5 14 12 8M38 15h4" fill="none"/>',
+  pulse:'<path fill="#cca6ff" d="M2 14H12L19 11H30V14H42V17H49V21H37L32 25H24L21 33H15L17 23H12L2 27Z"/><path d="M7 18H17L22 15H31L27 18H37M27 24L33 31" stroke="#cbff76" stroke-width="3" fill="none"/>',
+  forge:'<path fill="#ffa357" d="M1 16H19V13H31V16H46V25H23L20 33H13L16 23H9L1 27Z"/><path d="M29 18V23M33 18V23M37 18V23" stroke="#542923" stroke-width="2.5"/><circle cx="26" cy="26" r="5" fill="#f17241"/>',
+  halo:'<path fill="#b5e9ff" d="M1 17H38V19H49V22H27L25 30H20V23H15L13 29H9L10 24L1 27ZM14 11H28V9H33V16H27V14H14Z"/><path fill="#ffc876" d="M9 18H25L20 21H6Z"/>',
   mag:'<g transform="rotate(17 24 19)"><path fill="#526366" d="M17 8h13v24H17z"/><path fill="#9cad9f" d="M15 30h17v4H15z"/><path fill="#ffbe52" d="M17 7l2-3h10v4H17z"/><path d="M20 13h6m-6 5h6m-6 5h6" stroke="#ffd167" stroke-width="2"/></g>'
 };
 export function panel(s,walk,audio){
@@ -115,27 +119,25 @@ export function panel(s,walk,audio){
     belt.append(cell);return cell;
   });
   function paintKit(sidearm,drill){
-    const k=s.kit,key=[...k.slots,...k.rounds,...Object.values(k.loaded),k.active,opticPower(k),k.ammo,reserve(k),s.cans.canA,s.cans.canB,!!k.reload,!!s.climb,s.seat,s.external,!!sidearm,!!drill].join('|');
+    const k=s.kit,key=[...k.slots,...k.rounds,...Object.values(k.loaded),k.active,sightLabel(k),k.ammo,reserve(k),s.cans.canA,s.cans.canB,!!k.reload,!!s.climb,s.seat,s.external,!!sidearm,!!drill].join('|');
     if(beltKey===key)return;
     beltKey=key;
     belt.hidden=!!s.seat||!!s.climb;
     magazine.hidden=!sidearm;
     if(sidearm){
       const gun=k.slots[k.active],spare=drill?'∞':reserve(k),capacity=magSize(gun);
-      belt.dataset.rounds=k.ammo+' / '+spare;
-      const power=opticPower(k);
-      const sight=gun==='smg'||gun==='rifle'?' · '+(power===1?'红点':power+'×'):
-        gun==='r99'?' · 红点':gun==='ak47'?' · 激光':'';
-      set('gunLabel',kitNames[gun]+sight);
-      set('selector',k.reload?'换弹中':isAutomatic(gun)?'全自动':gun==='rifle'?'栓动':'半自动');
+      belt.dataset.rounds=drill?'∞':k.ammo+' / '+spare;
+      const sight=sightLabel(k);
+      set('gunLabel',kitNames[gun]+(sight?' · '+sight:''));
+      set('selector',gun==='pulse'?'三连发':gun==='forge'?'霰弹':k.reload?'换弹中':isAutomatic(gun)?'全自动':gun==='rifle'?'栓动':'半自动');
       magazine.style.setProperty('--round',100/capacity+'%');
-      set('loadedAmmo',String(k.ammo));
-      set('reserveAmmo','/ '+spare);
+      set('loadedAmmo',drill?'∞':String(k.ammo));
+      set('reserveAmmo',drill?'':'/ '+spare);
       magazine.classList.toggle('low',k.ammo<=Math.max(1,Math.floor(capacity*.2)));
       magazine.style.setProperty('--ammo',k.ammo/capacity*100+'%');
     }else delete belt.dataset.rounds;
     pockets.forEach((c,j)=>{
-      const item=k.slots[j],qty=isCan(item)?(s.cans[item]===0?'空':Math.ceil(s.cans[item])+'L'):isGun(item)?ammoFor(k,item):item==='mag'?k.rounds[j]:null;
+      const item=k.slots[j],qty=isCan(item)?(s.cans[item]===0?'空':Math.ceil(s.cans[item])+'L'):isGun(item)?drill?'∞':ammoFor(k,item):item==='mag'?k.rounds[j]:null;
       c.className=(item?'packed':'')+(j===k.active?' selected':'');
       if(c.dataset.item!==(item||'')){
         c.dataset.item=item||'';
@@ -191,11 +193,11 @@ export function panel(s,walk,audio){
     fault.hidden=!s.fault||!!s.climb||s.seat>1;
     if(fault.hidden)return;
     const slot=s.kit.slots.indexOf('wrench');
-    const hint=s.holding==='wrench'?'按 1–6 收好扳手':wrenchHint(s);
+    const hint=s.holding==='wrench'?'按 1–4 收好扳手':wrenchHint(s);
     let line=hint;
     if(s.external){
       if(s.work==='repair')line=cutting(s)?'拆网中':'正在检修';
-      else if(s.holding&&s.holding!=='wrench')line='先按 1–6 收起物品';
+      else if(s.holding&&s.holding!=='wrench')line='先按 1–4 收起物品';
       else if(slot>=0||s.holding==='wrench'){
         const hit=trackHit(s);
         if(!hit?.near)line='前往'+hit.location;
@@ -203,7 +205,7 @@ export function panel(s,walk,audio){
         else line=hit.aimed?'按住左键维修':'对准发亮的检修点';
       }
     }else if(s.seat)line='右键离座后检修';
-    else if(atDesk(walk,s)==='tools'&&slot<0&&!s.loose.some(o=>o.type==='wrench'))line='左键拿扳手 · 1–6 收好';
+    else if(atDesk(walk,s)==='tools'&&slot<0&&!s.loose.some(o=>o.type==='wrench'))line='左键拿扳手 · 1–4 收好';
     else if(isRound(s.holding))line='收好手中炮弹';
     else if(slot>=0)line='按 E 出舱检修';
     else if(s.holding==='wrench'&&!s.kit.slots.includes(null))line='物品栏已满 · 腾出一格';
@@ -272,7 +274,8 @@ export function panel(s,walk,audio){
     const desk=walk.exiting?'':atDesk(walk,s);
     const sidearm=armed(s);
     paintKit(sidearm,drill);paintRadio(desk==='radio');
-    const key=[desk,sidearm,!!s.melee,!!s.range,!!s.range?.combat,!!s.range?.ceasefire,!!drill,s.seat===1&&s.fuel===0,isCan(s.holding)&&s.cans[s.holding]===0,s.kit.active,s.hp,!!s.bandage,s.fault,...s.kit.slots,s.seat,s.external,s.holding,s.work,s.hatch,!!s.climb,audio.muted,look].join('|');
+    const benchReady=nearBench(s)&&s.kit.aim<.12&&!s.inspection;
+    const key=[desk,benchReady,sidearm,!!s.melee,!!s.range,!!s.range?.combat,!!s.range?.ceasefire,!!drill,s.seat===1&&s.fuel===0,isCan(s.holding)&&s.cans[s.holding]===0,s.kit.active,s.hp,!!s.bandage,s.fault,...s.kit.slots,s.seat,s.external,s.holding,s.work,s.hatch,!!s.climb,audio.muted,look].join('|');
     if(last!==key){
       last=key;
       el('optic').hidden=s.seat<3;el('optic').className=s.seat===3?'gun':'commander';
@@ -296,15 +299,15 @@ export function panel(s,walk,audio){
       if(desk==='fuel')hints=[['左键','取油桶'],['F','补满油桶']];
       if(desk==='tools'){
         const kept=s.kit.slots.indexOf('wrench');
-        hints=[kept<0?['左键','拿扳手']:[kept+1,'取扳手'],['1–6','收纳']];
+        hints=[kept<0?['左键','拿扳手']:[kept+1,'取扳手'],['1–4','收纳']];
         hints.unshift(['Tab','模块工坊']);
       }
-      if(desk==='armory')hints=[['左键','取枪'],['1–6','选格'],['X','归还'],['E','出舱']];
+      if(desk==='armory')hints=[['左键','取枪'],['1–4','选格'],['X','归还'],['E','出舱']];
       if(desk==='radio')hints=[['左键','开关电台'],['Q / R','调频'],['B','呼叫'],['M','地图']];
       if(s.external&&s.fault&&s.kit.slots.includes('wrench'))hints=[['WASD','走动'],[s.kit.slots.indexOf('wrench')+1,'取扳手'],['E','进舱']];
-      if(sidearm)hints=[['左键',isAutomatic(s.kit.slots[s.kit.active])?'连射':'开火'],['右键','瞄准'],...(['rifle','smg'].includes(s.kit.slots[s.kit.active])?[['Z','变倍']]:[]),['R','换弹'],['I','检视'],[s.kit.active+1,'收枪'],['E','进舱']];
+      if(sidearm)hints=[['左键',isAutomatic(s.kit.slots[s.kit.active])?'连射':'开火'],['右键','瞄准'],...(hasOptics(s.kit.slots[s.kit.active])?[['Z',s.kit.slots[s.kit.active]==='r99'?'切镜':'变倍']]:[]),['R','换弹'],['I','检视'],[s.kit.active+1,'收枪'],['E','进舱']];
       if(s.holding){
-        hints=[[itemName(s.holding),''],['1–6','收纳']];
+        hints=[[itemName(s.holding),''],['1–4','收纳']];
         if(!s.external&&isCan(s.holding)){
           if(s.cans[s.holding]>0)hints.push(['按住 Tab','找加油口'],['按住左键','加油']);
           else hints.push(['按住 Tab','找油桶架'],['左键','放回']);
@@ -324,7 +327,7 @@ export function panel(s,walk,audio){
         if(!s.seat&&!s.work&&s.hp&&desk!=='armory')hints.push(s.external?['G','搜刮 / 卸货']:['H','灭火 / 修灯'],['按住 Y','包扎队友']);
       }
       if(s.bandage)hints=[['松开 Y','中断包扎']];
-      if(drill)hints=[['1','M1911'],['2','汤普森'],['3','栓狙'],['4','沙鹰'],['5','R-99'],['6','AK-47'],['滚轮','换枪'],['右键','瞄准'],...(['rifle','smg'].includes(s.kit.slots[s.kit.active])?[['Z','变倍']]:[]),['R','换弹'],['I','检视'],[crouchKey,'蹲下'],['按住 Y','包扎']];
+      if(drill)hints=[...s.kit.slots.map((id,i)=>[String(i+1),kitNames[id]]),['G','选枪桌'],['滚轮','换枪'],['右键','瞄准'],...(hasOptics(s.kit.slots[s.kit.active])?[['Z','切镜']]:[]),['I','检视'],[crouchKey,'蹲下'],['按住 Y','包扎']];
       hints=hints.map(hint=>[...hint]);
       if(!drill&&!s.external&&!s.holding&&!s.work&&!s.bandage&&s.hp)hints.push(['E','出舱']);
       if(locked&&(!s.seat||look==='free'))hints=[...hints,['Esc','菜单']];
@@ -340,15 +343,16 @@ export function panel(s,walk,audio){
       let cue=[];
       if(s.seat===1&&!s.fuel)cue=[['右键','离座'],['按住 Tab','找油桶架']];
       else if(!s.seat&&!s.climb&&s.hp&&!s.work&&!s.bandage){
-        if(isCan(s.holding)&&!s.external)cue=[['按住 Tab',s.cans[s.holding]?'找加油口':'找油桶架'],['1–6','收纳']];
-        else if(s.holding&&!s.external)cue=[['1–6','收纳'],['右键','放下']];
+        if(isCan(s.holding)&&!s.external)cue=[['按住 Tab',s.cans[s.holding]?'找加油口':'找油桶架'],['1–4','收纳']];
+        else if(s.holding&&!s.external)cue=[['1–4','收纳'],['右键','放下']];
         else if(desk==='fuel')cue=[['F','补满油桶']];
         else if(s.hp<100&&!s.holding)cue=[['按住 Y','包扎']];
         else if(sidearm)cue=[['R','换弹'],[s.kit.active+1,'收枪']];
       }
       if(desk==='armory')cue=[];
-      if(drill&&s.hp&&!s.bandage&&!s.melee)cue=s.hp<100?[['按住 Y','包扎']]:sidearm?[]:[['1–6','装备']];
+      if(drill&&s.hp&&!s.bandage&&!s.melee)cue=s.hp<100?[['按住 Y','包扎']]:sidearm?[]:[['1–4','装备']];
       if(sidearm&&s.hp===100)cue=[];
+      if(benchReady)cue=[['G','选枪桌'],...cue];
       if(s.range?.run)cue=cue.filter(h=>!['包扎','补满油桶','归还装备'].includes(h[1]));
       el('cue').hidden=!cue.length;
       el('cue').innerHTML=shortcutsHTML(cue);
@@ -357,11 +361,16 @@ export function panel(s,walk,audio){
     el('game').classList.toggle('aiming',!!(sidearm&&s.kit.aim>.6));
     el('game').classList.toggle('outside',s.external);
     const dot=el('dot');
-    dot.style.opacity=s.inspection?0:sidearm?(1-s.kit.aim)*(s.kit.reload?.24:1):1;
+    const weapon=s.kit.slots[s.kit.active];
+    // The laser shares the hip centre. Let each optic take over without
+    // stacking a second white dot or aiming lines on its glass.
+    const blend=['r99','ak47','pulse','halo','forge'].includes(weapon)?Math.max(0,1-2.6*s.kit.aim):1-s.kit.aim;
+    dot.style.opacity=s.inspection?0:sidearm?blend*(s.kit.reload?.24:1):1;
+    dot.classList.toggle('laserHip',!!sidearm&&weapon==='ak47'&&!s.kit.reload);
     dot.classList.toggle('sight',sidearm);
     if(sidearm){
       const k=s.kit,v=s.outdoor;
-      const base={smg:6,rifle:4,pistol:5,pistol2:6,r99:4.5,ak47:7.5}[k.slots[k.active]];
+      const base={smg:6,rifle:4,pistol:5,pistol2:6,r99:4.5,ak47:7.5,pulse:5,forge:12,halo:4}[k.slots[k.active]];
       const move=v?.airborne?7:Math.min(5,(v?.moveSpeed||0)*1.12);
       const gap=(base+move+9*k.kick+3*(s.kick?.burst||0))*(1-.58*k.aim);
       dot.style.setProperty('--gap',Math.round(gap*2)*.5+'px');

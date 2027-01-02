@@ -231,7 +231,7 @@ export function attachMotion(group,kind,rig,shadow,role){
 
 export function poseAxis(group,o,time){
   group.rotation.set(0,o.yaw,0,'YXZ');
-  group.position.set(o.x,o.terrain?o.y:0,o.z);
+  group.position.set(o.x,o.terrain||o.kind==='soldier'?o.y||0:0,o.z);
   if(o.terrain){
     const k=group.scale.x;
     if(o.kind==='tank')fitGround(group,o.x,o.z,o.yaw,k*1.23,k*2.06,.006);

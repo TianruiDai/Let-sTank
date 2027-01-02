@@ -28,3 +28,41 @@
  box-shadow:0 -.2vmin .3vmin #1114}
 #fieldOptic .foSide{transform:rotate(90deg);top:46.5%;left:90.8%}
 #fieldOptic .foDial::before{content:"";position:absolute;bottom:4%;height:16%;width:6%;left:47%;background:#afab8f}
+
+/* Northbank optical kit. Centre and body rotate on the same axis but only
+   the housing moves on recoil. Size against the shorter display dimension. */
+#fieldOptic .nbCase,#fieldOptic .nbCentre{overflow:visible;display:block;pointer-events:none}
+#fieldOptic .nbCase{transform:translate(-50%,calc(-50% + var(--lift))) rotate(var(--roll)) scale(var(--size));filter:drop-shadow(0 .34vmin .36vmin rgba(0,8,19,.64))}
+#fieldOptic .nbCentre{transform:translate(-50%,-50%) rotate(var(--roll))}
+#fieldOptic .nbTide{width:48vmin;height:auto}
+#fieldOptic .nbHolo,#fieldOptic .nbTwo{opacity:calc(1 - var(--mix))}
+#fieldOptic .nbOpen,#fieldOptic .nbThree{opacity:var(--mix)}
+#fieldOptic .nbTideMark{width:13.5vmin;filter:drop-shadow(0 0 .16vmin rgb(5,25,42)) drop-shadow(0 0 .28vmin rgba(0,245,255,.6))}
+#fieldOptic .nbFuel{color:rgb(124,255,242)}
+#fieldOptic[data-low=yes] .nbFuel{color:rgb(255,152,71)}
+#fieldOptic .nbGauge{clip-path:inset(0 var(--spent,0%) 0 0) fill-box}
+#fieldOptic .nbPoint{width:clamp(2.8px,.43vmin,6px);aspect-ratio:1;display:block;border-radius:50%;
+ background:rgb(255,68,39);box-shadow:0 0 0 1px rgba(63,11,4,.96),0 0 .48vmin .12vmin rgba(255,45,11,.8)}
+#fieldOptic[data-mode=holo] .nbPoint{background:rgb(145,255,250);box-shadow:0 0 0 1px rgb(8,56,63),0 0 .46vmin .09vmin rgba(6,246,238,.79)}
+#fieldOptic .nbMask{width:68vmin;aspect-ratio:1;border-radius:50%;box-shadow:0 0 0 130vmax rgba(7,10,14,.74),inset 0 0 2.9vmin .9vmin rgba(4,10,15,.61);
+ transform:translate(-50%,calc(-50% + var(--lift))) scale(var(--size))}
+#fieldOptic .nbFalcon,#fieldOptic .nbEtch{width:90vmin;height:auto}
+#fieldOptic .nbRotor{transform-box:fill-box;transform-origin:center;transform:rotate(var(--dial))}
+#fieldOptic .nbEtch{filter:drop-shadow(0 0 .08vmin rgba(255,233,181,.6))}
+#game #dot.sight.laserHip{background:transparent;box-shadow:none}
+
+/* The range optics share a single centre point even mid-switch. Reticle
+   engraving and magnification labels blend on the same clock as the FOV. */
+#fieldOptic .rgLow{opacity:calc(1 - var(--mix))}
+#fieldOptic .rgHigh{opacity:var(--mix)}
+#fieldOptic .rgPulse,#fieldOptic .rgPulseMark{width:52vmin;height:auto}
+#fieldOptic .rgPulseMark{filter:drop-shadow(0 0 .12vmin rgba(217,255,116,.46))}
+#fieldOptic[data-mode=pulse] .nbPoint{background:rgb(214,255,102);box-shadow:0 0 0 1.2px rgb(40,20,66),0 0 .41vmin .05vmin rgba(169,253,42,.8)}
+#fieldOptic[data-volley="0"] .rgPulse [class^="rgShot"],#fieldOptic[data-volley="2"] .rgShot1,#fieldOptic[data-volley="1"] .rgShot1,#fieldOptic[data-volley="1"] .rgShot2{fill:rgb(64,87,84)}
+#fieldOptic .rgForge{width:48vmin;height:auto}
+#fieldOptic .rgSpread{width:var(--pattern);height:auto;filter:drop-shadow(0 0 .18vmin rgba(253,104,15,.5))}
+#fieldOptic[data-mode=spread] .nbPoint{background:rgb(255,215,114);box-shadow:0 0 0 1.2px rgb(72,22,9),0 0 .35vmin .08vmin rgba(255,90,3,.7)}
+#fieldOptic .rgHalo{width:90vmin;height:auto}
+#fieldOptic .rgHaloMark{filter:drop-shadow(0 0 .09vmin rgba(210,253,255,.66))}
+#fieldOptic .rgMask{width:72vmin;box-shadow:0 0 0 130vmax rgba(4,12,26,calc(.74 + .22 * var(--mix))),inset 0 0 2.9vmin .9vmin rgba(4,10,15,.6)}
+#fieldOptic[data-mode=halo] .nbPoint{background:rgb(121,255,251);box-shadow:0 0 0 1.1px rgb(6,30,47),0 0 .33vmin .08vmin rgba(66,219,255,.7)}

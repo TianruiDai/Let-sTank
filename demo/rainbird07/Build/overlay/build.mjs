@@ -5,7 +5,7 @@ import { build } from 'esbuild';
 import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
 const read = path => readFile(path,'utf8');
 const escapeStyle=await read('src/escapeChart.css')+'\n'+await read('src/northMenu.css')+'\n'+await read('src/crewField05.css')+'\n'+await read('src/lobby05.css')+'\n'+(await read('src/goose.css')).replace('/* QUAY */',(await readFile('src/quay.svg')).toString('base64'))
-    +'\n'+await read('src/gooseMenu.css')+'\n'+await read('src/gooseHud.css');
+    +'\n'+await read('src/gooseMenu.css')+'\n'+await read('src/gooseHud.css')+'\n'+await read('src/bench.css');
 // Explicit opt-in keeps evaluation-only art out of normal releases.
 const local=process.argv.includes('--local'),dir='../../art/local/';
 const assets={};

@@ -9,6 +9,9 @@ export const weapons=Object.freeze({
   smg:profile(27,10,2,0,0),
   r99:profile(23,9,3,0,0),
   ak47:profile(42,17,9,0,0),
+  pulse:profile(35,11,4,0,0),
+  forge:profile(17,4,2,0,0),
+  halo:profile(70,22,12,0,0),
   rifle:profile(120,34,16,0,0),
   mg:profile(16,9,8,3,0,{speed:104}),
   AP:profile(130,90,110,85,110,{speed:145}),
@@ -30,15 +33,16 @@ const deg=Math.PI/180;
 const tuning={
   // pitch impulse (peak degrees), lateral kick, spring frequency
   pistol:[2.06,.32,25],pistol2:[7.8,.97,15.2],smg:[.86,.19,21],rifle:[4.35,.55,17],
-  r99:[.66,.145,23.5],ak47:[1.62,.39,18.6],
+  r99:[.58,.108,26.5],ak47:[1.56,.272,20.4],
+  pulse:[.79,.12,27],forge:[4.28,.4,14.2],halo:[2.31,.24,20.1],
   mg:[.34,.095,32],AP:[4.75,1.34,5.25],HE:[4.10,1.13,5.25]
 };
 // Two handed automatic arms. The R-99 snaps back quickly and groups its
 // first rounds; the AK-47 asks for shorter bursts through a heavier climb.
 const auto={
-  smg:{climb:.85,step:.21,steady:.22,decay:10},
-  r99:{climb:.92,step:.24,steady:.27,decay:12},
-  ak47:{climb:1.28,step:.17,steady:.31,decay:9}
+  smg:{climb:.85,step:.21,steady:.22},
+  r99:{climb:.81,step:.226,steady:.31,decay:1.74},
+  ak47:{climb:1.08,step:.222,steady:.44,decay:1.52}
 };
 export const barrelStroke=.27;
 const spring=()=>({yaw:0,pitch:0,vy:0,vp:0,w:20,count:0});
@@ -58,6 +62,9 @@ export function kick(s,type){
   let climb=0;
   const grip=auto[type];
   if(grip){
+    // Changing stocks clears sustained-fire pressure, never the live camera spring.
+    if(s.kick.stock&&s.kick.stock!==type)s.kick.burst=0;
+    s.kick.stock=type;
     const progress=Math.max(0,Math.min(1,(s.kick.burst-.19)/.67));
     climb=progress*progress*(3-2*progress);
     s.kick.burst=Math.min(1,s.kick.burst+grip.step);
@@ -68,6 +75,12 @@ export function kick(s,type){
   const zoom=slot==='hand'?(s.kit.opticBlend||0)*s.kit.aim:0;
   const steady=type==='rifle'?1-.48*zoom:
     type==='smg'?1-.22*zoom:
+    type==='pulse'?1-.27*s.kit.aim-.13*zoom:
+    type==='halo'?1-.51*s.kit.aim-.12*zoom:
+    type==='forge'?1-.23*s.kit.aim:
+    // The higher prism magnifies angular recoil. Ease out some of the
+    // shoulder impulse without detaching the reticle from the shot ray.
+    type==='ak47'?1-grip.steady*s.kit.aim-.105*zoom:
     grip?1-grip.steady*(s.kit.aim||0):1;
   const rate=Math.E*freq*deg*scale*steady;
   const climbGain=grip?grip.climb:.85;
@@ -77,7 +90,7 @@ export function kick(s,type){
 }
 export function settleHand(kick,dt){
   damp(kick.hand,dt);
-  kick.burst=Math.max(0,kick.burst-dt*1.14);
+  kick.burst=Math.max(0,kick.burst-dt*(auto[kick.stock]?.decay??1.14));
 }
 function damp(k,dt,threshold=1e-6){
     const f=Math.exp(-dt*k.w);

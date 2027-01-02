@@ -62,13 +62,19 @@ func newRelativeMouse(hwnd w32.HWND, eval func(string)) relativeMouse {
 	mouse := w32.RAWINPUTDEVICE{UsagePage: 1, Usage: 2, Target: hwnd}
 	release := func() bool {
 		killTimer.Call(uintptr(hwnd), mouseWatchdog)
+		// Restore a normal client shape before balancing ShowCursor. Never
+		// set a pointer shape or move the pointer over a different app.
+		if cursor.active && foreground() {
+			w32.SetCursor(w32.LoadCursor(0, w32.MakeIntResource(w32.IDC_ARROW)))
+		}
 		cursor.end(foreground())
 		remove := mouse
 		remove.Flags, remove.Target = w32.RIDEV_REMOVE, 0
 		return w32.RegisterRawInputDevices(remove)
 	}
 	return relativeMouse{
-		lock: cursor,
+		lock:       cursor,
+		visibility: cursorVisibility{show: w32.ShowCursor},
 		register: func(on bool) bool {
 			if !on {
 				return release()
@@ -77,10 +83,11 @@ func newRelativeMouse(hwnd w32.HWND, eval func(string)) relativeMouse {
 				log.Print("LetsTank: relative mouse unavailable")
 				return false
 			}
-			if w32.SetTimer(hwnd, mouseWatchdog, 250, 0) == 0 || !cursor.place(hwnd) {
+			if w32.SetTimer(hwnd, mouseWatchdog, 250, 0) == 0 || !cursor.place(hwnd) || !foreground() {
 				release()
 				return false
 			}
+			w32.SetCursor(0)
 			return true
 		},
 		emit: func(id uint64, kind string, x, y int64) {

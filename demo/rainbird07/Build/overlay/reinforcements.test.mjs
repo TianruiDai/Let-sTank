@@ -54,11 +54,11 @@ test('a wiped wave stays lootable once per body, recycling only after the crew h
   assert.equal(first.length,8);
   for(const o of first){o.hp=0;o.fall=1;o.ai.engaged=true;}
   const [body]=first;
-  const before=s.kit.spares.smg;
+  const before=s.kit.spares.r99;
   Object.assign(s,{seat:0,external:true});
   Object.assign(s.outdoor,{x:body.x-s.x,z:body.z-s.z});
   salvage(s);salvage(s);
-  assert.equal(s.kit.spares.smg,before+15);assert.ok(r.run.looted[body.index]);
+  assert.equal(s.kit.spares.r99,before+30);assert.ok(r.run.looted[body.index]);
   tick(s,1);r.opposition.time+=100;
   for(let i=2;i<=4;i++){
     next();assert.ok(wave(r,i).some(o=>o.kind==='soldier'));

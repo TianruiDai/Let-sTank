@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import {createSim} from '../src/sim.js';
-import {armed,ammoFor,gunTypes,magSize,reloadPeriod,reserve,weaponFov} from '../src/kit.js';
+import {armed,ammoFor,gunTypes,rackGuns,slotCount,gunOnRack,magSize,reloadPeriod,reserve,weaponFov} from '../src/kit.js';
 import {makeLongArm} from '../src/longarm.js';
 import {buildArms} from '../src/arms.js';
 import {traveler} from '../src/walk.js';
@@ -16,17 +16,28 @@ function load(...types){
       sim.tick(1/60);hatch.step(1/60);
     }
   };
-  for(const t of types)sim.use(t);
+  // Equip legacy weapons directly for finite-ammo regression coverage. Only
+  // rackGuns can enter through a real cabin interaction.
+  for(const t of types){
+    if(t==='mag'||rackGuns.includes(t))sim.use(t);
+    else {
+      assert.ok(gunTypes.includes(t));
+      const slot=k.slots.indexOf(null);assert.notEqual(slot,-1);
+      k.slots[slot]=t;k.active=slot;
+    }
+  }
   return {sim,s,k,kit,hatch,advance,sounds};
 }
 
-test('six separate rack hooks, independent rounds, no seventh item or duplicate',()=>{
-  const {sim,s,k,kit,advance}=load(...gunTypes,'pistol','mag');
-  assert.deepEqual(k.slots,gunTypes);
-  assert.equal(new Set(k.slots).size,6);
+test('four physical rack hooks, independent rounds, no fifth item or duplicate',()=>{
+  const {sim,s,k,kit,advance}=load(...rackGuns,'pistol','mag');
+  assert.equal(slotCount,4);assert.equal(k.rounds.length,4);
+  assert.deepEqual(k.slots,rackGuns);
+  assert.equal(new Set(k.slots).size,4);
+  for(const type of gunTypes)assert.equal(gunOnRack(s,type),false);
   kit.trigger();assert.equal(ammoFor(k,'pistol'),7);
   s.external=true;
-  for(const [i,type] of gunTypes.entries()){
+  for(const [i,type] of rackGuns.entries()){
     if(k.active!==i)kit.select(i);
     kit.trigger();kit.trigger();
     assert.equal(ammoFor(k,type),magSize(type)-1);
@@ -36,13 +47,19 @@ test('six separate rack hooks, independent rounds, no seventh item or duplicate'
   }
   advance(2);
   s.external=false;
-  kit.putAway();assert.equal(k.slots[5],null);
-  sim.use('pistol2');assert.equal(k.ammo,6);
-  sim.use('ammo');assert.deepEqual(gunTypes.map(t=>ammoFor(k,t)),[7,30,5,7,30,30]);
+  const last=rackGuns.at(-1);
+  kit.putAway();assert.equal(k.slots[3],null);
+  assert.equal(gunOnRack(s,last),true);
+  for(const t of gunTypes.filter(t=>!rackGuns.includes(t))){
+    sim.use(t);assert.equal(k.slots[3],null);
+    assert.equal(gunOnRack(s,t),false);
+  }
+  sim.use(last);assert.equal(k.ammo,magSize(last)-1);
+  sim.use('ammo');assert.deepEqual(gunTypes.map(t=>ammoFor(k,t)),[7,30,5,7,30,30,27,8,12]);
 });
 
 test('selected long gun follows the player through the hatch and holsters on return',()=>{
-  const {s,k,kit,hatch,advance}=load('pistol','rifle','smg');
+  const {s,k,kit,hatch,advance}=load('pistol','rifle','r99');
   kit.select(1);
   hatch.guide();advance(2);hatch.interact();hatch.interact();advance(3);
   assert.ok(s.external&&armed(s));
@@ -50,7 +67,7 @@ test('selected long gun follows the player through the hatch and holsters on ret
   kit.select(2);kit.trigger();kit.reload();assert.ok(k.reload);
   hatch.interact();advance(3);
   assert.ok(!s.external&&!armed(s));
-  assert.equal(k.reload,0);assert.equal(ammoFor(k,'smg'),29);
+  assert.equal(k.reload,0);assert.equal(ammoFor(k,'r99'),29);
 });
 
 test('automatic fire obeys cooldown; switching or interruption does not create ammunition',()=>{

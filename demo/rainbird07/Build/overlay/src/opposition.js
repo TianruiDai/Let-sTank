@@ -350,8 +350,8 @@ function infantry(s,o,target,dt,sound){
   }
   const angle=heading(o,target),d=dist(o,target);
   const see=r.street?a.seen&&(!r.run||visible(s,o,{x:o.x,z:o.z,y:o.y+1.15-.27*o.duck},target)):
-    d<max+8&&visible(s,o,{x:o.x,z:o.z,y:1.15},target);
-  const aim=tactics?.canAim!==false&&!r.ceasefire&&see&&d<max&&a.delay<windup&&s.hp>0&&!s.climb;
+    d<max+8&&visible(s,o,{x:o.x,z:o.z,y:o.y+1.15-.34*(o.duck||0)},target);
+  const aim=!(r.drill&&a.move)&&tactics?.canAim!==false&&!r.ceasefire&&see&&d<max&&a.delay<windup&&s.hp>0&&!s.climb;
   const wave=t*(posted?.35:.53)+o.index*2.6;
   const radius=sniper?1.25:gunner?2.1:5;
   const post={x:a.homeX+radius*Math.sin(wave),z:a.homeZ+radius*.8*Math.cos(wave)};
@@ -372,7 +372,7 @@ function infantry(s,o,target,dt,sound){
   else if(!tactics?.moved)move(s,o,dt,aim||closing?angle:heading(o,post),speed,false);
   o.aim=Math.max(0,Math.min(1,o.aim+dt*(aim?2.5:-4)));
   o.glint=sniper?Math.min(1,a.aim/windup):0;
-  if(!aim||a.delay>0||o.aim<1||o.duck>.04||Math.abs(wrap(o.yaw-angle))>.18)return;
+  if(!aim||a.delay>0||o.aim<1||o.duck>.04||o.vault>.02||Math.abs(wrap(o.yaw-angle))>.18)return;
   if(sniper&&a.aim<windup)return;
   const p=at(o,o.y+1.08,o.yaw,sniper?1.51:gunner?1.31:1.13,-.23);
   if(!visible(s,o,p,target)||traceRange(r,{x:o.x,z:o.z,y:p.y},p,o)){

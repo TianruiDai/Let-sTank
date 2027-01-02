@@ -2,19 +2,19 @@
 // simulation and wire protocol, including the contextual controls below.
 export const groups=[
   ['移动',{KeyW:'前进',KeyS:'后退',KeyA:'向左',KeyD:'向右',ShiftLeft:'跑步',KeyC:'蹲起'}],
-  ['常用操作',{Space:'跳跃',KeyE:'进出舱 / 右倾',KeyF:'近战',KeyR:'换弹 / 驾驶位启停',KeyM:'地图',KeyI:'检视武器'}],
-  ['车组协作',{KeyB:'信号站联络',KeyG:'搜刮 / 交付',KeyH:'灭火 / 修灯',KeyY:'包扎队友'}]
+  ['常用操作',{Space:'跳跃',KeyE:'进出舱 / 右倾',KeyF:'近战',KeyR:'换弹 / 驾驶位启停',KeyM:'地图',KeyI:'检视武器',KeyZ:'切换瞄具 / 变倍'}],
+  ['车组协作',{KeyB:'信号站联络',KeyG:'搜刮 / 交付 / 选枪',KeyH:'灭火 / 修灯',KeyY:'包扎队友'}]
 ];
 const names={
   ...Object.assign({},...groups.map(g=>g[1])),
   KeyQ:'左倾 / 动作 / 频道',Tab:'导览 / 工坊',
-  KeyZ:'瞄具变倍',KeyX:'归还枪械',
-  Digit1:'物品栏 1',Digit2:'物品栏 2',Digit3:'物品栏 3',Digit4:'物品栏 4',Digit5:'物品栏 5',Digit6:'物品栏 6'
+  KeyX:'归还枪械',
+  Digit1:'物品栏 1',Digit2:'物品栏 2',Digit3:'物品栏 3',Digit4:'物品栏 4'
 };
 const defaults=Object.keys(names);
 const labels={ShiftLeft:'Shift',Space:'空格',Tab:'Tab',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→'};
 export const label=k=>labels[k]||k.replace(/^(Key|Digit)/,'');
-const canonical=k=>k==='ShiftRight'?'ShiftLeft':k.replace(/^Numpad([1-6])$/,'Digit$1');
+const canonical=k=>k==='ShiftRight'?'ShiftLeft':k.replace(/^Numpad([1-4])$/,'Digit$1');
 const assignable=k=>/^(Key[A-Z]|Digit[0-9]|ShiftLeft|Tab|Space)$/.test(k);
 const factor=v=>Number.isFinite(v)?Math.min(3,Math.max(.2,v)):1;
 export function createBindings(saved={}){

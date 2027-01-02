@@ -4,15 +4,22 @@ import {Box3,Group,PerspectiveCamera,Vector3} from 'three';
 import {buildArms} from '../src/arms.js';
 import {makePistol} from '../src/pistol.js';
 import {createSim,rad} from '../src/sim.js';
+import {equipDrill} from '../src/drill.js';
 import {magSize,weaponFov} from '../src/kit.js';
 import {directDamage,handAxis} from '../src/weapons.js';
 
 const near=(x,y,eps=1e-7)=>assert.ok(Math.abs(x-y)<eps,x+' != '+y);
-function practice(){
+function practice(finite=false){
   const sim=createSim();
   sim.reset(true,true,true);
   sim.s.combatLive=true;sim.s.range.ceasefire=true;
-  sim.kit.select(3);
+  assert.ok(equipDrill(sim,['pistol','smg','rifle','pistol2'],3));
+  // The drill uses an infinite magazine. The finite variant keeps the
+  // heavy slide and reserve interaction under test outside that mode.
+  if(finite){
+    sim.s.range=null;
+    sim.s.kit.slots[1]='mag';sim.s.kit.rounds[1]=7;
+  }
   return {...sim,frames(n){for(let i=0;i<n;i++)sim.tick(1/60);}};
 }
 
@@ -24,14 +31,15 @@ test('fourth practice slot equips the heavy sidearm and survives a respawn',()=>
   assert.equal(directDamage('pistol2','tank'),0);
   kit.trigger();
   assert.deepEqual([d.shots,d.hits,d.kills],[1,1,1]);
-  assert.equal(s.kit.loaded.pistol,7);assert.equal(s.kit.ammo,6);
+  assert.equal(s.kit.loaded.pistol,7);assert.equal(s.kit.ammo,7);
+  kit.reload();assert.equal(s.kit.reload,0);
   frames(2);health.hurt(100);frames(148);
   assert.equal(s.hp,100);assert.equal(s.kit.active,3);
   assert.equal(s.kit.ammo,7);assert.equal(d.kills,1);
 });
 
 test('rapid clicks cannot bypass the heavy slide cycle or magazine exchange',()=>{
-  const {s,kit,frames}=practice();
+  const {s,kit,frames}=practice(true);
   kit.trigger();near(s.kit.delay,.43);
   frames(15);
   // The original pistol would already be ready here.
@@ -73,7 +81,7 @@ test('the Eagle kicks harder than the M1911, and a moving aimed shot follows the
 });
 
 test('the Eagle has its own geometry and cycles an independent slide, large case and magazine',()=>{
-  const {s,kit,frames}=practice();
+  const {s,kit,frames}=practice(true);
   const service=makePistol(),rack=makePistol('pistol2');
   const extent=g=>new Box3().setFromObject(g).getSize(new Vector3());
   assert.ok(extent(rack).x>extent(service).x&&extent(rack).z>extent(service).z);

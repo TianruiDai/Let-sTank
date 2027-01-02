@@ -22,7 +22,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-const title = "Let’s Tank · 北岸撤离 06"
+const title = "Let’s Tank · 北岸撤离 06.4"
 const runtimeHint = "请安装或更新 Microsoft Edge WebView2 运行时后重新打开游戏。\nhttps://developer.microsoft.com/microsoft-edge/webview2/"
 
 //go:embed desktop.html
@@ -201,6 +201,13 @@ func run() error {
 	var starting = true
 	handle := func(hwnd w32.HWND, msg uint32, w, l uintptr) uintptr {
 		switch msg {
+		case w32.WM_SETCURSOR:
+			// DefWindowProc can reinstall the class arrow, including on
+			// client cursor messages forwarded by the WebView child.
+			if mouse.id != 0 && uint16(l) == w32.HTCLIENT && w32.GetForegroundWindow() == hwnd {
+				w32.SetCursor(0)
+				return 1
+			}
 		case w32.WM_PAINT:
 			var paint w32.PAINTSTRUCT
 			dc := w32.BeginPaint(hwnd, &paint)

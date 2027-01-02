@@ -9,13 +9,13 @@ export function fieldNotes(s,online=false){
   const id=drill?'practiceMap':s.range?.combat?'combatMap':s.range?'desert':'empty';
   const seat=s.external?'车外步行':['车内步行','驾驶台','车首机枪','主炮瞄具','车长观察镜'][s.seat];
   let hints=[['E','出舱'],['按住 Tab','设备位置'],['左键','操作设备']];
-  if(drill)hints=[['1–6','换枪'],['R','换弹'],['右键','瞄准']];
+  if(drill)hints=[['1–4','换枪'],['G','选枪桌'],['右键','瞄准']];
   else if(s.external)hints=[['E','车侧进舱'],['F','近战'],['按住 Y','包扎']];
   else if(s.seat===1)hints=[['R','发动机启停'],['空格','制动'],['E','出舱']];
   else if(s.seat===2)hints=[['左键','连射'],['R','换带'],['E','出舱']];
   else if(s.seat===3)hints=[['左键','开火'],['Z','变倍'],['E','出舱']];
   else if(s.seat===4)hints=[['鼠标','环视'],['F','炮塔对准视线'],['E','出舱']];
-  else if(s.holding==='wrench')hints=[['1–6','收起扳手'],['右键','放下'],['E','空手出舱']];
+  else if(s.holding==='wrench')hints=[['1–4','收起扳手'],['右键','放下'],['E','空手出舱']];
   else if(s.holding==='canA'||s.holding==='canB')hints=s.cans?.[s.holding]===0?
     [['按住 Tab','找油桶架'],['左键','放回油桶'],['F','补满油桶']]:
     [['按住 Tab','找加油口'],['按住左键','加油'],['右键','放下']];
@@ -33,7 +33,7 @@ export function trainingActions(s,shared,host,airborne){
   const r=s.range,items=[];
   if(shared&&!host||r?.run&&(r.goalReached||r.run.failed))return items;
   if(r?.combat)items.push(['cease',r.ceasefire?'恢复交战':'敌军停火',r.ceasefire?'敌军恢复射击。':'敌军停止射击，仍会移动。']);
-  if(r?.drill)items.push(['restart','重置练习','计分清零，补满弹药。武器和停火状态不变。']);
+  if(r?.drill)items.push(['restart','重置练习','计分清零并返回射击线，保留配枪和停火状态。']);
   else if(r&&!r.run)items.push(['restore','复原场景',shared?'全员回舱后可用。保留车况和物品。':'恢复战场，保留车况、位置和物品。']);
   if(!shared&&r?.street&&!r.drill&&!s.external&&s.hp&&!s.holding&&!s.climb&&!s.motion&&!s.work&&!s.bandage&&!airborne){
     const moving=Math.abs(s.speed)>.01;
@@ -139,7 +139,7 @@ export function pauseMenu({s,audio,online,hosting,airborne,train,resume,room,beg
     const [heading,detail,button]=action==='home'?
       ['返回主菜单？','本局进度将清除。','返回主菜单']:
       action==='reset'||action===fieldNotes(s).id?
-      ['重新开始「'+name+'」？',s.range?.drill?'回到射击线，重新计分并补满弹药。':'车组、坦克、弹药和战场将全部重置。','重新开始']:
+      ['重新开始「'+name+'」？',s.range?.drill?'回到射击线，保留配枪并重新计分。':'车组、坦克、弹药和战场将全部重置。','重新开始']:
       ['切换到「'+maps[action][0]+'」？','当前的「'+name+'」将结束。','切换模式'];
     get('askTitle').textContent=heading;
     get('confirmText').textContent=detail;get('confirm').textContent=button;

@@ -75,7 +75,7 @@ export function fuelActions(s,keys,sound,notify){
     if(s.cans[can]<eps)s.cans[can]=0;
     if(next>=s.period-eps||s.fuel>=tankCapacity||!s.cans[can]){
       cancel();sound('latch');
-      notify('加油结束 · 油桶放回架上或按 1–6 收好',2);
+      notify('加油结束 · 油桶放回架上或按 1–4 收好',2);
     }else if(flowTime&&(prev<=tipTime||Math.floor((next-tipTime)*3)>Math.floor((prev-tipTime)*3))){
       sound('pour');
     }

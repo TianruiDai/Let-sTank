@@ -125,16 +125,16 @@ test('a shell is transferred once, manual loading locks the breech and a gunner 
 });
 test('disconnect and return preserve one owner for every tool, firearm and shell',()=>{
   const {host,send,actors,tick,ship}=crew();
-  send(1,[['use','pistol2'],['use','wrench'],['select',1],['use','slot2'],['select',2]]);
-  assert.deepEqual(actors[1].s.kit.slots,['pistol2','wrench','AP',null,null,null]);
-  send(0,[['use','wrench'],['use','pistol2']]);
+  send(1,[['use','r99'],['use','wrench'],['select',1],['use','slot2'],['select',2]]);
+  assert.deepEqual(actors[1].s.kit.slots,['r99','wrench','AP',null]);
+  send(0,[['use','wrench'],['use','r99']]);
   assert.ok(!actors[0].s.holding&&actors[0].s.kit.slots.every(x=>!x));
   host.disconnect('bow');tick(45);
   send(3,[['use','wrench']]);assert.equal(actors[3].s.holding,null);
   host.join('bow','bow');
   send(1,[['return',0]]);
-  send(0,[['use','pistol2']]);
-  assert.equal(actors[0].s.kit.slots[0],'pistol2');
+  send(0,[['use','r99']]);
+  assert.equal(actors[0].s.kit.slots[0],'r99');
   host.disconnect('bow',true);tick(1);
   assert.equal(ship.slots.filter(x=>x==='AP').length,1);
   send(3,[['use','wrench']]);assert.equal(actors[3].s.holding,'wrench');
@@ -245,4 +245,29 @@ test('character selection is per member, validated on join and preserved on reco
     assert.equal(roster().at(-1).character,'crew');
     room.disconnect('new',true);
   }
+});
+
+test('four rack weapons have one owner each and no reserve slot or range-only command',()=>{
+  const {host,actors,send}=crew('escape'),ids=['pistol','r99','ak47','rifle'];
+  send(0,['pistol2','smg','pulse','forge','halo'].map(id=>['use',id]));
+  assert.deepEqual(actors[0].s.kit.slots,[null,null,null,null]);
+  ids.forEach((id,i)=>{
+    send(i,[['use',id],['select',4],['return',5]]);
+    send((i+1)%4,[['use',id]]);
+    assert.equal(actors[i].s.kit.active,0);
+  });
+  const snapshot=host.snapshot();
+  for(const [i,{id}] of actors.entries()){
+    const packet=json(snapshot(id));
+    assert.deepEqual(packet.me.kit.slots,[ids[i],null,null,null]);
+    assert.equal(packet.me.kit.rounds.length,4);
+    assert.deepEqual(packet.claimed,ids.filter((_,j)=>i!==j));
+  }
+  host.disconnect('bow');
+  send(0,[['use','r99']]);assert.equal(actors[0].s.kit.slots[1],null);
+  host.disconnect('bow',true);
+  send(0,[['use','r99']]);assert.equal(actors[0].s.kit.slots[1],'r99');
+  send(0,[['return',4],['return',5],['select',-1],['select','2'],['return',1.1]]);
+  assert.equal(actors[0].s.kit.active,1);
+  assert.deepEqual(actors[0].s.kit.slots,['pistol','r99',null,null]);
 });

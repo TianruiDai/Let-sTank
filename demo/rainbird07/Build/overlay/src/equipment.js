@@ -5,7 +5,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {drawMap} from './chart.js';
 import {makePistol} from './pistol.js';
 import {makeLongArm} from './longarm.js';
-import {gunOnRack,isLongGun} from './kit.js';
+import {gunOnRack,isLongGun,kitNames,rackGuns} from './kit.js';
 import {ammoName} from './sim.js';
 
 const black=0x172327,dark=0x344440,olive=0x75894c,
@@ -274,8 +274,7 @@ export function buildEquipment(root,add){
   box(board,0xd48129,.162,-.044,.03,.014,.208,.012).rotation.z=.06;
   box(board,0x313536,.168,.053,.032,.017,.035,.013);
   box(board,gold,.16,-.084,.037,.054,.02,.008);
-  // Four dedicated bays on the turret wall. Each backplate is a generous
-  // hit target that remains selectable after its weapon has been removed.
+  // Keep the original wall carrier. Only the guns are live targets.
   const armory=group(root,1.085,1.462,.193,-Math.PI/2-.176);
   add('armory',armory);armory.userData.rackFixture=true;
   box(armory,dark,0,0,0,1.004,.689,.049);
@@ -287,32 +286,41 @@ export function buildEquipment(root,add){
     for(const b of [-1,1])disc(armory,metal,k*.483,b*.323,.064,.012,.011,6);
   }
   const slots=[];
-  function mount(id,name,x,y,w,h,offset,lift,scale,labelY=null){
-    const hook=group(armory,x,y,.041);add(id,hook);hook.userData.rackFixture=true;
-    const long=isLongGun(id);
-    box(hook,0x312d21,0,0,.003,w,h,.023);
-    box(hook,0x534634,0,0,.014,w-.015,h-.015,.006);
-    for(const sign of [-1,1]){
-      const px=sign*w*.39;
-      box(hook,black,px,0,.027,.018,h*.74,.02);
-      disc(hook,metal,px,h*.287,.039,.006,.005,6);
-      box(hook,gold,px,-h*.233,.05,.017,.015,.052);
-      box(hook,gold,px,-h*.145,.076,.017,h*.21,.011);
+  // Local armory coordinates, in metres. Each pair of rests follows the
+  // underside of its own handguard and stock, away from the magwell.
+  const mounts={
+    pistol:{color:0xf6ce75,offset:.063,lift:.052,scale:.91,rests:[[-.092,.009],[.108,-.005]]},
+    r99:{color:0x63ece6,offset:.033,lift:.034,scale:.50,rests:[[-.11,.005],[.135,.019]]},
+    ak47:{color:0xff875e,offset:.054,lift:.030,scale:.42,rests:[[-.11,.011],[.135,-.008]]},
+    rifle:{color:0xa4d4ff,offset:.081,lift:.020,scale:.38,rests:[[-.13,-.003],[.15,-.014]]}
+  };
+  for(const [i,id] of rackGuns.entries()){
+    const {color,offset,lift,scale,rests}=mounts[id];
+    // The live cabin's baked rails project 123.5 mm from the backplane.
+    // Seat these trays in front of them so they never cover a pickup.
+    const hook=group(armory,i%2?.232:-.232,i<2?.133:-.133,.133);
+    add(id,hook);hook.userData.rackFixture=true;
+    box(hook,0x152937,0,0,0,.453,.255,.021);
+    box(hook,0x345060,0,0,.011,.443,.245,.006);
+    box(hook,0x1e3240,0,0,.015,.428,.230,.005);
+    for(const side of [-1,1]){
+      box(hook,color,side*.151,-.089,.022,.083,.004,.006);
+      for(const y of [-.096,.096])disc(hook,metal,side*.201,y,.019,.006,.007,6);
+      // Shallow channels and paired index marks frame each weapon.
+      for(let j=0;j<3;j++)box(hook,0x283e4c,side*.162,.086-j*.012,.018,.045,.004,.003);
     }
-    // Long-gun nameplates sit in the narrow shelf gap under their rack,
-    // keeping every silhouette and label readable in the two-column layout.
-    panel(hook,0,labelY===null?-h*.41:labelY-y,.034,long?.148:.13,long?.028:.026,name,'#0d2436','#c5e7f2');
+    for(const [x,dy] of rests){
+      const y=lift+dy;
+      box(hook,black,x,y-.040,.026,.026,.081,.016);
+      disc(hook,metal,x,y-.063,.036,.006,.007,6);
+      box(hook,metal,x,y-.010,.060,.019,.012,.062);
+      box(hook,black,x,y-.002,.064,.021,.005,.046);
+      box(hook,gold,x,y+.001,.089,.018,.026,.007);
+    }
+    panel(hook,0,-.089,.024,.19,.032,kitNames[id],'#091c2a','#'+color.toString(16));
     slots.push({hook,id,offset,lift,scale});
   }
-  // Two columns and three rows keep the original frame size while giving
-  // every long gun a readable, separately pickable silhouette.
-  mount('rifle','M1903A4',-.245,.235,.445,.145,.081,.002,.38,.146);
-  mount('r99','R-99',.245,.235,.445,.145,.033,.017,.50,.146);
-  mount('smg','M1A1',-.245,.055,.445,.145,.046,.012,.44,-.074);
-  mount('ak47','AK-47',.245,.055,.445,.145,.054,.020,.42,-.074);
-  mount('pistol','M1911',-.36,-.205,.18,.17,.062,.045,.72);
-  mount('pistol2','D. EAGLE',-.155,-.205,.18,.17,.073,.052,.72);
-  const mags=group(armory,.06,-.215,.043);mags.scale.setScalar(.66);add('mag',mags);
+  const mags=group(armory,-.10,-.399,.038);mags.scale.setScalar(.66);add('mag',mags);
   box(mags,0x5d3421,0,0,.02,.132,.207,.053);
   for(const k of [-1,1]){
     box(mags,black,k*.031,.032,.06,.05,.138,.034);
@@ -323,7 +331,7 @@ export function buildEquipment(root,add){
   box(mags,0xc88642,0,.012,.083,.143,.014,.03);
   for(const x of [-.035,.035])disc(mags,gold,x,-.03,.095,.009,.009,10);
   panel(mags,0,-.127,.042,.121,.036,'弹 匣');
-  const ammo=group(armory,.285,-.215,.048);ammo.scale.setScalar(.66);add('ammo',ammo);
+  const ammo=group(armory,.10,-.399,.038);ammo.scale.setScalar(.66);add('ammo',ammo);
   box(ammo,0x585e33,0,-.038,.022,.146,.112,.063);
   box(ammo,0x898c44,0,.018,.037,.15,.024,.08);
   for(let i=-2;i<=2;i++){
@@ -373,11 +381,14 @@ export function buildEquipment(root,add){
     // the actual gun is a pickup: a ray between guns stops on the timber.
     add(id,model);
     hook.add(model);model.scale.setScalar(scale);
-    model.position.set(offset,lift,.076);model.rotation.y=Math.PI/2;
+    model.position.set(offset,lift,.064);model.rotation.y=Math.PI/2;
     slot.model=model;
   }
   let chan=null,last=null,lastMap='';
   return (s,dt)=>{
+    // Escape ammunition only comes from salvage. Hide the legacy free
+    // supplies so an unusable item never appears on the campaign rack.
+    mags.visible=ammo.visible=!s.range?.run;
     for(const slot of slots)slot.model.visible=gunOnRack(s,slot.id);
     const unit=s.intel.support;
     const version=[!!s.range,s.range?.run?.known.join(':'),s.range?.run?.trail.length,s.intel.known.join(':'),s.channel,s.radio,s.x.toFixed(0),s.z.toFixed(0),

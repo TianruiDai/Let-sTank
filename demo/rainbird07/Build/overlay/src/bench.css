@@ -1,0 +1,49 @@
+/* A single focus-trapped station, sized for a 720p window as well as a full desktop. */
+#benchMenu{--gold:#ffcc66;--mint:#71ecd3;--muted:#b4ccd6;width:min(960px,94vw,149vh);max-width:none;max-height:96vh;
+ margin:auto;border:1px solid #7998a7;border-radius:1.2em;padding:1.3em 1.55em;
+ background:linear-gradient(130deg,#183748,#0b1b29 68%);color:#fff9ea;box-shadow:0 1.3em 6em #020d18aa;
+ font:500 clamp(12px,min(1.45vw,2.14vh),17px)/1.35 "Microsoft YaHei","Noto Sans CJK SC",Arial,sans-serif;text-align:left}
+#benchMenu::backdrop{background:rgba(3,11,19,.72);backdrop-filter:blur(5px)}
+#benchMenu *{box-sizing:border-box}
+#benchMenu :is(button,kbd){font:inherit;box-shadow:none;letter-spacing:.02em}
+#benchMenu button{border:1px solid #517287;border-radius:.58em;background:#1b3344;color:#eff9ff;padding:.56em .9em;cursor:pointer;min-width:0;transition:border .13s,background .13s}
+#benchMenu button:is(:hover,:focus-visible){border-color:var(--mint);outline:none;background-color:#2d5060}
+#benchMenu :is(.bmTop,.bmTips,.bmFoot){display:flex;align-items:center;gap:1em}
+#benchMenu .bmTop{margin:0 0 .9em}
+#benchMenu .bmTop small{color:var(--mint);font:bold .71em Consolas,monospace;letter-spacing:.2em}
+#benchMenu h2{font-size:1.74em;line-height:1.25;margin:.05em 0 0;font-weight:800;color:white;letter-spacing:.045em}
+#benchMenu .bmTop span{margin-left:auto;color:var(--mint);font-weight:650}
+#benchMenu .bmTop button{width:1.6em;height:1.6em;padding:0;font-size:1.48em}
+#benchMenu :is(.bmCards,.bmSlots){display:grid;grid-template-columns:repeat(3,1fr);gap:.64em}
+#benchMenu .bmCards button{height:auto;gap:.1em;display:grid;grid-template-columns:1fr auto;align-items:center;text-align:left;background:radial-gradient(ellipse at 52% 56%,color-mix(in srgb,var(--tint) 16%,#102433),#102433 85%);border-color:#345162;padding:.46em .85em .56em;position:relative}
+#benchMenu .bmCards button[aria-pressed=true]{border-color:var(--tint)}
+#benchMenu .bmCards button:is(:hover,:focus-visible){outline:2px solid var(--tint);outline-offset:-2px}
+#benchMenu .bmCards b{color:var(--tint);font-size:1.07em}
+#benchMenu .bmCards i{font:700 .87em/1.45 Consolas,monospace;border-radius:.36em;width:1.53em;text-align:center;color:#9eb3c4}
+#benchMenu .bmCards [aria-pressed=true] i{background:var(--tint);color:#092337}
+#benchMenu .bmCards em{grid-column:1/3;height:min(8.2vh,5.35em);background:no-repeat center/contain;filter:drop-shadow(0 .35em .29em #0009)}
+#benchMenu .bmCards span{grid-column:1/3;display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:.84em}
+#benchMenu .bmCards small{color:#f3f6f0;font-size:1em}
+#benchMenu .bmTips{margin:.96em 0 .55em}
+#benchMenu :is(.bmTips,.bmFoot) span{color:var(--muted);font-size:.84em}
+#benchMenu .bmSlots{grid-template-columns:repeat(4,1fr)}
+#benchMenu .bmSlots button{display:flex;align-items:center;gap:.69em;padding:.61em .71em}
+#benchMenu .bmSlots [aria-pressed=true]{border-color:var(--gold);background:#574431;color:#ffe2a2}
+#benchMenu .bmSlots kbd{color:#142837;background:#a8bfcc;border:0;line-height:1.5;width:1.6em;border-radius:.3em;font-weight:800}
+#benchMenu .bmSlots [aria-pressed=true] kbd{background:var(--gold)}
+#benchMenu .bmFoot{margin-top:1.04em}
+#benchMenu .bmFoot span{margin-left:auto}
+#benchMenu button[data-action=cease][aria-pressed=true]{color:var(--mint);border-color:var(--mint);background:#163f43}
+#benchMenu button[data-action=ok]{color:#1a2c34;background:var(--gold);border-color:var(--gold);font-weight:800;padding:.7em 1.48em}
+#benchMenu button[data-action=ok]:hover{background:#ffe098}
+#game.practice #magazine #loadedAmmo{color:#84ffe3}
+#game.practice #magazine :is(i,#reserveAmmo){display:none}
+#game.practice #magazine>div{align-items:center}
+@media(max-width:690px){
+ #benchMenu{padding:1em}
+ #benchMenu .bmCards{grid-template-columns:repeat(2,1fr)}
+ #benchMenu .bmSlots{grid-template-columns:repeat(2,1fr)}
+ #benchMenu .bmFoot span{display:none}
+ #benchMenu .bmFoot{flex-wrap:wrap;gap:.5em}
+ #benchMenu button[data-action=ok]{margin-left:auto;padding-inline:.8em}
+}

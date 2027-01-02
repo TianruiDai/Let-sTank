@@ -1,11 +1,10 @@
 {
-  "version": "Rainbird 07 / 0.22.2",
+  "version": "Northbank 06.4",
   "platform": "Windows x64 / WebView2",
   "branch": "feat/scene-tools-local-ai",
-  "base": "https://github.com/TianruiDai/Let-sTank/commit/15f23e35931bcd020c4e1ceaa06531ea4738df86",
-  "unityPatchSha256": "0ea1a2b94eceb2afa20073d41b28b48353b0ec1f8f646481f2514fc71e89d3aa",
-  "executable": "LetsTank-Rainbird07-win-x64.exe",
-  "sha256": "38c35fec670b6f9c350d0a99109deb757bc31b952e9246e0259259e2f8f442b7",
+  "base": "https://github.com/TianruiDai/Let-sTank/commit/b6e12d7fb475c50caa5c2c990a3157b17843b131",
+  "executable": "LetsTank-Bellfoundry-win-x64.exe",
+  "sha256": "1d1861c517e6b5c4ffb4525085d4a5bf042e20bd7f7bd71647779b62f9b5b2f8",
   "runtime": {
     "cabin.glb.gz": "b465ffe38acd4b65ab2456ccf8b05e151aaa0e7f142b19d1bea3484761a1316d",
     "crew.glb.gz": "e9697d8bd4b26c074012faa816bfebd5099e666ad1db5a1b1f8001781f5711b3",
@@ -16,5 +15,6 @@
     "opposition.glb.gz": "62ee216aa74f99da8e54df22312aad39b07118e0b5ae0dbd1dfb3e1a52fdf17e",
     "sherman.glb.gz": "d84540837d009ff051a454a22345e15af8fb85f880f95556769f6eb9af86a80d"
   },
-  "liner": "ddaff42728423fb97fa40d959f47b3160a36f181e693477ed3437c93bfed3721"
+  "liner": "ddaff42728423fb97fa40d959f47b3160a36f181e693477ed3437c93bfed3721",
+  "arsenal_sha256": "52c9d728b0481d218f21ea3e8e7809c473685ef80c451fa3ea2ecfd079559ece"
 }

@@ -165,3 +165,111 @@ func TestCenterLock(t *testing.T) {
 		t.Fatal("failed clip must restore the previous position")
 	}
 }
+
+func TestCursorBalance(t *testing.T) {
+	for _, initial := range []int{-2, 0, 3} {
+		counter := initial
+		calls := 0
+		v := cursorVisibility{show: func(on bool) int {
+			calls++
+			if on {
+				counter++
+			} else {
+				counter--
+			}
+			return counter
+		}}
+		if !v.hide() || counter >= 0 {
+			t.Fatal("native cursor remained visible", initial, counter)
+		}
+		used := calls
+		if !v.hide() || calls != used {
+			t.Fatal("recenter hid the pointer twice")
+		}
+		counter++ // Unrelated change by a GUI component must survive release.
+		v.restore()
+		v.restore()
+		if counter != initial+1 || calls != 2*used || v.hides != 0 {
+			t.Fatal("release changed an unrelated display count", initial, counter, calls)
+		}
+	}
+}
+
+func TestCaptureOwnsCursorOnlyUntilRelease(t *testing.T) {
+	counter, registered, available := 1, false, true
+	var event string
+	r := relativeMouse{
+		visibility: cursorVisibility{show: func(on bool) int {
+			if on {
+				counter++
+			} else {
+				counter--
+			}
+			return counter
+		}},
+		register: func(on bool) bool {
+			if on && counter >= 0 {
+				t.Fatal("warped a visible cursor")
+			}
+			registered = on && available
+			return !on || available
+		},
+		emit: func(id uint64, kind string, x, y int64) { event = kind },
+	}
+	check := func(active bool) {
+		t.Helper()
+		if (r.id != 0) != active || registered != active || active && counter != -1 || !active && counter != 1 {
+			t.Fatal("capture/display mismatch", r.id, registered, counter)
+		}
+	}
+	r.command("on:1", false)
+	check(false)
+	available = false
+	r.command("on:2", true)
+	check(false)
+	if event != "failed" {
+		t.Fatal("registration failure did not fall back")
+	}
+	available = true
+	r.command("on:3", true)
+	check(true)
+	r.command("on:4", true)
+	r.command("off:3", true)
+	check(true)
+	r.command("off:4", true) // pause, settings or explicit release
+	check(false)
+	for _, end := range []func(){
+		func() { r.stop(true) },  // Escape, deactivation or minimization
+		func() { r.stop(false) }, // navigation or shutdown
+		r.fail,                   // unsupported device, failed clip or cursor drift
+		func() { r.check(time.Now().Add(4*time.Second), true) },
+		func() { r.command("ack:5", false) },
+	} {
+		r.command("on:5", true)
+		check(true)
+		end()
+		r.stop(false)
+		check(false)
+	}
+}
+
+func TestUnhideableCursorFallsBack(t *testing.T) {
+	hides, shows := 0, 0
+	var event string
+	r := relativeMouse{
+		visibility: cursorVisibility{show: func(on bool) int {
+			if on {
+				shows++
+			} else {
+				hides++
+			}
+			return 1
+		}},
+		register: func(bool) bool { t.Fatal("native registration with visible cursor"); return false },
+		emit:     func(id uint64, kind string, x, y int64) { event = kind },
+	}
+	r.command("on:1", true)
+	if r.id != 0 || event != "failed" || hides == 0 || hides != shows {
+		t.Fatal("failed hide did not roll back", hides, shows, event)
+	}
+}

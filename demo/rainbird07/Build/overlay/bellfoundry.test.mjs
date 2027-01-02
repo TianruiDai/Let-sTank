@@ -119,7 +119,7 @@ test('HE opens a traversable breach, restore rebuilds the street and the range m
   assert.equal(traceRange(s.range,start,end).object.hp,house.max);
   reset(true,true,true);
   assert.ok(!s.range.street&&s.range.drill&&s.external);
-  assert.deepEqual(s.kit.slots,['pistol','smg','rifle','pistol2','r99','ak47']);
+  assert.deepEqual(s.kit.slots,['pulse','forge','halo','r99']);
   reset(true,true,false);enterBellfoundry(s);
   assert.ok(s.range.street&&!s.range.goalReached&&!s.range.drill&&!s.external);
   assert.equal(s.range.gate.lift,0);

@@ -1,3 +1,4 @@
+import {buildBench} from './benchMesh.js';
 import {birdBatches} from './bird.js';
 import {shopSign} from './flockArt.js';
 import {duckTags} from './duckTags.js';
@@ -75,6 +76,10 @@ export function battlefield(scene){
   function build(r){
     root=r.run?buildEscape():r.street?buildStreet():r.drill?buildDrillGround():buildSahara();scene.add(root);
     actors=r.objects.map(o=>{
+      if(o.kind==='bench'){
+        const station=buildBench();station.base.position.set(o.x,0,o.z);station.base.rotation.y=o.yaw;
+        root.add(station.base);return station;
+      }
       if(o.kind==='paper'){
         const board=paperTarget();root.add(board.base);
         board.base.position.set(o.x,0,o.z);board.base.rotation.y=o.yaw;return board;

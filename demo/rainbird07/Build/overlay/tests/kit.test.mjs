@@ -38,24 +38,27 @@ function cabin(...items) {
   return {sim,s,walk,hatch,advance,armory,exit,kit,k:s.kit};
 }
 
-test('six pockets are independent of the shell rack and returning gear frees its own slot',()=>{
+test('four pockets are independent of the shell rack and returning gear frees its own slot',()=>{
   const {s,k,sim,kit}=cabin('mag','pistol','pistol','mag','mag','mag');
-  assert.deepEqual(k.slots,['mag','pistol','mag','mag','mag',null]);
+  assert.deepEqual(k.slots,['mag','pistol','mag','mag']);
   assert.equal(k.active,1);
-  assert.equal(reserve(k),4*capacity);
+  assert.equal(reserve(k),3*capacity);
   const rack=s.slots.slice();
   kit.select(2);
   kit.putAway();
-  assert.deepEqual(k.slots,['mag','pistol',null,'mag','mag',null]);
-  assert.equal(reserve(k),3*capacity);
+  assert.deepEqual(k.slots,['mag','pistol',null,'mag']);
+  assert.equal(reserve(k),2*capacity);
   sim.use('mag');
   assert.equal(k.slots[2],'mag');
   kit.select(1);
   kit.putAway();
   sim.use('mag');
   sim.use('pistol');
-  assert.deepEqual(k.slots,['mag','mag','mag','mag','mag','pistol']);
-  assert.equal(reserve(k),5*capacity);
+  assert.deepEqual(k.slots,['mag','mag','mag','mag']);
+  assert.equal(reserve(k),4*capacity);
+  kit.select(3);kit.putAway();sim.use('pistol');
+  assert.deepEqual(k.slots,['mag','mag','mag','pistol']);
+  assert.equal(reserve(k),3*capacity);
   assert.deepEqual(s.slots,rack);
   assert.equal(s.seat,0);
 });
@@ -110,7 +113,7 @@ test('trigger cooldown, empty fire and timed reload conserve ammunition',()=>{
   advance(.8);
   assert.equal(k.ammo,capacity);
   assert.equal(reserve(k),0);
-  assert.deepEqual(k.slots,['pistol',null,null,null,null,null]);
+  assert.deepEqual(k.slots,['pistol',null,null,null]);
   kit.trigger();
   kit.reload();
   assert.equal(k.reload,0);
@@ -123,7 +126,7 @@ test('choosing a spare uses that pocket first and only the cabin resupplies it',
   kit.trigger();
   kit.select(2);
   advance(1.5);
-  assert.deepEqual(k.rounds,[0,capacity,capacity-1,0,0,0]);
+  assert.deepEqual(k.rounds,[0,capacity,capacity-1,0]);
   assert.equal(k.ammo,capacity);
   kit.trigger();
   sim.use('ammo');
@@ -141,7 +144,7 @@ test('choosing a spare uses that pocket first and only the cabin resupplies it',
   assert.equal(k.ammo,capacity-1);
   assert.equal(reserve(k),2*capacity-1);
   sim.use('ammo');
-  assert.deepEqual(k.rounds,[0,capacity,capacity,0,0,0]);
+  assert.deepEqual(k.rounds,[0,capacity,capacity,0]);
   assert.equal(k.ammo,capacity);
 });
 

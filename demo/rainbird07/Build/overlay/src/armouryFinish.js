@@ -60,7 +60,12 @@ export class ArmouryFinish extends MeshStandardMaterial{
     super({vertexColors:true,side:DoubleSide,metalness:surface?.02:.35,roughness:surface?.76:.43});
     this.surface=surface;
   }
-  copy(other){super.copy(other);this.surface=other.surface;return this;}
+  copy(other){
+    super.copy(other);
+    this.surface=other.surface;
+    this.defines={...other.defines};
+    return this;
+  }
   onBeforeCompile(shader){
     shader.uniforms.armouryTile={value:finishMap()};
     shader.uniforms.garment={value:this.surface};
@@ -100,6 +105,12 @@ export class ArmouryFinish extends MeshStandardMaterial{
           lens=float(abs(alloy-4.)<.5);
           steel=(1.-insert)*float(alloy<.5||satin>.5);
         }
+        #ifdef NORTHBANK_INLAY
+          // 8 = enamel, 9 = luminous trace, 10 = gold leaf, 11 = prism glass.
+          float enamel=float(abs(alloy-8.)<.5),trace=float(abs(alloy-9.)<.5);
+          float gilt=float(abs(alloy-10.)<.5),prism=float(abs(alloy-11.)<.5);
+          if(alloy>7.5)insert=0.;
+        #endif
         float contact=clamp(.56+.43*rotary+.25*weave,.14,1.);
         float polished=steel*clamp(.15*scuff+bevel*contact+.13*satin,0.,.69);
         if(garment<.5){
@@ -119,6 +130,25 @@ export class ArmouryFinish extends MeshStandardMaterial{
           float glint=exp(-7.*length(rel-vec2(-.51,.41)));
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.012,.018,.024)+
             vec3(.025,.095,.1)*smoothstep(.16,1.,edge)+vec3(.21,.3,.37)*glint,lens);
+          #ifdef NORTHBANK_INLAY
+            if(wood>.5){
+              float growth=sin(fp.y*368.+2.7*sin(fp.z*33.)+.4*rotary);
+              diffuseColor.rgb=vColor.rgb*vec3(1.17,.91,.81)*(1.+.16*grain+.08*growth+.16*rotary);
+            }
+            if(alloy>7.5){
+              // Keep mineral pigment rich on broad planes. Abrasion catches
+              // the edges of the enamel without bleaching the fine graphics.
+              diffuseColor.rgb=vColor.rgb*(1.+.11*rotary+.07*weave);
+              diffuseColor.rgb+=vec3(.024,.035,.048)*enamel*bevel*contact;
+              if(prism>.5){
+                vec2 uv=(finishPosition.xy-vec2(0.,.116))/.017;
+                float ring=smoothstep(.45,1.,length(uv));
+                float flare=exp(-9.*length(uv-vec2(-.38,.38)));
+                diffuseColor.rgb=vec3(.018,.009,.04)+vec3(.17,.015,.036)*ring
+                  +vec3(.32,.18,.10)*flare+vec3(.042,.018,.08)*max(0.,uv.y);
+              }
+            }
+          #endif
         }else{
           diffuseColor.rgb*=garment>1.5?1.+weave*.73:1.+rotary*.41+scuff*.25;
         }
@@ -129,14 +159,23 @@ export class ArmouryFinish extends MeshStandardMaterial{
           clamp((garment>1.5?.86:.62)+.3*weave,.46,.94);
         if(alloy>=0.)roughnessFactor=clamp(roughnessFactor+.28*fabric+.15*rubber
           -.11*wood-.20*brass-.05*satin-.36*lens,.12,.9);
+        #ifdef NORTHBANK_INLAY
+          if(alloy>7.5)roughnessFactor=.30+.08*rotary+.08*scuff-.09*gilt-.15*prism;
+        #endif
       `)
       .replace('#include <metalnessmap_fragment>',`
         #include <metalnessmap_fragment>
         if(garment<.5)metalnessFactor=.07+.31*steel+.29*polished+.55*brass+.11*satin;
+        #ifdef NORTHBANK_INLAY
+          if(alloy>7.5)metalnessFactor=.22*enamel+.53*gilt;
+        #endif
       `)
       .replace('#include <normal_fragment_maps>',`
         #include <normal_fragment_maps>
         vec3 tooth=vec3(rotary,weave,scuff-.08);
+        #ifdef NORTHBANK_INLAY
+          tooth*=1.-prism-.63*enamel;
+        #endif
         normal=normalize(normal+tooth*(1.-lens)*(garment<.5?.055+fabric*.12:garment>1.5?.18:.12));
       `)
       .replace('#include <emissivemap_fragment>',`
@@ -149,6 +188,16 @@ export class ArmouryFinish extends MeshStandardMaterial{
             +vec3(.026,.036,.046)*steel*rim*(.5+polished)
             +vec3(.053,.075,.06)*insert
             +vec3(.08,.061,.032)*brass*strip+vec3(.02,.048,.062)*lens*(strip+rim);
+          #ifdef NORTHBANK_INLAY
+            // A broad moving reflection breaks up the flat cut faces. The
+            // highlight fades away on the distant rack and in third person.
+            float phase=fp.z*14.+fp.y*29.+refl.x*3.+refl.y*2.;
+            float sheen=smoothstep(.36,.99,sin(phase))*(1.-smoothstep(.9,2.4,length(vViewPosition)));
+            totalEmissiveRadiance+=vColor.rgb*(trace*.88+gilt*(.13+.38*strip+.17*rim))
+              +gilt*vec3(.49,.25,.11)*sheen
+              +enamel*(vec3(.024,.042,.058)*rim+.04*vColor.rgb+sheen*(.13*vColor.rgb+vec3(.008)))
+              +prism*(vec3(.18,.058,.023)*strip+vec3(.052,.01,.09)*rim);
+          #endif
         }
       `);
   }

@@ -5,7 +5,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {birdColors,normalizeBird} from './profile.js';
 import {heightAt} from './escapeMap.js';
 
-const {sin,cos,PI}=Math,{clamp,smoothstep}=T.MathUtils;
+const {sin,cos,PI}=Math,{clamp,smoothstep,lerp}=T.MathUtils;
 const V=(...args)=>new T.Vector3(...args),down=V(0,-1,0),up=V(0,1,0);
 const ink=0x251f31,cream=0xfff4d8,brass=0xeab863,orange=0xff923b;
 const shade=(paint,k)=>new T.Color(paint).multiplyScalar(k);
@@ -277,7 +277,7 @@ export function makeBird(profile,enemy=false){
       glove.position.copy(target);
       glove.rotation.set(socket?.33:-.42,k*.41,k*.22);
     }
-    function step(phase,walk,run,crouch,air,forward,strafe,seated,length,ground){
+    function step(phase,walk,run,crouch,air,forward,strafe,seated,length,ground,slide,slideSide){
       const t=T.MathUtils.euclideanModulo(phase/(2*PI)+(k<0?.5:0),1),hold=.56-.17*run;
       const swing=clamp((t-hold)/(1-hold),0,1),lift=sin(PI*swing)**2;
       const travel=(hold*.5-t+smoothstep(swing,0,1))*walk*length;
@@ -285,6 +285,13 @@ export function makeBird(profile,enemy=false){
       ankle.set(k*spread+travel*strafe,.1005+(.16+.124*run)*lift*walk+air*(.175+.044*k),
         k*.019+travel*forward+(seated?.312:0)+.103*air);
       sole.setFromAxisAngle(up,k*.21+strafe*walk*.26);
+      if(slide){
+        const lead=k===slideSide;
+        ankle.x=lerp(ankle.x,k*(lead?.59:.21),slide);
+        ankle.z=lerp(ankle.z,lead?.205:-.19,slide);
+        ankle.y=lerp(ankle.y,lead?.139:.101,slide);
+        sole.setFromAxisAngle(up,k*(.21+slide*(lead?.96:.31)));
+      }
       if(ground&&air<.1){
         const a=ground.rotation.y,c=cos(a),s=sin(a);
         const x=ground.position.x+c*ankle.x+s*ankle.z,z=ground.position.z+c*ankle.z-s*ankle.x;
@@ -313,15 +320,15 @@ export function makeBird(profile,enemy=false){
   const rightWing=limb(-1),leftWing=limb(1);
   const rightGrip=V(),leftGrip=V();
   function pose({time=0,walk=0,run=0,phase=0,crouch=0,air=0,armed=false,aim=0,dead=false,shot=0,
-      pitch=0,look=0,right,left,seated=false,forward=1,strafe=0,length=1.32,terrain=null}={}){
+      pitch=0,look=0,right,left,seated=false,forward=1,strafe=0,length=1.32,terrain=null,slide=0,slideSide=1}={}){
     if(seated){crouch=1;walk=0;air=0;}
     if(dead){walk=0;aim=0;shot=0;time=0;}
-    crouch=clamp(crouch,0,1);walk*=1-air;
+    crouch=clamp(crouch,0,1);walk*=(1-air)*(1-slide);
     const sway=walk*sin(phase),wave=walk*cos(phase),breath=sin(time*2.42)*(1-.86*aim);
-    hips.position.set(sway*.029,.897-.19*crouch-.05*air-.024*walk*(1+cos(phase*2)),0);
+    hips.position.set(sway*.029,.897-.19*crouch-.05*air-.176*slide-.024*walk*(1+cos(phase*2)),0);
     hips.rotation.set(0,-wave*.067,.049*sway);
     body.rotation.set(.015*breath+.082*walk+.071*air-.087*shot,.1*wave-.061*aim,
-      -.107*sway-.069*strafe*walk+.034*aim,'YXZ');
+      -.107*sway-.069*strafe*walk+.034*aim+.26*slideSide*slide,'YXZ');
     // Tuck the cheek to the free side of the stock when the sights rise.
     head.position.set((enemy?.118:.035)*aim,.495-.31*crouch+.009*breath,.041+.07*crouch-(enemy?.046:0)*aim);
     head.rotation.set(clamp(-pitch,-.37,.37)+.027*breath-.052*walk+.04*shot,
@@ -334,8 +341,8 @@ export function makeBird(profile,enemy=false){
       left??=leftGrip.set(.07,0,.29).applyQuaternion(grip.quaternion).add(grip.position);
     }
     rightWing.wing(right,wave,aim);leftWing.wing(left,wave,aim);
-    rightWing.step(phase,walk,run,crouch,air,forward,strafe,seated,length,terrain);
-    leftWing.step(phase,walk,run,crouch,air,forward,strafe,seated,length,terrain);
+    rightWing.step(phase,walk,run,crouch,air,forward,strafe,seated,length,terrain,slide,slideSide);
+    leftWing.step(phase,walk,run,crouch,air,forward,strafe,seated,length,terrain,slide,slideSide);
   }
   pose();
   if(!head.geometry.boundingBox)head.geometry.computeBoundingBox();

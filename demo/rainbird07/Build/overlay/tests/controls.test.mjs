@@ -22,7 +22,7 @@ test('controls use the same logical codes on press and release and lock out dupl
 
 test('saved key layouts, slots and independent mouse gains round-trip or reset together',()=>{
   const prefs=createBindings();
-  assert.match(prefs.bind('Digit1','Digit5'),/物品栏 5/);
+  assert.match(prefs.bind('Digit1','Digit4'),/物品栏 4/);
   assert.equal(prefs.bind('Digit1','KeyJ'),'');
   assert.equal(prefs.bind('Tab','Digit9'),'');
   prefs.setSensitivity(1.6,.4);
@@ -32,8 +32,8 @@ test('saved key layouts, slots and independent mouse gains round-trip or reset t
   assert.equal(copy.gain(.5),1);
   assert.equal(copy.resolve('Numpad1'),'');
   assert.equal(copy.resolve('KeyJ'),'Digit1');
-  assert.equal(copy.resolve('Digit5'),'Digit5');
-  assert.equal(copy.hint('Tab · 1–6 收纳'),'9 · J/2/3/4/5/6 收纳');
+  assert.equal(copy.resolve('Digit5'),'');
+  assert.equal(copy.hint('Tab · 1–4 收纳'),'9 · J/2/3/4 收纳');
   copy.reset();
   assert.deepEqual(copy.serialize(),createBindings().serialize());
 });
@@ -86,7 +86,9 @@ test('removed station, debug and camera keys stay unbound even with a legacy lay
   [old.bindings.KeyI,old.bindings.KeyE]=['KeyE','KeyI'];
   [old.bindings.KeyW,old.bindings.Backquote]=['Backquote','KeyW'];
   const b=createBindings(old);
-  assert.equal(groups.reduce((n,[,items])=>n+Object.keys(items).length,0),16);
+  assert.equal(groups.reduce((n,[,items])=>n+Object.keys(items).length,0),17);
+  assert.ok(groups.some(([,items])=>Object.hasOwn(items,'KeyZ')));
+  assert.equal(b.resolve('KeyZ'),'KeyZ');
   for(const k of ["KeyG","KeyH","KeyB","KeyY"])assert.equal(b.resolve(k),k);
   assert.equal(b.resolve('KeyI'),'KeyE');
   assert.equal(b.resolve('KeyE'),'KeyI');

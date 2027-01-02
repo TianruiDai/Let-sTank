@@ -1,4 +1,4 @@
-> **Windows 试玩 · 国王大道「北岸撤离」**　[开始试玩](demo/rainbird07/开始试玩.txt)　·　[构建及关卡开发](docs/NORTHBANK.md)。本版使用独立桌面运行时，下文 Unity 迁移预览有独立的开发进度。
+> **Windows 试玩 · 国王大道「北岸撤离」06.4**　[下载 v0.23.4](https://github.com/TianruiDai/Let-sTank/releases/tag/v0.23.4)　·　[九枪离线图鉴](https://github.com/TianruiDai/Let-sTank/releases/download/v0.23.4/LetsTank-Northbank06.4-Arsenal.html)　·　[开始试玩](demo/rainbird07/开始试玩.txt)　·　[构建及关卡开发](docs/NORTHBANK.md)。本版使用独立桌面运行时，下文 Unity 迁移预览有独立的开发进度。
 
 <p align="center">
   <img src="assets/readme/hero.svg" width="100%" alt="雨燕号 · Let’s Tank：Unity 6.3 LTS 原生迁移预览 v0.30.0-preview.2。和朋友钻进同一辆谢尔曼：开车、转炮塔、搬炮弹、调无线电。Windows 成品与真实公网连接仍待实机验收。">

@@ -12,13 +12,14 @@ import {stepOpposition} from './opposition.js';
 import {captureRange} from './crewRange.js';
 import {footPosition,nearGate,toggleGate,restoreScene,enterBellfoundry,enterEscape} from './range.js';
 import {tickStreetMission} from './streetMission.js';
-import {toggleOptic,isGun} from './kit.js';
+import {toggleOptic,isGun,rackGuns,slotCount} from './kit.js';
 import {isRound} from './cargo.js';
 import {parts} from './modules.js';
 
 export const seatNames=['自由走动','驾驶员','机枪手','炮手','车长'];
 export const mapNames={escape:'国王大道 · 北岸撤离',street:'国王大道',battle:'北非交战',africa:'北非试验场',empty:'空白沙地'};
-export const protocol=18;
+// Four personal pockets and four shared rack weapons. Reject old six-pocket peers.
+export const protocol=19;
 // An additive identity field. A v0.17 peer omitted it and used the first
 // local model. Only these IDs may cross the network, never a path or URL.
 export const crewCharacter=(value='player')=>member(value)?value:'crew';
@@ -26,7 +27,7 @@ export const hullFields=('x z yaw speed rpm steer throttle brake engine fuel can
 const linked=[...hullFields,'field','range','handling','damage','hullHP','fault','drive','weapons','itemSeq','woundCrew','crewActors','combatLive'];
 const individual=('pack seat hp hurt fireCue bandage holding motion extension loadingTime slot work period progress repairId melee lookX lookY zoom drill').split(' ');
 const inputs=/^(?:Key[WASDERQZCF]|Space|Arrow(?:Left|Right|Up|Down))$/;
-const command=/^(?:openHatch|hatch|lamp|ignition|fire|belt|power|channel|align|mic|tools|wrench|loose\d{1,6}|canA|canB|canRack|filler|resupply|slot[0-5]|breech|rack|ammo|mag|pistol2?|smg|rifle|r99|ak47|traverse|elevate)$/;
+const command=/^(?:openHatch|hatch|lamp|ignition|fire|belt|power|channel|align|mic|tools|wrench|loose\d{1,6}|canA|canB|canRack|filler|resupply|slot[0-3]|breech|rack|ammo|mag|traverse|elevate)$/;
 const stationByDevice={ignition:1,belt:2,fire:3,traverse:3,elevate:3,power:4,channel:4,mic:4};
 const pick=(obj,keys)=>Object.fromEntries(keys.map(k=>[k,obj[k]]));
 const open=actor=>actor.s.external&&!actor.s.climb;
@@ -88,7 +89,7 @@ export function createCrewHost(map='battle'){
     const notify=msg=>note(p,msg);
     const audio=(name,point)=>{
       if(name==='shellHit'||name==='steelHit'||name==='blast')return sound(name,point);
-      if(['pistol','pistol2','smg','rifle','r99','ak47'].includes(name)){
+      if(rackGuns.includes(name)){
         p.shooting=.13;
         return sound(name,footPosition(p.s),id);
       }
@@ -168,7 +169,7 @@ export function createCrewHost(map='battle'){
   }
   function use(p,id,dir){
     const {s,sim}=p;
-    if(typeof id!=='string'||!command.test(id)||s.external||s.climb)return;
+    if(typeof id!=='string'||(!command.test(id)&&!rackGuns.includes(id))||s.external||s.climb)return;
     const target=Object.hasOwn(stationByDevice,id)&&stationByDevice[id];
     if(target&&atSeat(target)&&atSeat(target)!==p)return note(p,'该设备有队友正在操作');
     if(id==='align'&&atSeat(3))return note(p,'炮手正在控制炮塔');
@@ -206,7 +207,12 @@ export function createCrewHost(map='battle'){
         if(s.seat||s.external&&a==='KeyF')sim.press(a);break;
       case 'use':use(p,a,b);break;
       case 'select':sim.kit.select(a);break;
-      case 'return':if(!s.external&&Number.isInteger(a)&&a>=0&&a<6){s.kit.active=a;sim.kit.putAway();}break;
+      case 'return':{
+        if(s.external||!Number.isInteger(a)||a<0||a>=slotCount)break;
+        const item=s.kit.slots[a];
+        if(item!=='mag'&&!rackGuns.includes(item))break;
+        s.kit.active=a;sim.kit.putAway();break;
+      }
       case 'optic':if(s.external)toggleOptic(s);break;
       case 'trigger':sim.kit.trigger();break;
       case 'reload':sim.kit.reload();break;

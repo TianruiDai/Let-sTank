@@ -6,14 +6,16 @@ import {cyclePulse,inspectWeapon,updateInspection,viewImpulse} from './src/forge
 test('inspection is local and interruptible, never owns ammunition or aim',()=>{
   const bindings=createBindings();assert.equal(bindings.resolve('KeyI'),'KeyI');
   for(const action of ['aim','fire','reload','switch','sprint','melee','third','idle']){
-    const sim=createSim();sim.reset(true,true,true);const {s,kit}=sim;
+    const sim=createSim();const {s,kit}=sim;
+    sim.use('pistol');sim.use('mag');sim.use('rifle');
+    s.external=true;kit.select(0);
     s.kit.loaded.pistol=6;
     assert.equal(inspectWeapon(s),true);
     updateInspection(s,.4);assert.ok(s.inspection);
     if(action==='aim')s.kit.aiming=true;
     if(action==='fire')kit.trigger();
     if(action==='reload')kit.reload();
-    if(action==='switch')kit.select(1);
+    if(action==='switch')kit.select(2);
     if(action==='sprint')s.outdoor.moveSpeed=4.75;
     if(action==='melee')s.melee={t:0};
     if(action==='third')s.thirdPerson=true;
@@ -25,9 +27,9 @@ test('inspection is local and interruptible, never owns ammunition or aim',()=>{
 test('bolt seats between shots, wrist checks after kick and then settles',()=>{
   assert.equal(cyclePulse(.1),0);
   assert.ok(cyclePulse(.018)>.95);
-  for(const id of ['pistol','pistol2','rifle','smg','r99','ak47']){
+  for(const id of ['pistol','pistol2','rifle','smg','r99','ak47','pulse','forge','halo']){
     assert.ok(viewImpulse(id,.027)>0);
-    assert.ok(viewImpulse(id,.111)<0);
+    assert.ok(viewImpulse(id,id==='forge'?.155:.111)<0);
     assert.equal(viewImpulse(id,1.5),0);
   }
 });

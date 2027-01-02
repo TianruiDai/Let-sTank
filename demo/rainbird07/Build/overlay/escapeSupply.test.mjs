@@ -31,17 +31,17 @@ test('salvage only becomes crew stock after a return trip to the parked hull',()
 });
 test('a fallen soldier can be searched once and no gun rack fabricates ammo',()=>{
   const sim=game(),s=sim.s,k=s.kit;
-  k.loaded.pistol2=0;k.spares.smg=0;
+  k.loaded.pistol=0;k.spares.r99=0;
   sim.kit.replenish();sim.kit.take('mag');
-  assert.equal(k.loaded.pistol2,0);assert.equal(k.spares.smg,0);
+  assert.equal(k.loaded.pistol,0);assert.equal(k.spares.r99,0);
   assert.ok(!k.slots.includes('mag'));
   s.external=true;s.outdoor.x=30;const before=reserve(k,'pistol');
-  salvage(s);const smg=k.spares.smg;
-  assert.ok(smg>0);assert.ok(reserve(k,'pistol')>before);
-  salvage(s);assert.equal(k.spares.smg,smg);
-  k.slots[0]='pistol2';k.active=0;
-  const found=reserve(k,'pistol2');sim.kit.reload();sim.kit.step(2);
-  assert.equal(k.loaded.pistol2,7);assert.equal(reserve(k,'pistol'),found-7);
+  salvage(s);
+  assert.deepEqual(k.spares,{rifle:10,pistol:before+7,r99:60,ak47:40});
+  salvage(s);assert.equal(k.spares.r99,60);
+  k.slots[0]='pistol';k.active=0;
+  const found=reserve(k,'pistol');sim.kit.reload();sim.kit.step(2);
+  assert.equal(k.loaded.pistol,7);assert.equal(reserve(k,'pistol'),found-7);
 });
 test('a full-health rescuer can treat someone else only at close range and pay once',()=>{
   const a=game(),b=game(),s=a.s,p=b.s,m=s.range.run;

@@ -1,3 +1,5 @@
+import {createBenchMenu} from './benchMenu.js';
+import {nearBench,restoreSights,equipDrill} from './drill.js';
 import {leanStep,paintCombat} from './combatFeel.js';
 import {toggleOptic,isAutomatic} from './kit.js';
 import {exitFlow} from './exitFlow.js';
@@ -136,10 +138,24 @@ function startGame(){
     if(open)chart.open(s);else chart.close();
     audio.play('switch');
   }
-  const inGame=()=>!paused&&!prefs.visible&&!s.atTitle&&!crew.opened&&!briefing.open;
+  const bench=createBenchMenu(sim,audio,(ok,pause)=>{
+    releaseAll();prev=0;
+    if(pause){modal('pause');return;}
+    if(ok){
+      s.range.opposition.grace=Math.max(s.range.opposition.grace,1.6);
+      ui.toast('已装备 · 1–4 切换武器',1.3);
+    }
+    look.request();
+  });
+  const inGame=()=>!bench.active&&!paused&&!prefs.visible&&!s.atTitle&&!crew.opened&&!briefing.open;
   const look=mouseLook(canvas,{
     reset:releaseAll,notice:ui.toast,raw:()=>prefs.raw,requireLock:true,canCapture:inGame,
-    stateChanged:state=>{el('game').dataset.look=state;},
+    stateChanged(state){
+      // Pending is part of the capture. WebView2 can process a cursor update
+      // before its raw-input handshake completes, even without a frame.
+      el('game').dataset.look=state;
+      document.documentElement.toggleAttribute('data-relative-look',state!=='ready');
+    },
     unlocked(reason){
       if(!inGame())return;
       modal('pause');
@@ -251,7 +267,7 @@ function startGame(){
     }
     refreshWorld=true;
     if(shared){ui.toast('');return;}
-    ui.toast(drill?'滚轮换枪   ·   右键瞄准   ·   Z 变倍':combat?'国王大道   /   北岸撤离':africa?'射击场':prefs.vehicleName+'已复位',drill?2.5:1.4);
+    ui.toast(drill?'G 选枪桌   ·   1–4 换枪   ·   Z 切镜':combat?'国王大道   /   北岸撤离':africa?'射击场':prefs.vehicleName+'已复位',drill?2.5:1.4);
     if(capture){audio.wake();look.request();}
   }
   // Training actions originate in an unlocked menu. Resume from the same
@@ -273,7 +289,8 @@ function startGame(){
       return;
     }else if(id==='restart'){
       const weapon=s.kit.active>=0?s.kit.active:s.range.drill.weapon,hold=s.range.ceasefire;
-      begin(true,true,true,true);s.kit.active=s.range.drill.weapon=weapon;
+      const previous=s.kit;
+      begin(true,true,true,true);restoreSights(s.kit,previous);equipDrill(sim,previous.slots,weapon);
       s.range.ceasefire=hold;ui.toast('射击场已重置',1);return;
     }else if(id==='restore'){
       ui.toast(restoreScene(s)?'场景已复原 · 车况与物品保留':'复原位置被占用 · 先移开人物或坦克');
@@ -338,6 +355,7 @@ function startGame(){
   // while walking so releasing one of two held Shift keys cannot end a run.
   const footCode=(code,physical)=>code==='ShiftLeft'&&physical==='ShiftRight'?'ShiftRight':code;
   addEventListener('keydown',e=>{
+    if(bench.active){bench.key(e,prefs.input.resolve(e.code));return;}
     if(briefing.open||studio.editing)return;
     if(prefs.handle(e))return;
     if(crew.opened){crew.key(e);return;}
@@ -360,12 +378,17 @@ function startGame(){
       if(code==='Space')e.preventDefault();
       return;
     }
+    if(s.range?.drill&&code==='KeyG'&&!wheel.active&&!locker.active){
+      e.preventDefault();if(e.repeat)return;
+      if(!nearBench(s)){ui.toast('请靠近射击线左侧的选枪桌',1.3);return;}
+      releaseAll();sim.kit.cancel();ui.toast('');look.exit();bench.open();return;
+    }
     if(s.external&&armed(s)&&!s.climb&&!wheel.active&&!locker.active&&['KeyQ','KeyE','KeyZ'].includes(code)&&
        !(code==='KeyE'&&boardingFocus())){
       e.preventDefault();
       if(e.repeat)return;
       if(code==='KeyZ'){
-        if(crew.ready)crew.command('optic');else toggleOptic(s);
+        if(crew.ready)crew.command('optic');else if(toggleOptic(s))audio.play('switch');
       }else physical.add(code);
       return;
     }
@@ -437,7 +460,7 @@ function startGame(){
     }
     if(code==='KeyM'){if(!e.repeat)showChart(true);return;}
     if(!s.seat&&!e.repeat){
-      const slot=/^(Digit|Numpad)([1-6])$/.exec(code);
+      const slot=/^(Digit|Numpad)([1-4])$/.exec(code);
       if(slot){selectSlot(+slot[2]-1);return;}
       if(!s.external&&!s.holding&&!s.motion&&!s.work&&!walk.body.airborne){
         const desk=atDesk(walk,s);
@@ -449,6 +472,7 @@ function startGame(){
         }
       }
       if(s.external&&code==='KeyR'){
+        if(s.range?.drill)return;
         if(!s.kit.reload){s.automatic=false;sim.kit.reload();}
         return;
       }
@@ -578,7 +602,7 @@ function startGame(){
     if(paused||crew.opened||s.climb)return;
     if(s.external&&!armed(s)&&!walk.body.airborne&&button===0){
       if(s.holding==='wrench'||trackHit(s)?.aimed){sim.repair.begin();return;}
-      if(s.holding){ui.toast('按 1–6 收纳手中物品');return;}
+      if(s.holding){ui.toast('按 1–4 收纳手中物品');return;}
     }
     if(armed(s)){
       s.inspection=null;
@@ -715,18 +739,18 @@ function startGame(){
       ui.hint(hint,innerWidth/2,innerHeight/2);
       return;
     }
-    if(!locked&&!mouse.in){canvas.style.cursor='pointer';ui.hint('');room.highlight(null);return;}
+    if(!locked&&!mouse.in){ui.hint('');room.highlight(null);return;}
     const hit=drag?null:locked?centerHit():mouse.in?pick(mouse.x,mouse.y):null;
     const device=hit?.near&&hit.id!=='floor'&&!(locked&&s.seat&&(hit.id==='drive'||hit.id==='mg'));
     const prompt=device&&!guiding?actionText(hit.id,s,true):'';
     room.highlight(prompt?hit.obj:null);
-    canvas.style.cursor=drag?'grabbing':prompt?'pointer':s.seat===2||s.seat===3?'crosshair':'grab';
     ui.hint(prompt,locked?innerWidth/2:mouse.x,locked?innerHeight/2:mouse.y);
   }
   // Limit the pixel workload on slower integrated GPUs without changing world units.
   let probes=0;
   function frame(now){
     const dt=prev?clamp((now-prev)/1000,0,.25):.016;prev=now;
+    if(bench.active){audio.update(s,true);requestAnimationFrame(frame);return;}
     const interactive=!paused&&!prefs.visible&&!document.hidden&&!s.atTitle&&!mapped&&!crew.opened&&
       !wheel.active&&!locker.active&&look.active()&&document.hasFocus();
     const scale=budget.sample(dt,interactive);

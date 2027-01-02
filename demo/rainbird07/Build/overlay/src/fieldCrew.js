@@ -283,22 +283,22 @@ export function fieldSentinel(role,shade,muzzle,scopeGlint){
       }
     }
     lastTime=time;lastX=o.x;lastZ=o.z;
-    const duck=o.duck||0,jump=o.vault||0;
+    const duck=o.duck||0,jump=o.vault||0,slide=o.slide||0;
     const crouch=Math.max(.6*aim,duck);
     const ratio=1+.56*Math.abs(lateral)+.25*duck;
     const run=smoothstep(o.speed||0,2.2,3.8)*(1-crouch);
-    shadow.position.y=jump?heightAt(o.x,o.z)-o.y:0;
+    shadow.position.y=o.terrain?(jump?heightAt(o.x,o.z)-o.y:0):-(o.y||0);
     const cycle=advance((o.stride||0)*tau/1.32,ratio,dt<0||d>.8);
     // Keep the original live muzzle in actor coordinates. The wings
     // solve against the two sockets before the receiver is parented.
     gun.position.set(lerp(-.151,-.23,aim),
-      lerp(1.065+.014*walk*cos(cycle*2)-.351*duck-.084*jump,1.016,aim),
+      lerp(1.065+.014*walk*cos(cycle*2)-.351*duck-.084*jump-.12*slide,1.016,aim),
       lerp(.247+.024*duck,.22,aim)-.081*kick);
     gun.rotation.set(.29*(1-aim)-.07*kick-(o.pitch||0)*aim+.12*duck,
       (o.terrain?1.355:1.024)*(1-aim)+.04*duck,0,'YXZ');
     right.set(0,-.012,0).applyQuaternion(gun.quaternion).add(gun.position);
     left.set(0,-.012,.302).applyQuaternion(gun.quaternion).add(gun.position);
-    pose({time,walk,run,phase:cycle,crouch,air:jump,armed:true,aim,shot:kick,
+    pose({time,walk,run,phase:cycle,crouch,air:jump,slide,slideSide:o.slideSide,armed:true,aim,shot:kick,
       forward,strafe:lateral,length:1.32/ratio,terrain:o.terrain?group:null,pitch:(o.pitch||0)*aim,right,left});
     inverse.multiplyQuaternions(hips.quaternion,body.quaternion).invert();
     gun.position.sub(hips.position).applyQuaternion(inverse);gun.quaternion.premultiply(inverse);

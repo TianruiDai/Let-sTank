@@ -1,17 +1,18 @@
-Let’s Tank · 双闸行动 Windows 试玩版
+Let’s Tank · 北岸撤离 06.4 Windows 试玩版（v0.23.4）
 
-在仓库根目录运行
+使用 v0.23.4 标签的源码，在仓库根目录运行
 python demo/rainbird07/Build/rebuild.py .
 
 构建需要 Python 3.10+、Node.js 22.12+ 或 24、npm、Go 1.25.7 与其依赖。
-脚本在 .lets-tank 内创建独立目录，输出 dist/LetsTank-Bellfoundry-win-x64.exe。
+脚本在 .lets-tank 内创建独立目录，输出 dist/LetsTank-Bellfoundry-win-x64.exe 和 dist/Arsenal.html。
+图鉴可用支持 WebGL 2 的桌面浏览器离线打开。需要单独重建时，在上述独立目录运行 node arsenal/build.mjs。
 如已安装 go-winres v0.3.3，可用 GO_WINRES 环境变量指定其绝对路径。
 
-manifest.json 中的哈希和版本信息属于旧版 Rainbird 07，仅用作基础资源校验。
+manifest.json 记录本版可执行文件的 SHA-256、远端基线和继承的运行时资源哈希。不同工具链可能生成不同的文件哈希。
 场景读取 Unity 工程中的 bellfoundry-front.json、BellfoundryStreet.json、BellfoundryLocks.json 和 FrontDress.json。
 若重建了街景几何或纹理，请安装 Pillow 后在根目录先运行 python -B art/bellfoundry/export_windows.py。
 覆盖层只在临时目录应用，不会修改 demo/solo。
 Windows 包使用 WebView2。Unity 工程的主菜单独立实现，编译方式见 docs/BELLFOUNDRY.md。
 
 前线美术随 Build/overlay/src 提供，不需要重新建模。FieldTank、FieldEnemy、fieldCrew 替换桌面版的旧模型。FrontRuins 包含 12 种废墟模块。
-开发说明和重建方法请看 docs/BELLFOUNDRY.md。
+北岸撤离的玩法、源码索引和回归方法请看 docs/NORTHBANK.md。

@@ -1,5 +1,6 @@
 // Only the owner mutates these stocks. No crate, corpse, coordinate or
 // requested quantity is ever trusted from the client.
+import {gunTitles} from './kit.js';
 import {atlas} from './escapeMap.js';
 import {streetFoot} from './streetMission.js';
 import {tankCapacity,canCapacity} from './fuel.js';
@@ -20,7 +21,7 @@ export function provision(s) {
 }
 export function initCrew(s) {
   s.pack=null;
-  s.kit.spares={smg:30,rifle:5,pistol:7,r99:45,ak47:30};
+  s.kit.spares={rifle:5,pistol:7,r99:45,ak47:30};
 }
 const nearHull=s=>!s.external||
   Math.hypot(Math.max(0,Math.abs(s.outdoor.x)-1.7),Math.max(0,Math.abs(s.outdoor.z)-3.3))<=1.9;
@@ -84,11 +85,11 @@ export function salvage(s,notify=()=>{}) {
   if(!o)return notify('附近没有可搜取的物资');
   if(o.kind==='soldier'){
     m.looted[o.index]=true;
-    const rounds=o.role==='gunner'?30:15,rifle=o.role==='sniper'?10:5;
-    const fast=rounds*2,heavy=rifle*2;
-    s.kit.spares.smg+=rounds;s.kit.spares.rifle+=rifle;s.kit.spares.pistol+=7;
+    const fast=o.role==='gunner'?60:30,rifle=o.role==='sniper'?10:5,heavy=rifle*2;
+    s.kit.spares.rifle+=rifle;s.kit.spares.pistol+=7;
     s.kit.spares.r99+=fast;s.kit.spares.ak47+=heavy;const meds=credit(m,'meds',1);
-    return notify('手枪 +7   冲锋枪 +'+rounds+'   步枪 +'+rifle+'   R-99 +'+fast+'   AK-47 +'+heavy+'   绷带 +'+meds,2.2);
+    return notify(gunTitles.pistol+' +7   '+gunTitles.rifle+' +'+rifle+'   '+
+      gunTitles.r99+' +'+fast+'   '+gunTitles.ak47+' +'+heavy+'   绷带 +'+meds,2.2);
   }
   m.looted[o.index]='carried';s.pack=o.index;
   s.kit.active=-1;s.kit.reload=0;s.kit.aiming=false;s.automatic=false;

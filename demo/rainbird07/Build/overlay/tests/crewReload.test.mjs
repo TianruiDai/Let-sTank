@@ -18,7 +18,7 @@ function outside(gun,id='guest'){
 }
 
 test('the last shot starts a private transfer and broadcasts only the reload pose',()=>{
-  for(const gun of ['pistol','pistol2','smg','rifle']){
+  for(const gun of ['pistol','r99','ak47','rifle']){
     const {host,s,k,send,tick}=outside(gun);
     k.loaded[gun]=1;
     const before=reserve(k),size=magSize(gun);
@@ -52,17 +52,17 @@ test('cancel survives old inputs, then an empty click restarts before bolt coold
   assert.equal(k.reload,0);assert.equal(k.ammo,0);assert.equal(reserve(k),20);
 });
 
-test('holding a guest SMG resumes fire after the exchange and can break a partial reload',()=>{
-  const {k,s,send,tick}=outside('smg');
-  k.loaded.smg=1;
+test('holding a guest R-99 resumes fire after the exchange and can break a partial reload',()=>{
+  const {k,s,send,tick}=outside('r99');
+  k.loaded.r99=1;
   send([['trigger']],{auto:true});
-  for(let i=0;i<5;i++){tick(20);send([],{auto:true});}
+  for(let i=0;i<6;i++){tick(15);send([],{auto:true});}
   assert.ok(k.reload>0);assert.equal(reserve(k),90);
   tick(8);
   assert.equal(k.ammo,29);assert.equal(reserve(k),60);
   send([['reload']]);tick(20);
   assert.ok(k.reload>0);
-  send([['trigger']],{auto:true});tick(7);
+  send([['trigger']],{auto:true});tick(5);
   assert.equal(k.ammo,27);assert.equal(reserve(k),60);
   assert.equal(k.reload,0);assert.equal(s.automatic,true);
   send([['reload']]);tick(4);send([['interrupt']],{auto:true});tick(50);
@@ -111,10 +111,12 @@ test('guest input preserves held aim and ignores stale reload progress until hos
   const {src:id,nonce}=posted.shift();
   function receive(body){wire.onmessage({data:{src:'host',dst:id,nonce,body}});}
   receive('ack');
-  const {host,k,member}=outside('smg',id);
+  const {host,k,member}=outside('r99',id);
   member.seq=0;
-  const deliver=()=>{
-    let text=JSON.stringify(host.snapshot()(id));
+  const deliver=mutate=>{
+    const packet=structuredClone(host.snapshot()(id));
+    mutate?.(packet.me.kit);
+    let text=JSON.stringify(packet);
     while(text.length>3900){receive('+'+text.slice(0,3900));text=text.slice(3900);}
     receive('='+text);
   };
@@ -124,15 +126,20 @@ test('guest input preserves held aim and ignores stale reload progress until hos
     host.input(id,packet);
     return packet;
   };
-  k.loaded.smg=1;deliver();assert.ok(client.ready);
+  k.loaded.r99=1;
+  deliver(k=>{k.slots.push(null,null);k.rounds.push(0,0);});
+  assert.ok(!client.ready);
+  deliver(k=>{k.slots[0]='smg';});assert.ok(!client.ready);
+  deliver(k=>{k.active=4;});assert.ok(!client.ready);
+  deliver();assert.ok(client.ready);
   s.kit.aiming=true;client.advance(.08);
   assert.ok(s.kit.aim>0&&s.kit.aim<1);
   sim.kit.trigger();assert.equal(s.kit.ammo,1);assert.equal(s.kick.hand.count,1);
-  assert.equal(played.filter(x=>x==='smg').length,1);
+  assert.equal(played.filter(x=>x==='r99').length,1);
   client.advance(.02);const lift=s.kick.hand.pitch;assert.ok(lift>0);
   deliver();assert.equal(s.kick.hand.pitch,lift);assert.equal(s.kit.ammo,1);
   transmit();deliver();
-  assert.equal(played.filter(x=>x==='smg').length,1);
+  assert.equal(played.filter(x=>x==='r99').length,1);
   assert.equal(s.kick.hand.count,1);assert.equal(s.kit.ammo,0);
   assert.ok(s.kit.aiming&&s.kit.reload>0&&s.kit.delay>0);
   sim.kit.interrupt();deliver();
@@ -145,7 +152,7 @@ test('guest input preserves held aim and ignores stale reload progress until hos
   assert.ok(s.kit.reload>0);assert.equal(reserve(s.kit),90);
   assert.equal(transmit().ops[0][0],'trigger');deliver();
   assert.ok(s.kit.aiming&&k.reload>0&&member.s.automatic);
-  k.loaded.smg=10;k.cooldown.smg=0;deliver();
+  k.loaded.r99=10;k.cooldown.r99=0;deliver();
   sim.kit.trigger();deliver();
   assert.equal(s.kit.reload,0);assert.equal(s.kit.ammo,10);
   transmit();deliver();

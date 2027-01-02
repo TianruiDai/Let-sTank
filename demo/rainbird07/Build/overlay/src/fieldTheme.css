@@ -278,9 +278,12 @@
 #game #overlay #training button[data-training^=testSeat]{border-left:2px solid var(--hero);background:#222c31}
 #game #overlay #training button[data-training^=testSeat]:is(:hover,:focus-visible):enabled{background:#354349;color:#ffcd7b}
 
-/* Native relative mode still receives ordinary WebView button events. */
-#game[data-look="locked"]:not(.atRest),
-#game[data-look="locked"]:not(.atRest) * { cursor: none !important; }
+/* Cover the viewport, not just the canvas. Native capture, pointer-lock
+   negotiation and locked play all release this rule on exit or focus loss. */
+html[data-relative-look],html[data-relative-look] * { cursor:none !important; }
+#game[data-look="ready"] #world { cursor:pointer; }
+#game.aiming #fieldOptic:not([hidden]) ~ #dot { display:none; }
+#game:has(#locker:not([hidden])) #dot { visibility:hidden; }
 #game #lockError { color: #ffd38e; font-size: .88em; line-height: 1.4; padding: .45em 0; }
 
 #game #settings .movePref kbd{

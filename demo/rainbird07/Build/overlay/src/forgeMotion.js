@@ -36,7 +36,7 @@ export function turnForCheck(s,gun,q,long){
 // used to score that shot. The bolt completes its travel ahead of the wrist.
 export const cyclePulse=t=>smoothstep(t,0,.015)*(1-smoothstep(t,.026,.079));
 export function viewImpulse(id,seconds){
-  const timing={smg:.78,pistol2:1.17,rifle:1.08,r99:.82,ak47:1.02};
+  const timing={smg:.78,pistol2:1.17,rifle:1.08,r99:.725,ak47:1.04,pulse:.69,forge:1.48,halo:1.13};
   const t=seconds/(timing[id]??1);
   if(t>=.202||t<0)return 0;
   const crest=(.32+.68*smoothstep(t,0,.029))*(1-smoothstep(t,.029,.093));
@@ -47,7 +47,7 @@ export function viewImpulse(id,seconds){
 // The sight hood is a physical mesh. Leave the optical path clear while
 // lowering. Clip the collimated point to the small eye box when shouldered.
 // The Thompson carries the enclosed 1x/2x sight; the R-99 has its own
-// fixed 1x window at the receiver rail height.
+// dual-pattern 1x window at the receiver rail height.
 const reflexSpec={smg:{node:'Thompson_bolt',at:[0,.077,-.045]},
   r99:{node:'r99.bolt',at:[0,.088,-.046]}};
 export function reflexLens(gun,type='smg'){

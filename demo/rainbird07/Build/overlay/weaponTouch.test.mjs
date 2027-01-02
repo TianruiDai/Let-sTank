@@ -1,10 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createSim} from './src/sim.js';
-function practice(){
+function finitePistol(){
   const sim=createSim();
-  sim.reset(true,true,true);
   const {s,kit}=sim;
+  assert.equal(s.range,null);
+  sim.use('pistol');sim.use('r99');sim.use('mag');
+  s.external=true;s.outdoor.x=6;
+  kit.select(0);
   assert.equal(s.kit.slots[s.kit.active],'pistol');
   kit.trigger();
   assert.equal(s.kit.ammo,6);
@@ -12,17 +15,17 @@ function practice(){
   return {wait,sim,kit,s};
 }
 test('one late trigger edge, no early or duplicate round',()=>{
-  const {kit,s,wait}=practice();
+  const {kit,s,wait}=finitePistol();
   wait(10);kit.trigger();kit.trigger();wait(3);assert.equal(s.kit.ammo,6);
   wait(1);assert.equal(s.kit.ammo,5);wait(32);assert.equal(s.kit.ammo,5);
 });
 test('early click discarded and pending semi-auto shot cleared by interruptions',()=>{
   for(const stop of ['early','reload','clear','switch','cancel','melee']){
-    const {kit,s,wait,sim}=practice();
+    const {kit,s,wait,sim}=finitePistol();
     if(stop!=='early')wait(10);
     kit.trigger();
     if(stop==='clear')sim.clear();
-    if(stop==='reload')kit.reload();
+    if(stop==='reload'){kit.reload();assert.ok(s.kit.reload>0);}
     if(stop==='switch'){kit.select(1);kit.select(0);}
     if(stop==='cancel')kit.cancel();
     if(stop==='melee')s.melee={t:0};

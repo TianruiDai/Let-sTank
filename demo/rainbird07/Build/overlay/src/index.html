@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#152d40">
-<title>Let’s Tank · 北岸撤离 06</title>
+<title>Let’s Tank · 北岸撤离 06.4</title>
 <style>/* STYLE */</style>
 </head>
 <body><main id="game">
@@ -41,7 +41,7 @@
     </g>
    </svg>
   </div>
-  <div class="location"><b>北岸撤离</b><span>06</span></div>
+  <div class="location"><b>北岸撤离</b><span>06.4</span></div>
   <nav aria-label="开始游戏或调整设置">
    <button id="combat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21h20M7 21V7l2-2 3-4 3 4 2 2v14M4 21v-7l3-2m13 9v-7l-3-2M7 7h10M11 21v-4h2v4"/><circle cx="12" cy="11.4" r="2.4"/></svg>国王大道试玩<i aria-hidden="true">›</i></button>
    <button id="practice"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/><circle cx="12" cy="12" r="1.45"/></svg>射击场<i aria-hidden="true">›</i></button>
@@ -170,7 +170,7 @@
 <section id="crewPanel" hidden aria-label="多人联机">
   <div class="crewBox" role="dialog" aria-modal="true" aria-labelledby="crewTitle">
     <div class="squadHeader">
-     <div><small>北岸撤离　06</small><h2 id="crewTitle">四人车组</h2></div>
+     <div><small>北岸撤离　06.4</small><h2 id="crewTitle">四人车组</h2></div>
      <div class="roomRight"><div id="crewStats" hidden></div><button id="roomExit" aria-label="退出游戏" title="退出游戏"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v10M6.4 5.4a9 9 0 1 0 11.2 0"/></svg></button></div>
     </div>
     <div id="roomSetup">
@@ -232,13 +232,15 @@
    <div class="leafTop"><button id="backLeaf" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H4m7-7-7 7 7 7"/></svg></button><h2 id="leafTitle"></h2><small><kbd>Esc</kbd> 返回</small></div>
    <div id="manual" hidden>
   <details name="guide"><summary>射击场 · 枪械与计分</summary>
-  <div><b>选枪</b>滚轮切换枪械。1 手枪　2 汤普森　3 栓狙　4 沙鹰　5 R-99　6 AK-47。再按同一数字收起。</div>
-  <div><b>射击</b>左键开火，按住右键瞄准，R 换弹。备弹无限，空仓自动换弹。按 F 近战。</div>
+  <div><b>选枪</b>出生点左侧是选枪桌。按 G 打开，从九把枪中任选四把。按 1–4 或滚轮切枪，再按当前格收枪。</div>
+  <div><b>切镜</b>Z 切换镜具。岚脉 1× / 2×，熔炉散布环 / 红点，霁光 3× / 6×。掠影用全息或红点，烬牙用 2× 或 3×。</div>
+  <div><b>经典枪械</b>回声切换红点 / 2×，霜隼切换 8× / 16×。墨锋和惊雷使用机瞄。</div>
+  <div><b>射击</b>左键射击，按住右键瞄准。靶场无限弹药，无需换弹。按 F 近战。</div>
   <div><b>鼠标</b>进入游戏自动锁定鼠标。按 Esc 释放，选择「继续游戏」重新锁定。</div>
   <div><b>检视</b>第一人称持枪时按 I 看枪。再次按 I 收回，也可直接开火或瞄准。</div>
-  <div><b>取消换弹</b>换枪、冲刺、跳跃或近战。有余弹时也能直接开火或重新瞄准。</div>
+  <div><b>走位</b>十名敌人分道移动，会跳跃、蹲起和滑铲。停火后仍会移动。</div>
   <div><b>练习</b>圆靶显示弹孔与环数。蹲下或开镜可减小后坐力。按 Esc 进入「训练选项」可让敌军停火。</div>
-  <div><b>记分</b>命中率按枪械命中步兵或靶板的发数计算。按住 Y 包扎，倒地后自动返回射击线。「训练选项」可重置分数并补满枪械。</div></details>
+  <div><b>记分</b>命中率按枪械命中步兵或靶板的发数计算。按住 Y 包扎，倒地后自动返回射击线。「训练选项」可重置分数并保留配枪。</div></details>
   <details name="guide"><summary>国王大道 · 北岸撤离</summary>
   <div><b>撤离条件</b>从铸钟厂出发，穿过城区、林地和河谷。所有人活着回到车里，驾驶员开动坦克驶入北岸 B 点。先修好受损履带和发动机。</div>
   <div><b>探路</b>按 M 查看沿途地图和车内库存。出发向北约 55 米，路西总邮局有黄旗天线。靠近到 15 米内按 B 联络总部，车组共享该片区域的地图与情报。</div>
@@ -248,7 +250,7 @@
   <div><b>舱内危机</b>腾出双手，在车内按 H 灭火或修灯。靠近受伤队友按住 Y 包扎，消耗绷带。无法自行包扎。全员倒地，撤离失败。</div>
   <div><b>主炮开路</b>停稳后按 Z 变倍，左键开火。主炮炮弹能破墙开路，机枪和步枪无法破坏场景。若想节省炮弹，从北门两侧绕行。</div>
   </details>
-  <p>右键瞄准，按住 Q / E 左右探身。手枪使用机瞄；R-99 用固定红点；AK-47 用侧挂激光器，开镜时看红色落点；汤普森和狙击枪按 Z 切换倍率。</p>
+  <p>右键瞄准，按住 Q / E 左右探身。墨锋用机瞄。按 Z 切镜，掠影可选 1× 全息或红点，烬牙可选 2× 或 3×，霜隼可选 8× 或 16×。</p>
   <p>WASD 走动，移动鼠标环视。走到设备旁，对准后按左键操作。按 Esc 打开菜单，右键离开工位。</p>
   <details name="guide" open><summary>走动与操作</summary><div><b>车内导览</b>按住 Tab 查看操作和设备位置，松开收起。工具箱旁按 Tab 打开工坊。Esc 打开菜单。</div>
   <div><b>自由走动</b><span id="moveHelp"></span>空格跳跃。</div>
@@ -257,24 +259,24 @@
   <div><b>单人换位</b>停车并腾出双手，按 Esc 打开「训练选项」，可直接换到驾驶、主炮或机枪位。四人联机仍需在车内走到岗位。</div>
   <div><b>驾驶与油量</b>朝车首左侧走向驾驶台，遇到低矮通道点按 C，再点驾驶台接手。只有驾驶员能看油表。怠速、行驶和转向会耗油，熄火后停止消耗。单人停车时可在「训练选项」中选择缺油演练，试开到耗尽。</div>
   <div><b>转向</b>A / D 压住转向，速度越快弯越大。松开会再转一小段，反打先减速，空格制动。</div>
-  <div><b>车内加油</b>离座后走到电台下方，点油桶。手持油桶对准红盖加油口，按住左键倾倒，松开即停。车辆会自动熄火，油桶留在手上。点油桶架放回，或按 1–6 收纳。回驾驶位按 R 点火，或按 W 起步。</div>
+  <div><b>车内加油</b>离座后走到电台下方，点油桶。手持油桶对准红盖加油口，按住左键倾倒，松开即停。车辆会自动熄火，油桶留在手上。点油桶架放回，或按 1–4 收纳。回驾驶位按 R 点火，或按 W 起步。</div>
   </details><details name="guide"><summary>机枪与主炮</summary><div><b>车首右侧</b>蹲下走到车首机枪旁。左键接手，鼠标转动机枪，按住左键或空格连射。C 回正，Z 变倍。打空自动换带，按 R 可提前换带，离座会打断。</div>
   <div><b>点射</b>机枪连射时枪口上扬、弹着范围扩大。松开约一秒恢复精度。大幅转动炮塔时持续移动鼠标或按住 A / D，靠近目标提前松开。</div>
   <div><b>右侧炮瞄</b>按住左键转动手轮，点瞄具后移动鼠标瞄准，单击试射。滚轮或 Z 变倍，C 归中。</div>
   <div><b>左侧弹架</b>看向左下方，点一枚炮弹，转身对准中央炮尾，按住左键推进。鼠标前推可加快，松手可收回。空手点炮尾可退弹。</div>
-  <div><b>双手操作</b>滚轮伸缩，右键放在脚边，左键捡起或放回空槽。按 1–6 将手上物品收进指定空格，再按该数字取出。</div>
-  </details><details name="guide"><summary>车组与维修</summary><div><b>步兵</b>手枪用机瞄；R-99 用红点；AK-47 的激光在开镜时投到准星上；汤普森按 Z 切换红点和 2×，狙击枪切换 8× 和 16×。车侧收镜面向车体，按 E 进舱。疾跑中按 Ctrl 滑铲。</div><div><b>表情转盘</b>空手按住 Q，鼠标划向想做的表情，松开 Q 播放，移动或单击可结束。右键取消选择。</div>
+  <div><b>双手操作</b>滚轮伸缩，右键放在脚边，左键捡起或放回空槽。按 1–4 将手上物品收进指定空格，再按该数字取出。</div>
+  </details><details name="guide"><summary>车组与维修</summary><div><b>步兵</b>墨锋用机瞄。按 Z 切镜，掠影用 1× 全息或红点，烬牙用 2× 或 3×，霜隼用 8× 或 16×。车侧收镜面向车体，按 E 进舱。疾跑中按 Ctrl 滑铲。</div><div><b>表情转盘</b>空手按住 Q，鼠标划向想做的表情，松开 Q 播放，移动或单击可结束。右键取消选择。</div>
   <div><b>生命与耐久</b>心形代表自己的生命，坦克图标只在舱内显示。国王大道上，伤员需由队友包扎。</div>
   <div><b>模块工坊</b>走到左侧工具箱旁，空手按 Tab 选部件，熄火后可试装。标准件 100 耐久，升级件 150。每次模拟命中扣 50，损坏后需修好再换装。开启本车试射损伤可在车外射击部件。点击工具箱上的履带测试可模拟断带。</div>
   <div><b>模块受损</b>两条履带、发动机和前装甲各占车体的 25%。炮管与机枪独立计算，哪件损坏就停用哪件。车体归零，两把车载武器停用。</div>
   <div><b>滑铲</b>车外向前疾跑，跑出速度后按蹲键。滑行中可以瞄准和小幅转向。</div>
   <div><b>清除路障</b>先侦察铁丝网两侧，队友掩护。带维修扳手出舱，对准铁丝网按住左键 4 秒，松手或移开会中断。</div>
-  <div><b>外出检修</b>点扳手，按 1–6 收好，停稳后按 E 出舱。到受损履带中段、车尾发动机或车头检修点（左上炮管、右上机枪、中间装甲），按原数字取出扳手，对准亮起的检修点按住左键 3 秒。松手或移开会中断。</div>
+  <div><b>外出检修</b>点扳手，按 1–4 收好，停稳后按 E 出舱。到受损履带中段、车尾发动机或车头检修点（左上炮管、右上机枪、中间装甲），按原数字取出扳手，对准亮起的检修点按住左键 3 秒。松手或移开会中断。</div>
   </details><details name="guide"><summary>通讯与装备</summary><div><b>联络总部</b>在黄旗天线周围 15 米内按 B 收报。按 M 查看最新情报和车组共用的区域图。</div>
   <div><b>地图</b>阴影斜线表示未知区域。沿途侦察可补全路线，白箭头表示本车，绿色箭头表示步行中的自己。</div>
-  <div><b>车载枪架</b>走近右侧枪架，准星对准枪，左键拿取。1–6 选格，架前按 X 归还。</div>
+  <div><b>车载枪架</b>四个挂位放置 M1911 墨锋、R-99 掠影、AK-47 烬牙和 M1903A4 霜隼。走近右侧枪架，准星对准枪，左键拿取。1–4 选格，架前按 X 归还。</div>
   <div><b>车外近战</b>贴近步兵，面向目标点按 F 挥刀。匕首不占格，收刀后自动切回枪或扳手。挥刀会打断换弹，维修时请先松开左键。</div>
-  <div><b>车外试射</b>枪械只能在车外使用。按对应数字拔枪或收枪，有备弹时打空自动换弹，按 R 提前换弹。中途取消不消耗备弹。汤普森、R-99 和 AK-47 可按住连射，栓狙单发后自动拉栓。R-99 射速快、后坐轻；AK-47 单发更重，适合短点射。沙漠之鹰为跨时代试验枪，两把手枪共用随身备用弹匣。</div>
+  <div><b>车外试射</b>左键开火，右键瞄准。掠影和烬牙可连射。弹药有限，按 R 换弹，有备弹时打空自动换弹。搜刮阵亡敌兵可以补充备弹。</div>
   </details><details name="guide"><summary>舱盖与离座</summary><div><b>进出坦克</b>停车并腾出双手，在任一工位或舱内按一次 E 即可出舱。在自动走向舱口途中按 WASD 取消。回车时靠近左侧或右侧中段，按 E 进舱。回舱后按 F 关盖。</div>
   <p>右键离开工位，仍留在车内。操作设备时空格保留制动或射击功能。点击 Esc 菜单中的扬声器开关音效。</p>
   </details>
@@ -283,7 +285,7 @@
    <div id="training" hidden></div>
    <div id="modes" hidden>
     <button id="combatMap"><svg viewBox="0 0 24 24"><path d="M4 21V4l9-2 1 3 7-1v10l-8 1-1-3-8 2"/></svg><span><strong>国王大道试玩</strong><small>北岸撤离 · 全员随坦克撤至北岸</small></span></button>
-    <button id="practiceMap"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/><circle cx="12" cy="12" r=".8"/></svg><span><strong>射击场</strong><small>切换六把枪，练习瞄准、压枪与移动射击。</small></span><em>当前模式</em><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+    <button id="practiceMap"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/><circle cx="12" cy="12" r=".8"/></svg><span><strong>射击场</strong><small>九选四 · 无限弹药 · 十名移动陪练。</small></span><em>当前模式</em><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
    </div>
    <div id="decision" hidden>
      <div class="warnIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V4l9-2 1 3 7-1v10l-8 1-1-3-8 2"/></svg></div>

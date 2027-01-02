@@ -18,7 +18,7 @@ const frame=h=>JSON.parse(JSON.stringify(h.snapshot()('riverguest003')));
 const waveUnit=(r,kind)=>r.objects.find(o=>o.reserve&&o.kind===kind&&o.ai.wave===6&&o.hp);
 
 test('a late crew receives the host assault and can replay deaths, respawns and a clean reset',()=>{
-  assert.equal(protocol,18);
+  assert.equal(protocol,19);
   const h=hostCrew(),s=h.tank.s,r=s.range;
   const before=frame(h);
   assert.ok(r.objects.filter(o=>o.reserve).every(o=>!o.hp&&o.x>1000));

@@ -18,6 +18,7 @@ import {breakCover,markGround,coverTouches} from './destruction.js';
 
 const spec={
   // name, hit points, width, height, length
+  bench:['选枪桌',1,1.96,.9,.92],
   paper:['固定靶',1,1.54,2.23,.12],
   tank:['敌军坦克',160,3,2.6,5.8],plane:['战斗机',100,10,2.8,9],soldier:['敌军步兵',100,.66,1.8,.58],
   palm:['椰枣树',48,.58,6,.58],wall:['土墙',65,3.2,1.6,.5],crate:['木箱',25,1.2,1.2,1.2],
@@ -29,6 +30,7 @@ const spec={
 // All units are metres. The front of each authored prop points towards +Z.
 const box=(x,y,z,w,h,d,part='')=>[x-w/2,x+w/2,y,y+h,z-d/2,z+d/2,part];
 const shapes={
+  bench:[box(0,.1,0,1.93,.8,.91),box(0,.9,-.365,1.86,.62,.115)],
   paper:[box(0,.69,0,1.54,1.54,.12)],
   truck:[box(0,.46,0,2.34,1.44,5.55),box(0,1.9,-.48,2.25,.7,4.05),
     ...[-1,1].flatMap(i=>[-1.6,1.7].map(j=>box(i*.92,0,j,.49,.84,1)))],
@@ -171,11 +173,11 @@ export function traceRange(range,a,b,ignore=null,blast=false,tool=false){
     }
     // Project the crouched torso and tucked boots back into the standing
     // volume. Never edit the shared soldier boxes of the other actors.
-    if(o.kind==='soldier'&&o.terrain){
+    if(o.kind==='soldier'&&(o.terrain||range.drill)){
       const tuck=o.vault||0,duck=o.duck||0;
       const walking=Math.min(1,Math.abs(o.speed||0))*(1-tuck);
       const bottom=.09*tuck,drop=.08+Math.max(.32*(o.aim||0),.54*duck)+.06*(walking+tuck);
-      const scale=1.8/(1.8-drop-bottom);
+      const scale=1.8/(1.8-drop-bottom-.19*(o.slide||0));
       p[1]=.02+(p[1]-.02-bottom)*scale;q[1]=.02+(q[1]-.02-bottom)*scale;
     }
     for(const bounds of o.boxes){
@@ -198,6 +200,7 @@ function event(r,p,kind,scale=1){
 function feedback(r,text){r.feedback=text;r.timeout=1.15;}
 function damage(r,o,n,part,sound,point,type,id,velocity){
   if(!o.hp)return;
+  if(o.kind==='bench')return;
   if(o.role==='tangle'){feedback(r,'铁丝网 · 下车用扳手拆除');return;}
   if(r.run&&!['tank','soldier','plane'].includes(o.kind)&&
       !['AP','HE','blast'].includes(type))return;

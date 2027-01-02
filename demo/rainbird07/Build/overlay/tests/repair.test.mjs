@@ -36,7 +36,7 @@ test('walk from the toolbox through the hatch, fix the track and drive away',()=
   sim.repair.begin();
   assert.equal(s.work,'');
   kit.select(2);
-  assert.deepEqual([s.holding,...s.kit.slots],[null,null,null,'wrench',null,null,null]);
+  assert.deepEqual([s.holding,...s.kit.slots],[null,null,null,'wrench',null]);
   outside();
   // Walk from the right-hand landing spot to the middle of the track.
   s.outdoor.yaw=-Math.PI/2;
@@ -85,7 +85,7 @@ test('quick stow finishes a grab once and a return animation cannot refill a sec
   kit.select(0);use('slot0');
   assert.ok(s.motion.reverse);
   kit.select(1);step(24);
-  assert.deepEqual(s.kit.slots,[null,null,null,null,null,null]);
+  assert.deepEqual(s.kit.slots,[null,null,null,null]);
   assert.deepEqual(s.slots,['AP','HE','AP','HE']);
 });
 
@@ -93,10 +93,10 @@ test('AP and HE have one owner across pockets, loading, firing and refill',()=>{
   const {s,kit,use,grab,step}=setup();
   grab('slot0');kit.select(3);
   grab('slot1');kit.select(0);
-  assert.deepEqual(s.kit.slots,['HE',null,null,'AP',null,null]);
+  assert.deepEqual(s.kit.slots,['HE',null,null,'AP']);
   kit.putAway();use('rack');step(90);
   assert.deepEqual(s.slots,[null,null,'AP','HE']);
-  assert.deepEqual(s.kit.slots,['HE',null,null,'AP',null,null]);
+  assert.deepEqual(s.kit.slots,['HE',null,null,'AP']);
   kit.select(0);use('breech');step(15);kit.select(1);
   assert.deepEqual([s.work,s.holding,s.kit.slots[1]],['load','HE',null]);
   step(60);
@@ -105,7 +105,7 @@ test('AP and HE have one owner across pockets, loading, firing and refill',()=>{
   assert.equal(s.round,null);
   kit.select(3);use('slot1');step(24);
   assert.deepEqual(s.slots,[null,'AP','AP','HE']);
-  assert.deepEqual(s.kit.slots,[null,null,null,null,null,null]);
+  assert.deepEqual(s.kit.slots,[null,null,null,null]);
   use('rack');step(80);
   assert.deepEqual(s.slots,['AP','AP','AP','HE']);
 });
@@ -116,10 +116,10 @@ test('full or invalid pockets never overwrite carried equipment or lose the held
   grab('wrench');kit.select(3);
   grab('slot0');kit.select(2);
   grab('slot1');
-  for(const index of [0,1,2,3,-1,1.5,6]){
+  for(const index of [0,1,2,3,-1,1.5,4,5,6]){
     kit.select(index);
     assert.equal(s.holding,'HE');
-    assert.deepEqual(s.kit.slots,['pistol','mag','AP','wrench',null,null]);
+    assert.deepEqual(s.kit.slots,['pistol','mag','AP','wrench']);
     assert.equal(reserve(s.kit),capacity);
   }
   grab('slot1');
@@ -150,7 +150,7 @@ test('a pistol can travel with the wrench and shells, but cannot fire through ei
   kit.reload();step(90);
   assert.equal(s.kit.ammo,capacity);
   assert.equal(reserve(s.kit),capacity-1);
-  assert.deepEqual(s.kit.slots,['pistol','mag','wrench','HE',null,null]);
+  assert.deepEqual(s.kit.slots,['pistol','mag','wrench','HE']);
 });
 
 function byTrack(){

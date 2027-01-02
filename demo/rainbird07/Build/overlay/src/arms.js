@@ -14,8 +14,8 @@ import {carryCan} from './carry.js';
 import {fuelCans,isCan} from './fuel.js';
 import {makePistol} from './pistol.js';
 import {makeLongArm} from './longarm.js';
-import {armed as gunReady,isGun,reloadPeriod,isAutomatic,kickRecovery} from './kit.js';
-import {handAxis} from './weapons.js';
+import {rangeRigs} from './rangeArms.js';
+import {armed as gunReady,isGun,isLongGun,reloadPeriod,isAutomatic,kickRecovery} from './kit.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -157,7 +157,7 @@ function makeHand(parent,side,geometry,material,rig){
       spread.setFromAxisAngle(back,side*.64*shell).slerp(curl.setFromAxisAngle(up,side*.94),press);
       thumb.quaternion.premultiply(spread);
     }
-    const sidearm=gun==='pistol'||gun==='pistol2',long=gun==='rifle'||gun==='smg'||gun==='r99'||gun==='ak47';
+    const sidearm=gun==='pistol'||gun==='pistol2',long=isLongGun(gun);
     if(rig?.fit){
       // Exact centre of the shared skin ring. The hand and forearm have
       // the same parent-space frame, bend and reach happen inside the rig.
@@ -205,6 +205,18 @@ export function buildArms(camera,makeItem){
   const r99=makeLongArm('r99'),r99Mag=r99.getObjectByName('r99.magazine'),r99Bolt=r99.getObjectByName('r99.bolt');
   const ak47=makeLongArm('ak47'),akMag=ak47.getObjectByName('ak47.magazine'),akBolt=ak47.getObjectByName('ak47.bolt');
   group.add(pistol,eagle,smg,rifle,r99,ak47);
+  // Only a player who equips a bench weapon needs its viewmodel. Each
+  // clone shares immutable geometry with the table but owns its slide.
+  const rangeModels=new Map();
+  let shown=null;
+  function benchModel(id){
+    if(!rangeModels.has(id)){
+      const model=makeLongArm(id);
+      model.visible=false;group.add(model);
+      rangeModels.set(id,{model,mag:model.getObjectByName(id+'.magazine'),bolt:model.getObjectByName(id+'.bolt')});
+    }
+    return rangeModels.get(id);
+  }
   const brass=ejection(group);
   const moveStock=handling(),flare=muzzleBloom(),muzzle=V();
   group.add(flare);
@@ -233,7 +245,7 @@ export function buildArms(camera,makeItem){
     group.rotation.set(0,0,s.external?-(s.outdoor.lean||0)*Math.PI/22.5:0,'ZXY');
     const dx=yaw-(lastYaw??yaw),dy=pitch-(lastPitch??pitch);
     lastYaw=yaw;lastPitch=pitch;
-    if(!group.visible){motion.reset();brass(s,null);draw=swayX=swayY=repairReach=turn=lift=0;for(const hand of last)hand.ready=false;return;}
+    if(!group.visible){laser(0,laserStart,group.quaternion,null);motion.reset();brass(s,null);draw=swayX=swayY=repairReach=turn=lift=0;for(const hand of last)hand.ready=false;return;}
     march+=((phase===oldStep?0:1)-march)*smooth;oldStep=phase;
     swayX=clamp(swayX*Math.exp(-23*dt)-Math.sin(dx)*.018,-.010,.010);
     swayY=clamp(swayY*Math.exp(-23*dt)-Math.sin(dy)*.014,-.008,.008);
@@ -293,9 +305,12 @@ export function buildArms(camera,makeItem){
     }
     const kit=s.kit;
     const weapon=kit?.slots[kit.active],armed=!active&&kit&&(gunReady(s)||s.external&&!!s.melee&&isGun(weapon));
-    const sniping=weapon==='rifle',automatic=isAutomatic(weapon),laserGun=weapon==='ak47',long=sniping||automatic;
+    const sniping=weapon==='rifle',automatic=isAutomatic(weapon),laserGun=weapon==='ak47',long=isLongGun(weapon);
+    const rig=armed?rangeRigs[weapon]:null;
+    if(shown)shown.model.visible=false;
+    shown=rig?benchModel(weapon):null;
     const heavy=weapon==='pistol2';
-    const gun=sniping?rifle:weapon==='smg'?smg:weapon==='r99'?r99:weapon==='ak47'?ak47:heavy?eagle:pistol;
+    const gun=shown?shown.model:sniping?rifle:weapon==='smg'?smg:weapon==='r99'?r99:weapon==='ak47'?ak47:heavy?eagle:pistol;
     if(!armed||!draw||carried!==weapon){exchange=pull=0;cycling=false;recoilAge=1;}
     // An empty click has a cooldown too. Only a real shot leaves a case
     // to extract when the bolt opens, including just before a reload.
@@ -312,7 +327,7 @@ export function buildArms(camera,makeItem){
     }
     carried=weapon;
     draw=armed?Math.min(1,draw+dt/.273):0;
-    const latch=smoothstep(draw,0,.44);
+    const latch=smoothstep(draw,0,.44),drawLift=smoothstep(draw,.12,1);
     const slashing=knife(s,hands,narrow,depth);
     if(s.pack!=null&&!s.holding&&!s.melee){
       if(!pack){pack=fieldCase();group.add(pack);}
@@ -367,6 +382,7 @@ export function buildArms(camera,makeItem){
     pull=Math.max(pull-elapsed/.117,withdraw*(1-insert));
     // The optic overlay takes over once the shooter's eye reaches the lens.
     if(armed&&sniping&&optic>.55){brass(s,null);laser(0,laserStart,group.quaternion,null);group.visible=false;return;}
+    if(shown)shown.model.visible=true;
     r99.visible=armed&&weapon==='r99';ak47.visible=armed&&weapon==='ak47';
     rifle.visible=armed&&sniping;smg.visible=armed&&weapon==='smg';
     pistol.visible=armed&&gun===pistol;eagle.visible=armed&&heavy;
@@ -381,27 +397,29 @@ export function buildArms(camera,makeItem){
     if(armed){
       // Drop the grip towards the chest before bringing the barrel up.
       // A small lateral arc clears the support wrist during a quick swap.
-      const lift=smoothstep(draw,.12,1),rise=1-lift,arc=Math.sin(lift*Math.PI);
+      const rise=1-drawLift,arc=Math.sin(drawLift*Math.PI);
       const rest=1-aim;
       const seat=cycle?smoothstep(cycle,.68,.746)*(1-smoothstep(cycle,.746,.824)):0;
       const arcOut=dry?Math.sin(Math.PI*pull):0;
       if(long){
-        const stock=sniping?1:weapon==='ak47'?.80:weapon==='r99'?.58:.62;
+        const stock=rig?rig.weight:sniping?1:weapon==='ak47'?.80:weapon==='r99'?.58:.62;
         // The R-99 window sits 11 mm above the Thompson reflex axis.
-        const liftOptic=weapon==='r99'?.011:0;
+        const liftOptic=rig?rig.lift:weapon==='r99'?.011:laserGun?.042:0;
+        const relay=laserGun||weapon==='halo'?1:weapon==='smg'?(kit.opticBlend||0):0;
         gun.position.set(
           ((pmx?.154:.139)+swayX+.006*march*Math.sin(phase))*rest-.06*exchange+.007*twist+.019*arc,
-          (sniping?-.091:-.077-(.086+.064*(kit.opticBlend||0))*aim-liftOptic*aim)+(-.070+swayY+bob*.75)*rest-.207*rise+.022*wrist*stock+.027*exchange,
+          (sniping?-.091:-.077-(.086+.064*relay)*aim-liftOptic*aim)+(-.070+swayY+bob*.75)*rest-.207*rise+.022*wrist*stock+.027*exchange,
           -.319-.008*aim+.107*rise+.045*shoulder*stock+(sniping?.022:-.012)*exchange-depth*.14);
         gunPose.setFromEuler(angles.set(.089*rest+.149*wrist*stock-.486*rise+.16*exchange,
           .204*rest+.196*exchange-.012*twist,-.115*rest-.63*exchange-.13*arc+.042*twist,'YXZ'));
         const boltTravel=Math.max(boltPhase,dry&&cycle?smoothstep(cycle,.04,.1)*(1-smoothstep(cycle,.79,.835)):0);
         const magDrop=weapon==='r99'?.185:weapon==='ak47'?.175:.205;
-        for(const mag of [stick,r99Mag,akMag]){
-          if(!mag)continue;
+        const mag=shown?shown.mag:weapon==='smg'?stick:weapon==='r99'?r99Mag:laserGun?akMag:null;
+        if(mag){
           mag.position.set(-.023*pull-.019*arcOut,-magDrop*pull,.025*pull);
           mag.rotation.set(.075*pull,.1*pull,-.079*pull);
         }
+        if(shown)shown.bolt.position.z=rig.stroke*boltTravel;
         if(carrier)carrier.position.z=.043*boltTravel;
         if(r99Bolt)r99Bolt.position.z=.036*boltTravel;
         if(akBolt)akBolt.position.z=.045*boltTravel;
@@ -424,32 +442,37 @@ export function buildArms(camera,makeItem){
         mag.position.set(-.023*pull-.014*arcOut,-(heavy?.158:.142)*pull,.036*pull);
         mag.rotation.z=-.077*pull;
       }
-      moveStock(gun,gunPose,s,pose,dt,aim,exchange,lift,long);
+      moveStock(gun,gunPose,s,pose,dt,aim,exchange,drawLift,long);
       gun.position.y+=.012*seat;
       gun.position.z+=.012*climb*(1-.48*aim);
       turnForCheck(s,gun,gunPose,long);
       gun.quaternion.copy(gunPose);
       // The world magnifies independently of the 76° arms camera. Lower
       // the complete view model together to clear the relay lens.
-      if(automatic)group.rotation.x=-.27*(kit.opticBlend||0)*aim;
+      if(weapon==='halo')group.rotation.x=-.42*aim;
+      else if(laserGun)group.rotation.x=-.36*aim;
+      else if(weapon==='smg')group.rotation.x=-.27*(kit.opticBlend||0)*aim;
       if(weapon==='smg')sightPoint?.(0);
       if(weapon==='r99')r99Sight?.(0);
       if(flare.visible){
-        const muzzleY=sniping?.018:weapon==='ak47'?.048:weapon==='r99'?.053:automatic?.030:heavy?.028:.024;
-        const muzzleZ=sniping?-.754:weapon==='ak47'?-.589:weapon==='r99'?-.411:automatic?-.536:heavy?-.24:-.196;
+        const muzzleY=rig?rig.height:sniping?.018:weapon==='ak47'?.048:weapon==='r99'?.053:automatic?.030:heavy?.028:.024;
+        const muzzleZ=rig?rig.end:sniping?-.754:weapon==='ak47'?-.589:weapon==='r99'?-.411:automatic?-.536:heavy?-.24:-.196;
         muzzle.set(0,muzzleY,muzzleZ);
         flare.position.copy(muzzle.applyQuaternion(gunPose).add(gun.position));
         flare.quaternion.copy(gunPose);flare.rotateZ(count*2.4+age);
         const light=1-smoothstep(age,.11,.28);
-        const flame=sniping?1.95:weapon==='ak47'?1.62:weapon==='r99'?1.25:automatic?1.42:heavy?1.8:1.12;
+        const flame=rig?rig.flash:sniping?1.95:weapon==='ak47'?1.62:weapon==='r99'?1.25:automatic?1.42:heavy?1.8:1.12;
         const size=flame*(1-.44*aim)*(.8+.2*light);
         flare.scale.setScalar(size);
         flare.material.uniforms.strength.value=light*(1-.49*aim);
       }
     }
-    if(armed&&laserGun){
+    if(armed&&laserGun&&!s.inspection&&!kit.reload&&!s.melee){
       laserStart.copy(laserEmitter).applyQuaternion(gunPose).add(gun.position);
-      laser(aim,laserStart,group.quaternion,handAxis(s));
+      // The side emitter is a hip aid. As the eye meets the prism, its
+      // single reticle takes over. The world camera already tracks handAxis.
+      const assist=(1-smoothstep(aim,0,.44))*(1-exchange)*drawLift;
+      laser(assist,laserStart,group.quaternion,null);
     }else laser(0,laserStart,group.quaternion,null);
     brass(s,armed?weapon:null,gun,pulse,travel);
     for(let i=0;i<2;i++){
@@ -478,7 +501,10 @@ export function buildArms(camera,makeItem){
           if(cradle)p.set(-.004,-.043,-.31);
           else p.set(-.003,-.008,-.30);
           if(!pmx)p.z+=sniping?.086:.058;
-          if(automatic)target.set(-.01-.022*pull,-.13-.17*pull,-.16+.023*pull);
+          if(rig){
+            p.z=rig.grip;
+            target.set(-.01-.022*pull,-.1-.205*pull,-.121+.025*pull);
+          }else if(automatic)target.set(-.01-.022*pull,-.13-.17*pull,-.16+.023*pull);
           // Load next to the receiver so the sleeve stays below the
           // camera even when the hand is highest over the open bolt.
           else target.set(-.049,.048+.049*pull,-.064-.008*pull);
@@ -488,7 +514,7 @@ export function buildArms(camera,makeItem){
           gunLocal.setFromEuler(angles);
         }else if(i){
           // Clear the solid SMG stock while keeping the thumb below its guard.
-          if(automatic&&pmx)p.set(-.005,-.068,.011+gripDepth*.73);
+          if(long&&pmx)p.set(-.005,-.068,.011+gripDepth*.73);
           else p.set(.002,-.072,.012);
           gunLocal.setFromEuler(angles.set(-.20,-.09,.028,'YXZ'));
         }else{

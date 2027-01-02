@@ -11,7 +11,7 @@
             "0409": {
                 "identity": {
                     "name": "LetsTank.Rainbird07",
-                    "version": "0.22.2.0"
+                    "version": "0.23.4.0"
                 },
                 "description": "Let’s Tank · 国王大道",
                 "minimum-os": "win10",
@@ -24,16 +24,16 @@
         "#1": {
             "0000": {
                 "fixed": {
-                    "file_version": "0.22.2.0",
-                    "product_version": "0.22.2.0"
+                    "file_version": "0.23.4.0",
+                    "product_version": "0.23.4.0"
                 },
                 "info": {
                     "0804": {
                         "FileDescription": "Let’s Tank · 国王大道",
-                        "FileVersion": "0.22.2",
+                        "FileVersion": "0.23.4",
                         "OriginalFilename": "LetsTank-Bellfoundry-win-x64.exe",
                         "ProductName": "Let’s Tank",
-                        "ProductVersion": "0.22.2"
+                        "ProductVersion": "0.23.4"
                     }
                 }
             }

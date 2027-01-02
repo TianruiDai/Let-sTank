@@ -11,10 +11,20 @@ import {createCrewHost,crewCharacter,hullFields,label,mapNames,protocol,seatName
 import {createCrewLink} from './crewLink.js';
 import {applyRange} from './crewRange.js';
 import {refresh,parts} from './modules.js';
-import {createKit,interruptReload,reserve,triggerWindow,armed,stepSight,kickRecovery} from './kit.js';
+import {createKit,rackGuns,slotCount,interruptReload,reserve,triggerWindow,armed,stepSight,kickRecovery} from './kit.js';
 import {wrap} from './sim.js';
 import {kick,settleKick} from './weapons.js';
 
+// Reject stale or malformed inventories before adopting any part of the
+// snapshot. Reserve ammunition counters are separate from held equipment.
+const crewItems=new Set([null,'mag','AP','HE','canA','canB','wrench',...rackGuns]);
+function validInventory(k){
+  if(!Array.isArray(k?.slots)||k.slots.length!==slotCount||
+     !Array.isArray(k.rounds)||k.rounds.length!==slotCount||
+     !Number.isInteger(k.active)||k.active< -1||k.active>=slotCount)return false;
+  return k.slots.every((id,i)=>crewItems.has(id)&&
+    (id===null||id==='mag'||id==='AP'||id==='HE'||k.slots.indexOf(id)===i));
+}
 const el=id=>document.getElementById(id);
 const query=()=>new URLSearchParams(location.hash.slice(1));
 const digits='abcdefghjkmnpqrstuvwxyz23456789';
@@ -202,7 +212,7 @@ export function crewSession({sim,walk,world,ui,audio,look,begin,release,closeMen
     if(packet.version!==protocol||!Object.hasOwn(mapNames,packet.map)||expected&&packet.map!==expected)
       return quit('请使用同一版国王大道试玩包');
     const {me:a,roster:people,world:w}=packet;
-    if(!Array.isArray(people)||people.length>4||people.some(p=>!p||typeof p!=='object')||!people.some(p=>p.id===id)||!a?.kit||!w?.modules||
+    if(!Array.isArray(people)||people.length>4||people.some(p=>!p||typeof p!=='object')||!people.some(p=>p.id===id)||!validInventory(a?.kit)||!w?.modules||
       !seatNames[a.seat]||!Object.keys(parts).every(k=>Object.hasOwn(parts[k].kits,w.modules[k]?.variant)))return;
     if(packet.round!=null&&packet.round!==round){
       round=packet.round;ops=[];seatPending=reloadPending=hatchPending=0;
@@ -346,7 +356,7 @@ export function crewSession({sim,walk,world,ui,audio,look,begin,release,closeMen
     if(active)return;
     const raw=rawCode();
     privateRoom=host?useLAN:/^LT5-/i.test(raw);
-    if(privateRoom&&!nativeAvailable())return banner('请使用 Windows 06 版','局域网');
+    if(privateRoom&&!nativeAvailable())return banner('请使用 Windows 06.4 版','局域网');
     if(privateRoom&&!host&&!isPrivateInvite(raw))return banner('请完整粘贴邀请，保留大小写','局域网');
     hosting=host;mode=host?el('crewMap').value:'';
     code=host?random(8):normal(el('roomKey').value);
@@ -388,7 +398,7 @@ export function crewSession({sim,walk,world,ui,audio,look,begin,release,closeMen
           if(m.kind==='hello'&&!remote.has(key)){
             const mismatch=m.version!==protocol||m.map!==mode;
             if(mismatch||!owner.join(key,m.name,m.character,m.bird)){
-              link.send(key,{kind:'denied',reason:mismatch?'请全员使用北岸撤离 06':'车组已满或正在保留掉线席位'});
+              link.send(key,{kind:'denied',reason:mismatch?'请全员使用北岸撤离 06.4':'车组已满或正在保留掉线席位'});
               link.drop(key);return;
             }
             remote.add(key);codecs.set(key,createDelta());

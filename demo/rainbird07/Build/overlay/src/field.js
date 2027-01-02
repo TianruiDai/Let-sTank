@@ -8,7 +8,7 @@ import {hullScale} from './scale.js';
 import {traceRange,strike} from './range.js';
 import {traceVehicle} from './impacts.js';
 import {drillDamage} from './modules.js';
-import {isGun} from './kit.js';
+import {isGun,forgeSpread} from './kit.js';
 export const createField=()=>({escort:[],posts:{},effects:[],call:null});
 
 function world(s,x,z){
@@ -22,14 +22,14 @@ function local(s,p){
 
 // An over-the-shoulder lens sees a different ray from the shooter's eye.
 // Project this actual contact to the HUD without moving the ray to the camera.
-export function sightLine(s,kind){
+export function sightLine(s,kind,yawOffset=0,pitchOffset=0){
   const p=s.outdoor,shift=eyeShift(s),a={...world(s,p.x+shift.x,p.z+shift.z),y:p.y};
   if(s.range?.run)a.y+=heightAt(a.x,a.z);
   const lift=handAxis(s);
-  const yaw=s.yaw+p.yaw+(lift?.yaw||0),x=Math.sin(yaw),z=-Math.cos(yaw);
-  const slope=Math.tan(Math.min(1.54,p.pitch+(lift?.pitch||0)));
+  const yaw=s.yaw+p.yaw+(lift?.yaw||0)+yawOffset,x=Math.sin(yaw),z=-Math.cos(yaw);
+  const slope=Math.tan(Math.min(1.54,p.pitch+(lift?.pitch||0)+pitchOffset));
   const end=d=>({x:a.x+x*d,y:a.y+slope*d,z:a.z+z*d});
-  const reach={rifle:220,smg:85,r99:115,ak47:170};
+  const reach={rifle:220,smg:85,r99:115,ak47:170,forge:55,halo:245,pulse:152};
   const range=Math.min(reach[kind]??65,!s.range?.run&&slope<0?-a.y/slope:Infinity);
   const own=traceVehicle(s,a,end(range)),scenery=traceRange(s.range,a,end(range));
   const collision=scenery&&(!own||scenery.t<own.t)?scenery:own,stop=collision?.t??1;
@@ -39,17 +39,42 @@ export function sightLine(s,kind){
 // The same contact stops the tracer and, in a deliberate drill, hits a part.
 export function shootField(s,kind,onHit,sound){
   if(!s.field||s.climb||!s.external||!isGun(kind))return false;
-  const {x,z,end,range,own,collision,stop,contact}=sightLine(s,kind);
+  if(kind==='forge'){
+    // A centre pellet and seven on a ring. Trace before dealing damage so
+    // the first hit can't open a path through cover within the same shot.
+    const spread=forgeSpread(s.kit),lines=[sightLine(s,kind)];
+    for(let i=0;i<7;i++){
+      const a=i*Math.PI*2/7-.5*Math.PI;
+      lines.push(sightLine(s,kind,Math.cos(a)*spread,Math.sin(a)*spread));
+    }
+    const tally={hits:0,kills:0,enemy:false};
+    let impact=false;
+    for(const line of lines)impact=resolveShot(s,kind,onHit,sound,line,tally)||impact;
+    if(s.range?.drill)scoreShot(s.range,null,false,tally);
+    if(tally.enemy)confirm(s,tally.kills>0,sound);
+    return impact;
+  }
+  return resolveShot(s,kind,onHit,sound,sightLine(s,kind));
+}
+function confirm(s,killed,sound){
+  s.kit.lethal=killed;s.kit.marker=killed?.24:.155;
+  sound?.(killed?'killConfirm':'hitConfirm');
+}
+function resolveShot(s,kind,onHit,sound,line,tally){
+  const {x,z,end,range,own,collision,stop,contact}=line;
   const target=collision?.object,before=target?.hp,alive=before>0;
   if(collision?.object)strike(s.range,collision,contact,kind,sound,{x,z});
-  if(s.range?.drill)scoreShot(s.range,collision?.object,alive);
+  if(tally){
+    if(alive&&['soldier','paper'].includes(target.kind))tally.hits++;
+    if(alive&&target.kind==='soldier'&&!target.hp)tally.kills++;
+  }else if(s.range?.drill)scoreShot(s.range,collision?.object,alive);
   // Only the shooter gets confirmation, and only after real damage.
   if(alive&&target.kind==='soldier'&&target.hp<before&&s.kit){
-    s.kit.lethal=target.hp<=0;s.kit.marker=s.kit.lethal?.24:.155;
-    sound?.(s.kit.lethal?'killConfirm':'hitConfirm');
+    if(tally)tally.enemy=true;
+    else confirm(s,target.hp<=0,sound);
   }
   if(s.testFire&&collision===own&&own?.id)onHit?.(collision.id,drillDamage);
-  const start={rifle:.93,smg:.74,r99:.64,ak47:.88};
+  const start={rifle:.93,smg:.74,r99:.64,ak47:.88,pulse:.76,forge:.70,halo:1.02};
   const muzzle=end(Math.min(start[kind]??.46,range*stop));
   const offset=1-(s.kit?.aim||0);
   muzzle.y-=.14*offset;muzzle.x-=z*.11*offset;muzzle.z+=x*.11*offset;
