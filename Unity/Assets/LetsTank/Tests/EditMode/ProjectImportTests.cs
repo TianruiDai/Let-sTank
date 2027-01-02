@@ -1,4 +1,5 @@
 #if UNITY_EDITOR
+using System.Collections.Generic;
 using LetsTank.Editor;
 using NUnit.Framework;
 using UnityEditor;
@@ -8,6 +9,12 @@ namespace LetsTank.Tests
 {
     public sealed class ProjectImportTests
     {
+        [Test]
+        public void HangarShowsOnlySettingsRangeAndStreetTrial()
+        {
+            CollectionAssert.AreEqual(new[] {"设置","射击场","国王大道试玩"},TankGame.HangarLabels);
+        }
+
         [TestCase(null,"雨燕号")]
         [TestCase("  \n\u200b\t ","雨燕号")]
         [TestCase("  白鲸\t07  ","白鲸07")]
@@ -54,6 +61,19 @@ namespace LetsTank.Tests
                         Assert.IsFalse(ShaderUtil.ShaderHasError(mat.shader),id);
                     }
             }
+            var uniform=Resources.Load<GameObject>("Stock/fieldCrew");
+            if (uniform)
+            {
+                foreach (string prefix in new[] {"patrol","sentinel"})
+                    foreach (string part in new[] {"Head","Jacket","Belt","Thigh","Sleeve","Cuff"})
+                        Assert.IsNotNull(Art.Find(uniform.transform,prefix+part));
+                foreach (var filter in uniform.GetComponentsInChildren<MeshFilter>())
+                {
+                    var mesh = filter.sharedMesh;
+                    Assert.AreEqual(mesh.vertexCount, mesh.uv2.Length);
+                    Assert.AreEqual(1f,mesh.colors[0].a);
+                }
+            }
             var crew=Resources.Load<GameObject>("Stock/crew");
             var hands=Resources.Load<GameObject>("Stock/hands");
             Assert.AreEqual(6,crew.GetComponent<Animation>().GetClipCount());
@@ -71,6 +91,61 @@ namespace LetsTank.Tests
                     Assert.IsNotNull(skin.rootBone,skin.name);
                     Assert.AreEqual(skin.sharedMesh.bindposes.Length,skin.bones.Length,skin.name);
                 }
+        }
+
+        [Test]
+        public void FrontlineFabricsAndGlovesKeepTheirSurfaceCodes()
+        {
+            ProjectSetup.Check();
+            var uniform = Resources.Load<GameObject>("Stock/fieldCrew");
+            if (uniform)
+            {
+                foreach (string prefix in new[] { "patrol", "sentinel" })
+                foreach (string part in new[] { "Head", "Jacket" })
+                {
+                    var mesh = Art.Find(uniform.transform, prefix + part).GetComponent<MeshFilter>().sharedMesh;
+                    Assert.IsTrue(System.Array.Exists(mesh.uv2, uv => uv.x == 9), mesh.name + " rain cover");
+                }
+            }
+
+            var hands = Resources.Load<GameObject>("Stock/hands");
+            foreach (var skin in hands.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (skin.sharedMaterial.GetFloat("_FieldKit") == 0) continue; // Original rig fallback.
+                var mesh = skin.sharedMesh;
+                var kit = new List<Vector4>();
+                mesh.GetUVs(1, kit);
+                Assert.AreEqual(mesh.vertexCount, kit.Count, mesh.name);
+                Assert.IsFalse(kit.Exists(v => v.x == 4), "Rubber must not reflect like a lens");
+                if (skin.name.StartsWith("Glove_"))
+                {
+                    Assert.IsTrue(kit.Exists(v => v.x == 1), "Leather");
+                    Assert.IsTrue(kit.Exists(v => v.x == 3), "Rubber");
+                    Assert.IsTrue(kit.Exists(v => v.x == 10), "Knuckle shell");
+                }
+                var rest = mesh.vertices;
+                for (int i = 0; i < kit.Count; i += 127)
+                    Assert.AreEqual(rest[i], new Vector3(kit[i].y, kit[i].z, kit[i].w));
+            }
+        }
+
+        [Test]
+        public void TaggedForgeWeaponsRetainTheirDistinctFinishes()
+        {
+            ProjectSetup.Check();
+            var guns = Resources.Load<GameObject>("Stock/guns");
+            var codes = new HashSet<int>();
+            foreach (var part in guns.GetComponentsInChildren<MeshFilter>(true))
+            {
+                var mesh = part.sharedMesh;
+                if (part.GetComponent<Renderer>().sharedMaterial.GetFloat("_FieldKit") == 0) continue;
+                var surfaces = mesh.uv2;
+                Assert.AreEqual(mesh.vertexCount, surfaces.Length, mesh.name);
+                foreach (var uv in surfaces) codes.Add(Mathf.RoundToInt(uv.x));
+            }
+            // Legacy packs do not have the tagged, polished steel finish.
+            if (codes.Contains(11))
+                CollectionAssert.AreEquivalent(new[] { 6, 3, 5, 7, 4, 2, 11, 8 }, codes);
         }
 
         [Test]

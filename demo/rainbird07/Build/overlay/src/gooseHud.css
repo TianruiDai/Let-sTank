@@ -1,0 +1,201 @@
+/* Northbank 06. Keep these tokens on the play surfaces only. The lobby,
+   dialogs, equipment sights and the world have their own lighting. */
+#game > :is(header,footer,#tags,#rbConsole,#crewStrip,#drillScore,#streetGuide,
+ #hint,#work,#toast,#contact,#gunState,#battleAlert,#fault,#dispatch,#transceiver,#med){
+ --hud-ink:#14293c;--hud-ivory:#fff3d9;--hud-amber:#ffca63;--hud-muted:#a6c8d3;
+ --hud-panel:rgb(20 41 60 / 91%);--hud-edge:1px solid #a6c8d335;
+ --hud-lift:inset 0 1px #fff3d90a,0 2px 3px #0a192646;
+ --hud-radius:clamp(6px,1vmin,12px);--hud-danger:#ff906e;
+ font-variant-numeric:tabular-nums
+}
+
+/* One name, one life line. Keep the tank callsign on the expanded guide. */
+#game > header .brand{
+ margin:0;padding:.48em .72em;gap:.5em;background:var(--hud-panel);
+ border:var(--hud-edge);border-radius:var(--hud-radius);box-shadow:var(--hud-lift);
+ text-shadow:none;letter-spacing:0
+}
+#game > header .brand .plate{
+ display:grid;gap:.2em;width:clamp(115px,9.4em,21vw);max-width:29vw;
+ padding:0;margin:0;min-width:0;background:none;border:none;box-shadow:none
+}
+#game:not(.guiding) > header .brand :is(.callsign,.rangeID,#crew,#rbFace,#moodKey),
+#game > header #guideKey{display:none}
+#game > header .brand #birdSelf{
+ font-weight:750;line-height:1.25;color:var(--hud-ivory);font-size:.97em;
+ letter-spacing:.035em;max-width:100%;min-width:0
+}
+#game > header .brand #birdSelf::before{
+ border-color:#fff5df73;width:.71em;height:.71em;vertical-align:.025em;margin-right:.52em
+}
+#game > header .brand :is(#life,#hull):not([hidden]){
+ display:flex;align-items:center;height:1.08em;gap:.45em;color:var(--hud-amber);margin:0
+}
+#game > header .brand #life:not(.low){color:var(--hud-amber)}
+#game > header .brand #hull:not(.low){color:var(--hud-muted)}
+#game > header .brand :is(#life,#hull).low{color:var(--hud-danger)}
+#game > header .brand .vitals :is(svg,i){filter:none;box-shadow:none}
+#game > header .brand .vitals i{height:.39em;border-radius:1em;background:#a6c8d33a}
+#game > header .brand .vitals span{border-radius:inherit}
+#game > header .brand :is(#life,#hull) b{
+ display:block;color:var(--hud-ivory);font:700 .94em/1 var(--mono);min-width:1.85em
+}
+#game > header .brand :is(#life,#hull).low b{color:var(--hud-danger)}
+#game.aiming > header .brand{display:flex;font-size:.9em;padding:.37em .65em}
+#game.aiming > header .brand .plate{display:flex;width:auto;align-items:center;gap:.7em}
+#game.aiming > header .brand #life i{display:none}
+#game.aiming > header .brand #life b{min-width:0}
+#game.aiming > header .brand #birdSelf{max-width:15vw}
+#game.aiming > header .brand #hull.full{display:none}
+
+/* The crew room remains accessible off the movement overlay. */
+#game:not(.guiding):not([data-look=ready]) > #crewStrip,
+#game:not(.guiding):not([data-look=ready]):has(.brand .vitals:not(.full,[hidden])) > #crewStrip{
+ left:auto;right:var(--edge);top:var(--edge)
+}
+#game > #crewStrip #crewBadge{
+ color:var(--hud-muted);background:var(--hud-panel);border:var(--hud-edge);
+ box-shadow:var(--hud-lift);border-radius:var(--hud-radius);font-size:.9em
+}
+#game.aiming > #crewStrip{display:none}
+
+/* Tape and current objective share a centre line. Precise degrees remain
+   available on Tab. The signal prompt, route and report use the same slot. */
+#game > header #bearing{width:clamp(240px,27vw,360px);filter:none}
+#game > header #bearing canvas#tape{
+ filter:none;background:linear-gradient(90deg,transparent,#14293cbf 20% 80%,transparent)
+}
+#game:not(.guiding) > header #bearing>div{display:none}
+#game > #streetGuide,#game > #streetGuide.distance,#game.practice > #drillScore,
+#game > :is(#toast,#work,#contact,#dispatch,#transceiver,#gunState),#game > #hint:not([hidden]),
+#game > footer :is(#keys,#cue,#stance,#capture),#game > #tags .tag,
+#game > footer #instruments :is(#leave,#exitSeat){
+ background:var(--hud-panel);color:var(--hud-ivory);box-shadow:var(--hud-lift);
+ border:var(--hud-edge);border-radius:var(--hud-radius);
+ letter-spacing:.02em;text-shadow:none
+}
+#game > #streetGuide,#game > #streetGuide.distance,#game:not(.practice) > #toast{
+ top:calc(var(--edge) + clamp(26.4px,2.97vw,39.6px) + .4em);
+ padding:.33em .85em;line-height:1.38;font-size:clamp(12px,1.54vh,18px);
+ max-width:min(64vw,49em);font-weight:650
+}
+#game > #streetGuide.distance::before{border-color:var(--hud-amber);margin-right:.58em}
+#game > #streetGuide.secure{background:var(--hud-amber);color:var(--hud-ink)}
+#game.aiming > #streetGuide:not(.secure),#game.aiming > footer #stance:not(.blocked){display:none}
+#game > #drillScore{padding:.35em .18em;top:var(--edge)}
+#game > #drillScore span{color:var(--hud-muted);padding-inline:.67em}
+#game > #drillScore span b,#game > #drillScore span:first-child b{color:var(--hud-ivory)}
+#game > #drillScore span:last-child b{color:var(--hud-amber)}
+#game > #hint:not([hidden]){padding:.36em .65em;line-height:1.4}
+#game > #hint kbd,#game > footer :is(#keys,#cue,#instruments #exitSeat,#instruments #leave) kbd{
+ background:var(--hud-amber);color:var(--hud-ink);border:0;border-radius:.33em;
+ font:800 .95em/1.33 var(--mono);padding:.07em .37em;box-shadow:none;text-shadow:none
+}
+#game > footer #keys kbd{background:var(--hud-muted)}
+#game > #tags .tag:before{border-color:var(--hud-muted)}
+#game > #tags .tag.close{color:var(--hud-amber);border-color:#ffca6363}
+#game > #tags .tag.close:before,#game > #work i{background:var(--hud-amber)}
+#game > #battleAlert,#game > #fault{
+ border-radius:var(--hud-radius);background:var(--hud-panel);color:var(--hud-ivory);
+ box-shadow:var(--hud-lift);text-shadow:none;border:1px solid #ff906e99
+}
+#game > #battleAlert::before,#game > #fault :is(b,svg){color:var(--hud-danger)}
+#game > #battleAlert.hold,#game.practice > #battleAlert.hold{
+ border:var(--hud-edge);background:var(--hud-panel);color:var(--hud-muted);border-radius:var(--hud-radius)
+}
+#game > #battleAlert.hold::before{color:var(--hud-amber)}
+#game > #med strong{color:var(--hud-amber)}
+#game > #drillMark{color:#fff3d9}
+#game > #drillMark.lethal{color:#ffca63}
+
+/* Group the count and the weapon slots. Scope-in retains the numeric
+   count and its low-ammo colour without a second row of silhouettes. */
+#game > footer :is(#belt,#magazine){font-size:clamp(12px,min(1.12vw,1.95vh),20px);right:var(--edge)}
+#game > footer #belt{gap:.26em}
+#game > footer #belt>div.packed,#game > footer #belt>div.packed:not(.selected){
+ height:2.95em;width:3.93em;border-radius:calc(var(--hud-radius)*.8);
+ background:var(--hud-panel);border:var(--hud-edge);box-shadow:var(--hud-lift);overflow:hidden
+}
+#game > footer #belt>div.packed.selected{
+ background:#214057ef;border:1px solid var(--hud-amber);box-shadow:inset 0 -.14em var(--hud-amber)
+}
+#game > footer #belt em{color:var(--hud-muted);text-shadow:none}
+#game > footer #belt .selected em{
+ background:var(--hud-amber);color:var(--hud-ink);border-bottom-right-radius:.36em
+}
+#game > footer #belt>div.packed svg{filter:none;opacity:1}
+#game > footer #belt small{color:var(--hud-ivory);font-size:.85em}
+#game > footer #magazine{
+ bottom:calc(var(--edge) + 3.24em);padding:.47em .72em;gap:.48em;
+ background:var(--hud-panel);border:var(--hud-edge);box-shadow:var(--hud-lift);
+ border-radius:var(--hud-radius);text-shadow:none
+}
+#game > footer #magazine :is(#gunLabel,#loadedAmmo){color:var(--hud-ivory)}
+#game > footer #magazine :is(#selector,#reserveAmmo){color:var(--hud-muted)}
+#game > footer #magazine #selector{letter-spacing:0;font-size:.85em;margin-left:.6em}
+#game > footer #magazine #loadedAmmo{font-size:2.36em;letter-spacing:-.025em}
+#game > footer #magazine #reserveAmmo{font-size:1.18em}
+#game > footer #magazine i,#game > footer #magazine:not(.low) i{
+ height:.29em;min-width:7.15em;margin-top:.35em;border-radius:1em;
+ background:linear-gradient(to right,var(--hud-amber) var(--ammo),#a6c8d33b var(--ammo))
+}
+#game > footer #magazine.low{--hud-amber:var(--hud-danger);border-color:#ff906e99}
+#game > footer #magazine.low #loadedAmmo{color:var(--hud-danger)}
+#game.aiming > footer #magazine{bottom:var(--edge);opacity:1;padding:.28em .66em}
+#game.aiming > footer #magazine #loadedAmmo{font-size:1.87em}
+
+/* Keep velocity, gear, fuel, heading, heat and feed at the corners. */
+#game > #rbConsole{font-size:clamp(11px,min(1.13vw,1.9vh),20px)}
+#game > #rbConsole .rbStation{--lamp:var(--hud-muted)}
+#game > #rbConsole .rbStation .warn{--lamp:var(--hud-danger)}
+#game > #rbConsole .rbStation .rbPod{
+ background:var(--hud-panel);border:var(--hud-edge);border-radius:var(--hud-radius);
+ box-shadow:var(--hud-lift);width:14em;min-height:5.85em;gap:.68em;padding:.5em .76em
+}
+#game > #rbConsole .rbStation .rbPod::before,#game > #rbConsole .rbStation .rbPod::after,
+#game > #rbConsole #rbDriver .rbStack>.rbData,#game > #rbConsole #rbGunner .rbCap:has(#rbFov){display:none}
+#game > #rbConsole .rbStation .rbPod .rbCap,#game > #rbConsole .rbPod #rbTurn,
+#game > #rbConsole .rbPod .rbAmmo b{color:var(--hud-ivory)}
+#game > #rbConsole .rbStation .rbPod .rbData,#game > #rbConsole .rbPod .rbAmmo{color:var(--hud-muted)}
+#game > #rbConsole .rbStation .rbPod.warn :is(.rbCap,.rbAmmo b){color:var(--hud-danger)}
+#game > #rbConsole .rbDial,#game > #rbConsole .rbPivot{width:4.88em;color:var(--hud-muted)}
+#game > #rbConsole .rbStation .rbPod #rbGear{
+ border:0;color:var(--hud-ink);background:var(--hud-amber);border-radius:.32em;padding:.18em .38em
+}
+#game > #rbConsole #rbDriver .rbStack{gap:.24em}
+#game > #rbConsole #rbDriver .rbSteer{margin-top:.09em;line-height:.97}
+#game > #rbConsole #rbDriver .rbTrack{margin-top:0}
+#game > #rbConsole .rbPod #rbLitres{font-size:1.55em}
+#game > #rbConsole .rbPod .rbMeter{border-radius:1em;height:.35em;background:#a6c8d33d;mask:none}
+#game > #rbConsole .rbPod .rbMeter i{border-radius:inherit}
+#game > #rbConsole .rbPod:not(.warn) #rbFuel,#game > #rbConsole .rbPod #rbMarker{background:var(--hud-amber)}
+#game > #rbConsole .rbDial #rbVane{fill:var(--hud-amber)}
+#game > #rbConsole .rbPod #rbSpeed{fill:var(--hud-ivory)}
+#game > #gunState{bottom:var(--edge);right:var(--edge);color:var(--hud-amber)}
+#game > #gunState.ready{color:var(--hud-ivory)}
+#game:is([data-station="3"],[data-station="4"]) > footer #instruments{
+ color:var(--hud-ivory);border:var(--hud-edge);border-radius:var(--hud-radius);
+ background:var(--hud-panel);box-shadow:var(--hud-lift);text-shadow:none
+}
+#game:not(.guiding) > footer #instruments #mode{display:none}
+#game:not(.guiding) > footer #instruments .readout{padding:0;border:0}
+@media(min-width:485px) and (max-width:720px){
+ #game:not(.practice,.aiming,[data-look=ready]):is(.outside,[data-station="1"],[data-station="2"]) > header #bearing{display:block}
+ #game:not(.practice) > #streetGuide.distance{top:calc(var(--edge) + 2.5em)}
+}
+@media(max-width:720px){
+ #game > header #bearing{width:32vw}
+ #game > #drillScore{left:auto;right:var(--edge);transform:none}
+ #game > #streetGuide,#game > #streetGuide.distance,#game:not(.practice) > #toast{
+  top:calc(var(--edge) + 4.6em);max-width:88vw
+ }
+ #game > #rbConsole .rbStation .rbPod{font-size:.92em;padding:.46em .62em}
+ #game > #gunState{bottom:calc(var(--edge) + 3.52em)}
+}
+@media(max-width:480px){
+ #game > #rbConsole .rbStation .rbPod{font-size:.88em;width:13.85em}
+ #game > footer #instruments #exitSeat{font-size:.95em}
+ #game > #drillScore span{padding-inline:.35em}
+ #game > #drillScore span:last-child{display:none}
+ #game > #crewStrip #crewBadge{max-width:35vw;overflow:hidden}
+}

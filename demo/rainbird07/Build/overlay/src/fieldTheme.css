@@ -1,0 +1,294 @@
+/* Legibility over rain and smoke. Ember tones are reserved for actionable controls. */
+#game,#hangar,#overlay,#locker,#settings,#crewPanel,#rbIdentity,#locksBrief{
+ --rb-frost:#e9efee;--rb-sky:#e5c28b;--rb-ink:#161816;--rb-warm:#ecac4b;--rb-steel:#c3c5bc;--rb-line:#b1b1a35c;
+ --rb-hull:linear-gradient(145deg,#172125,#101416);--rb-lit:linear-gradient(115deg,#ddbf8e,#c9995c);
+ --rb-paint:linear-gradient(145deg,#ece8dc,#bdbab0);--rb-reflect:none;
+ --cream:#e6e5d8;--sun:#d7b580;--glass:#141612ed;--line:#d3c6a942;--enamel:#282922;--brass:#d5a362;
+ --hud-amber:#ffbe5d;--hud-jade:#a7b69d;--hud-ivory:#fafaf6;--hud-ink:#0e100e;
+ --hud-base:#101411e8;--hud-seam:0 2px 6px #0007;--hud-line:1px solid #c4cfd133;--lcd:#dec399;
+ color-scheme:dark
+}
+#game #world{filter:saturate(.76) contrast(1.095) brightness(.99)}
+#game #shade{background:radial-gradient(ellipse at 50% 49%,transparent 44%,#0d12112c 79%,#06080887)}
+#game #boot{background:radial-gradient(ellipse at 52% 85%,#2b302d,#0c0f0e 85%)}
+#game #boot strong{color:#dedbcd;letter-spacing:.065em;text-shadow:none}
+#game #boot span{color:#adaba3}
+#game #hangar{background:#14191b;color:#eeeae0;isolation:isolate;overflow:hidden}
+#game #hangar::before,#game #crewPanel::before{
+ content:'';position:absolute;inset:0;z-index:-2;
+ background:#203747;
+ filter:saturate(.61) contrast(1.16) brightness(.9);pointer-events:none
+}
+#game #hangar::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:-1;
+ background:linear-gradient(90deg,#04090cf2 0,#050a0ec9 17%,#070d1259 43%,#0c1b2111 68%),
+ radial-gradient(ellipse at 69% 38%,transparent 19%,#01070c4f 70%,#04090ce0 100%),
+ linear-gradient(0deg,#030707ad,transparent 29%,transparent 81%,#060c1059)
+}
+#game #hangar .front{left:7.1vw;top:51.5%;width:clamp(205px,min(26vw,47vh),595px)}
+#game #hangar .logotype{width:91%;margin:0 0 7.4vh;filter:drop-shadow(0 4px 5px #0006)}
+#game #hangar .logotype svg{color:#f9f8f1;transform:scaleY(1.14);transform-origin:left bottom}
+#game #hangar nav{gap:.46em;border:0}
+#game #hangar nav>button,#game #hangar nav>#combat{
+ color:#fffef9;background:linear-gradient(95deg,#192329b8,#202b3180 69%,#13191a2a);
+ border:0;border-left:3px solid #9aa8ac85;box-shadow:none;
+ height:clamp(49px,8.1vh,105px);text-align:left;padding:0 1.04em;letter-spacing:.115em;
+ border-radius:0;font-weight:650;transition:background .14s,color .14s,box-shadow .14s;transform:none;
+ font-size:clamp(16px,min(1.53vw,2.87vh),37px)
+}
+#game #hangar nav>button svg,#game #hangar nav>button i{color:#c8d1d5;filter:none}
+#game #hangar nav>#combat:not(:hover):not(:focus-visible){border-left-color:#eca949;background:linear-gradient(95deg,#41311fe8,#312a1daf 64%,#2e282310)}
+#game #hangar nav>button:is(:hover,:focus-visible),#game #hangar nav>#combat:is(:hover,:focus-visible){
+ background:linear-gradient(96deg,#f2efe4,#dedccde8 87%,#c5c1b4cd);color:#11181a;
+ border-left-color:#efa438;box-shadow:inset 3px 0 #efa438;outline:0
+}
+#game #hangar nav>button:is(:hover,:focus-visible) :is(svg,i){color:inherit}
+#game .brand,#game header .brand,#game .tag,#game #belt>div,#game #utils button,#game #bearing>div,#game #crewStrip button,
+#game :is(#hint,#work,#toast,#dispatch,#transceiver,#stance,#guideKey,#viewCue,#escCue,#streetGuide,#capture,#keys,#battleAlert,#leave,#exitSeat,#drillScore){
+ border-radius:2px;box-shadow:0 1px 3px #0005;background:#101310d9;border:1px solid #d6d1b638
+}
+#game #streetGuide{border-left:2px solid #c8a065;color:#eee2cb}
+#game #streetGuide.secure{border-left-color:#9cae8d;color:#c3d4bc}
+#game #battleAlert,#game #fault{color:#f2c3af;background:#472019ec;border-color:#b76c50}
+#game :is(#hint,#work,#toast){color:#e8e4d9}
+#game #belt>div.packed.selected{border-color:#cba265;background:#29291fee;box-shadow:inset 0 -2px #cba265}
+#game header .brand #crew{filter:none}
+#game #rbConsole .rbStation{--lamp:#e7dec4}
+#game #rbConsole .rbStation .warn{--lamp:#f39069}
+#game #rbConsole .rbPod{
+ border-radius:2px;border:1px solid #dcd9c353;background:#090c09d9;box-shadow:0 2px 6px #0007
+}
+#game #rbConsole .rbPod:before{border-radius:0;inset:0;box-shadow:none;background:linear-gradient(145deg,#45474022,transparent)}
+#game #rbConsole .rbPod:after{top:0;left:0;width:2.65em;height:2px;background:#caab77;box-shadow:none}
+#game #rbConsole .rbStation .rbCap{color:#bab8aa;text-shadow:none}
+#game #rbConsole .rbPod *{text-shadow:none}
+#game :is(#rbDial,#rbGauge,#rbFuel,#rbTrack,#rbStationGauge){filter:grayscale(.87) sepia(.18)}
+#game #overlay,#game #crewPanel,#locksBrief::backdrop,#rbIdentity::backdrop{background:#080a09ba;backdrop-filter:blur(5px) saturate(.41)}
+#game :is(.field,.crewBox,#settings,.config,#locker),#rbIdentity,#locksBrief{
+ border-radius:2px;border:1px solid #beb69c73;background:linear-gradient(122deg,#1e282c,#0e1417 72%);color:#ece8db;
+ box-shadow:0 15px 52px #000a
+}
+#game :is(.crewBox,.field,#settings,#locker) :is(button,select,input,textarea,summary,figure,.dispatch,.sectorInfo),
+#rbIdentity :is(button,input,.rbEntry),#locksBrief button{border-radius:2px;box-shadow:none}
+#game :is(.field,.crewBox,#settings,#locker) button:focus-visible,#locksBrief button:focus-visible{outline:2px solid #dcc38d;outline-offset:1px}
+#game #overlay nav button,#game #crewPanel button,#game #settings button{transform:none}
+#game :is(.field,.crewBox,#settings,#locker) :is(h1,h2,strong){text-shadow:none}
+#game #overlay :is(.dispatch,.sectorInfo){background:#10171b}
+#game #overlay figure img{filter:saturate(.6) contrast(1.06)}
+#game #overlay :is(#close,#confirm),#game #crewPanel :is(#makeCrew,#crewGo,#crewToggle),#game #settings #prefDone,#rbIdentity #rbSaveName{
+ background:#edb05c;color:#161712;border-color:#d9bd8a
+}
+#game :is(.field,.crewBox,#settings) button:not(:disabled):hover{filter:brightness(1.2)}
+#locksBrief .lockLayout{background:linear-gradient(115deg,#141b1f 54%,#202a2e)}
+#locksBrief .briefTop,#locksBrief strong,#locksBrief .post i{color:#f1b96a}
+#locksBrief .post i{border-color:#ab9066;border-radius:1px}
+#locksBrief .briefTip{background:#0e1417ab;border-color:#907953}
+#locksBrief .briefActions #locksCrew{background:#edb05c;border-color:#edb05c;color:#191a17}
+#locksBrief .briefActions button:hover{filter:brightness(1.16)}
+#game #bearing canvas,#game canvas#tape{filter:grayscale(.82) sepia(.28)}
+@media(max-height:435px){#game #hangar .logotype{margin:0 0 3vh}#game #hangar nav>button{height:42px}}
+/* Carry the same scale, alignment and contrast into the seat-specific HUD. */
+#game header .brand,#game #utils button,#game :is(#keys,#guideKey,#viewCue,#escCue,#leave,#exitSeat,#drillScore,#bearing>div){
+ background:linear-gradient(90deg,#050b10ba,#0a101373);
+ border:0;border-radius:0;box-shadow:none;text-shadow:0 1px 3px #000;letter-spacing:.035em
+}
+#game #utils button:not(:disabled):hover{background:#37434b}
+#game #bearing>div{background:none}
+#game #drillScore{
+ background:linear-gradient(90deg,transparent,#070d12b8 15%,#070d12b8 85%,transparent);
+ border:0;padding:.35em 2em;letter-spacing:.08em;font-size:.92em
+}
+#game #drillScore span{color:#e2e5e4}
+#game #drillScore span+span{border-left:1px solid #ccd2d259}
+#game #drillScore span b{color:#fff;font-weight:700}
+#game #drillScore span:last-child b{color:#ffc56a}
+#game #rbConsole .rbPod{
+ border:0;border-radius:0;background:linear-gradient(90deg,#060d11dc,#10181bc4 78%,#10161a42);box-shadow:none;
+ padding:.5em .9em;min-height:5.8em;width:15.5em
+}
+#game #rbConsole .rbStarboard{background:linear-gradient(270deg,#060d11dc,#10181bc4 78%,#10161a42)}
+#game #rbConsole .rbPod::before{background:none;border:0;border-top:1px solid #cfdddf4d}
+#game #rbConsole .rbPod::after{width:3.1em;background:#f9b04a}
+#game #rbConsole .rbStarboard::after{left:auto;right:0}
+#game #rbConsole .rbStation .rbCap{color:#e7ebea}
+#game #rbConsole .rbPod :is(.rbData,#rbGear){color:#d2dbdc}
+#game #rbConsole .rbPod #rbGear{border-radius:0}
+#game :is(#toast,#hint,#work,#streetGuide){
+ border:0;border-radius:0;border-left:2px solid #e1a454;background:linear-gradient(90deg,#091016da,#0b1116a6);
+ color:#f6f7f4;text-shadow:0 1px 2px #000;box-shadow:none;letter-spacing:.045em
+}
+#game #streetGuide.secure{border-color:#9fc6a9}
+#game #belt{gap:.24em;--slot-height:3.14em}
+#game #belt>div,#game #belt>div.packed,#game #belt>div.packed.selected{
+ border:0;border-top:1px solid #becad677;border-radius:0;
+ box-shadow:none;background:linear-gradient(0deg,#081014b5,#0911167a);width:4.04em;height:var(--slot-height)
+}
+#game #belt>div:not(.packed){opacity:.59}
+#game #belt>div.packed.selected{border-top:2px solid #ffb94c;background:linear-gradient(0deg,#0d1115ac,#473624cb)}
+#game #belt em{border-radius:0;background:none;box-shadow:none;color:#d4d7d6}
+#game #belt .selected em{color:#ffc368}
+#game #belt small{color:white}
+#game #belt>div svg{filter:grayscale(1) brightness(1.4);opacity:.83;max-height:2.34em}
+#game #belt>div.selected svg{opacity:1}
+#game #magazine{
+ background:linear-gradient(90deg,transparent,#08101480 44%,#081014bf);border:0;border-radius:0;
+ padding:.43em .79em .44em 1.68em;bottom:calc(var(--edge) + 3.4em);text-shadow:0 2px 4px #000;
+ gap:.42em;box-shadow:none;color:white
+}
+#game.aiming #magazine{bottom:var(--edge)}
+#game #magazine #gunLabel,#game #magazine #selector{display:inline;vertical-align:middle}
+#game #magazine #gunLabel{font-weight:700;color:#f4f4ee;letter-spacing:.075em}
+#game #magazine #selector{font-size:.78em;font-weight:500;letter-spacing:.07em;color:#d9dedb;margin-left:.85em}
+#game #magazine i{background:linear-gradient(90deg,var(--hud-amber) var(--ammo),#f9f9f733 var(--ammo));
+ height:.29em;margin-top:.49em;width:100%;min-width:8.5em;border-radius:0;
+ mask:repeating-linear-gradient(90deg,black 0 calc(var(--round) - 1px),transparent calc(var(--round) - 1px) var(--round))}
+#game #loadedAmmo{font:800 3.06em/.94 'Bahnschrift SemiCondensed','Arial Narrow',Arial,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.045em}
+#game #reserveAmmo{font:700 1.25em/1.1 var(--mono);color:#d5dbda;align-self:flex-end;margin-bottom:.2em}
+#game #magazine.low #loadedAmmo{color:#ff966d}
+#game #dot.sight{background:#fff;width:3px;height:3px;border:0;box-shadow:0 0 2px 1px #0508078a;outline:0}
+#game #dot.sight i{display:block;position:absolute;top:50%;left:50%;width:1.5px;height:7px;background:#fff;
+ box-shadow:0 0 1.5px 1px #07090c80;transform-origin:0 0;transform:rotate(var(--dir,0deg)) translate(-50%,var(--gap,6px))}
+#dot i:nth-child(2){--dir:90deg}
+#dot i:nth-child(3){--dir:180deg}
+#dot i:nth-child(4){--dir:270deg}
+#game #drillMark{color:white;filter:drop-shadow(0 0 1px #000);animation:confirmHit .14s ease-out both}
+#game #drillMark.lethal{color:#ff8051}
+@keyframes confirmHit{from{transform:scale(1.27)}to{transform:scale(1)}}
+#game :is(.field,.crewBox,#settings,#locker),#rbIdentity,#locksBrief{
+ border-color:#bac5c83d;border-top:2px solid #edb057;box-shadow:0 24px 54px #000a
+}
+#game :is(.field,.crewBox,#settings,#locker) button,#locksBrief button{font-weight:600;letter-spacing:.055em}
+@media(max-height:540px),(max-width:800px){
+ #game #belt,#game #magazine{font-size:.78em}
+ #game #hangar .front{left:5vw}
+ #game #hangar .logotype{width:80%;margin-bottom:4vh}
+ #game #drillScore{font-size:.78em;padding:.26em .42em}
+}
+
+/* Ranger. Shared colours for the depot, equipment and in-vehicle prompts. */
+#game,#settings,#locksBrief,#rbIdentity{
+ --ink:#0d1215;--hero:#edb153;--paper:#f3f0e8;--quiet:#c7ced0;
+ --seam:#c6d0d22e;--smoke:linear-gradient(110deg,#181e21fa,#0c1114fa);
+ --rb-warm:var(--hero);--rb-sky:#efc382;--hud-amber:#eeb362;
+ font-family:"Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",system-ui,sans-serif;
+ font-variant-numeric:tabular-nums
+}
+#game #hangar::before{filter:saturate(.8) contrast(1.08) brightness(.98);background-position:61% center}
+#game #hangar::after{background:linear-gradient(90deg,#05090cef 0%,#080e12c2 23%,#0a11152b 54%,transparent 76%),
+ linear-gradient(0deg,#06090b9e,transparent 30%,transparent 80%,#07111666)}
+#game #hangar .front{top:51%;left:7.5%;width:clamp(232px,min(28vw,51vh),565px)}
+#game #hangar .logotype{width:79%;margin:0 0 clamp(24px,6vh,88px)}
+#game #hangar .logotype svg{transform:scaleY(1.085)}
+#game #hangar .front nav{gap:.45em}
+#game #hangar .front nav>button{
+ color:var(--paper);font-weight:600;letter-spacing:.105em;font-size:clamp(16px,min(1.51vw,2.88vh),36px);
+ background:linear-gradient(100deg,#192229ef,#142028a6 74%,#131c22ac);
+ border:1px solid #bdc9ca26;border-left:3px solid #b1c1c18a;box-shadow:none;height:clamp(44px,8vh,100px);
+ padding:0 1.1em;gap:.92em;transition:background .14s,color .14s,transform .14s
+}
+#game #hangar .front nav>button svg{width:1.32em;height:1.32em;stroke-width:1.65}
+#game #hangar .front nav>#combat:not(:hover):not(:focus-visible){
+ background:linear-gradient(103deg,#efb65e,#d79d4f);border-color:#e9b361;border-left-color:#ffe1a3;color:#15191a
+}
+#game #hangar .front nav>#combat :is(i,svg){color:inherit}
+#game #hangar .front nav>button:is(:hover,:focus-visible){
+ color:#101619;background:var(--paper);border-color:var(--paper);border-left-color:var(--hero);
+ box-shadow:inset 3px 0 var(--hero);transform:translateX(.23em)
+}
+#game #hangar .front nav>button:is(:hover,:focus-visible) :is(i,svg){color:inherit}
+#game #hangar .front nav>button:active{transform:translateX(.08em)}
+#settings::backdrop,#locksBrief::backdrop,#rbIdentity::backdrop{
+ background:#05090cc7;backdrop-filter:blur(8px) saturate(.61)
+}
+#game :is(#settings,.crewBox,.field,#locker),#rbIdentity,#locksBrief{
+ background:var(--smoke);border-radius:3px;border:1px solid var(--seam);border-top:2px solid var(--hero)
+}
+#game #settings{width:min(94vw,40.5em);font-size:clamp(13px,2.09vh,20px)}
+#game #settings .config{background:transparent;border:none;box-shadow:none;gap:.67em;padding:1.35em 1.65em}
+#game #settings .prefHead svg{width:1.55em;height:1.55em;color:var(--hero)}
+#game #settings .prefHead h2{letter-spacing:.05em;font-size:1.4em}
+#game #settings .tabs{background:#080e11c9;padding:0;border:0;gap:1px;border-radius:0}
+#game #settings button{color:var(--paper);border-color:var(--seam);background:#202a2f}
+#game #settings :is(.tabs,.povPref) button[aria-pressed=true]{
+ color:#ffce82;background:#393124;box-shadow:inset 0 -2px var(--hero)
+}
+#game #settings :is(.tabs,.povPref) button[aria-pressed=false]{color:var(--quiet);background:#11181c}
+#game #settings button:is(:hover,:focus-visible){background:#354046;color:white;border-color:var(--quiet)}
+#game #settings #prefDone,#game #overlay #close,#locksBrief .briefActions #locksCrew{background:var(--hero);color:#101518;border-color:#efb75e}
+#game #settings .screenMode{border-bottom:1px solid var(--seam);padding:.68em 0}
+#game #settings .tankID{padding-top:.35em}
+#game #settings label{margin:.82em .1em;column-gap:1em}
+#game #settings input[type=range]{height:5px;border:none;border-radius:1px;background:linear-gradient(to right,var(--hero) var(--amount),#404a4f var(--amount))}
+#game #settings input::-webkit-slider-thumb{border-radius:1px;background:#f6efde;border:1px solid #a89675;height:1.16em;width:.66em;box-shadow:none}
+#game #settings output{color:#ffcb7d;font-weight:600}
+#game #settings p{font-size:.86em;color:#adb9bc;margin:.28em 0 .6em;line-height:1.45}
+#game #settings #prefNotice{color:#d6b986;letter-spacing:.025em;padding-top:.12em}
+#game #settings #bindings h3{color:#ebba76;font-size:.9em}
+#game #settings #bindings kbd,#game #guideKey kbd,#game #keys kbd,#game #hint kbd,#game #pauseHints kbd{
+ background:#131a1ef2;color:#f7cb87;border:1px solid #d9c39866;border-radius:2px;
+ box-shadow:none;font-weight:600;letter-spacing:.012em
+}
+#game #settings #bindings .listen kbd{background:var(--hero);color:#16191b}
+#game #settings .prefFooter{border-top:1px solid var(--seam);padding-top:.85em}
+#game #settings #prefBody{scrollbar-color:#8a7960 #141a1e}
+#game #overlay .dispatch,#game #overlay .sectorInfo,#locksBrief .lockLayout{background:var(--smoke)}
+#game #overlay nav button{border:1px solid var(--seam);background:#1c252a}
+#game #overlay nav button:is(:hover,:focus-visible){background:#2b353b;color:var(--paper);border-color:#dbac6a}
+#game #overlay #manual summary{font-weight:650;letter-spacing:.04em}
+#game #overlay #manual details[open] summary{color:#f2bd70}
+#locksBrief .briefTop,#locksBrief .post i,#locksBrief .post strong{color:var(--hero)}
+#locksBrief .post i{background:#deaa5812;border-color:#e6b9749c}
+#locksBrief .briefTip{background:#080d10;border-color:var(--hero);line-height:1.7}
+#locksBrief .briefBody>p:first-of-type{color:#d8dedd}
+#game :is(#hint,#streetGuide,#toast,#work,#guideKey,#keys){
+ background:linear-gradient(92deg,#0a1115f0 0,#111a1fbc 100%);font-weight:550;
+ color:#f2f1ea;border:1px solid #c4c9c528;border-radius:2px;box-shadow:0 1px 4px #0003
+}
+#game :is(#hint,#streetGuide,#toast,#work){border-left:3px solid var(--hero);line-height:1.52;letter-spacing:.03em}
+#game #streetGuide.secure{border-left-color:#97caaa}
+#game #drillScore{background:#0c1216cb;border:1px solid #aab7ba42;border-top:2px solid var(--hero);font-size:1em;letter-spacing:.04em;padding:.47em .78em}
+#game #drillScore span{color:#ced5d8;font-size:.92em;white-space:nowrap}
+#game #drillScore span b{margin-left:.21em;font-weight:700;font-size:1.06em}
+#game .rangeID,#game.practice header .brand #crew,#game.practice header .brand .callsign{display:none}
+#game.practice header .brand .rangeID{display:flex;align-items:center;gap:.52em;padding:.1em .15em .1em .4em;font-size:1em;font-weight:600;letter-spacing:.055em;color:var(--paper)}
+#game.practice .rangeID svg{width:1.36em;height:1.36em;stroke:var(--hero);stroke-width:1.65;stroke-linecap:round;fill:none}
+#game.practice header .brand .vitals:not(.full){margin:.2em .35em}
+#game #magazine{border-right:2px solid var(--hero);padding-right:.78em;background:linear-gradient(90deg,transparent,#070c10b8 24%,#090e12dc);font-variant-numeric:tabular-nums}
+#game #magazine #selector{color:#e9c693;font-weight:600}
+#game #belt>div.packed.selected{background:linear-gradient(160deg,#604827c9,#312e26ea);border-color:#e7b569}
+#game #rbConsole .rbPod{border-top:1px solid #c3cecf54;background:linear-gradient(90deg,#080d10ed,#0d1519bb)}
+#game #rbConsole .rbPod .rbCap{letter-spacing:.095em;color:#d7dedf}
+#game #rbConsole .rbPod:after{background:var(--hero)}
+@media(max-height:600px),(max-width:830px){
+ #game #settings .config{padding:.8em 1.15em;gap:.42em}
+ #game #settings .screenMode{padding:.43em 0}
+ #game #drillScore{padding:.36em .44em;font-size:.81em}
+ #game #hangar .front{left:6%;width:max(214px,38vh)}
+ #game #hangar .logotype{width:min(85%,40vh);margin:0 0 4vh}
+ #game #hangar .front nav>button{height:clamp(37px,9vh,53px);font-size:15px}
+}
+@media(max-width:590px){#game #hangar .front{width:clamp(185px,58vw,253px)}#game #hangar::before{background-position:69% center}}
+@media(prefers-reduced-motion:reduce){#game #hangar .front nav>button{transition:none}}
+
+/* Keep the bore axis clear while loading or spotting a fall of shot. */
+#game #optic.gun{background:radial-gradient(circle,transparent 0 38vmin,#111a1b50 40vmin,#0a0c0c 42.2vmin,#60615a 42.5vmin,#161b1a 43vmin,#070808 46vmin)}
+#game #optic.gun::before{border-color:#e1bf82ab;border-radius:50%;box-shadow:0 0 0 1px #1216119c;background:radial-gradient(circle,#ffc857 0 1.6px,#301e0d 1.7px 2.6px,transparent 3px)}
+#game #optic.gun::after{background:linear-gradient(#1c1e1b,#1c1e1b) center/100% 1px no-repeat,linear-gradient(#1c1e1b,#1c1e1b) center/1px 100% no-repeat}
+#game #gunState{position:absolute;bottom:7%;right:2.3%;color:#ffcc80;letter-spacing:.05em;font-size:1em;padding:.46em .84em;background:#13181bd9;border-left:2px solid currentColor;pointer-events:none;font-variant-numeric:tabular-nums}
+#game #gunState.ready{color:#bee1be}
+#game #overlay #training button[data-training^=testSeat]{border-left:2px solid var(--hero);background:#222c31}
+#game #overlay #training button[data-training^=testSeat]:is(:hover,:focus-visible):enabled{background:#354349;color:#ffcd7b}
+
+/* Native relative mode still receives ordinary WebView button events. */
+#game[data-look="locked"]:not(.atRest),
+#game[data-look="locked"]:not(.atRest) * { cursor: none !important; }
+#game #lockError { color: #ffd38e; font-size: .88em; line-height: 1.4; padding: .45em 0; }
+
+#game #settings .movePref kbd{
+  margin-left:.46em;font:600 .86em var(--mono);color:var(--hero);border:1px solid var(--seam);
+  background:#11181c;padding:.15em .4em;white-space:nowrap;
+}
+#game #settings .movePref button{min-width:5.8em}
+@media(max-width:480px){
+  #game #settings .movePref button{min-width:0;padding-inline:.68em}
+  #game #settings .movePref kbd{margin-left:.12em}
+}

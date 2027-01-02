@@ -4,8 +4,7 @@ using UnityEngine;
 namespace LetsTank
 {
     // Loads authored map JSON files from Resources/Maps into MapLibrary once per
-    // play session. The editor workbench writes the same folder, so a saved map
-    // enters the hangar without extra wiring.
+    // play session, including workbench maps that have no main menu shortcut.
     public static class MapCatalog
     {
         public const string Folder = "Maps";

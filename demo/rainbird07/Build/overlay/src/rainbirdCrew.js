@@ -1,9 +1,12 @@
+import {fieldCrew} from './fieldCrew.js';
 import * as T from 'three';
 import {instantiate} from './models.js';
 
 // Rainbird shares the Swift pose library. Its forearm, sleeve and palm
 // are siblings under the jacket, not descendants of an elbow bone.
 export function rainbirdCrew(parent,shadows=false){
+  const actor=fieldCrew(parent,shadows);
+  if(actor)return actor;
   const model=instantiate('crew');
   if(!model)return null;
   const {root:avatar,clips}=model,bones={},skeletons=new Set();

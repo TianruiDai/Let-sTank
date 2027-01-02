@@ -1,3 +1,4 @@
+import {Armour} from './armour.js';
 import {Enamel} from './enamel.js';
 import {geometry as imported} from './models.js';
 import {actorKey} from './refit.js';
@@ -5,7 +6,8 @@ import {actorKey} from './refit.js';
 // Bake each design once. Every instance still owns its paint for hit effects.
 import * as T from 'three';
 import {sculpt} from './crewman.js';
-import {attachMotion} from './axisMotion.js';
+import {fieldSentinel} from './fieldCrew.js';
+import {attachMotion,muzzle,scopeGlint} from './axisMotion.js';
 
 const pi=Math.PI,half=pi/2,signs=[-1,1],V=(...a)=>new T.Vector3(...a);
 const canvas=0x685985,sand=0x8980aa,sun=0xdad4f2,dust=0xad4160,ochre=0x40304d;
@@ -49,8 +51,8 @@ function tools({add,box,tube,round,line}){
     g.applyQuaternion(new T.Quaternion().setFromUnitVectors(V(0,1,0),v.normalize()));
     add(g,c,m.x,m.y,m.z);
   }
-  function cross(w,draw){
-    for(const [col,t] of [[white,.42],[ink,.24]]){
+  function cross(w,draw,ground=white,core=ink){
+    for(const [col,t] of [[ground,.42],[core,.24]]){
       draw(col,w,t*w);draw(col,t*w,w);
     }
   }
@@ -230,7 +232,11 @@ function panzer({box,tube,round,shell,rod,cross,plate},joint){
 // A taildragger. The whole fuselage climbs toward the prop shaft;
 // wings taper and rise away from the root, including the painted markings.
 function fighter({box,tube,round,rod,shell,plate,cross},joint){
-  const sky=0xd1def1,amber=0xff4e64,green=0x372951,blue=0x6986cc;
+  // FieldEnemy contains the moving tank rig only. Keep the range fighter's
+  // splinter pattern, glazing and unit stripes in the field palette at bake.
+  const sky=0x77847f,amber=0xb58237,green=0x42483b,blue=0x385463;
+  const canvas=0x596154,sand=0x676c5b,dust=0x716849,olive=0x394038,khaki=0x535a4c;
+  const ink=0x1f211f,iron=0x433d36,steel=0x79796b,glass=0x2b3d45,white=0xb4b49b,rubber=0x222321;
   const axis=z=>1.436+.162*z;
   const stations=[[-4.53,.042,.086],[-4.18,.148,.217],[-3.72,.189,.282],[-3.19,.212,.337],[-2.866,.237,.364],
     [-2.522,.274,.39],[-1.98,.305,.411],[-1.016,.374,.46],[-.63,.401,.495],[.076,.454,.511],
@@ -273,7 +279,7 @@ function fighter({box,tube,round,rod,shell,plate,cross},joint){
       const d=c===ink?.023:.016;
       const corner=(a,b)=>side(-1.496+a*w*.5,b*h*.282-.024,d);
       plate(c,[corner(1,1),corner(1,-1),corner(-1,-1),corner(-1,1)],V(s,0,0));
-    });
+    },white,ink);
     for(const d of signs)rod(ink,.032,side(-2.133,d*.107,.016),side(-2.299,0,.015));
     for(const [z,r] of [[-3.46,.08],[-3.11,.115],[-2.719,.061],[-.876,.108],[-.579,.075]]){
       const spot=[[-1,-.33],[-.59,.96],[.51,.69],[1.28,.015],[1,-.68],[-.54,-.91]];
@@ -299,12 +305,18 @@ function fighter({box,tube,round,rod,shell,plate,cross},joint){
         return [s*x,wing(x)+.13-x*.012+(c===ink?.009:0),.967+b*h*.5];
       };
       plate(c,[corner(1,1),corner(1,-1),corner(-1,-1),corner(-1,1)],V(0,1,0));
-    });
+    },white,ink);
     rod(iron,.012,[s*1.187,1.337,.008],[s*4.76,1.576,.588]);
     box(s<0?0x9d2d22:0x279077,s*4.98,1.528,1.112,.053,.078,.199);
     box(olive,s*1.56,1.118,.699,.798,.227,1.067);
     box(ink,s*1.56,1.118,1.24,.665,.145,.041);
     rod(iron,.037,[s*1.788,1.278,1.831],[s*1.788,1.278,2.241]);
+    // Split radiator shutters, port collars and wing-root walk strips.
+    for(let i=-3;i<=3;i++)box(steel,s*1.56+i*.081,1.118,1.265,.021,.132,.035);
+    rod(steel,.063,[s*1.788,1.278,1.831],[s*1.788,1.278,1.974],.049);
+    rod(ink,.024,[s*1.788,1.278,2.233],[s*1.788,1.278,2.25]);
+    box(olive,s*.684,1.341,.809,.326,.017,1.088,-.014,0,s*.068);
+    for(const x of [.519,.851])rod(steel,.009,[s*x,wing(x)+.112,.267],[s*x,wing(x)+.112,1.366]);
     // Narrow, outward-splayed landing gear and their flush wheel covers.
     joint('gear');
     const x=s*1.168;
@@ -315,10 +327,18 @@ function fighter({box,tube,round,rod,shell,plate,cross},joint){
     tube(steel,x,.342,1.72,.21,.221,.21,0,0,half);
     tube(iron,x,.342,1.72,.128,.24,.128,0,0,half);
     tube(sand,x,.342,1.72,.062,.252,.062,0,0,half);
-    joint('body');
     for(let i=0;i<6;i++){
-      const z=2.201+i*.174;
-      box(iron,s*(.513-i*.008),axis(z)+.018,z,.116,.14,.141,-.168,s*.47);
+      const a=i*pi/3;
+      tube(khaki,x+s*.119,.342+.166*Math.sin(a),1.72+.166*Math.cos(a),.024,.022,.024,0,0,half);
+    }
+    rod(steel,.075,[s*.918,.78,1.544],[s*1.05,.545,1.637]);
+    joint('body');
+    // Rear-swept exhaust stubs end in a dark recessed bore and a rolled lip.
+    for(let i=0;i<6;i++){
+      const z=2.201+i*.174,x=.51-i*.008,y=axis(z)+.018;
+      box(iron,s*x,y,z,.116,.157,.158,-.168,s*.47);
+      rod(steel,.068,[s*x,y,z],[s*(x+.15),y-.026,z-.104],.059);
+      rod(ink,.046,[s*(x+.138),y-.025,z-.096],[s*(x+.155),y-.027,z-.108]);
     }
   }
   joint('gear');
@@ -603,6 +623,16 @@ function bake(kind,role){
     if(!geometry){
       geometry=sculpt(p=>draw.forEach(f=>f(p)));
       geometry.translate(-pivot.x,-pivot.y,-pivot.z);
+      if(kind==='plane'){
+        // Glazing remains smooth. A matt underbody and rubber tyres stay
+        // distinct from painted aluminium within the same rigid mesh.
+        const c=geometry.attributes.color,a=new Uint8Array(c.count*4);
+        for(let i=0;i<c.count;i++){
+          const red=c.getX(i),blue=c.getZ(i);
+          a.set(blue>red*1.42?[17,58,0,0]:id==='gear'&&red<.025?[2,222,0,18]:[37,158,25,0],4*i);
+        }
+        geometry.setAttribute('_armour',new T.BufferAttribute(a,4,true));
+      }
     }
     geometry.computeBoundingSphere();
     parts.push({id,parent,geometry,offset:pivot.clone().sub(joints.get(parent).pivot)});
@@ -611,10 +641,11 @@ function bake(kind,role){
 }
 
 export function buildAxis(kind,role='rifle'){
+  if(kind==='soldier'&&imported('crew','sentinelBelt'))return fieldSentinel(role,contact(kind),muzzle,scopeGlint);
   const key=kind==='soldier'?role:kind;
   if(!cache.has(key))cache.set(key,bake(kind,role));
   const {parts,shade}=cache.get(key),group=new T.Group(),rig={};
-  const paint=new Enamel({roughness:.49});
+  const paint=parts[0].geometry.hasAttribute('_armour')?new Armour():new Enamel({roughness:.49});
   for(const {id,parent,geometry,offset} of parts){
     const mesh=new T.Mesh(geometry,kind==='tank'&&id!=='body'?paint.clone():paint);
     mesh.name='axis.'+id;

@@ -1,0 +1,49 @@
+#game #hangar{--gold:#ffc556;--navy:#142637;--butter:#ffedc5;background:#273c4a}
+#game #hangar::before,#game #crewPanel::before{background:#203747 url("data:image/svg+xml;base64,/* QUAY */") 64% center/cover no-repeat;filter:none}
+#game #hangar::after{background:linear-gradient(90deg,#0e2335f7,#132739e6 22%,#192d3e80 40%,transparent 68%),linear-gradient(0deg,#112235ac,transparent 23%)}
+#game #hangar .cinders{display:none}
+#game #hangar .opsTitle{filter:drop-shadow(.08em .25em 0 #0f1d2d);color:#fff1cc;transform:skewX(-6deg)}
+#game #hangar .location{color:#ffd277}
+#game #hangar .operation nav{gap:.6em}
+#game #hangar .operation nav>button,#game #hangar .operation nav>#combat,#game #hangar .operation nav>#combat:not(:hover):not(:focus-visible){
+ border:solid .14em #112536;border-radius:.75em;background:#36576b;color:#fff3da;box-shadow:0 .21em 0 #0c1e30,inset 0 .14em #fff2;min-height:2.7em;transform:none;letter-spacing:.11em}
+#game #hangar .operation nav>#combat,#game #hangar .operation nav>#combat:not(:hover):not(:focus-visible){background:#ffc459;color:#172939;box-shadow:0 .21em 0 #0c1e30,inset 0 .14em #ffdf91,inset 0 -.19em #dd883e}
+#game #hangar .operation nav>button:is(:focus-visible,:hover),#game #hangar .operation nav>#combat:is(:focus-visible,:hover){background:#ffde8c;color:#172939;transform:translateX(.22em)}
+#game #hangar .operation nav>button svg{color:inherit}
+#flock{position:absolute;top:7%;height:83%;width:44%;left:48%;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;isolation:isolate}
+#flock:before{content:'';position:absolute;width:67%;height:13%;left:16.5%;bottom:11%;border-radius:50%;background:#12273869;box-shadow:0 .6em 2em #1a27373b;z-index:-1}
+#birdTitle{position:absolute;max-width:85%;top:1%;z-index:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;letter-spacing:.08em;background:#14293cf7;color:#ffefce;padding:.32em 1em;border-radius:.85em;font-size:1.05em;box-shadow:0 .16em #101f30;border:.11em solid #ffe0a5}
+#birdStage{display:block;width:100%;height:91%;cursor:grab;margin-top:-3%;outline:none}
+#birdStage:active{cursor:grabbing}
+#game #hangar :is(#birdOpen,#birdEdit button){border:.12em solid #102333;color:#fff1ce;background:#34556b;box-shadow:0 .15em #101e2d;border-radius:.65em;display:flex;align-items:center;justify-content:center;gap:.48em;cursor:pointer;font-weight:800;line-height:1.25;transition:filter .12s}
+#game #hangar :is(#birdOpen,#birdEdit button):is(:hover,:focus-visible){filter:brightness(1.24)}
+#game #hangar #birdOpen{position:absolute;bottom:0;padding:.53em 1.05em;color:#fff1ce;border-color:#172336;box-shadow:inset 0 .12em #fff2,0 .2em #102031}
+#birdOpen svg{width:1em;height:1em}
+#birdEdit{position:absolute;top:49%;left:7vw;transform:translateY(-50%);width:min(36vw,55vh);min-width:256px;background:#1b3347f8;border:.2em solid #132235;box-shadow:0 .45em 0 #102237,0 .6em 3em #131d3160,inset 0 .14em #5b8195;border-radius:1.24em;padding:1.43em 1.62em;display:grid;gap:.6em;text-align:left;font-size:clamp(12px,min(1.48vw,2.6vh),36px);max-height:92vh;overflow:auto;color:#ffefc9}
+#birdEdit h2{margin:0 0 .2em;color:#ffcc63;font-size:1.38em;letter-spacing:.11em}
+#birdEdit label{font-size:.86em;color:#c9e0e2}
+#birdCall{border:.13em solid #102031;border-radius:.54em;padding:.55em .65em;font:inherit;font-size:1em;color:#213141;background:#fff2d5;min-width:0;width:100%;user-select:text}
+#birdSwatches{display:grid;grid-template-columns:repeat(5,1fr);gap:.46em;margin-bottom:.3em}
+#game #hangar #birdSwatches button{background:var(--swatch);border-radius:.62em;height:1.68em;box-shadow:inset .03em -.18em #0002}
+#game #hangar #birdSwatches [aria-pressed=true]{outline:.12em solid #ffdf8d;outline-offset:.03em}
+#game #hangar #birdSwatches [aria-pressed=true]:after{content:'✓';color:#152537;font-weight:900;text-shadow:0 0 .2em #fff}
+.plumeOption{display:grid;grid-template-columns:25% 2em 1fr 2em;align-items:center;text-align:center;margin-bottom:.44em}
+.plumeOption label{text-align:left}
+#game #hangar #birdEdit .plumeOption button{height:1.65em;font-size:1.12em}
+.plumeOption b{font-size:.91em}
+.birdSave{display:grid;grid-template-columns:1fr 1.62fr;gap:.6em}
+#game #hangar .birdSave button{height:2.46em}
+#game #hangar #birdSave{background:#ffc35c;color:#18273d}
+#game #birdSelf{line-height:1.35;color:#fff0cd;font-size:.82em;max-width:14em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#birdSelf:before{content:'';display:inline-block;vertical-align:middle;margin-right:.45em;background:var(--plume);width:.77em;height:.77em;border-radius:50%;border:1px solid #fff6}
+#game #world{filter:saturate(1.18) contrast(1.015) brightness(1.07)}
+#game #shade{background:radial-gradient(ellipse at 50% 47%,transparent 56%,#15213632)}
+#game #boot,#game #crewPanel{background:linear-gradient(145deg,#243d51,#102030)}
+#game #boot strong{color:#ffe1a2}
+#game :is(#settings,#locksBrief,#leaveCheck,#overlay .pane,#crewPanel .roomShell){border-radius:18px;--brass05:#ffce6c;--rb-warm:#ffc761;--hud-amber:#ffcb69}
+@media(max-aspect-ratio:5/4){#flock{left:52%;width:47%}#birdEdit{left:3vw;width:45vw}#game #hangar .operation{width:41vw;left:6vw}}
+#game #crewPanel .roomRight{margin-left:auto}
+#game #crewPanel :is(button,input,select){border-radius:.6em}
+#game #crewPanel :is(#makeCrew,#crewGo,#crewToggle){background:#ffca6a;color:#17293b;border-color:#ef9f40}
+#game #crewPanel :is(.roomTop,.roomHead){border-color:#68838b69}
+#game #hangar .operation nav>button:active{transform:translateY(.1em)}

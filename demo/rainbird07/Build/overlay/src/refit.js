@@ -1,3 +1,5 @@
+import {Workshop} from './toolFinish.js';
+import {Armour} from './armour.js';
 import {Enamel} from './enamel.js';
 
 // Each named component is authorable in its own pivot frame. Keep existing
@@ -13,7 +15,7 @@ export function cabinParts(root){
   function visit(o,parent){
     const id=o.userData.interact||parent;
     // Weapons are independent assets. Do not depend on their mesh ordering.
-    if(['rifle','pistol','pistol2','smg'].includes(id))return;
+    if(o.userData.chamberRound||['rifle','pistol','pistol2','smg'].includes(id))return;
     if(o.isMesh&&o.geometry?.attributes.color?.itemSize===3&&o.material.vertexColors&&!o.material.transparent&&!o.material.map){
       const b='Station_'+clean(id||o.name||'fixed');
       const i=serial.get(b)||0;serial.set(b,i+1);
@@ -26,11 +28,16 @@ export function cabinParts(root){
 export function refitCabin(root){
   for(const [k,mesh] of cabinParts(root)){
     const g=geometry('cabin',k);
+    // Portable equipment already has a material and geometry in its own
+    // pivot frame. Never replace one of those parts with baked rack props.
+    if(mesh.userData.portablePart)continue;
     if(g){
       mesh.geometry=g;
       // Recess only the bulkhead behind the live controls, clearing the port.
       if(k==='Station_drive_4')mesh.scale.y=.764;
-      mesh.material=new Enamel({roughness:.46});
+      if(k.startsWith('Station_breech_'))mesh.material=new Workshop(4);
+      else if(/^Station_(channel|power|mic|mg|elevate|traverse|fire|drive|gun)_/.test(k))mesh.material=new Workshop(0);
+      else mesh.material=new Enamel({roughness:.46});
     }
   }
 }
@@ -41,7 +48,7 @@ export function vehicleParts({hull,tower,gun}){
   return Object.entries(map).map(([k,obj])=>[k,obj,obj.children.filter(c=>c.isMesh&&!c.isInstancedMesh&&!c.material.map&&!c.material.transparent)]);
 }
 export function refitVehicle(model){
-  const finish=new Enamel();
+  const finish=new Armour();
   for(const [name,owner,sources] of vehicleParts(model)){
     const keys=name==='Hull'?['Hull','SuspensionL','SuspensionR']: [name];
     const shapes=keys.map(k=>geometry('sherman',k));
@@ -53,6 +60,9 @@ export function refitVehicle(model){
     for(const o of sources){owner.remove(o);o.geometry.dispose();}
     for(const [i,g] of shapes.entries()){
       const mesh=new T.Mesh(g,finish);mesh.castShadow=mesh.receiveShadow=true;
+      if(name==='Cannon'||name==='LongGun'){
+        mesh.scale.x=mesh.scale.y=.65;
+      }
       mesh.name=keys[i];owner.add(mesh);
     }
   }

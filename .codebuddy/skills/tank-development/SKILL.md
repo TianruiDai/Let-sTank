@@ -4,6 +4,8 @@ description: Implement and verify gameplay, simulation, editor, rendering and ne
 ---
 # 工程修改
 
+凡涉及模型或外观，先按 ../tank-modeling/SKILL.md 执行用户指定的固定版建模流程。
+
 从仓库根目录读取 AGENTS.md 和 GLOSSARY.md。用 git status 和 git diff 确认本地修改，保留用户工作。查阅 docs/SCENE_WORKBENCH.md 的模块表，仅加载任务需要的源码，避免读取美术二进制、Library 或巨型生成文件。
 
 - 涉及新操作先写失败的最小测试，再修改对应模块。维持内置模式、试炼场 v1、v2 及 v0.22 冻结验收的独立性。新增 Unity 资产保留 .meta，避免手写或提交场景缓存。

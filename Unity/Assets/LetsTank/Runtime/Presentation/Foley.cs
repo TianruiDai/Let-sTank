@@ -12,7 +12,7 @@ namespace LetsTank
         readonly int[] shots = new int[4];
         int main, mg, hp, hull, seat;
         bool reloading, slashing, listening;
-        float clock, stride;
+        float clock, stride, previousReload, previousBolt;
         string held, chamber;
 
         public Foley(GameObject root)
@@ -59,12 +59,34 @@ namespace LetsTank
             return clip;
         }
 
+        void StreetFire(WorldState w, Vector3 ear)
+        {
+            // A snapshot can carry several shots. Keep the nearest of each kind
+            // and play each timestamp once, including on a remote crew station.
+            float shell = 0, small = 0, spark = 0;
+            foreach (var fx in w.field.effects)
+            {
+                if (fx.born <= clock || fx.born > w.time) continue;
+                float distance = Vector3.Distance(ear, fx.a);
+                if (fx.kind == FieldFx.Cannon) shell = Mathf.Max(shell, .8f / (1 + distance * .055f));
+                if (fx.kind == FieldFx.Muzzle) small = Mathf.Max(small, .42f / (1 + distance * .075f));
+                if (fx.kind == FieldFx.Ricochet) spark = Mathf.Max(spark, .17f / (1 + distance * .18f));
+            }
+            const float period = FrontlineEffects.SalvoPeriod;
+            if (Mathf.FloorToInt((w.time - .21f) / period) > Mathf.FloorToInt((clock - .21f) / period))
+                shell = Mathf.Max(shell, .14f);
+            if (shell > 0) events.PlayOneShot(cannon, shell);
+            if (small > 0) events.PlayOneShot(burst, small);
+            if (spark > 0) events.PlayOneShot(impact, spark);
+        }
+
         public void Update(WorldState w, int local, bool audible)
         {
             var p = w.players[local];
             var tank = w.tank;
             float dt = Mathf.Clamp(w.time - clock, 0, .12f);
             bool play = audible && listening && clock <= w.time;
+            if (play && BellfoundryLocks.Frontline(w)) StreetFire(w, p.outside ? p.position : tank.position);
             clock = w.time;
             if (!audible && listening) events.Stop();
             listening = audible;
@@ -77,6 +99,22 @@ namespace LetsTank
             }
             else if (motor.isPlaying) { motor.Stop(); motor.volume = 0; }
 
+            int gun = Sim.SelectedGun(p);
+            float exchange = gun >= 0 && p.reload > 0 ? 1 - p.reload / Sim.ReloadTime[gun] : 0;
+            float action = gun == 2 ? Sim.ShotAge(p,gun) : 10;
+            if (play && p.holding == held && p.seat == 0)
+            {
+                // Each cue belongs to a mechanical threshold, not a render frame.
+                if (previousReload < .19f && exchange >= .19f) events.PlayOneShot(bolt,.12f);
+                if (previousReload < .70f && exchange >= .70f) events.PlayOneShot(bolt,.28f);
+                if (action < 1 && exchange == 0)
+                {
+                    if (previousBolt < .20f && action >= .20f) events.PlayOneShot(bolt,.15f);
+                    if (previousBolt < .65f && action >= .65f) events.PlayOneShot(bolt,.24f);
+                }
+            }
+            previousReload = exchange;
+            previousBolt = action;
             bool reload = p.reload > 0 || p.work == "load" || (p.seat == 2 && tank.mgReload > 0);
             if (play)
             {
@@ -89,7 +127,12 @@ namespace LetsTank
                 if (p.seat == 0 && Sim.FootClearance(w,p) <= .01f && p.work != "climb")
                 {
                     stride += dt * p.velocity.magnitude;
-                    if (stride > .92f) { events.PlayOneShot(boots, p.crouched ? .08f : .19f); stride = 0; }
+                    float step = CrewMotion.StepLength(p);
+                    if (stride >= step)
+                    {
+                        events.PlayOneShot(boots, p.crouched ? .08f : p.running ? .23f : .17f);
+                        stride %= step;
+                    }
                 }
             }
             else stride = 0;

@@ -5,6 +5,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {drawMap} from './chart.js';
 import {makePistol} from './pistol.js';
 import {makeLongArm} from './longarm.js';
+import {gunOnRack} from './kit.js';
 import {ammoName} from './sim.js';
 
 const black=0x172327,dark=0x344440,olive=0x75894c,
@@ -276,7 +277,7 @@ export function buildEquipment(root,add){
   // Four dedicated bays on the turret wall. Each backplate is a generous
   // hit target that remains selectable after its weapon has been removed.
   const armory=group(root,1.085,1.462,.193,-Math.PI/2-.176);
-  add('armory',armory);
+  add('armory',armory);armory.userData.rackFixture=true;
   box(armory,dark,0,0,0,1.004,.689,.049);
   for(let j=0;j<8;j++)box(armory,j%2?0x8c5032:0x965937,0,.28-.08*j,.029,.962,.078,.018);
   for(const k of [-1,1]){
@@ -287,7 +288,7 @@ export function buildEquipment(root,add){
   }
   const slots=[];
   function mount(id,name,x,y,w,h,offset,lift,scale){
-    const hook=group(armory,x,y,.041);add(id,hook);
+    const hook=group(armory,x,y,.041);add(id,hook);hook.userData.rackFixture=true;
     const long=id==='rifle'||id==='smg';
     box(hook,0x312d21,0,0,.003,w,h,.023);
     box(hook,0x534634,0,0,.014,w-.015,h-.015,.006);
@@ -324,7 +325,7 @@ export function buildEquipment(root,add){
     box(ammo,0x974429,i*.026,.087,.04,.019,.02,.02);
   }
   panel(ammo,0,-.036,.05,.112,.035,'AMMO','#d1e2ed','#214050');
-  panel(ammo,0,-.127,.04,.118,.036,'补 满');
+  panel(ammo,0,-.127,.04,.118,.036,'备 弹');
   // Bake paint into vertex colors within each moving or interactive assembly.
   // Leave lamp materials and lettering independent for the simulation to update.
   const painted=new T.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.78});
@@ -362,15 +363,18 @@ export function buildEquipment(root,add){
   for(const slot of slots){
     const {hook,id,offset,lift,scale}=slot;
     const model=id==='smg'||id==='rifle'?makeLongArm(id):makePistol(id);
+    // The hook remains a named assembly for cabin material binding. Only
+    // the actual gun is a pickup: a ray between guns stops on the timber.
+    add(id,model);
     hook.add(model);model.scale.setScalar(scale);
     model.position.set(offset,lift,.076);model.rotation.y=Math.PI/2;
     slot.model=model;
   }
   let chan=null,last=null,lastMap='';
   return (s,dt)=>{
-    for(const slot of slots)slot.model.visible=!s.kit.slots.includes(slot.id)&&!s.claimed?.includes(slot.id);
+    for(const slot of slots)slot.model.visible=gunOnRack(s,slot.id);
     const unit=s.intel.support;
-    const version=[!!s.range,s.intel.known.join(':'),s.channel,s.radio,s.x.toFixed(0),s.z.toFixed(0),
+    const version=[!!s.range,s.range?.run?.known.join(':'),s.range?.run?.trail.length,s.intel.known.join(':'),s.channel,s.radio,s.x.toFixed(0),s.z.toFixed(0),
       s.yaw.toFixed(1),unit?.id,unit?.x.toFixed(0),unit?.z.toFixed(0),unit?.arrived].join('/');
     if(version!==lastMap&&!s.seat){
       drawMap(paper,s,true);paperTex.needsUpdate=true;lastMap=version;

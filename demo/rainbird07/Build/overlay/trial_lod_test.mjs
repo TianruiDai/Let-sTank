@@ -8,6 +8,9 @@ const ctx=new Proxy({measureText:s=>({width:s.length*12})},{get:(o,k)=>o[k]??(()
 globalThis.document={createElement:()=>({getContext:()=>ctx})};
 globalThis.Path2D=class{moveTo(){}lineTo(){}closePath(){}};
 globalThis.__ASSETS__=Object.fromEntries(['oasis','opposition'].map(k=>[k,read('../../art/runtime/rainbird07/'+k+'.glb.gz').toString('base64')]));
+for(const [id,name] of [['crew','fieldCrew'],['opposition','FieldEnemy']])
+  __ASSETS__[id]=read('./src/'+name+'.glb.gz').toString('base64');
+__ASSETS__.guns=read('../../art/runtime/frontline/guns.glb.gz').toString('base64');
 await loadModels();
 for(const drill of [true,false]){
  const world=new T.Scene(),battle=battlefield(world),range=createRange(true,drill),s={time:1,range};
@@ -21,7 +24,10 @@ for(const drill of [true,false]){
     assert(Number.isFinite(count));
     const inside=frustum.intersectsObject(o);
     all+=count;if(inside)framed+=count;
-    if(o.material.onBeforeCompile.toString().includes('lights*diffuse')){
+    // Count the actual soldier subtrees across material and shader revisions.
+    let owner=o;
+    while(owner&&owner.name!=='axis.soldier')owner=owner.parent;
+    if(owner&&o.geometry.hasAttribute('color')){
       bank+=count;if(inside)framedBank+=count;
       const g=o.geometry;
       assert(g.attributes.color.count===g.attributes.position.count);
@@ -33,7 +39,8 @@ for(const drill of [true,false]){
  battle(s);
  const full=count();console.time('first LOD');battle(s,cam);console.timeEnd('first LOD');
  const reduced=count();console.log(drill?'practice':'africa',full,reduced,'bank ratio',reduced.bank/full.bank);
- const all=world.children[0],pick=all.getObjectByName('axis.soldier').children[0];
+ assert(full.bank>0&&reduced.bank>0&&reduced.bank<full.bank);
+ const all=world.children[0],pick=all.getObjectByName('axis.soldier').children.find(o=>o.isMesh&&o.name!=='axis.shadow');
  cam.position.copy(pick.parent.position);cam.position.y=1.59;battle(s,cam);const restored=pick.geometry;
  cam.position.z+=42;battle(s,cam);assert(pick.geometry!==restored);
  s.kit={aiming:true};battle(s,cam);assert(pick.geometry===restored);console.log('full detail regained in focus');

@@ -53,6 +53,11 @@ namespace LetsTank
         public bool active, outside, crouched, running, aiming, joined;
         public Vector3 position, velocity, destination, origin;
         public float yaw, pitch, eye = 1.36f, reload, cooldown, kick, recoilPitch, melee;
+        // Include spring state in snapshots so replay and the next tick agree.
+        public float handRecovery, handVelocity;
+        public float hitUntil, fireBuffer;
+        public int queuedGun = -1;
+        public bool lethalHit;
         public float emoteTime, hurt, progress, period, noticeTime, vertical, respawn, away;
         public int hp = 100, seat, emote, selected = -1, shotCount;
         public string notice = "", work = "", holding = "", focus = "";
@@ -62,19 +67,20 @@ namespace LetsTank
         public int[] ammo = {7, 30, 5, 7}, reserve = {14, 90, 20, 14};
         public float[] delays = new float[4];
         public bool previousAim, climbingBack;
+        [NonSerialized] internal float enemyHitAllowedAt;
     }
 
     public static partial class Sim
     {
         public static WorldState Create(int mode) => Build(Mathf.Clamp(mode, 0, 3), "", "");
 
-        // Called only by the solo range factory. Never move an existing crew.
-        internal static WorldState CreateRangeAtStation(int seat)
+        // Used only for new solo sessions. Never move an existing crew.
+        internal static WorldState CreateAtStation(int seat, string mapId = null)
         {
             if (seat!=1 && seat!=2) throw new ArgumentOutOfRangeException(nameof(seat));
-            var range=Create(1);
-            Sit(range,range.players[0],seat);
-            return range;
+            var world=mapId==null ? Create(1) : Create(mapId);
+            Sit(world,world.players[0],seat);
+            return world;
         }
 
         public static WorldState Create(string mapId)
@@ -205,8 +211,9 @@ namespace LetsTank
                 f.x = Axis(f.x); f.z = Axis(f.z);
                 f.dx = Look(f.dx); f.dy = Look(f.dy);
                 p.noticeTime = Count(p.noticeTime, dt);
-                p.kick = Count(p.kick, dt * 4.5f);
-                p.recoilPitch *= Mathf.Exp(-dt * (p.seat == 3 ? 5.25f : 10f));
+                RecoverSight(p, dt);
+                p.fireBuffer = Count(p.fireBuffer, dt);
+                if (f.use || p.hp <= 0 || p.seat != 0 || !p.outside) DropTrigger(p);
                 p.hurt = Count(p.hurt, dt * 1.7f);
                 p.emoteTime = Count(p.emoteTime, dt);
                 for (int g = 0; g < p.delays.Length; g++) p.delays[g] = Count(p.delays[g], dt);

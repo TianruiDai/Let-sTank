@@ -1,22 +1,44 @@
 import {MeshStandardMaterial,DoubleSide} from 'three';
 
-// Blender exports linear vertex paint. Preserve the cool optics, warning
-// cores and amber markers independently of the game's damage-flash color.
-// A subclass keeps the shader hook intact on shared and highlighted clones.
+// The gameplay layer still controls damage flashes, overlays and selection.
+// The metal finish stays in part space so scratches move with the turret.
 export class Enamel extends MeshStandardMaterial {
   constructor(options={}){
-    super({vertexColors:true,metalness:.18,roughness:.405,side:DoubleSide,...options});
+    super({vertexColors:true,metalness:.17,roughness:.72,side:DoubleSide,...options});
   }
   onBeforeCompile(shader){
-    shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',`
-      #include <emissivemap_fragment>
+    shader.vertexShader='varying vec3 castPos;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\ncastPos=position;');
+    shader.fragmentShader=`
+      varying vec3 castPos;
+      float hashSteel(vec3 p){
+        p=fract(p*.1031);p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);
+      }
+      float castGrain(vec3 p){
+        vec3 i=floor(p),d=fract(p);d=d*d*(3.-2.*d);
+        return mix(mix(mix(hashSteel(i),hashSteel(i+vec3(1,0,0)),d.x),
+          mix(hashSteel(i+vec3(0,1,0)),hashSteel(i+vec3(1,1,0)),d.x),d.y),
+          mix(mix(hashSteel(i+vec3(0,0,1)),hashSteel(i+vec3(1,0,1)),d.x),
+          mix(hashSteel(i+vec3(0,1,1)),hashSteel(i+vec3(1)),d.x),d.y),d.z);
+      }
+    `+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
       vec3 rb = vColor.rgb;
-      float cyan = step(.73,rb.b)*step(.44,rb.g)*(1.-step(.4,rb.r));
-      float red = step(.885,rb.r)*(1.-step(.155,rb.g))*(1.-step(.1,rb.b));
-      float gold = step(.94,rb.r)*step(.25,rb.g)*(1.-step(.62,rb.g))*(1.-step(.07,rb.b));
-      vec3 lights = cyan*vec3(.085,.74,1.28)+red*vec3(.95,.04,.009)+gold*vec3(.75,.25,.03);
-      float fresnel = pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
-      totalEmissiveRadiance += lights*diffuse+vec3(.045,.11,.17)*fresnel;
+      float value=dot(rb,vec3(.23,.69,.08));
+      vec3 base=mix(rb,vec3(value)*vec3(.89,.91,.84),.48);
+      if(max(rb.r,max(rb.g,rb.b))>.32){
+        base=vec3(.19,.204,.174)*(.49+.51*value);
+        if(rb.b>rb.r*1.33)base=vec3(.073,.10,.104);
+        if(rb.r>rb.g*2.4)base=vec3(.34,.088,.025);
+      }
+      float fine=castGrain(castPos*83.);
+      float stains=castGrain(castPos*vec3(7.,2.3,7.))*.7+.3*castGrain(castPos*17.);
+      float nick=smoothstep(.73,.89,mix(stains,fine,.6));
+      vec3 metal=mix(base,vec3(.25,.193,.127),nick*.79);
+      diffuseColor.rgb=metal*diffuse*(.51+.62*stains+.37*fine);
+    `).replace('#include <roughnessmap_fragment>',`
+      #include <roughnessmap_fragment>
+      roughnessFactor=clamp(.42+.4*stains+.15*fine-.18*nick,.28,.94);
     `);
   }
 }

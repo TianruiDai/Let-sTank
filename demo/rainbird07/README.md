@@ -1,4 +1,8 @@
-# 雨燕 07 · Windows 试玩版 0.22.2
+# 国王大道 · 北岸撤离
+
+在本项目根目录执行 `python demo/rainbird07/Build/rebuild.py .` 可构建北岸撤离 Windows 桌面版。运行方式见[开始试玩](开始试玩.txt)，地图分区、规则与回归方法见[北岸撤离开发说明](../../docs/NORTHBANK.md)。Unity 原生工程维持原有版本。
+
+## 历史版 0.22.2
 
 [下载试玩包和 Unity 工程](https://github.com/TianruiDai/Let-sTank/releases/tag/v0.22.2) · [驾驶与车内操作](开始试玩.txt) · [Unity 工程说明](雨燕07_界面与地图.md)
 

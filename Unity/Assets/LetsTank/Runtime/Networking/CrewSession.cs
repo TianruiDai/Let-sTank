@@ -35,7 +35,10 @@ namespace LetsTank
             => new CrewSession(Sim.Create(mode));
 
         public static CrewSession SoloRange(int seat)
-            => new CrewSession(Sim.CreateRangeAtStation(seat));
+            => new CrewSession(Sim.CreateAtStation(seat));
+
+        internal static CrewSession SoloDriver(string mapId)
+            => new CrewSession(Sim.CreateAtStation(1,mapId));
 
         public static CrewSession Solo(string mapId)
             => new CrewSession(Sim.Create(mapId));
@@ -43,8 +46,11 @@ namespace LetsTank
         public static CrewSession Host(int mode)
             => new CrewSession(Sim.Create(mode), new CrewRoom(LanRelay.Host()));
 
+        static WorldState StartMap(string mapId) => BellfoundryLocks.Matches(mapId)
+            ? Sim.CreateAtStation(1, mapId) : Sim.Create(mapId);
+
         public static CrewSession Host(string mapId)
-            => new CrewSession(Sim.Create(mapId), new CrewRoom(LanRelay.Host()));
+            => new CrewSession(StartMap(mapId), new CrewRoom(LanRelay.Host()));
 
         public static CrewSession Join(string address, string invite)
             => new CrewSession(Sim.Create(1), new CrewRoom(LanRelay.Join(address, invite)));
@@ -53,7 +59,7 @@ namespace LetsTank
             => new CrewSession(Sim.Create(mode), new CrewRoom(transport));
 
         public static CrewSession Host(string mapId, ICrewTransport transport)
-            => new CrewSession(Sim.Create(mapId), new CrewRoom(transport));
+            => new CrewSession(StartMap(mapId), new CrewRoom(transport));
 
         public static CrewSession Join(ICrewTransport transport)
             => new CrewSession(Sim.Create(1), new CrewRoom(transport));
@@ -80,7 +86,9 @@ namespace LetsTank
         public void ReleaseInput()
         {
             int slot = Player;
-            if (slot >= 0 && slot < frames.Length) frames[slot] = default;
+            if (slot < 0 || slot >= frames.Length) return;
+            frames[slot] = default;
+            if (IsHost) Sim.DropTrigger(world.players[slot]);
         }
 
         // The host or solo session advances the single authoritative world clock. Guests
@@ -106,7 +114,7 @@ namespace LetsTank
             if (room != null && !room.IsHost) return;
             if (room == null)
             {
-                world = world.mode == MapLibrary.CustomMode ? Sim.Create(world.mapId) : Sim.Create(world.mode);
+                world = world.mode == MapLibrary.CustomMode ? StartMap(world.mapId) : Sim.Create(world.mode);
                 Array.Clear(frames, 0, frames.Length);
                 elapsed = 0;
             }

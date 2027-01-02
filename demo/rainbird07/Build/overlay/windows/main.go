@@ -1,19 +1,17 @@
 //go:build windows
 
 // The standalone player hosts the same offline game as the web build.
-// Only fixed renderer, settings and window messages are accepted. No server or global hotkeys.
+// An optional private crew room starts only on a player-selected adapter.
 package main
 
 import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
-	"io"
 	"log"
 	"net/url"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"time"
 	"unsafe"
@@ -24,7 +22,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-const title = "雨燕 07  ·  Let’s Tank"
+const title = "Let’s Tank · 北岸撤离 06"
 const runtimeHint = "请安装或更新 Microsoft Edge WebView2 运行时后重新打开游戏。\nhttps://developer.microsoft.com/microsoft-edge/webview2/"
 
 //go:embed desktop.html
@@ -70,93 +68,6 @@ func configure(view *edge.Chromium) error {
 	return nil
 }
 
-const maxControls = 2048
-
-var bindingCode = regexp.MustCompile(`^(Key[A-Z]|Digit[0-9]|ShiftLeft|Tab|Space|Backquote)$`)
-var invalidNameChars = regexp.MustCompile(`[<>\x00-\x1f\x7f-\x9f\x{200b}\x{200e}\x{200f}\x{202a}-\x{202e}\x{2066}-\x{2069}]`)
-
-// A malformed optional name must not discard a player's key layout. Match
-// identity.js's character filter and byte cap here. Let its Intl.Segmenter
-// enforce the 12-grapheme limit without splitting joined emoji.
-type vehicleName string
-
-func (name *vehicleName) UnmarshalJSON(raw []byte) error {
-	*name = ""
-	var text string
-	if json.Unmarshal(raw, &text) != nil {
-		return nil
-	}
-	text = invalidNameChars.ReplaceAllString(text, "")
-	text = strings.Join(strings.Fields(strings.ReplaceAll(text, "\ufeff", " ")), " ")
-	if len(text) <= 192 {
-		*name = vehicleName(text)
-	}
-	return nil
-}
-
-// Accept the same physical codes and gain range as controls.js. Re-encode
-// only typed, validated fields, both at the message boundary and on startup.
-func cleanControls(raw []byte) string {
-	var prefs struct {
-		Look        float64           `json:"look"`
-		Aim         float64           `json:"aim"`
-		Bindings    map[string]string `json:"bindings"`
-		Character   string            `json:"character,omitempty"`
-		ThirdPerson bool              `json:"thirdPerson,omitempty"`
-		VehicleName vehicleName       `json:"vehicleName,omitempty"`
-	}
-	if len(raw) > maxControls || json.Unmarshal(raw, &prefs) != nil ||
-		prefs.Look < .2 || prefs.Look > 3 || prefs.Aim < .2 || prefs.Aim > 3 || len(prefs.Bindings) == 0 {
-		return ""
-	}
-	if prefs.Character != "player" && prefs.Character != "ceobe" && prefs.Character != "crew" && prefs.Character != "tide" && prefs.Character != "kokoro" && prefs.Character != "miyabi" {
-		prefs.Character = ""
-	}
-	seen := make(map[string]bool)
-	for action, key := range prefs.Bindings {
-		if !bindingCode.MatchString(action) || !bindingCode.MatchString(key) || seen[key] {
-			return ""
-		}
-		seen[key] = true
-	}
-	clean, err := json.Marshal(prefs)
-	if err != nil || len(clean) > maxControls {
-		return ""
-	}
-	return string(clean)
-}
-
-func loadControls(path string) string {
-	f, err := os.Open(path)
-	if err == nil {
-		defer f.Close()
-		if raw, err := io.ReadAll(io.LimitReader(f, maxControls+1)); err == nil {
-			if prefs := cleanControls(raw); prefs != "" {
-				return prefs
-			}
-		}
-	}
-	return "{}"
-}
-
-// A short write or a failed rename must leave the previous settings intact.
-func saveControls(path, prefs string) error {
-	f, err := os.CreateTemp(filepath.Dir(path), "controls-*.tmp")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(f.Name())
-	_, writeErr := f.WriteString(prefs)
-	err = f.Close()
-	if writeErr != nil {
-		return writeErr
-	}
-	if err != nil {
-		return err
-	}
-	return os.Rename(f.Name(), path)
-}
-
 // Give the page a concrete origin and avoid NavigateToString's interim
 // about:blank document. Each instance owns only its own temporary HTML.
 func writePage(root, controlsPath string) (string, func(), error) {
@@ -169,7 +80,7 @@ func writePage(root, controlsPath string) (string, func(), error) {
 	}
 	remove := func() { _ = os.Remove(f.Name()) }
 	// Initialize only this temporary launch page, before the game scripts run.
-	init := "<script>window.swiftControls=" + loadControls(controlsPath) + ";</script>"
+	init := "<script>window.swiftControls=" + loadControls(controlsPath) + ";window.swiftRelativeAvailable=true;window.swiftCrewAvailable=true;window.swiftExitAvailable=true;</script>"
 	_, writeErr := f.WriteString(strings.Replace(game, "</head>", init+"</head>", 1))
 	err = f.Close()
 	if writeErr != nil {
@@ -253,6 +164,13 @@ func run() error {
 	const failedFrame = w32.WM_APP + 12
 	const setFullscreen = w32.WM_APP + 13
 	const flushSettings = w32.WM_APP + 14
+	const crewMessage = w32.WM_APP + 15
+	var crew crewBridge
+	// Bound the worker-to-window handoff. Network reads pause rather than
+	// queuing unbounded JavaScript evaluations when the window is busy.
+	crewEvents := make(chan crewEvent, 128)
+	closing := make(chan struct{})
+	defer func() { close(closing); crew.close() }()
 	// Coalesce changes during a slider drag. Keep all writes on the UI
 	// thread and flush a final edit even when closing the window immediately.
 	var pending string
@@ -276,6 +194,7 @@ func run() error {
 		flush()
 	}()
 	var mode windowMode
+	var mouse relativeMouse
 	var stage = "初始化车舱"
 	bg := w32.CreateSolidBrush(0x232617)
 	// Embed runs its own pump while creating the controller.
@@ -289,10 +208,35 @@ func run() error {
 			w32.FillRect(dc, rect, bg)
 			w32.SetTextColor(dc, 0xc8f1ff)
 			w32.SetBkMode(dc, w32.TRANSPARENT)
-			w32.DrawText(dc, "雨燕 07  ·  正在进入车舱…", rect, w32.DT_CENTER|w32.DT_VCENTER|w32.DT_SINGLELINE)
+			w32.DrawText(dc, "Let’s Tank  ·  正在载入…", rect, w32.DT_CENTER|w32.DT_VCENTER|w32.DT_SINGLELINE)
 			w32.EndPaint(hwnd, &paint)
 			return 0
+		case w32.WM_TIMER:
+			if w == mouseWatchdog {
+				mouse.watch(hwnd)
+				return 0
+			}
+		case w32.WM_ACTIVATEAPP, w32.WM_SHOWWINDOW:
+			if w == 0 {
+				mouse.stop(true)
+			}
+		case w32.WM_CANCELMODE, w32.WM_ENTERMENULOOP, w32.WM_ENTERSIZEMOVE:
+			mouse.stop(true)
+		case w32.WM_INPUT:
+			if w == 0 && !minimized { // RIM_INPUT, then DefWindowProc for cleanup.
+				mouse.rawInput(hwnd, l)
+			}
+		case w32.WM_ACTIVATE:
+			if uint16(w) == w32.WA_INACTIVE {
+				mouse.stop(true)
+			}
+		case w32.WM_KEYDOWN:
+			if w == w32.VK_ESCAPE {
+				mouse.stop(true)
+			}
 		case w32.WM_CLOSE:
+			mouse.stop(false)
+			flush()
 			if starting {
 				os.Exit(0)
 			}
@@ -300,12 +244,25 @@ func run() error {
 			minimized = w == w32.SIZE_MINIMIZED
 			if ready {
 				if minimized {
+					mouse.stop(true)
 					_ = view.Hide()
 				} else {
+					mouse.reposition(hwnd)
 					view.Resize()
 					_ = view.Show()
 				}
 			}
+		case crewMessage:
+			select {
+			case ev := <-crewEvents:
+				if ready {
+					if detail, err := json.Marshal(ev); err == nil {
+						view.Eval("window.dispatchEvent(new CustomEvent('swiftcrew',{detail:" + string(detail) + "}))")
+					}
+				}
+			default:
+			}
+			return 0
 		case flushSettings:
 			flush()
 			return 0
@@ -315,6 +272,7 @@ func run() error {
 			}
 			if !minimized && w32.GetForegroundWindow() == hwnd {
 				mode.set(hwnd, w != 0)
+				mouse.reposition(hwnd)
 				view.Resize()
 				// Leave the active WebView child alone if it retained focus.
 				if focus := w32.GetFocus(); (focus == 0 || focus == hwnd) && w32.GetForegroundWindow() == hwnd {
@@ -327,6 +285,7 @@ func run() error {
 			if ready && mode.fullscreen && !minimized {
 				coverMonitor(hwnd)
 			}
+			mouse.reposition(hwnd)
 		case checkStartup, failedFrame:
 			if !ready || (msg == checkStartup && loaded) {
 				return 0
@@ -335,12 +294,14 @@ func run() error {
 				time.AfterFunc(5*time.Second, func() { w32.PostMessage(hwnd, msg, 0, 0) })
 				return 0
 			}
+			mouse.stop(false)
 			ready = false
 			log.Printf("LetsTank: startup failed at %s", stage)
 			w32.MessageBox(hwnd, "车舱没有完成渲染（"+stage+"）。\n请确认显卡驱动和 WebView2 运行时支持 WebGL 2 后重试。", title, w32.MB_ICONERROR|w32.MB_OK)
 			w32.PostMessage(hwnd, w32.WM_CLOSE, 0, 0)
 			return 0
 		case w32.WM_MOVE:
+			mouse.reposition(hwnd)
 			if ready {
 				_ = view.NotifyParentWindowPositionChanged()
 			}
@@ -349,6 +310,7 @@ func run() error {
 				view.Focus()
 			}
 		case w32.WM_DESTROY:
+			mouse.stop(false)
 			ready = false
 			view.ShuttingDown()
 			w32.PostQuitMessage(0)
@@ -358,7 +320,7 @@ func run() error {
 	}
 	instance := w32.GetModuleHandle("")
 	className, _ := windows.UTF16PtrFromString("LetsTank.Rainbird07")
-	label, _ := windows.UTF16PtrFromString(title + " · 正在进入车舱")
+	label, _ := windows.UTF16PtrFromString(title + " · 正在载入")
 	class := w32.WNDCLASSEX{
 		Instance: instance, ClassName: className, WndProc: windows.NewCallback(handle),
 		Cursor: w32.LoadCursor(0, w32.MakeIntResource(w32.IDC_ARROW)),
@@ -375,19 +337,31 @@ func run() error {
 	if hwnd == 0 {
 		return fmt.Errorf("无法创建游戏窗口")
 	}
+	crew.emit = func(e crewEvent) {
+		select {
+		case crewEvents <- e:
+			w32.PostMessage(hwnd, crewMessage, 0, 0)
+		case <-closing:
+		}
+	}
+	mouse = newRelativeMouse(hwnd, view.Eval)
+	defer mouse.stop(false)
 	w32.ShowWindow(hwnd, w32.SW_SHOW)
 	w32.UpdateWindow(hwnd)
 	view.NavigationCompletedCallback = func(_ *edge.ICoreWebView2, _ *edge.ICoreWebView2NavigationCompletedEventArgs) {
+		mouse.stop(false)
 		log.Print("LetsTank: navigation complete")
 	}
 	view.ProcessFailedCallback = func(_ *edge.ICoreWebView2, args *edge.ICoreWebView2ProcessFailedEventArgs) {
+		mouse.stop(false)
 		kind, err := args.GetProcessFailedKind()
 		log.Printf("LetsTank: process failed %d %v", kind, err)
 	}
 	launchURL, _ := url.Parse(page)
 	view.MessageCallback = func(message string, _ *edge.ICoreWebView2, args *edge.ICoreWebView2WebMessageReceivedEventArgs) {
-		if data, ok := strings.CutPrefix(message, "cabin:settings-"); ok {
-			if !ready || len(data) > maxControls {
+		cmd, isCrew := strings.CutPrefix(message, "cabin:crew-")
+		if isCrew || message == "cabin:exit-game" || strings.HasPrefix(message, "cabin:settings-") || strings.HasPrefix(message, "cabin:relative-") {
+			if !ready || isCrew && len(cmd) > crewCommandMax || !isCrew && len(message) > maxControls+len("cabin:settings-") {
 				return
 			}
 			source, err := args.GetSource()
@@ -398,6 +372,19 @@ func run() error {
 			if err != nil || u.Scheme != "file" || u.Host != "" || !strings.EqualFold(u.Path, launchURL.Path) {
 				return
 			}
+			if isCrew {
+				crew.command(cmd)
+				return
+			}
+			if message == "cabin:exit-game" {
+				w32.PostMessage(hwnd, w32.WM_CLOSE, 0, 0)
+				return
+			}
+			if command, ok := strings.CutPrefix(message, "cabin:relative-"); ok {
+				mouse.command(command, !minimized && w32.GetForegroundWindow() == hwnd)
+				return
+			}
+			data := strings.TrimPrefix(message, "cabin:settings-")
 			if prefs := cleanControls([]byte(data)); prefs != "" {
 				pending = prefs
 				const delay = 180 * time.Millisecond
@@ -430,6 +417,9 @@ func run() error {
 		}
 		log.Print("LetsTank: ", message)
 	}
+	// go-webview2 releases non-nil object collections only through this callback.
+	// Route them through the same validation, including high-rate movement ACKs.
+	view.MessageWithAdditionalObjectsCallback = view.MessageCallback
 	if !view.Embed(uintptr(hwnd)) {
 		return fmt.Errorf("无法初始化游戏画面。\n%s", runtimeHint)
 	}

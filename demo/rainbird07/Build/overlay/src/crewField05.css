@@ -1,0 +1,249 @@
+/* Northbank • field instruments. Keep the sight picture clear, even when
+   every auxiliary instrument is visible. No effect on title or setup. */
+#game :is(header,footer,#rbConsole,#overlay,#toast,#hint,#work,#crewStrip,#drillScore,#streetGuide){
+ --ice:#bdd9de;--brass05:#edbd78;--linen:#edf2ef;--edge05:#aec4c632;
+ --smoked:linear-gradient(105deg,#091116ed,#0e191ecc 78%,#101b2085)
+}
+#game header .brand{
+ margin:0;padding:.34em .84em .34em .48em;gap:.52em;letter-spacing:.045em;border:0;
+ border-left:2px solid #b9d4d9a6;border-radius:0;
+ background:linear-gradient(90deg,#091114db,#091114ae 68%,transparent);box-shadow:none
+}
+#game header .brand .callsign h1{font-weight:600;letter-spacing:.1em;color:var(--linen)}
+#game header .brand .vitals:not(.low){color:var(--ice)}
+#game header .brand #life:not(.low){color:#d6dfbe}
+#game header .brand .vitals i{border-radius:0;height:.37em;background:#cedfe630;box-shadow:none}
+#game #crewStrip #crewBadge{
+ border:0;border-left:2px solid var(--ice);padding:0 .85em;letter-spacing:.04em;
+ font-size:.88em;background:var(--smoked);color:var(--ice);box-shadow:none;border-radius:0
+}
+#game #crewStrip #crewBadge:is(:hover,:focus-visible){color:var(--linen);background:#17272ef2;border-color:var(--brass05)}
+#game:not(.guiding) #crewStrip{top:calc(var(--edge) + 4.1em)}
+#game:not(.guiding):has(.brand .vitals:not(.full,[hidden])) #crewStrip{top:calc(var(--edge) + 6em)}
+#game #bearing{width:clamp(216px,min(33vw,42vh),440px);top:var(--edge)}
+#game #bearing canvas#tape{filter:grayscale(.78) brightness(1.16)}
+#game:not(.guiding) #bearing #degrees{color:var(--brass05);letter-spacing:.12em;font-size:.98em}
+#game #streetGuide.distance{
+ top:calc(var(--edge) + clamp(24px,min(3.63vw,4.62vh),48.4px) + 1.76em);
+ font-size:clamp(11px,1.48vh,16px);font-weight:600;letter-spacing:.06em;
+ color:var(--linen);text-shadow:0 1px 2px #000,0 0 6px #000;
+ background:linear-gradient(90deg,transparent,#060d10b8 23% 77%,transparent);padding:.24em 1.8em
+}
+#game #streetGuide.distance::before{
+ content:"";display:inline-block;width:.45em;height:.45em;border:.12em solid var(--brass05);
+ transform:rotate(45deg);margin-right:.72em;vertical-align:.07em
+}
+
+/* Drive, steering and belt feed use the same scale. Keep warning colours
+   distinct from normal readings, including the empty/overheat cases. */
+#game #rbConsole{font-size:clamp(11px,min(1.23vw,2.1vh),20px)}
+#game #rbConsole .rbStation{--lamp:var(--ice)}
+#game #rbConsole .rbStation .warn{--lamp:#ff9b71}
+#game #rbConsole .rbStation .rbPod{
+ width:16.35em;min-height:6.52em;gap:.9em;padding:.7em 1em;
+ background:var(--smoked);border:0;border-radius:0;
+ box-shadow:inset 0 1px var(--edge05),inset 0 -1px #b7d2dc1a,0 3px 10px #0003
+}
+#game #rbConsole .rbStation .rbStarboard{background:linear-gradient(255deg,#091116ed,#0e191ecc 78%,#101b2085)}
+#game #rbConsole .rbPod::before{border:none}
+#game #rbConsole .rbStation .rbPod::after{
+ width:3.45em;top:0;height:2px;border-radius:0;
+ background:linear-gradient(90deg,var(--lamp) 74%,transparent 74% 81%,var(--lamp) 81% 90%,transparent 90% 96%,var(--lamp) 96%)
+}
+#game #rbConsole .rbStarboard::after{transform:scaleX(-1)}
+#game #rbConsole .rbStation .rbPod .rbCap{color:#dbe5e7;letter-spacing:.035em;font-size:.96em}
+#game #rbConsole .rbStation .rbPod .rbData{color:#afc1c6}
+#game #rbConsole .rbStation .rbPod #rbGear{
+ background:#adced31c;border:1px solid #c6d9db4a;color:var(--linen);padding:.15em .42em;
+ white-space:nowrap;letter-spacing:.03em;line-height:1.1
+}
+#game #rbConsole .rbPod #rbEngine{white-space:nowrap;font-size:1em}
+#game #rbConsole .rbPod #rbEngine.warn{color:var(--lamp)}
+#game #rbConsole .rbPod #rbRpm{color:var(--linen)}
+#game #rbConsole .rbPod #rbLitres{font-size:1.66em}
+#game #rbConsole .rbPod .rbMeter{height:.36em;background:#c6dbdf36}
+#game #rbConsole .rbPod .rbMeter i{background:var(--lamp)}
+#game #rbConsole .rbPod:not(.warn) #rbFuel{background:var(--brass05)}
+#game #rbConsole .rbPod #rbMarker{border-radius:0;background:var(--brass05);box-shadow:none}
+#game #rbConsole .rbPod #rbTurn{color:var(--linen);font-size:1em}
+#game #rbConsole .rbDial #rbVane{fill:var(--brass05)}
+#game #rbConsole .rbDial #rbSpeed{fill:var(--linen);font-size:42px}
+
+/* Context action, weapon row and ammunition. */
+#game #hint:not([hidden]),#game #instruments #exitSeat,#game #work,#game #toast{
+ background:linear-gradient(95deg,#080e12e8,#0f191fde);color:var(--linen);border:0;
+ border-left:2px solid var(--brass05);border-radius:0;box-shadow:0 2px 8px #0002;
+ letter-spacing:.04em;line-height:1.43;padding:.44em .84em
+}
+#game #hint:not([hidden]),#game #instruments #exitSeat{padding:.33em .72em .33em .48em;border-color:var(--ice)}
+#game #work{padding-bottom:.66em}
+#game #work i{height:3px;background:var(--brass05)}
+#game #hint kbd,#game #instruments #exitSeat kbd,#game :is(#guideKey,#keys) kbd,#game #overlay #pauseHints kbd{
+ font:700 .9em/1.25 var(--mono);min-width:1.62em;text-align:center;
+ border:1px solid #adc8ce6b;border-radius:2px;box-shadow:none;
+ background:#9fbfc71c;color:#d7e9ed;padding:.1em .39em
+}
+#game #hint kbd,#game #instruments #exitSeat kbd{color:var(--brass05);border-color:#e9b87375;background:#efc17d14}
+#game #guideKey,#game #keys,#game #drillScore{
+ color:var(--linen);background:#081015cb;border-color:var(--edge05);box-shadow:none;border-radius:0
+}
+#game #drillScore span{color:#d1dcde}
+#game #drillScore span:first-child b{color:var(--linen)}
+#game #drillScore b{color:var(--brass05)}
+#game #drillScore span:last-child b{color:var(--ice)}
+#game #belt>div.packed:not(.selected){border-color:transparent;background:#0a1218be;box-shadow:inset 0 1px #c2d7da5e}
+#game #belt>div.packed.selected{border:0;background:linear-gradient(#493922d9,#181b18dd);box-shadow:inset 0 2px var(--brass05)}
+#game #belt .selected em{color:#181d1f;background:var(--brass05);text-shadow:none}
+#game #magazine{
+ border-color:var(--ice);background:linear-gradient(90deg,transparent,#0b151ad1 17%,#081216e6);
+ padding:.54em .78em .54em 2.15em;gap:.55em;border-radius:0
+}
+#game #magazine #gunLabel,#game #magazine:not(.low) #loadedAmmo{color:var(--linen)}
+#game #magazine #reserveAmmo{color:var(--ice)}
+#game #magazine #selector{color:var(--brass05)}
+#game #magazine:not(.low) i{background:linear-gradient(to right,var(--ice) var(--ammo),#dff2f435 var(--ammo))}
+#game #magazine.low{border-color:#ff966d}
+@media(max-width:650px){
+ #game #rbConsole .rbStation .rbPod{font-size:.88em;padding:.52em .66em;width:15.5em}
+ #game #rbConsole .rbStation .rbDial{width:5.05em}
+}
+@media(max-width:420px){
+ #game:is([data-station="1"],[data-station="2"]):not(.guiding) #instruments{bottom:calc(var(--edge) + 6em)}
+ #game #rbConsole .rbStation .rbPod{font-size:.82em;gap:.4em;width:15.1em}
+}
+
+/* Pause uses a single photograph across the whole scene. The controls
+   and current crew station share a baseline, with no nested cards. */
+#game #overlay{
+ --highlight:var(--brass05);--sage:var(--ice);font-size:clamp(11px,min(1.55vw,2.35vh),23px);
+ background:radial-gradient(ellipse at 61% 39%,#07101465,#060b10cf);
+ backdrop-filter:blur(6px) saturate(.52);padding:.6em
+}
+#game #overlay .field{
+ background:#0e171ce8;border:1px solid #c4dbe039;border-radius:1px;
+ box-shadow:0 1em 4em #0009;isolation:isolate;color:var(--linen)
+}
+#game #overlay[data-view=pause] .field{width:min(59em,95vw)}
+#game #overlay #rest{
+ display:grid;position:relative;grid-template-columns:37% 63%;min-height:32em;
+ background:linear-gradient(110deg,#0a1115,#1f2c31);isolation:isolate
+}
+#game #overlay .orders{
+ padding:2.05em 1.75em 1.85em 2.16em;
+ background:linear-gradient(90deg,#0a1216eb,#0b1418d1 77%,#09111499);
+ border-right:1px solid #c9e2ef14
+}
+#game #overlay .orders .heading{padding:0 .24em 1.2em;position:relative}
+#game #overlay .heading .serviceMark{
+ display:flex;color:var(--ice);font:700 .75em/1.6 Arial,sans-serif;letter-spacing:.2em
+}
+#game #overlay .serviceMark::after{background:linear-gradient(90deg,#acc4c946,transparent)}
+#game #overlay #title{
+ color:var(--linen);font-size:2.04em;font-weight:750;letter-spacing:.105em;
+ -webkit-text-stroke:0;text-shadow:none;margin:.48em 0 0;line-height:1.28;gap:.46em
+}
+#game #overlay #title i{width:.48em;height:.72em;border-inline:.164em solid var(--brass05);filter:none}
+#game #overlay #pauseSound{
+ top:-.42em;right:.12em;border-radius:1px;color:var(--ice);
+ border:1px solid #c0d9dd40;background:#aacdd209
+}
+#game #overlay #pauseSound svg{color:inherit}
+#game #overlay #pauseSound[aria-pressed=false]{color:#9badaf}
+#game #overlay #pauseSound:is(:hover,:focus-visible){background:#96bfca25;color:var(--linen)}
+#game #overlay .orders nav{gap:.13em}
+#game #overlay .orders nav button{
+ line-height:1.3;height:2.8em;min-height:2.8em;padding:0 .95em;
+ color:#e2e9e8;font-weight:550;letter-spacing:.09em;gap:1em;
+ background:none;border:1px solid transparent;border-radius:0;
+ box-shadow:none;text-shadow:none;margin:0
+}
+#game #overlay button>svg:first-child{color:var(--ice);width:1.2em;height:1.2em;stroke-width:1.65}
+#game #overlay .orders nav button>svg:last-child{opacity:.44}
+#game #overlay .orders nav button:is(:hover,:focus-visible){
+ color:var(--linen);background:linear-gradient(90deg,#bfdce021,#c8d4d908);
+ border-left-color:var(--ice);box-shadow:inset 1px 0 var(--ice)
+}
+#game #overlay button:focus-visible{outline:1px solid var(--ice);outline-offset:1px}
+#game #overlay .orders nav #close,#game #overlay #confirm{
+ height:3.05em;background:linear-gradient(102deg,#efc684,#dfac66);color:#101719;
+ border-color:transparent;box-shadow:inset 0 1px #ffe2ac8e;letter-spacing:.09em;font-weight:750
+}
+#game #overlay .orders nav #close{margin:0 0 .46em;font-size:1em}
+#game #overlay .orders nav #close svg{color:inherit;width:1.1em;opacity:1}
+#game #overlay .orders nav #close kbd{color:#44331c;background:none;border:1px solid #4c371957;border-radius:2px}
+#game #overlay .orders nav #close:is(:hover,:focus-visible),#game #overlay #confirm:is(:hover,:focus-visible){
+ background:linear-gradient(102deg,#f3cf96,#efbf77);outline-color:#dfb373b3;outline-offset:2px
+}
+#game #overlay .orders nav #menuHome{margin-top:.65em}
+#game #overlay .orders nav #menuHome::before{left:.9em;right:.9em;top:-.41em;border-color:#d4e6ef27}
+#game #overlay .orders nav #pauseExit{color:#c8d0d1}
+#game #overlay .orders nav #pauseExit:is(:hover,:focus-visible){
+ color:#ffd3bd;box-shadow:inset 1px 0 #e1a78c;border-left-color:#e1a78c;
+ background:linear-gradient(90deg,#b4684d36,#b4674b0d)
+}
+#game #overlay .orders nav #pauseExit:is(:hover,:focus-visible)>svg{color:inherit}
+#game #overlay .dispatch{
+ background:transparent;position:static;border:0;justify-content:flex-end;
+ padding:2.5em;overflow:visible;min-width:0
+}
+#game #overlay .dispatch figure{
+ position:absolute;inset:0;z-index:-1;border:0;border-radius:0;
+ box-shadow:none;padding:0;transform:none;margin:0
+}
+#game #overlay .dispatch figure #pauseArtwork{
+ width:100%;height:100%;object-fit:cover;object-position:67% 40%;
+ filter:saturate(.56) contrast(1.08) brightness(.9)
+}
+#game #overlay .dispatch figure::after{
+ display:block;inset:0;
+ background:linear-gradient(90deg,#091115f3 8%,#091115cc 29%,#09111556 49%,transparent 75%),
+ linear-gradient(0deg,#070e13fa 0%,#081116ef 12%,#081116aa 23%,transparent 58%,#14202c29 100%)
+}
+#game #overlay .dispatch .sectorInfo{margin:0;z-index:auto;background:none;border:0;padding:0}
+#game #overlay .modeInfo{color:var(--linen);padding-bottom:1em;border-bottom:1px solid #c8dadd47}
+#game #overlay .modeInfo svg{color:var(--brass05);width:1.43em;height:1.43em}
+#game #overlay #pauseMode{font-size:1.45em;letter-spacing:.08em;font-weight:650;line-height:1.35}
+#game #overlay #pauseSeat{font-weight:550;color:var(--ice);letter-spacing:.075em}
+#game #overlay #pauseSeat.live{color:var(--brass05)}
+#game #overlay #pauseHints{padding-top:1.24em;color:#dce5e7;font-weight:500;font-size:.9em;letter-spacing:.025em}
+#game #overlay #pauseHints span{gap:.59em}
+#game #overlay #leaf{background:linear-gradient(125deg,#172328f0,#0c1419eb);max-height:91dvh}
+#game #overlay .leafTop{border-color:var(--edge05)}
+#game #overlay #leafTitle{font-size:1.37em;font-weight:650;color:var(--linen)}
+#game #overlay .leafTop kbd{border:1px solid #bdd7dc4a;color:var(--ice);background:none}
+#game #overlay :is(#manual,#training,#modes,#decision){scrollbar-color:#9aaeb36b transparent}
+#game #overlay #manual details,#game #overlay :is(#backLeaf,#training button,#modes button,#no){
+ border-radius:1px;box-shadow:none;border:1px solid #c6d9df1c;background:#bacee009;color:var(--linen)
+}
+#game #overlay #manual details[open],#game #overlay :is(#backLeaf,#training button,#modes button,#no):is(:hover,:focus-visible):enabled{
+ border-color:#afc6cc54;background:#a1c3cc15
+}
+#game #overlay #manual summary{color:var(--linen);font-weight:550}
+#game #overlay #manual summary:focus-visible{outline-color:var(--ice)}
+#game #overlay #manual summary::after,#game #overlay #manual details[open] summary,#game #overlay #modes em{color:var(--brass05)}
+#game #overlay #manual details>div,#game #overlay #manual p,
+#game #overlay :is(#training small,#modes small,#confirmText){color:#cad5d8}
+#game #overlay #modes button svg:first-child{color:var(--ice)}
+@media(max-height:500px) and (orientation:landscape){
+ #game #overlay{font-size:clamp(10px,min(1.78vw,2.77vh),13px)}
+ #game #overlay #rest{min-height:0}
+ #game #overlay .orders{padding:1.24em 1.42em}
+ #game #overlay #title{font-size:1.84em;margin-top:.27em}
+ #game #overlay .orders .heading{padding-bottom:.83em}
+ #game #overlay .orders nav button{height:2.41em;min-height:2.41em}
+ #game #overlay .orders nav #close{height:2.66em;margin-bottom:.24em}
+ #game #overlay .dispatch{padding:1.65em}
+}
+@media(max-width:670px) and (orientation:portrait){
+ #game #overlay{font-size:clamp(11px,min(3.65vw,2.25vh),17px)}
+ #game #overlay[data-view=pause] .field{width:min(93vw,26em)}
+ #game #overlay #rest{display:flex;flex-direction:column-reverse}
+ #game #overlay .orders{padding:1.1em 1.35em 1.2em;background:#091115cc}
+ #game #overlay .orders .heading{padding-bottom:.85em}
+ #game #overlay #title{font-size:1.63em;margin:0}
+ #game #overlay .heading .serviceMark,#game #overlay #pauseHints{display:none}
+ #game #overlay #pauseSound{top:0}
+ #game #overlay .dispatch{position:relative;isolation:isolate;min-height:min(23vh,10em);padding:1em 1.32em}
+ #game #overlay .dispatch figure #pauseArtwork{object-position:68% 25%}
+ #game #overlay .modeInfo{padding:0;border:0;font-size:.78em}
+}

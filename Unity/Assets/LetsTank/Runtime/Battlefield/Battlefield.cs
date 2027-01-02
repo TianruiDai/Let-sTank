@@ -99,8 +99,13 @@ namespace LetsTank
             var f=w.field;
             if(i<0 || f.hp[i]==0 || amount<=0) return;
             var s=FieldLayout.For(w)[i];
-            string text=s.label;
             bool direct=type=="AP" || type=="HE";
+            if (BellfoundryLocks.AppliesTo(w))
+            {
+                if (s.kind=="gate") return;
+                if (s.kind=="wall" && !direct && type!="blast") return;
+            }
+            string text=s.label;
             if (s.kind=="tank")
             {
                 var a=f.units[s.unit];
@@ -203,6 +208,15 @@ namespace LetsTank
             if(type=="HE") Wave(w,h.id==Terrain ? p+Vector3.up*.01f : p,6.8f,202,h.id,false);
         }
 
+        // Shoulder camera convergence uses the same obstruction as a shot,
+        // including the hull, but this read-only trace never records a hit.
+        internal static Vector3 SightPoint(WorldState w,Vector3 eye,Vector3 direction)
+        {
+            var end=eye+direction*85;
+            var hit=Cast(w,eye,end,None,false,false,true);
+            return eye+direction*Mathf.Max(.5f,85*hit.t);
+        }
+
         public static void Shoot(WorldState w,int player,string weapon,Vector3 origin,Vector3 direction)
         {
             var f=w.field;
@@ -219,7 +233,24 @@ namespace LetsTank
             var h=Cast(w,origin,origin+direction*range,None,false,false,true);
             var contact=origin+direction*(range*h.t);
             if(weapon!="knife") Effect(w,origin+direction*.45f-Vector3.up*.14f,contact,0);
+            int hits = f.hits;
             Strike(w,h,contact,weapon);
+            if (f.hits > hits && player >= 0 && player < w.players.Length)
+            {
+                var target = FieldLayout.For(w)[h.id];
+                if (target.kind != "paper" && Damage(weapon,target) <= 0) return;
+                var shooter = w.players[player];
+                shooter.lethalHit = target.unit >= 0 && f.hp[h.id] == 0;
+                shooter.hitUntil = w.time + (shooter.lethalHit ? .24f : .14f);
+            }
+        }
+
+        // Smaller crews have fewer free hands for repairs under fire.
+        static int FrontArmorDamage(WorldState w,int amount)
+        {
+            int crew=0;
+            foreach (var p in w.players) if (p.active) ++crew;
+            return Mathf.RoundToInt(amount*(.6f+.1f*crew));
         }
 
         static void Travel(WorldState w,float dt)
@@ -240,12 +271,26 @@ namespace LetsTank
                 if(r.from==None) Strike(w,h,r.position,r.type);
                 else if (h.id==OwnTank)
                 {
-                    if (r.type=="shell" || r.type=="mg")
-                        Sim.DamagePart(w,h.part,r.type=="shell"?31:3);
+                    bool front=BellfoundryLocks.Frontline(w);
+                    if (r.type=="shell") Sim.DamagePart(w,h.part,front?FrontArmorDamage(w,31):31);
+                    else
+                    {
+                        if (front) Effect(w,r.position,r.position,FieldFx.Ricochet);
+                        if (r.type=="mg" && (!front || FieldLayout.For(w)[r.from].kind=="tank"))
+                            Sim.DamagePart(w,h.part,front?FrontArmorDamage(w,3):3);
+                    }
                 }
                 else if (h.id<=Ally) f.allies[Ally-h.id].health-=12;
                 else if (h.id<=Player)
-                    Sim.DamageCrew(w,Player-h.id,r.type=="shell"?24:r.type=="mg"?5:r.type=="sniper"?22:10);
+                {
+                    var crew=w.players[Player-h.id];
+                    bool front=BellfoundryLocks.Frontline(w);
+                    if (!front || w.time>=crew.enemyHitAllowedAt)
+                    {
+                        Sim.DamageCrew(w,Player-h.id,r.type=="shell"?24:r.type=="mg"?5:r.type=="sniper"?22:10);
+                        if (front) crew.enemyHitAllowedAt=w.time+1.07f;
+                    }
+                }
                 else if (h.id>=0 && FieldLayout.For(w)[h.id].unit<0)
                     Hit(w,h.id,h.part,r.type=="shell"?85:9,r.type=="shell"?"AP":"incoming",r.position);
                 if(r.from>=0 && r.type=="shell") Effect(w,r.position,r.position,2);

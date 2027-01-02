@@ -1,9 +1,12 @@
+> **Windows 试玩 · 国王大道「北岸撤离」**　[开始试玩](demo/rainbird07/开始试玩.txt)　·　[构建及关卡开发](docs/NORTHBANK.md)。本版使用独立桌面运行时，下文 Unity 迁移预览有独立的开发进度。
+
 <p align="center">
   <img src="assets/readme/hero.svg" width="100%" alt="雨燕号 · Let’s Tank：Unity 6.3 LTS 原生迁移预览 v0.30.0-preview.2。和朋友钻进同一辆谢尔曼：开车、转炮塔、搬炮弹、调无线电。Windows 成品与真实公网连接仍待实机验收。">
 </p>
 
 <p align="center">
   <a href="docs/SCENE_WORKBENCH.md"><b>场景工作台</b></a>　·　<a href="#项目地图">项目地图</a>
+  　·　<a href="docs/MODELING.md">建模与实机验收</a>
   　·　<a href="#本地启动">本地启动</a>
   　·　<a href="#运行结构">运行结构</a>
   　·　<a href="#开发须知">开发须知</a>

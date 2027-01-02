@@ -1,0 +1,201 @@
+/* The street key art is the only title screen texture. */
+#game #hangar{
+ --pad:7.35vw;--gold:#ffbf63;--silver:#c4d0d0;
+ font-size:clamp(14px,min(1.48vw,2.55vh),39px)
+}
+#game #hangar::before{
+ background-position:61% 40%;filter:contrast(1.13) saturate(.67) brightness(.99)
+}
+#game #hangar::after{
+ background:linear-gradient(90deg,#050b0ef0,#071117c9 19%,#0c171b26 50%,transparent 72%),
+ linear-gradient(0deg,#020608ee,#070e1147 19%,transparent 41%,#03101514 79%,#00060ba6),
+ radial-gradient(ellipse at 61% 32%,#edf3e30a 21%,transparent 46%,#03161d77 94%)
+}
+#game #hangar .operation{
+ position:absolute;left:var(--pad);top:48.8%;transform:translateY(-50%);
+ width:clamp(223px,min(29vw,50vh),704px)
+}
+#game #hangar .opsTitle{width:82%;color:#faf9f0;filter:drop-shadow(0 .15em .25em #0006)}
+.opsTitle svg{display:block;width:100%}
+#game #hangar .location{
+ display:flex;align-items:center;gap:1.12em;margin:.55em 0 clamp(22px,6.6vh,116px);
+ font-size:.85em;letter-spacing:.34em;color:#eff1eb
+}
+.location span{font:600 .77em/1.1 var(--mono);letter-spacing:.28em;color:#bdcbce}
+.location:after{content:"";height:1px;width:16%;background:linear-gradient(90deg,#bccdd05c,transparent)}
+#game #hangar .operation nav{display:flex;flex-direction:column;position:static;gap:0}
+#game #hangar .operation nav>button{
+ display:flex;align-items:center;justify-content:flex-start;gap:1em;
+ padding:0 1em;height:clamp(40px,8.35vh,136px);
+ border:0;border-bottom:1px solid #bbcbd030;
+ background:linear-gradient(90deg,#11212a65,#14272f05);
+ font-size:1em;letter-spacing:.15em;font-weight:620;position:relative;
+ color:#e5ece9;transition:color .16s,padding .18s
+}
+#game #hangar .operation nav>button :is(svg,i){color:#b6c5c6}
+#game #hangar .operation nav>button svg{width:1.33em;height:1.33em;stroke-width:1.5}
+#game #hangar .operation nav>button i{font-size:0;width:8px;height:8px;transform:rotate(45deg);border:solid currentColor;border-width:1px 1px 0 0;margin-right:5px}
+#game #hangar .operation nav>#combat{
+ background:linear-gradient(92deg,#e69b37 0 1.4%,#eda44350 1.4%,#e6a44817 82%,#d6973f0d);
+ box-shadow:inset 3px 0 #ffb94e;border:0;color:#ffca78;font-size:1.18em;font-weight:770;height:clamp(47px,9.7vh,155px);
+ padding:0 .85em;gap:.83em;clip-path:polygon(0 0,100% 0,100% calc(100% - 11px),calc(100% - 11px) 100%,0 100%)
+}
+#game #hangar .operation nav>#combat svg{width:1.13em;height:1.13em;color:inherit}
+#game #hangar .operation nav>#combat i{color:inherit;border-width:2px 2px 0 0}
+#game #hangar .operation nav>#combat i:before{content:"";position:absolute;right:4px;top:4px;width:6px;height:6px;border:inherit}
+#game #hangar .operation nav>button:is(:hover,:focus-visible),
+#game #hangar .operation nav>#combat:is(:hover,:focus-visible){
+ padding-left:1.4em;color:#101616;box-shadow:none;
+ background:linear-gradient(95deg,#ffd283,#efa942 57%,#cb853e);
+}
+#game #hangar .operation nav>button:is(:hover,:focus-visible) :is(svg,i){color:inherit}
+#game #hangar .issueLine{
+ position:absolute;bottom:5.7vh;left:var(--pad);right:var(--pad);display:flex;align-items:center;
+ gap:1.1em;font:600 clamp(11px,min(.96vw,1.7vh),24px)/1.4 var(--mono);letter-spacing:.22em;color:#bbc6c8
+}
+.issueLine b{color:var(--gold);font-weight:600}
+.issueLine i{height:1px;background:linear-gradient(90deg,#bcced05c,#bcced021 25%,#bcced021 80%,#bcced055);flex:1}
+.issueLine svg{height:1.6em;stroke:#e9bf80;stroke-width:1.4;fill:none}
+.issueLine span[data-tank-name]{font:600 1.18em/1.4 "Microsoft YaHei",sans-serif;color:#e3e6e0}
+.cinders{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.cinders i{position:absolute;left:43%;top:75%;color:#ffad57;width:2px;height:3px;
+ background:currentColor;transform:rotate(30deg);box-shadow:0 0 6px 1px #ffa04a,6vw 4vh 2px #ffb758,17vw 9vh 0 #ffc284,46vw 2vh 3px 1px #ff8a37,
+ 46vw 3vh 0 #ffb846,21vw -16vh 1px #ffb95e,-3vw -28vh 0 #ffe0ad,49vw -31vh 2px #ff9b51,17vw -38vh 1px #ffca83;
+ opacity:0;animation:embers 13s ease-in-out -4s infinite}
+.cinders i+i{left:53%;top:94%;animation-duration:10s;animation-delay:-7s}
+@keyframes embers{0%,100%{opacity:0}25%,68%{opacity:.84}100%{transform:translate(-6vw,-28vh) rotate(26deg)}}
+@media(max-width:660px){
+ #game #hangar{--pad:6vw}
+ #game #hangar .operation{width:min(68vw,260px)}
+ #game #hangar::before{background-position:71% 50%}
+}
+@media(max-height:408px){
+ #game #hangar .operation{width:202px;top:46%}
+ #game #hangar .opsTitle{width:min(66%,36vh)}
+ #game #hangar .location{margin:.32em 0 2vh}
+ #game #hangar .issueLine{bottom:2.5vh}
+}
+@media(prefers-reduced-motion:reduce){
+ .cinders{display:none}
+ #game #hangar .operation nav>button{transition:none}
+}
+
+/* The settings workspace shares the same typographic scale in play and
+   at the title. Only the controls column scrolls on compact windows. */
+#game #settings::backdrop{background:#060b0fd4;backdrop-filter:blur(17px) saturate(.55)}
+#game #settings{
+ --gold:#f6ba61;--edge:#a5bec82c;--fg:#ebefef;--sub:#b6c4c8;
+ --row:clamp(37px,6.52vh,106px);--btn:clamp(30px,5.25vh,80px);
+ inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;padding:0;margin:0;
+ border:0;border-radius:0;box-shadow:none;color:var(--fg);
+ font-size:clamp(13px,min(1.36vw,2.19vh),34px);
+ background:linear-gradient(117deg,#101c22ed,#0c161ae0 51%,#070e12f2)
+}
+#game #settings [hidden]{display:none!important}
+#game #settings .config{
+ display:grid;grid-template-columns:minmax(12em,23%) minmax(0,1fr);
+ grid-template-rows:auto minmax(0,1fr) auto;
+ gap:2.65vh min(5vw,8vh);
+ margin:auto;width:min(85vw,140vh);height:100%;max-height:none;
+ padding:5.4vh 0 4.2vh;background:none
+}
+#game #settings .prefHead,#game #settings .prefFooter{
+ grid-column:1/-1;display:flex;align-items:center;gap:1.22em
+}
+#game #settings .prefHead{padding:0 0 2.58vh;border-bottom:1px solid #b5cfd846}
+#game #settings .prefHead i{width:1.75em;height:1.48em;transform:skew(-20deg);margin-left:.3em;
+ background:linear-gradient(90deg,var(--gold) 25%,transparent 25% 37.5%,var(--gold) 37.5% 62.5%,transparent 62.5% 75%,var(--gold) 75%)}
+#game #settings .prefHead h2{font-size:1.98em;line-height:1.24;letter-spacing:.085em;font-weight:740}
+#game #settings .prefHead span{font:600 .84em var(--mono);letter-spacing:.25em;color:#91a4ab;padding-top:.7em}
+#game #settings .prefSide{
+ display:flex;flex-direction:column;gap:6vh;min-width:0
+}
+#game #settings button{
+ display:flex;justify-content:center;align-items:center;
+ height:var(--btn);padding:0 1.12em;background:#223038;
+ color:var(--fg);box-shadow:none;border:1px solid #91aab630;
+ font-size:.93em;line-height:1;letter-spacing:.045em;
+ border-radius:0;font-weight:560;outline-offset:-2px
+}
+#game #settings .prefSide .tabs{display:grid;gap:.36em;background:none;padding:0}
+#game #settings .prefSide .tabs button{
+ display:flex;justify-content:flex-start;gap:.9em;height:var(--row);
+ font-size:1.04em;font-weight:660;color:var(--sub);border:0;
+ background:transparent;box-shadow:inset 3px 0 #a3c2c833
+}
+#game #settings .prefSide .tabs svg{
+ width:1.38em;height:1.38em;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round
+}
+#game #settings .prefSide .tabs button[aria-pressed=true]{
+ color:#ffce86;background:linear-gradient(90deg,#fbb45138,#f4b25309);
+ box-shadow:inset 3px 0 var(--gold)
+}
+#game #settings .prefSide .tabs button:hover{background-color:#93b0ba15;color:white}
+#game #settings .prefHelp{border-top:1px solid var(--edge);padding:1.45em 0;color:#b3c2c8}
+#game #settings .prefHelp strong{display:block;color:#e2eae9;font-size:1em;margin-bottom:.78em}
+#game #settings .prefHelp span{font-size:.93em;line-height:1.76;letter-spacing:.03em}
+#game #settings #prefBody{padding-right:.6em;min-width:0;scrollbar-color:#a98353 #19252a}
+#game #settings #prefBody h3{
+ display:flex;align-items:center;gap:.8em;font-size:.88em;
+ height:4.05vh;margin:0;letter-spacing:.14em;color:#efc183;font-weight:600
+}
+#game #settings #prefBody h3:after{content:"";flex:1;height:1px;background:var(--edge)}
+#game #settings #prefBody :is(h3:not(:first-child),section+section){margin-top:.85vh}
+#game #settings #screenPrefs p{display:none}
+#game #settings #screenPrefs :is(.screenMode,label){
+ margin:0;min-height:var(--row);padding:0 .7em 0 .65em;
+ font-size:1em;letter-spacing:.035em;border:0;background:transparent;
+ color:#e0e6e7;justify-content:space-between;font-weight:520
+}
+#game #settings #screenPrefs :is(.screenMode,label):is(:hover,:focus-within){background:#a8c8d50b;color:#fff}
+#game #settings #screenPrefs label{grid-template-columns:max(7.5em,28%) 1fr 4.48em;gap:.76em}
+#game #settings #screenPrefs output{color:#f7cc8f;font:600 1.02em var(--mono)}
+#game #settings #screenPrefs input[type=range]{
+ height:var(--btn);background:linear-gradient(to right,var(--gold) var(--amount),#3c4b52 var(--amount)) center/100% .25em no-repeat
+}
+#game #settings #screenPrefs input[type=range]::-webkit-slider-thumb{height:1.1em;width:.52em;border:none;background:#ffe2ae}
+#game #settings .povPref>div{width:44%;gap:2px;display:grid;grid-template-columns:1fr 1fr}
+#game #settings #screenPrefs .povPref button{min-width:0;padding:0 .25em;border:0;box-shadow:none}
+#game #settings #screenPrefs .povPref button[aria-pressed=false]{background:#202f36;color:var(--sub)}
+#game #settings #screenPrefs .povPref button[aria-pressed=true]{
+ background:#e5ab5e;color:#11191d;font-weight:700
+}
+#game #settings #screenPrefs .povPref button[aria-pressed=false]:is(:hover,:focus-visible){background:#394b52;color:white}
+#game #settings #screenPrefs :is(#full,#rbNameSettings){min-width:22%;max-width:65%;padding:0 1em}
+#game #settings #screenPrefs .movePref kbd,#game #settings #bindings kbd,#game #settings #prefDone kbd{
+ display:inline-block;padding:.27em .55em;font:600 .86em/1 var(--mono);
+ border:1px solid #b0cbd440;border-radius:2px;background:#0a10146b;
+ color:#d6e0e3;box-shadow:none;letter-spacing:0
+}
+#game #settings #bindings{height:auto}
+#game #settings #bindings section{gap:.22em .95em;padding:0}
+#game #settings #bindings button{
+ height:clamp(28px,5.73vh,87px);justify-content:space-between;
+ background:#1a292feb;border:0;padding:0 1em
+}
+#game #settings #bindings button:is(:hover,:focus-visible,.listen){background:#30424b}
+#game #settings #bindings .listen kbd{background:var(--gold);color:#0f171b}
+#game #settings .prefFooter{padding-top:2.8vh;border-top:1px solid #b5cfd846}
+#game #settings #prefNotice{flex:1;min-width:0;font-size:.84em;padding:0;color:#adc0c6}
+#game #settings #prefDone{gap:.86em;color:#141c20;background:var(--gold);border:none;padding-inline:1.1em 1.55em}
+#game #settings #prefDone kbd{background:transparent;border-color:#141c2080;color:inherit}
+#game #settings #defaults{background:transparent;border:1px solid #91aab650;color:var(--sub)}
+#game #settings #defaults:hover{color:white;background:#233238}
+@media(max-height:590px){
+ #game #settings{--row:clamp(32px,7.5vh,45px);--btn:clamp(26px,5.9vh,34px)}
+ #game #settings .config{width:90vw;padding:3vh 0;gap:2vh 4vw}
+ #game #settings .prefHead{padding-bottom:1.4vh}
+ #game #settings .prefHead h2{font-size:1.62em}
+ #game #settings .prefFooter{padding-top:2vh}
+}
+@media(max-width:698px){
+ #game #settings .config{width:92vw;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto 1fr auto;padding:3vh 0;gap:1vh}
+ #game #settings .prefSide .tabs{grid-template-columns:1fr 1fr}
+ #game #settings .prefHelp{display:none}
+ #game #settings #prefBody{padding:0}
+ #game #settings #screenPrefs .povPref>div{min-width:12em}
+ #game #settings .prefFooter{gap:.6em}
+ #game #settings .prefFooter button{padding:0 .65em}
+ #game #settings #screenPrefs :is(.screenMode,label){padding-inline:.24em}
+ #game #settings #bindings section{grid-template-columns:1fr}
+}

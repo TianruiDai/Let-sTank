@@ -56,7 +56,8 @@ namespace LetsTank
         void Compass()
         {
             float cx=W*.5f, heading=eye.transform.eulerAngles.y;
-            Plate(cx-197,20,394,53,Glass);
+            Box(cx-197,20,394,53,Glass);
+            Box(cx-197,72,394,1,Rim);
             int tick=RoundToInt(heading/5);
             for (int i=tick-10;i<=tick+10;i++)
             {
@@ -71,19 +72,21 @@ namespace LetsTank
                     Center(cx+offset-18,22,36,title,14,Paper,true);
                 }
             }
-            Center(cx-42,26,84,(RoundToInt(heading)%360).ToString("000")+"°",22,Paper,true);
-            Box(cx-13,61,26,4,Gold,2);
+            Center(cx-42,26,84,(RoundToInt(heading)%360).ToString("000")+"°",22,Gold,true);
+            for (int i=0;i<6;i++) Box(cx-6+i,61+i,12-2*i,1,Gold);
         }
 
         void Header(float margin)
         {
             var p=Me; var t=Tank;
-            Plate(margin,20,234,47,Glass);
-            Lens(margin+24,43,14);
-            Nameplate(margin+47,28,174,17,Paper);
+            Box(margin,20,234,47,Glass);
+            Box(margin,20,3,47,Gold);
+            Center(margin+5,28,43,(local+1).ToString("00"),17,Gold,true);
+            Box(margin+48,31,1,25,Rim);
+            Nameplate(margin+59,28,166,17,Paper);
             if (session.IsNetworked && Time.unscaledTime<helpUntil)
             {
-                Box(margin,73,218,30,Glass,7);
+                Box(margin,73,218,30,Glass,2);
                 Center(margin,73,218,"车组 0"+(local+1)+"    /    "+(session.IsRelay?"RELAY":session.Code),15,Paper);
             }
             if (p.seat>0 || p.outside) Compass();
@@ -94,6 +97,26 @@ namespace LetsTank
                 Center(right,28,320,"命中  "+world.field.hits+"    /    射击  "+world.field.shots+"    /    击倒  "+world.field.kills,16,Paper);
             }
             var map=MapLibrary.For(world);
+            if (BellfoundryLocks.AppliesTo(world))
+            {
+                var f=world.field;
+                Box(right,20,320,88,Glass);
+                Box(right,20,320,2,Gold);
+                Box(right+160,30,1,28,Rim);
+                void Progress(float x,BellfoundryLocks.Point point,float value)
+                {
+                    var color=value>=1?Sea:Gold;
+                    var position=p.outside?p.position:t.position;
+                    string status=value>=1?"已供电":value>0?FloorToInt(value*100)+"%":
+                        CeilToInt(Sqrt(point.DistanceSquared(position)))+" m";
+                    Center(x,23,134,point.name+"  "+status,15,color,true);
+                    Meter(x,53,134,value,color);
+                }
+                Progress(right+16,BellfoundryLocks.Bell,f.bellProgress);
+                Progress(right+170,BellfoundryLocks.Boiler,f.boilerProgress);
+                Center(right,67,320,BellfoundryLocks.Hint(world),16,f.gate?Sea:Paper,true);
+                return;
+            }
             if (map!=null && map.goalRadius>0)
             {
                 float dx=map.goalX-t.position.x, dz=-map.goalZ-t.position.z;
@@ -101,7 +124,12 @@ namespace LetsTank
                 string course=Abs(turn)<6?"正前方":(turn<0?"左转 ":"右转 ")+Abs(turn).ToString("0")+"°";
                 bool done=world.field.goalReached;
                 Plate(right,20,320,47,Glass);
-                Center(right,28,320,done?"车组已抵达终点":"终点  "+distance.ToString("0.0")+" m    /    "+course,16,done?Sea:Gold,true);
+                // The direct bearing points through houses here. Use local
+                // landmarks instead of steering the driver into the masonry.
+                string objective = BellfoundryDirector.AppliesTo(world)
+                    ? BellfoundryStreet.Objective(t.position, done)
+                    : done ? "车组已抵达终点" : "终点  "+distance.ToString("0.0")+" m    /    "+course;
+                Center(right,28,320,objective,16,done?Sea:Gold,true);
             }
         }
 
@@ -110,7 +138,8 @@ namespace LetsTank
             var p=Me; var t=Tank;
             // The weapon mounts can fail independently of hull health.
             if (!p.outside && p.hp==100 && t.hp==100 && System.Array.IndexOf(t.parts,0)<0) return;
-            Plate(x,y,p.outside?120:236,52,Glass);
+            Box(x,y,p.outside?120:236,52,Glass);
+            Box(x,y,3,52,p.hp<30?Fire:Paper);
             Text(x+14,y+2,96,"体力  "+p.hp,16,Paper);
             Meter(x+14,y+35,92,p.hp*.01f,p.hp<30?Fire:Sea);
             if (p.outside) return;
@@ -119,7 +148,7 @@ namespace LetsTank
             for (int i=0;i<6;i++) if (t.parts[i]<=0)
             {
                 y-=35;
-                Box(x,y,155,30,Ink,8); Box(x+10,y+10,9,9,Fire,5);
+                Box(x,y,155,30,Ink,2); Box(x+10,y+10,9,9,Fire,5);
                 Text(x+28,y,118,Parts[i]+"故障",16,Fire);
             }
         }
@@ -133,17 +162,29 @@ namespace LetsTank
             {
                 bool active=p.selected==i;
                 float x=W/2-214+i*108;
-                Box(x,y,102,45,active?Paper:Glass,9);
-                Text(x+10,y+9,18,(i+1).ToString(),14,active?Ink:Dim);
-                Center(x+24,y+7,74,NameOf(p.slots[i]),16,active?Ink:Paper,true);
-                if (active) Box(x+16,y+42,70,3,Gold,2);
+                Box(x,y,102,45,active?Steel:Glass,1);
+                Text(x+10,y+9,18,(i+1).ToString(),14,active?Gold:Dim);
+                Center(x+24,y+7,74,NameOf(p.slots[i]),16,active?Paper:Dim,true);
+                Box(x,y+43,102,2,active?Gold:Rim);
             }
             if (!carrying) return;
             int gun=Sim.SelectedGun(p);
             if (gun<0 && p.selected>=0 && p.slots[p.selected]==p.holding) return;
-            Box(right+80,y,202,45,Glass,9);
-            string item=gun<0?NameOf(p.holding):p.ammo[gun]+"  /  "+(world.mode==3?"∞":p.reserve[gun].ToString());
-            Center(right+80,y+5,202,item,20,gun<0?Paper:Gold,true);
+            if (gun<0)
+            {
+                Box(right+80,y,202,45,Glass,2);
+                Center(right+80,y+5,202,NameOf(p.holding),20,Paper,true);
+                return;
+            }
+            int rounds=p.ammo[gun],capacity=Sim.Capacity[gun];
+            Color ready=rounds==0?Fire:rounds*4<=capacity?Gold:Paper;
+            Box(right,y-15,282,60,Glass,1);
+            Text(right+16,y-11,120,NameOf(p.holding),16,Paper,TextAnchor.MiddleLeft,true);
+            Text(right+16,y+9,121,inspected!=null?"检视中":p.reload>0?"换弹中":gun==1?"全自动":gun==2?"栓动":"半自动",13,Dim);
+            Text(right+128,y-11,62,rounds.ToString("00"),31,ready,TextAnchor.MiddleRight,true);
+            Text(right+197,y,78,"/  "+(world.mode==3?"∞":p.reserve[gun].ToString()),18,Dim);
+            float width=252f/capacity;
+            for (int i=0;i<capacity;i++) Box(right+15+i*width,y+35,width-1.5f,3,i<rounds?ready:Steel);
         }
 
         static void SightBar(float x,float y,float w,float h,Color tint)
@@ -155,8 +196,9 @@ namespace LetsTank
         void Sight()
         {
             var p=Me; var t=Tank;
-            if (wheel || p.work=="climb" || p.emote!=0 || p.seat==1 || p.seat==4) return;
-            float cx=W*.5f,cy=H*.5f,gap=p.aiming?4:9+p.kick*9;
+            if (inspected!=null || wheel || p.work=="climb" || p.emote!=0 || p.seat==1 || p.seat==4) return;
+            float cx=W*.5f,cy=H*.5f;
+            float gap=(p.aiming?5:9+Min(5,p.velocity.magnitude*1.2f))+CrewMotion.Kick(p)*9;
             Color bead=Gold;
             if (p.seat==2)
             {
@@ -172,7 +214,7 @@ namespace LetsTank
                 if (t.mgReload>0 && !broken)
                 {
                     float meterY=cy+Max(49,gap+12);
-                    Box(cx-55,meterY,110,15,Ink,8);
+                    Box(cx-55,meterY,110,15,Ink,2);
                     Meter(cx-48,meterY+4,96,1-t.mgReload/1.4f,Gold);
                 }
             }
@@ -193,12 +235,35 @@ namespace LetsTank
                 return;
             }
             else Dots();
-            for (int s=-1;s<=1;s+=2)
+            if (p.seat==0 && p.aiming && p.reload<=0 && hands.RedDot)
             {
-                SightBar(cx-1,cy+s*gap-4,2,8,Paper);
-                SightBar(cx+s*gap-4,cy-1,8,2,Paper);
+                Box(cx-5,cy-5,10,10,new Color(1,.04f,0,.23f),5);
+                Box(cx-2,cy-2,4,4,new Color(1,.06f,.02f),2);
+                Box(cx-1,cy-1,2,2,new Color(1,.56f,.32f),1);
             }
-            Box(cx-3,cy-3,6,6,Ink,3); Box(cx-2,cy-2,4,4,bead,2);
+            else
+            {
+                for (int s=-1;s<=1;s+=2)
+                {
+                    SightBar(cx-1,cy+s*gap-4,2,8,Paper);
+                    SightBar(cx+s*gap-4,cy-1,8,2,Paper);
+                }
+                Box(cx-3,cy-3,6,6,Ink,3); Box(cx-2,cy-2,4,4,bead,2);
+            }
+            if (p.seat==0 && p.hitUntil>world.time && Event.current.type==EventType.Repaint)
+            {
+                // Only the shooter sees the confirmation, never the entire crew.
+                Color mark=p.lethalHit?Fire:Paper;
+                mark.a=Clamp01((p.hitUntil-world.time)*18);
+                Matrix4x4 old=GUI.matrix;
+                GUI.matrix=old*Matrix4x4.TRS(new Vector3(cx,cy,0),Quaternion.Euler(0,0,45),Vector3.one);
+                for (int side=-1; side<=1; side+=2)
+                {
+                    Box(side*14-4,-1,8,2,mark);
+                    Box(-1,side*14-4,2,8,mark);
+                }
+                GUI.matrix=old;
+            }
         }
 
         // The driver and bow gun cameras sit beyond the hull. Keep their
@@ -210,9 +275,9 @@ namespace LetsTank
             Box(8,8,W-16,H-16,Rim,46,2);
             Box(-24,H-43,W+48,72,Steel,28);
             Box(-24,H-38,W+48,72,Ink,28);
-            Box(cx-231,H-112,462,136,Recess,27);
-            Box(cx-227,H-109,454,132,Paper,24);
-            Box(cx-223,H-106,446,129,Steel,21);
+            Box(cx-231,H-112,462,136,Recess,5);
+            Box(cx-227,H-109,454,132,Rim,4);
+            Box(cx-223,H-106,446,129,Steel,3);
             for (int s=-1;s<=1;s+=2)
             {
                 float edge=s<0?-18:W-18;
@@ -280,7 +345,8 @@ namespace LetsTank
         void StationPanel(int seat,float right)
         {
             float x=W*.5f-212, y=H-99;
-            Plate(x,y,424,74,Ink,14);
+            Box(x,y,424,74,Ink);
+            Box(x,y,424,2,Gold);
             Box(x+147,y+15,1,44,Rim);
             Box(x+274,y+15,1,44,Rim);
             bool tips=Time.unscaledTime<helpUntil;
@@ -291,7 +357,8 @@ namespace LetsTank
                 if (tips)
                 {
                     primary=Key(0)+"/"+Key(1)+" 前后    "+Key(2)+"/"+Key(3)+" 转向";
-                    secondary=Key(6)+" 刹车    "+Key(7)+" 点火";
+                    secondary=Key(6)+" 刹车    "+Key(7)+" 点火"+
+                        (BellfoundryLocks.AppliesTo(world)?"    "+Key(10)+" 地图":"");
                 }
                 else if (!Tank.engine && Tank.parts[2]>0 && Tank.fuel>0) secondary=Key(7)+" 点火";
             }
@@ -316,7 +383,7 @@ namespace LetsTank
             }
             float width=tips || secondary!=""?282:108;
             float col=right+282-width;
-            Box(col,tips?y:H-68,width,tips?74:36,Glass,10);
+            Box(col,tips?y:H-68,width,tips?74:36,Glass,2);
             if (tips) Text(col+15,y+6,width-30,primary,16,Paper);
             if (secondary!="") Text(col+15,H-65,width-107,secondary,15,Paper);
             Text(right+181,H-65,86,"右键离座",15,Gold,TextAnchor.MiddleRight);
@@ -328,7 +395,7 @@ namespace LetsTank
             label.fontSize=16;
             float width=Clamp(label.CalcSize(new GUIContent(hint)).x+42,124,540);
             float x=(W-width)*.5f,y=H-(Me.seat>0?166:126);
-            Box(x,y,width,38,Glass,10);
+            Box(x,y,width,38,Glass,2);
             Center(x+10,y+4,width-20,hint,16,Paper);
             if (working)
             {
@@ -346,7 +413,7 @@ namespace LetsTank
                 hintSeat=p.seat;
                 helpUntil=Time.unscaledTime+6;
             }
-            if (p.hurt>0) Box(0,0,W,H,new Color(1,.12f,.03f,.15f*p.hurt));
+            if (p.hurt>0) Box(0,0,W,H,new Color(.93f,.09f,.055f,.18f*p.hurt));
             if (p.seat>=1 && p.seat<=3) StationTrim(p.seat);
             Sight();
             Header(margin);
@@ -371,7 +438,7 @@ namespace LetsTank
             if (hint!="" && !wheel) Prompt(hint,working);
             if (wheel)
             {
-                Box(0,0,W,H,new Color(.02f,.05f,.07f,.45f));
+                Box(0,0,W,H,new Color(.03f,.035f,.036f,.49f));
                 for (int i=0;i<6;i++)
                 {
                     float a=i*PI/3,x=W/2+Sin(a)*165-68,y=H/2-Cos(a)*144-24;
@@ -413,7 +480,7 @@ namespace LetsTank
                 float dist=(d-along*axis).sqrMagnitude;
                 if (dist>r*r) continue;
                 bool stripe=width>=4 && dist<.42f && along%7<3;
-                pixels[y*320+x]=stripe?new Color32(163,210,225,255):new Color32(68,107,130,255);
+                pixels[y*320+x]=stripe?new Color32(195,181,153,255):new Color32(89,94,93,255);
             }
         }
 
@@ -431,7 +498,7 @@ namespace LetsTank
                 bool open=ChartKnown(x,z);
                 int grid=(x%80==0 || z%80==0)?19:(x%20==0 || z%20==0)?9:0;
                 int a=open?13:0;
-                pixels[(z+160)*320+x+160]=new Color32((byte)(10+grid+a),(byte)(24+grid+3*a),(byte)(39+grid+3*a),255);
+                pixels[(z+160)*320+x+160]=new Color32((byte)(19+grid+a),(byte)(22+grid+a),(byte)(23+grid+a),255);
             }
             if (map!=null && map.version>=2)
             {
@@ -450,8 +517,8 @@ namespace LetsTank
         static void BearingMarker(float x,float y,float yaw)
         {
             Box(x-17,y-17,34,34,Ink,17);
-            Box(x-17,y-17,34,34,Sea,17,2);
-            Box(x-6,y-6,12,12,Sea,6);
+            Box(x-17,y-17,34,34,Gold,17,2);
+            Box(x-6,y-6,12,12,Gold,6);
             Box(x-3,y-3,6,6,Paper,3);
             Matrix4x4 old=GUI.matrix;
             GUI.matrix=old*Matrix4x4.TRS(new Vector3(x,y,0),Quaternion.Euler(0,0,yaw),Vector3.one);
@@ -463,7 +530,8 @@ namespace LetsTank
         void Chart()
         {
             float left=W*.5f-450,top=H*.5f-320,col=left+663;
-            Plate(left-18,top-18,936,676,Ink,18);
+            Plate(left-18,top-18,936,676,Ink);
+            Box(col,top,235,2,Gold);
             var map=MapLibrary.For(world);
             if (Event.current.type==EventType.Repaint)
             {
@@ -498,7 +566,7 @@ namespace LetsTank
 
             Text(col,top+4,228,"战术地图",25,Paper,TextAnchor.MiddleLeft,true);
             Text(col,top+45,228,ModeName(),16,Dim);
-            Box(col,top+93,235,80,Glass,10);
+            Box(col,top+93,235,80,Glass,2);
             BearingMarker(col+31,top+133,heading);
             if (onFoot) Text(col+62,top+99,160,"步行",16,Paper);
             else Nameplate(col+62,top+99,160,16,Paper);
@@ -514,12 +582,12 @@ namespace LetsTank
                     heard++;
                     var unit=Sim.Stations[i];
                     float x=left+320+2*unit.x,y=top+320-2*unit.z;
-                    Box(x-12,y-10,24,20,Ink,6);
+                    Box(x-12,y-10,24,20,Ink,2);
                     Center(x-12,y-13,24,id,13,Sea,true);
                 }
                 float tx=col+(i%2)*121, ty=top+297+(i/2)*43;
                 bool tuned=Tank.radio && Tank.channel==i;
-                Box(tx,ty,114,37,tuned?Steel:Glass,8);
+                Box(tx,ty,114,37,tuned?Steel:Glass,2);
                 if (tuned) Box(tx+3,ty+8,3,21,Gold,1);
                 Text(tx+14,ty+4,35,id,15,known?Sea:Dim);
                 Text(tx+51,ty+4,57,known?Sim.CallSigns[i]:"—",15,known?Paper:Dim);
@@ -535,6 +603,19 @@ namespace LetsTank
                 float dx=map.goalX-Tank.position.x, dz=-map.goalZ-Tank.position.z;
                 Box(col+8,top+199,16,16,tint,8,2);
                 Text(col+39,top+190,189,done?"已抵达终点":"终点    "+Sqrt(dx*dx+dz*dz).ToString("0")+" m",17,tint,TextAnchor.MiddleLeft,true);
+            }
+            if (BellfoundryLocks.AppliesTo(world))
+            {
+                void Objective(BellfoundryLocks.Point point,float progress)
+                {
+                    float x=left+320+2*point.x, y=top+320+2*point.z;
+                    Color color=progress>=1?Sea:Gold;
+                    Box(x-8,y-8,16,16,color,8,2);
+                    Box(x-36,y+12,72,24,Ink,2);
+                    Center(x-36,y+10,72,point.name,14,color,true);
+                }
+                Objective(BellfoundryLocks.Bell,world.field.bellProgress);
+                Objective(BellfoundryLocks.Boiler,world.field.boilerProgress);
             }
             BearingMarker(px,py,heading);
             Box(col,top+241,235,1,Rim);

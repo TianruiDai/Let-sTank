@@ -1,3 +1,10 @@
+import {leanStep,paintCombat} from './combatFeel.js';
+import {toggleOptic} from './kit.js';
+import {exitFlow} from './exitFlow.js';
+import {angularScale,weaponWheel} from './response.js';
+import {createRide} from './vehicleFeel.js';
+import {createFrameBudget} from './frameBudget.js';
+import {inspectWeapon,updateInspection} from './forgeMotion.js';
 import {pauseMenu} from './pause.js';
 import {characterPicker} from './playerBadges.js';
 import {loadModels,hasModel,selectCharacter} from './models.js';
@@ -5,23 +12,27 @@ import {crewSession} from './crewSession.js';
 import * as T from 'three';
 import {createWorld} from './world.js';
 import {interior} from './interior.js';
-import {createSim,clamp,wrap} from './sim.js';
+import {createSim,clamp} from './sim.js';
 import {createAudio} from './audio.js';
-import {hatchRoute,bySide} from './hatch.js';
+import {hatchRoute,bySide,turnOutside} from './hatch.js';
 import {gameKey,acceptsKey} from './movement.js';
-import {traveler,mountViews,rigOf,maxReach,rotate,clearPath,lowAt} from './walk.js';
+import {traveler,mountViews,rigOf,maxReach,rotate,clearPath,cabinTarget} from './walk.js';
 import {panel,actionText,atDesk} from './panel.js';
 import {mouseLook} from './mouselook.js';
 import {settings,readPreferences} from './settings.js';
-import {actionCamera} from './performance.js';
+import {wardrobe} from './wardrobe.js';
 import {createWheel,expressions} from './expressions.js';
 import {createLocker} from './locker.js';
 import {isCan} from './fuel.js';
 import {armed} from './kit.js';
 import {createChart} from './chart.js';
+import {briefChart} from './escapeChart.js';
+import {tickRun,routeHint,transmit,runEnded} from './escapeMission.js';
+import {salvage,crisis} from './escapeSupply.js';
 import {mounts} from './modules.js';
+import {wireHit} from './wire.js';
 import {trackHit,trackName,wrenchHint,targets,visibleTarget} from './repair.js';
-import {nearGate,toggleGate,restoreScene} from './range.js';
+import {restoreScene,enterEscape} from './range.js';
 import {drawCrew} from './crew.js';
 
 const el=id=>document.getElementById(id);
@@ -45,7 +56,7 @@ function startGame(){
   const sim=createSim((...m)=>ui.toast(...m),audio.play,world.shoot),s=sim.s;
   const walk=traveler(sim,audio.play),ui=panel(s,walk,audio);
   const wheel=createWheel(s,audio),locker=createLocker(sim,audio);
-  const actor=actionCamera();
+  const actor=null;
   const hatch=hatchRoute(sim,walk,ui.toast,audio.play);
   const up=new T.Vector3(0,1,0);
   const mouse={x:0,y:0,in:false};
@@ -60,17 +71,13 @@ function startGame(){
   ].map(([id,title,x,y,z])=>{
     const tag=document.createElement('div');tag.textContent=title;tag.className='tag';el('tags').append(tag);
     const point=new T.Vector3(x,y,z);
-    tag.addEventListener('click',()=>{
-      if(paused||s.seat||s.external||s.climb||s.work||!s.hp||s.bandage)return;
-      audio.wake();walk.go(id,point);
-    });
+    tag.style.pointerEvents='none';
     return {tag,id,title,point,local:point.clone()};
   });
   const project=new T.Vector3();
-  let tagTarget=null,guiding=false;
+  let guiding=false;
   function guide(active){
     guiding=active;el('game').classList.toggle('guiding',active);
-    if(!active)tagTarget=null;
   }
   const markers=[el('coupling'),...Array.from({length:mounts.length-1},()=>{
     const m=el('coupling').cloneNode(false);m.removeAttribute('id');el('game').append(m);return m;
@@ -93,7 +100,6 @@ function startGame(){
   }
   function labelPositions(){
     showRepairPoint();
-    tagTarget=null;
     const active=guiding&&!s.seat&&!s.external&&!s.climb&&!s.work&&!paused;
     el('tags').hidden=!active;
     if(!active)return;
@@ -118,14 +124,10 @@ function startGame(){
       tag.hidden=!show;
       if(!show)continue;
       tag.classList.toggle('close',d<=maxReach);tag.style.left=Math.round(x)+'px';tag.style.top=Math.round(y)+'px';boxes.push({x,y});
-      if(look.active()&&Math.abs(x-innerWidth/2)<68&&Math.abs(y-innerHeight/2)<74){
-        const rect=tag.getBoundingClientRect();
-        if(rect.left<=innerWidth/2&&rect.right>=innerWidth/2&&rect.top<=innerHeight/2&&rect.bottom>=innerHeight/2)
-          tagTarget={id,point,near:false};
-      }
     }
   }
-  let paused=false,mapped=false,drag=null,prev=0,quality=1,slow=0;
+  let paused=false,mapped=false,drag=null,prev=0,quality=1,aimHeld=false;
+  const budget=createFrameBudget(),roll=weaponWheel(),ride=createRide();
   const chart=createChart(()=>showChart(false));
   function showChart(open){
     if(paused||s.range?.drill||s.climb||open===mapped)return;
@@ -134,23 +136,26 @@ function startGame(){
     if(open)chart.open(s);else chart.close();
     audio.play('switch');
   }
+  const inGame=()=>!paused&&!prefs.visible&&!s.atTitle&&!crew.opened&&!briefing.open;
   const look=mouseLook(canvas,{
-    reset:releaseAll,notice:ui.toast,
-    unlocked(){
-      // Browser-reserved Escape sometimes only delivers pointerlockchange.
-      if(!paused&&!prefs.visible&&!s.atTitle&&!crew.opened)escapeMenu();
+    reset:releaseAll,notice:ui.toast,raw:()=>prefs.raw,requireLock:true,canCapture:inGame,
+    stateChanged:state=>{el('game').dataset.look=state;},
+    unlocked(reason){
+      if(!inGame())return;
+      modal('pause');
+      if(reason==='failed')el('lockError').hidden=false;
     },
     move:(dx,dy)=>{
       if(wheel.active){if(look.state==='locked')wheel.move(dx,dy);return;}
       if(locker.active){if(look.state==='locked')locker.move(dx,dy);return;}
-      if(paused||mapped||s.climb||!s.hp||s.bandage||s.emoteTime||s.atTitle)return;
+      if(paused||mapped||prefs.visible||crew.opened||s.climb||!s.hp||s.bandage||s.emoteTime||s.atTitle)return;
       if(s.work==='load')sim.hands.shove(dy);
       else if(drag?.wheel)rotateWheel(dx,dy);
       else if(!drag?.hold||s.seat===2)aim(dx,dy);
     },
     press:centerPress,
     release:button=>{
-      if(button===2)s.kit.aiming=false;
+      if(button===2)aimHeld=s.kit.aiming=false;
       if(button===0){sim.repair.cancel();s.automatic=false;}
       if(button!==0||!drag||drag.source==='key')return;
       if(drag.load)sim.hands.cancel();
@@ -167,8 +172,8 @@ function startGame(){
     el('actionLabel').hidden=true;
     refreshWorld=true;
   }
-  el('capture').onclick=()=>{if(s.atTitle)title(false);audio.wake();look.request();};
-  el('enterCabin').onclick=el('capture').onclick;
+  el('capture').onclick=()=>{if(inGame()){audio.wake();look.request();}};
+
 
 
   let refreshWorld=true;
@@ -182,6 +187,7 @@ function startGame(){
   resize();addEventListener('resize',resize);
   function stopAction(){s.emoteTime=0;s.emote='idle';}
   function releaseAll(){
+    aimHeld=false;s.inspection=null;
     stopAction();
     guide(false);s.automatic=false;
     wheel.close(false);locker.releasePointer();
@@ -194,6 +200,7 @@ function startGame(){
     if(wheel.active&&look.state!=='locked')wheel.move(e.clientX,e.clientY,true);
   });
   function modal(mode){
+    el('lockError').hidden=true;
     locker.close();
     if(mapped)showChart(false);
     const wasPaused=paused;
@@ -202,27 +209,35 @@ function startGame(){
     releaseAll();menu.open(mode);prev=0;
     if(wasPaused&&!paused&&refreshWorld)resize();
   }
-  function escapeMenu(){
-    if(mapped){showChart(false);return;}
-    if(wheel.active||locker.active){wheel.close(false);locker.close();return;}
-    modal('pause');
-  }
   function resume(){
     modal(null);audio.wake();look.request();
   }
   function leave(){
     releaseAll();walk.leave();ui.toast('');
   }
-  const crew=crewSession({sim,walk,world,ui,audio,look,begin,release:releaseAll,closeMenus:()=>modal(null)});
-  el('outside').onclick=()=>{if(s.hp&&!s.bandage)hatch.guide();};
+  const crew=crewSession({sim,walk,world,ui,audio,look,begin,home,saveBird:()=>studio.commit(),release:releaseAll,closeMenus:()=>modal(null)});
+  exitFlow(crew);
+  function boardingFocus(){
+    return !s.range?.drill&&!s.holding&&s.pack==null&&bySide(s.outdoor)&&
+      (!armed(s)||!aimHeld&&!s.kit.aiming&&Math.sign(s.outdoor.x)*Math.sin(s.outdoor.yaw)<-.75);
+  }
+  function boardOrExit(){
+    if(!hatch.request())return;
+    aimHeld=false;s.inspection=null;s.automatic=false;drag=null;physical.clear();
+    guide(false);room.highlight(null);ui.hint('');
+  }
   el('mapKey').onclick=()=>showChart(true);
   el('sound').onclick=()=>audio.toggle();
   el('reset').onclick=()=>crew.ready?crew.open():modal('reset');
-  function begin(africa,capture=true,combat=false,drill=false,shared=false,station=3){
-    title(false);modal(null);sim.reset(africa,combat,drill);world.reset();walk.reset();
+  function begin(africa,capture=true,combat=false,drill=false,shared=false,station=3,sharedStreet=false){
+    title(false);modal(null);sim.reset(africa,combat,drill);
+    const city=africa&&combat&&!drill&&(!shared||sharedStreet);
+    if(city){enterEscape(s);station=1;}
+    el('streetGuide').hidden=!city;
+    world.reset();walk.reset();
     if(africa&&!drill&&!shared){
       if(station===1||station===2){
-        // The two training buttons use the normal sandbox, seat and exit logic.
+        // Start the street run with the normal driving controls and seat exit.
         Object.assign(walk.p,mountViews[station]);walk.enter(station);
         Object.assign(walk.view,mountViews[station]);
         refreshWorld=true;
@@ -236,7 +251,7 @@ function startGame(){
     }
     refreshWorld=true;
     if(shared){ui.toast('');return;}
-    ui.toast(drill?'1–4 选择武器':combat?'北非交战':africa?'绿洲机场':prefs.vehicleName+'已复位',1.4);
+    ui.toast(drill?'滚轮换枪   ·   右键瞄准   ·   Z 变倍':combat?'国王大道   /   北岸撤离':africa?'射击场':prefs.vehicleName+'已复位',drill?2.5:1.4);
     if(capture){audio.wake();look.request();}
   }
   // Training actions originate in an unlocked menu. Resume from the same
@@ -246,10 +261,20 @@ function startGame(){
     if(crew.ready){
       if(!crew.hosting||!['restore','cease'].includes(id))return;
       crew.command(id);
+    }else if(/^testSeat[123]$/.test(id)){
+      // Only the revalidated, stationary, solo training menu can call this.
+      const n=Number(id.slice(-1));
+      if(s.seat)walk.leave();
+      Object.assign(walk.p,mountViews[n]);
+      if(!walk.enter(n)){ui.toast('先放下物品并站稳');return;}
+      Object.assign(walk.view,mountViews[n]);
+      resume();
+      ui.toast('');
+      return;
     }else if(id==='restart'){
       const weapon=s.kit.active>=0?s.kit.active:s.range.drill.weapon,hold=s.range.ceasefire;
       begin(true,true,true,true);s.kit.active=s.range.drill.weapon=weapon;
-      s.range.ceasefire=hold;ui.toast('练枪房已重置',1);return;
+      s.range.ceasefire=hold;ui.toast('射击场已重置',1);return;
     }else if(id==='restore'){
       ui.toast(restoreScene(s)?'场景已复原 · 车况与物品保留':'复原位置被占用 · 先移开人物或坦克');
     }else if(id==='cease'){
@@ -263,14 +288,19 @@ function startGame(){
   }
   const menu=pauseMenu({s,audio,online:()=>crew.ready,hosting:()=>crew.hosting,airborne:()=>walk.body.airborne,
     train,resume,room:crew.open,begin,
-    home(){begin(false,false);ui.toast('');title(true);}
+    home
   });
-  function trainingSeat(id,capture=true){begin(true,capture,false,false,false,id);}
-  if(el('rbDrive'))el('rbDrive').onclick=()=>trainingSeat(1);
-  if(el('rbMG'))el('rbMG').onclick=()=>trainingSeat(2);
   el('practice').onclick=()=>begin(true,true,true,true);
-  el('combat').onclick=()=>begin(true,true,true);
-  el('africa').onclick=()=>begin(true);
+  function home(){look.exit();begin(false,false);ui.toast('');title(true);}
+  const briefing=el('locksBrief');
+  el('combat').onclick=()=>{
+    briefChart(el('locksPlan'));
+    briefing.showModal();el('locksCrew').focus();
+  };
+  el('locksBack').onclick=()=>briefing.close();
+  el('locksSolo').onclick=()=>{briefing.close();begin(true,true,true);};
+  el('locksCrew').onclick=()=>{briefing.close();title(false);crew.open();};
+
   el('help').onclick=()=>modal('pause');
   el('leave').onclick=leave;
   let recapture=false;
@@ -281,57 +311,97 @@ function startGame(){
     enter(){recapture=look.active();releaseAll();look.exit();},
     leave(){if(recapture&&!crew.opened&&!paused&&!s.atTitle)look.request();prev=0;},
     refresh(input){
+      walk.body.setModes(input);
       menu.shortcuts(input);
       ui.bindings(input);
       for(const [node,original] of guideText)node.nodeValue=input.hint(original);
+      el('exitSeat').querySelector('kbd').textContent=input.cap('KeyE');
+      for(const label of briefing.querySelectorAll('.post i,.post b,.post span,.post strong,.briefTip')){
+        label.dataset.hint??=label.textContent;
+        label.textContent=input.hint(label.dataset.hint);
+      }
       for(const tag of tags)tag.tag.textContent=input.hint(tag.title);
       el('moodWheel').querySelector('kbd').textContent=input.cap('KeyQ');
-      el('med').querySelector('kbd').textContent=input.cap('KeyY');
       crew.refreshKeys();
       el('mapKey').title=input.hint('战地态势图 M');
-      el('outside').title=input.hint('寻找舱盖 V');
       el('help').title='游戏菜单 Esc';
     }
   });
-  function toggleView(){
-    if(paused||mapped||s.atTitle||crew.opened||wheel.active||locker.active)return;
-    const third=prefs.toggleView();
-    ui.toast((s.seat||s.climb||s.kit.aiming?'步行视角 · ':'')+(third?'第三人称':'第一人称'),1);
-    refreshWorld=true;
-  }
   canvas.addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault();});
+  const studio=wardrobe(()=>prefs.saveCharacter());
   characterPicker(()=>{
     refreshWorld=true;
     prefs.saveCharacter();
     audio.play('switch');
   });
+  // Bindings treat either Shift as the same assignable action. Keep its side
+  // while walking so releasing one of two held Shift keys cannot end a run.
+  const footCode=(code,physical)=>code==='ShiftLeft'&&physical==='ShiftRight'?'ShiftRight':code;
   addEventListener('keydown',e=>{
+    if(briefing.open||studio.editing)return;
     if(prefs.handle(e))return;
     if(crew.opened){crew.key(e);return;}
     if(!acceptsKey(e))return;
     if(s.atTitle)return;
     if(e.code==='Escape'&&look.lateEscape()){e.preventDefault();return;}
     if(paused){menu.key(e);return;}
+    // Escape always releases in one press, even over the map, locker or wheel.
+    if(e.code==='Escape'){e.preventDefault();if(!e.repeat)modal('pause');return;}
     const code=prefs.input.resolve(e.code);
     if(!code)return;
     if(e.code==='Tab'||code==='Tab')e.preventDefault();
     if(crew.key({code,repeat:e.repeat}))return;
     if(s.emoteTime&&!e.repeat)stopAction();
     if(mapped){
-      if(['KeyM','Escape'].includes(code)&&!e.repeat)showChart(false);
+      if(s.range?.run&&!e.repeat&&crew.ready&&/^Digit[1-4]$/.test(code)){
+        e.preventDefault();crew.command('report',Number(code.at(-1)));return;
+      }
+      if(code==='KeyM'&&!e.repeat)showChart(false);
       if(code==='Space')e.preventDefault();
       return;
     }
+    if(s.external&&armed(s)&&!s.climb&&!wheel.active&&!locker.active&&['KeyQ','KeyE','KeyZ'].includes(code)&&
+       !(code==='KeyE'&&boardingFocus())){
+      e.preventDefault();
+      if(e.repeat)return;
+      if(code==='KeyZ'){
+        if(crew.ready)crew.command('optic');else toggleOptic(s);
+      }else physical.add(code);
+      return;
+    }
+    // Consume the hatch action before a desk, sight or weapon can use it.
+    // An open locker is dismissed without selecting the hovered item.
+    if(code==='KeyE'){
+      e.preventDefault();
+      if(e.repeat||wheel.active||s.range?.drill||s.climb||runEnded(s)||!s.hp)return;
+      if(locker.active)locker.close();
+      audio.wake();document.activeElement?.blur();
+      boardOrExit();return;
+    }
     if(wheel.active||locker.active){
       if(code==='Tab'||code==='Space')e.preventDefault();
-      if(!e.repeat&&(code==='Escape'||code==='Tab')){
+      if(!e.repeat&&code==='Tab'){
         wheel.close(false);locker.close();
       }
       return;
     }
-    if(code==='Escape'){e.preventDefault();if(!e.repeat)escapeMenu();return;}
-    if(s.climb)return;
-    if(s.range?.drill&&(['KeyM','KeyV','KeyE'].includes(code)||!s.hp&&code==='KeyY'))return;
+    if(s.climb||runEnded(s))return;
+    if(s.range?.run&&['KeyG','KeyH','KeyB'].includes(code)){
+      e.preventDefault();
+      if(e.repeat||!s.hp||s.work||s.motion||s.bandage||s.melee)return;
+      const op=code==='KeyG'?'salvage':code==='KeyH'?'crisis':'report';
+      if(crew.ready)crew.command(op);
+      else ({salvage,crisis,report:transmit})[op](s,ui.toast,audio.play);
+      return;
+    }
+    if(s.range?.drill&&(code==='KeyM'||!s.hp&&code==='KeyY'))return;
+    if(code==='KeyI'&&s.external){
+      e.preventDefault();
+      if(!e.repeat&&armed(s)){
+        if(inspectWeapon(s))audio.play('cloth');
+      }
+      return;
+    }
     if(s.external&&code==='KeyF'){
       e.preventDefault();
       if(!e.repeat){
@@ -342,7 +412,7 @@ function startGame(){
     }
     if(s.melee&&!/^(Key[WASDC]|Shift|Control|Arrow|Space)/.test(code))return;
     if(code==='KeyY'&&!s.seat){
-      if(s.hp===100){if(!e.repeat)ui.toast('身体状况良好',1);return;}
+      if(!s.range?.run&&s.hp===100){if(!e.repeat)ui.toast('身体状况良好',1);return;}
       if(!e.repeat&&!walk.body.airborne&&!s.work&&!s.motion&&(!s.holding||!s.hp)){
         releaseAll();sim.kit.cancel();sim.health.start();
       }else if(!e.repeat)ui.toast('落地并腾出双手后才能包扎');
@@ -360,16 +430,15 @@ function startGame(){
       e.preventDefault();
       const desk=atDesk(walk,s);
       if(!e.repeat){
-        if(!walk.body.airborne&&(desk==='armory'||desk==='tools'))cabinet(desk);
+        if(!walk.body.airborne&&desk==='tools')cabinet(desk);
         else guide(true);
       }
       return;
     }
-    if(code==='KeyV'){if(!e.repeat)hatch.guide();return;}
     if(code==='KeyM'){if(!e.repeat)showChart(true);return;}
     if(!s.seat&&!e.repeat){
       const slot=/^(Digit|Numpad)([1-4])$/.exec(code);
-      if(slot){s.automatic=false;sim.kit.select(+slot[2]-1);return;}
+      if(slot){selectSlot(+slot[2]-1);return;}
       if(!s.external&&!s.holding&&!s.motion&&!s.work&&!walk.body.airborne){
         const desk=atDesk(walk,s);
         if(desk==='fuel'&&code==='KeyF'){sim.use('resupply');return;}
@@ -393,45 +462,37 @@ function startGame(){
       return;
     }
     if(code==='Space'&&drag)return;
-    if(s.external&&code==='KeyE'){
-      if(nearGate(s)&&!s.work&&!s.holding&&!walk.body.airborne){sim.kit.interrupt();if(crew.ready)crew.command('gate');else toggleGate(s);audio.play('clunk');}
-      else hatch.interact();
-    }
-    else if(!s.external&&code==='KeyF'&&hatch.under()&&s.hatch)hatch.interact(true);
-    else if(code==='KeyE'&&!drag){
-      const hit=centerHit();
-      // The rack shares the floor beneath the cupola. Facing a station
-      // gives it priority. Looking up after V still leads through the hatch.
-      if(hatch.under()&&!s.holding&&!s.motion&&!atDesk(walk,s))hatch.interact();
-      else use(hit,'key');
-    }
-    else walk.press(code,e.timeStamp);
+    if(!s.external&&code==='KeyF'&&hatch.under()&&s.hatch)hatch.interact(true);
+    else walk.press(footCode(code,e.code),e.timeStamp);
   });
   addEventListener('keyup',e=>{
     if(crew.opened||prefs.visible||s.atTitle||paused)return;
     const code=prefs.input.resolve(e.code);
     if(!code)return;
+    if(code==='KeyE'){physical.delete(code);return;}
     if(code==='Tab')guide(false);
     if(code==='KeyQ')wheel.close(true);
     if(code==='KeyY')sim.health.stop();
     physical.delete(code);
     if(drag?.hold!==code)sim.release(code);
-    walk.release(code,e.timeStamp);
-    if(code==='KeyE'&&drag?.source==='key'){sim.hands.cancel();sim.fuel.cancel();drag=null;}
+    walk.release(footCode(code,e.code),e.timeStamp);
   });
-  addEventListener('blur',()=>{look.exit();releaseAll();audio.update(s,true);});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)look.exit();releaseAll();prev=0;audio.update(s,true);});
+  function loseFocus(){
+    // Never recapture on window focus: wait for deliberate resume.
+    if(inGame())modal('pause');
+    else{look.exit();releaseAll();}
+    prev=0;audio.update(s,true);
+  }
+  addEventListener('blur',loseFocus);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)loseFocus();else prev=0;});
   function pick(x,y){
     if(s.external||s.climb||s.seat===3||s.seat===4)return null;
     const hit=room.pick(x/innerWidth*2-1,1-y/innerHeight*2);
-    if(s.seat&&hit&&rigOf(hit.id)!==s.seat)return null;
+    if(!cabinTarget(s,walk.p,hit))return null;
+    if(hit.id==='hatch'&&!hatch.under())return null;
     return hit;
   }
-  function centerHit(){
-    const hit=pick(innerWidth*.5,innerHeight*.5);
-    if(tagTarget&&!s.seat&&!s.external&&(!hit?.near||hit.id==='floor'))return tagTarget;
-    return hit;
-  }
+  function centerHit(){return pick(innerWidth*.5,innerHeight*.5);}
   const held={left:'KeyA',right:'KeyD',forward:'KeyW',brake:'Space',trigger:'Space'};
   function drop(point){
     const {p}=walk;
@@ -455,18 +516,12 @@ function startGame(){
   }
   function use(hit,source='mouse'){
     if(!hit||s.motion||s.work||s.climb||s.external||walk.body.airborne)return;
-    const {id,near,point}=hit;
-    if(id==='hatch')return (near||hatch.under())&&!s.holding?hatch.interact():hatch.guide();
-    if(id==='chart'&&near)return showChart(true);
-    if(id==='floor'&&s.holding)return drop(point);
+    if(!cabinTarget(s,walk.p,hit))return;
+    const {id,point}=hit;
+    if(id==='hatch')return hatch.interact(true);
+    if(id==='chart')return showChart(true);
+    if(id==='floor')return drop(point);
     const rig=rigOf(id);
-    if(id==='floor'||!near||(!s.seat&&rig&&((rig<=2)!==lowAt(walk.p)))){
-      if(!s.seat)walk.go(id,point);
-      return;
-    }
-    if(id==='breech'&&rotate(walk.p,-s.turret).z<.31){
-      walk.go(id,point);ui.toast('正在绕到炮尾');return;
-    }
     if(id==='filler'||id==='canRack'||isCan(id)){
       if(s.holding&&!isCan(s.holding)){ui.toast('先腾出双手');return;}
       walk.stopRoute();
@@ -488,7 +543,6 @@ function startGame(){
       }
     }else{
       if(id==='radio')sim.use('power');
-      else if(id==='armory')cabinet('armory');
       else{
         sim.use(id);
         if(s.work==='load'){
@@ -500,22 +554,22 @@ function startGame(){
       }
     }
   }
-  function aim(dx,dy){
-    const gain=prefs.input.gain(s.external?s.kit.aim:+(s.seat===2||s.seat===3||s.zoom));
-    dx*=gain;dy*=gain;
-    if(s.external){
-      const p=s.outdoor;
-      const gain=.003*(1-s.kit.aim*(s.kit.slots[s.kit.active]==='rifle'?.78:.45));
-      p.yaw=wrap(p.yaw+dx*gain);p.pitch=clamp(p.pitch-dy*gain,-1.46,1.46);
-    }else if(s.seat){
-      const base=s.seat===3?(s.zoom?.00175:.0023):s.seat===2?.0023:.003;
-      const rate=base*(s.zoom?.39:1);
-      sim.aim(dx*rate,-dy*rate);
-    }else if(look.active())walk.look(dx*.003,-dy*.003);
-    else walk.turn(dx*3.85/innerWidth,-dy*2.3/innerHeight);
+  function selectSlot(index){
+    s.automatic=false;s.inspection=null;
+    sim.kit.select(index);
+    if(aimHeld&&armed(s))s.kit.aiming=true;
+  }
+  function aim(dx,dy,touch=false){
+    const rate=angularScale(s,prefs.input,touch?innerWidth:0);
+    dx*=rate;dy*=-rate;
+    if(s.external)turnOutside(s.outdoor,dx,dy);
+    else if(s.seat)sim.aim(dx,dy);
+    else if(!touch)walk.look(dx,dy);
+    else walk.turn(dx,dy);
   }
   function centerPress(button){
-    if(button===1){if(s.emoteTime)stopAction();toggleView();return;}
+    if(runEnded(s))return;
+    if(button===1)return;
     if(s.emoteTime){stopAction();return;}
     if(wheel.active){if(button===2)wheel.close(false);return;}
     if(locker.active){locker.press(button);return;}
@@ -527,9 +581,10 @@ function startGame(){
       if(s.holding){ui.toast('按 1–4 收纳手中物品');return;}
     }
     if(armed(s)){
+      s.inspection=null;
       if(button===2){
         if(s.kit.ammo&&s.kit.reload)sim.kit.interrupt();
-        s.kit.aiming=true;
+        aimHeld=s.kit.aiming=true;
       }
       if(button===0){
         sim.kit.trigger();
@@ -546,7 +601,7 @@ function startGame(){
       return;
     }
     if(button!==0||drag||s.motion||s.work||walk.body.airborne)return;
-    if(s.external){if(!s.range?.drill&&!s.fault&&bySide(s.outdoor)&&s.outdoor.x*Math.sin(s.outdoor.yaw)<0)hatch.interact();return;}
+    if(s.external)return;
     const hit=centerHit();
     if(s.seat===3){sim.use('fire');return;}
     if(s.seat===4){sim.use('align');return;}
@@ -601,7 +656,7 @@ function startGame(){
       rotateWheel(dx,dy);
     }else {
       drag.dist+=Math.hypot(dx,dy);
-      if(drag.dist>=4)aim(dx,dy);
+      if(drag.dist>=4)aim(dx,dy,true);
     }
   });
   canvas.addEventListener('pointerleave',()=>{mouse.in=false;});
@@ -616,7 +671,7 @@ function startGame(){
     if(e.type!=='pointerup'||point.dist>=4||point.used||paused)return;
     if(point.button===2){
       if(s.seat)leave();else walk.cancel();
-    }else if(s.external){if(armed(s))sim.kit.trigger();else hatch.interact();}else{
+    }else if(s.external){if(armed(s))sim.kit.trigger();}else{
       if(s.seat===3)sim.use('fire');
       else if(s.seat===2&&(!point.hit||point.hit.id==='mg')){sim.press('Space');sim.release('Space');}
       else if(s.seat===4)sim.use('align');
@@ -626,28 +681,35 @@ function startGame(){
   for(const ev of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(ev,end);
   canvas.addEventListener('wheel',e=>{
     e.preventDefault();if(mapped||paused||wheel.active||locker.active||!s.hp||s.bandage)return;
-    if(s.climb||s.external||s.work||s.motion||walk.body.airborne)return;
+    if(!look.active()||s.atTitle||crew.opened||prefs.visible||s.climb||s.work||s.motion||!e.deltaY)return;
+    if(s.external){
+      const slot=roll(s,e.deltaY,e.deltaMode,e.timeStamp);
+      if(slot>=0)selectSlot(slot);
+      return;
+    }
+    if(walk.body.airborne)return;
     if(s.holding)s.extension=clamp(s.extension-e.deltaY*.00055,-.085,.135);
     else if(s.seat>1)s.zoom=e.deltaY<0;
     else if(!s.seat){
       const id=look.active()?centerHit():pick(e.clientX,e.clientY);
       if(id?.near&&['elevate','traverse','channel'].includes(id.id))sim.use(id.id,e.deltaY<0?1:-1);
-      else walk.turn(0,-e.deltaY*.0017);
+      // A stray wheel tick must never tilt the view.
     }
   },{passive:false});
   function hover(){
     const locked=look.active();
-    if(mapped||wheel.active||locker.active||!s.hp||s.bandage||s.melee){room.highlight(null);ui.hint('');return;}
+    if(walk.exiting||mapped||wheel.active||locker.active||!s.hp||s.bandage||s.melee){room.highlight(null);ui.hint('');return;}
     if(s.external||s.climb||s.motion||s.work||walk.body.airborne||walk.body.waiting){
       room.highlight(null);
       let hint='';
       if(s.external&&!s.climb&&!s.work&&!walk.body.airborne){
         const hit=trackHit(s);
-        if(nearGate(s)&&!s.holding)hint='E · '+(s.range.gate.open?'降下':'升起')+'道闸';
-        else if(hit?.aimed&&!armed(s)){
+        if(!armed(s)&&wireHit(s)){
+          hint=s.holding==='wrench'?'按住左键 · 拆网':wrenchHint(s);
+        }else if(hit?.aimed&&!armed(s)){
           hint=!hit.near?'':s.holding==='wrench'?'按住左键 · 修复'+trackName(s):wrenchHint(s);
-        }else if(!s.holding&&bySide(s.outdoor)&&(!armed(s)||Math.sign(s.outdoor.x)*Math.sin(s.outdoor.yaw)<-.75)){
-          hint='E · 登车';
+        }else if(boardingFocus()){
+          hint='E · 进舱';
         }
       }
       ui.hint(hint,innerWidth/2,innerHeight/2);
@@ -655,23 +717,26 @@ function startGame(){
     }
     if(!locked&&!mouse.in){canvas.style.cursor='pointer';ui.hint('');room.highlight(null);return;}
     const hit=drag?null:locked?centerHit():mouse.in?pick(mouse.x,mouse.y):null;
-    const device=hit&&hit.id!=='floor'&&!(locked&&s.seat&&(hit.id==='drive'||hit.id==='mg'));
-    room.highlight(device&&hit.near?hit.obj:null);
-    canvas.style.cursor=drag?'grabbing':device?'pointer':(s.seat===2||s.seat===3)?'crosshair':'grab';
-    ui.hint(device&&!guiding?actionText(hit.id,s,hit.near):'',locked?innerWidth/2:mouse.x,locked?innerHeight/2:mouse.y);
+    const device=hit?.near&&hit.id!=='floor'&&!(locked&&s.seat&&(hit.id==='drive'||hit.id==='mg'));
+    const prompt=device&&!guiding?actionText(hit.id,s,true):'';
+    room.highlight(prompt?hit.obj:null);
+    canvas.style.cursor=drag?'grabbing':prompt?'pointer':s.seat===2||s.seat===3?'crosshair':'grab';
+    ui.hint(prompt,locked?innerWidth/2:mouse.x,locked?innerHeight/2:mouse.y);
   }
   // Limit the pixel workload on slower integrated GPUs without changing world units.
   let probes=0;
   function frame(now){
     const dt=prev?clamp((now-prev)/1000,0,.25):.016;prev=now;
-    if((paused||prefs.visible)&&!crew.ready||document.hidden||s.atTitle&&!refreshWorld){audio.update(s,true);requestAnimationFrame(frame);return;}
-    if(dt>.066)slow++;else slow=Math.max(0,slow-1);
-    if(slow>9&&quality>.6){quality*=.82;slow=0;resize();}
-    if(!mapped&&!wheel.active&&!locker.active)look.step(dt);
+    const interactive=!paused&&!prefs.visible&&!document.hidden&&!s.atTitle&&!mapped&&!crew.opened&&
+      !wheel.active&&!locker.active&&look.active()&&document.hasFocus();
+    const scale=budget.sample(dt,interactive);
+    if(scale!==quality){quality=scale;resize();}
+    if(crew.opened)crew.frame(now);
+    if(el('boot').hidden&&(crew.opened||el('leaveCheck').open)||(paused||prefs.visible)&&!crew.ready||document.hidden||s.atTitle&&!refreshWorld){audio.update(s,true);requestAnimationFrame(frame);return;}
     if(s.work==='refuel'&&['KeyW','KeyS','KeyA','KeyD'].some(k=>walk.keys.has(k)))sim.fuel.cancel();
     // Keep the opening shot fair even when the game is still waiting for
     // pointer lock, or the player has switched tabs to read the manual.
-    s.combatLive=!paused&&!prefs.visible&&!!s.range?.combat&&look.active()&&document.hasFocus()&&!mapped&&!wheel.active&&!locker.active;
+    s.combatLive=interactive&&!!s.range?.combat;
     let life=s.range?.drill?.lives;
     for(let left=s.atTitle?0:dt;left>0;left-=1/60){
       const d=Math.min(left,1/60);if(crew.ready)crew.advance(d);else sim.tick(d);
@@ -684,10 +749,13 @@ function startGame(){
         life=s.range.drill.lives;walk.reset();sim.keys.clear();s.automatic=false;
       }
       if(!s.range?.drill||s.hp)hatch.step(d);
+      leanStep(s,d,interactive?(+physical.has('KeyE')-physical.has('KeyQ')):0);
+      if(s.range?.run&&!crew.ready)tickRun(s,[s],d);
       if(s.automatic&&(!armed(s)||s.kit.slots[s.kit.active]!=='smg'||(!s.kit.ammo&&!s.kit.reload)))s.automatic=false;
     }
     if(s.emoteTime&&(s.hurt>.82||!s.hp||s.climb||s.seat||s.work||s.motion||s.bandage||s.melee||walk.body.airborne))stopAction();
-    audio.update(s,!document.hasFocus());
+    audio.update(s,!document.hasFocus(),walk.view);
+    paintCombat(s,walk.view,mapped||paused||s.atTitle||!s.hp);
     if(mapped){chart.paint(s);requestAnimationFrame(frame);return;}
     el('game').classList.toggle('browsing',locker.active||wheel.active);
     // A glass menu needs only the existing world image. Repaint if resized.
@@ -703,10 +771,11 @@ function startGame(){
       if(action.firstElementChild.textContent!==name)action.firstElementChild.textContent=name;
       action.lastElementChild.style.transform='scaleX('+(s.emoteTime/3)+')';
     }
-    // View preference stays on this machine, even when joining a new host.
-    s.thirdPerson=prefs.thirdPerson;
+    s.thirdPerson=false;
+    updateInspection(s,dt);
     const v=walk.view;
     v.crouched=walk.body.crouched;v.airborne=walk.body.airborne;v.running=walk.body.running;
+    ride(s,dt,v);
     world.render(s,dt,v,actor);
     room.render(world.renderer,s,dt,walk.view,walk.stride,actor,world.following);
     if(s.work==='refuel'&&drag?.source!=='touch'){
@@ -717,17 +786,23 @@ function startGame(){
     if(!s.atTitle){
       if(!showing){labelPositions();hover();}
       ui.paint(look.state);
-      const following=s.external?world.following:room.following;
-      const game=el('game'),mode=following?'third':'first';
-      if(game.dataset.pov!==mode){
-        game.dataset.pov=mode;
-        el('viewLabel').textContent=following?'第三人称':'第一人称';
+      if(s.range?.street){
+        const guide=el('streetGuide');
+        const hint=prefs.input.hint(routeHint(s));
+        guide.hidden=!hint||mapped||showing||!s.hp||s.zoom||crew.opened||s.atTitle||!!s.climb;
+        guide.classList.toggle('distance',/^(北岸|坦克)\s+\d+ m$/.test(hint));
+        guide.classList.toggle('secure',s.range.goalReached);
+        if(guide.textContent!==hint)guide.textContent=hint;
       }
-      el('viewCue').hidden=!!s.seat;
+      const following=s.external?world.following:room.following;
+      el('game').dataset.pov='first';
       const dot=el('dot'),aimPoint=world.aimPoint;
       dot.style.left=s.external&&following?50*(1+aimPoint.x)+'%':'';
       dot.style.top=s.external&&following?50*(1-aimPoint.y)+'%':'';
-      drawCrew(el('crew'),s);wheel.paint();
+      const mark=el('drillMark');
+      mark.style.left=dot.style.left;mark.style.top=dot.style.top;
+      if(!s.range?.drill)drawCrew(el('crew'),s);
+      wheel.paint();
       if(crew.ready)crew.frame(now);
     }
     if(__WINDOWS_APP__&&!el('boot').hidden){
@@ -747,21 +822,20 @@ function startGame(){
     requestAnimationFrame(frame);
   }
   canvas.addEventListener('webglcontextlost',e=>{
-    e.preventDefault();el('boot').hidden=false;el('boot').lastElementChild.textContent=__WINDOWS_APP__?'图形设备已暂停，请重新打开游戏。':'图形设备已暂停，请刷新页面重试。';
+    loseFocus();e.preventDefault();el('boot').hidden=false;el('boot').lastElementChild.textContent=__WINDOWS_APP__?'图形设备已暂停，请重新打开游戏。':'图形设备已暂停，请刷新页面重试。';
   });
   const query=new URLSearchParams(location.search),map=query.get('map');
   let previewPause=query.get('pause')==='1';
-  if(map==='drive'||map==='mg')trainingSeat(map==='drive'?1:2,false);
-  else if(map==='practice')begin(true,false,true,true);
-  else if(map==='africa'||map==='battle')begin(true,false,map==='battle');
-  else if(map!=='cabin')title(true);
+  if(map==='practice')begin(true,!previewPause&&!!window.swiftRelativeAvailable,true,true);
+  else if(map==='bellfoundry')begin(true,!previewPause&&!!window.swiftRelativeAvailable,true);
+  else title(true);
   crew.start();
   ui.toast('');requestAnimationFrame(frame);
 }
 async function boot(){
   try{
     await loadModels();
-    const missing=['crew','hands','cabin','guns','items','oasis','opposition','sherman'].filter(id=>!hasModel(id));
+    const missing=['crew','hands','cabin','guns','items','oasis','opposition','sherman','street'].filter(id=>!hasModel(id));
     if(missing.length)throw Error('Missing models '+missing.join(','));
     selectCharacter(readPreferences()?.character);
     startGame();

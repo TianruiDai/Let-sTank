@@ -1,7 +1,11 @@
+import {fieldPalette} from './fieldTheme.mjs';
+import {gzipSync} from 'node:zlib';
 import {cast,handId,artPrefix} from './src/cast.js';
 import { build } from 'esbuild';
 import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
 const read = path => readFile(path,'utf8');
+const escapeStyle=await read('src/escapeChart.css')+'\n'+await read('src/northMenu.css')+'\n'+await read('src/crewField05.css')+'\n'+await read('src/lobby05.css')+'\n'+(await read('src/goose.css')).replace('/* QUAY */',(await readFile('src/quay.svg')).toString('base64'))
+    +'\n'+await read('src/gooseMenu.css')+'\n'+await read('src/gooseHud.css');
 // Explicit opt-in keeps evaluation-only art out of normal releases.
 const local=process.argv.includes('--local'),dir='../../art/local/';
 const assets={};
@@ -11,6 +15,11 @@ for(const file of (await readdir(source)).sort()){
   if(file.endsWith('.glb.gz'))assets[file.slice(0,-7)]=(await readFile(source+file)).toString('base64');
 }
 if(Object.keys(assets).sort().join()!=='cabin,crew,guns,hands,items,oasis,opposition,sherman') throw Error('Check Rainbird model set');
+assets.street=(await readFile('../../art/runtime/bellfoundry/street.glb.gz')).toString('base64');
+for(const [name,file] of Object.entries({sherman:'FieldTank',opposition:'FieldEnemy',crew:'fieldCrew',hands:'ForgeHands'}))
+  assets[name]=(await readFile('src/'+file+'.glb.gz')).toString('base64');
+assets.guns=(await readFile('../../art/runtime/frontline/guns.glb.gz')).toString('base64');
+assets.ruins=gzipSync(await readFile('src/FrontRuins.glb')).toString('base64');
 let badges=null;
 if(local){
   for(const name of cast.flatMap(c=>[c.id,handId(c.id)])){
@@ -30,12 +39,11 @@ if(local){
 const blocks=Object.entries(assets).map(([id,data])=>
   '<script type="application/octet-stream" id="mesh-'+id+'">'+data+'</script>').join('\n');
 const refs=Object.fromEntries(Object.keys(assets).map(id=>[id,'#mesh-'+id]));
-const css = await read('src/style.css')+'\n'+await read('src/crew-ui.css')+'\n'+await read('src/hud.css')+'\n'+await read('src/menu.css')+'\n'+await read('src/field.css')+'\n'+await read('src/cockpit.css');
-const postcard=local?'':(await readFile('src/Rainbird07.jpg')).toString('base64');
-let template=(await read('src/index.html')).replace('<!-- MODELS -->',()=>blocks);
+const css = fieldPalette(await read('src/style.css')+'\n'+await read('src/crew-ui.css')+'\n'+await read('src/optic.css')+'\n'+await read('src/hud.css')+'\n'+await read('src/menu.css')+'\n'+await read('src/field.css')+'\n'+await read('src/cockpit.css')+'\n'+await read('src/street.css'))+'\n'+await read('src/fieldTheme.css');
+const pauseMark=(await readFile('src/crewMark.svg')).toString('base64');
+let template=(await read('src/index.html')).replace('/* POSTCARD */',pauseMark).replace('<!-- MODELS -->',()=>blocks);
 if(local){
-  template=template.replace(' src="data:image/webp;base64,/* POSTCARD */"','')
-    .replace('V 0.22.0','V 0.22.0　·　本地版');
+  template=template.replace('V 0.22.0','V 0.22.0　·　本地版');
   template=template.replace('<!-- CAST -->',cast.map(({id,label,look})=>
     '<button data-character="'+id+'" aria-pressed="false" title="'+label+' · '+look+'" aria-label="'+label+' · '+look+'"><img alt=""><strong>'+label+'</strong><span aria-hidden="true">✓</span></button>').join(''));
   for(const {label,look,credit} of cast){
@@ -44,7 +52,7 @@ if(local){
     template=template.replace('<!-- NOTICES -->',()=>'<details name="guide"><summary>'+label+' · '+look+' · 模型署名与原版说明</summary><p>仅供本地使用，请勿二次配布。</p><pre style="white-space:pre-wrap;overflow-wrap:anywhere;font:inherit">'+credits+'</pre></details><!-- NOTICES -->');
   }
 }else{
-  template=template.replace('/* POSTCARD */',postcard).replace(/ <section id="characterPicker"[\s\S]*?<\/section>/,'');
+  template=template.replace(/ <section id="characterPicker"[\s\S]*?<\/section>/,'');
 }
 const license = await read('node_modules/three/LICENSE');
 await mkdir('dist',{recursive:true});
@@ -53,12 +61,11 @@ async function bundle(desktop) {
   const js = await build({
     entryPoints:['src/main.js'],bundle:true,platform:'browser',target:'es2020',
     format:'iife',minify:true,write:false,legalComments:'none',
-    define:{__LINER__:await read(process.env.RAINBIRD_LINER||source+'../../rainbird07/liner.json'),__PLAYER_BADGES__:JSON.stringify(badges),__ASSETS__:JSON.stringify(refs),__WINDOWS_APP__:JSON.stringify(desktop)}
+    define:{__ORDNANCE__:JSON.stringify((await readFile('src/ordnance05.wav')).subarray(44).toString('base64')),__LINER__:await read(process.env.RAINBIRD_LINER||source+'../../rainbird07/liner.json'),__PLAYER_BADGES__:JSON.stringify(badges),__ASSETS__:JSON.stringify(refs),__WINDOWS_APP__:JSON.stringify(desktop)}
   });
   const html = template
     .replace('/* AVATAR */',(await readFile('windows/rainbird.png')).toString('base64'))
-    .replace('/* STYLE */',()=>css)
-    .replace('/* CROUCH */',desktop?'点按 Ctrl 或 C 切换蹲姿，长按可临时蹲下。可以按住 Ctrl 和 W 蹲走。':'点按 C 切换蹲姿，长按 C 临时蹲下。前进时用 C + W，避免 Ctrl + W 关闭标签页。')
+    .replace('/* STYLE */',()=>css+escapeStyle)
     .replace('/* GAME */',()=>js.outputFiles[0].text.replace(/<\/script/gi,'<\\/script'))
     +'\n<!-- Three.js\n'+license+'-->\n';
   const file = desktop?'dist/desktop.html':'dist/index.html';

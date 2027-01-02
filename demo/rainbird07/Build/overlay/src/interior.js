@@ -1,3 +1,4 @@
+import {adjustPort} from './response.js';
 import {cabinLiner} from './liner.js';
 import {getCharacter,hasModel} from './models.js';
 import {refitCabin} from './refit.js';
@@ -11,11 +12,12 @@ import {buildFuelStation} from './fuelmesh.js';
 import {fillPoint} from './fuel.js';
 import {buildHull} from './hull.js';
 import {buildArms} from './arms.js';
-import {mouth} from './cargo.js';
+import {roundPose,strokeState} from './loadingStroke.js';
 import {buildRack,makeItem} from './rack.js';
 import {buildEquipment} from './equipment.js';
 import {buildGloves} from './gloves.js';
 import {maxReach} from './walk.js';
+import {isGun} from './kit.js';
 
 export function interior(){
   const scene=new T.Scene(),root=new T.Group();
@@ -85,21 +87,19 @@ export function interior(){
   const base=new T.Vector3(),inlet=new T.Vector3(),dir=new T.Vector3(),ease=t=>T.MathUtils.smoothstep(t,0,1);
   function handPose(s,dt,v,stride){
     const motion=s.motion,item=motion?.type||s.holding;
-    const anchor=s.work==='load'?mouth:motion?.anchor;
+    const stroke=strokeState(s),anchor=motion?.anchor;
     let blend=0,push=0;
-    if(anchor){
-      const t=motion?motion.elapsed/motion.duration:0;
-      base.copy(anchor);dir.copy(Y);
-      if(s.work==='load'||anchor.bore){
-        const progress=s.work==='load'?s.progress:(anchor.withdraw??1)*(1-t);
-        blend=ease(progress/.32);push=ease((progress-.32)/.68);
-        base.z+=.60*(1-push);dir.set(0,0,-1);
+    if(stroke||anchor){
+      if(stroke){
+        ({blend,push}=roundPose(stroke.progress,s.turret,s.recoil,base,dir));
       }else{
+        const t=motion.elapsed/motion.duration;
+        base.copy(anchor);dir.copy(Y);
         blend=motion.reverse?ease(t):1-ease(t);
         base.y+=.20*Math.sin(t*Math.PI);
-      }
-      if(!anchor.fixed){
-        base.applyAxisAngle(Y,-s.turret);dir.applyAxisAngle(Y,-s.turret);
+        if(!anchor.fixed){
+          base.applyAxisAngle(Y,-s.turret);dir.applyAxisAngle(Y,-s.turret);
+        }
       }
       inverse.copy(camera.quaternion).invert();
       base.sub(camera.position).applyQuaternion(inverse);
@@ -164,9 +164,11 @@ export function interior(){
     for(const [m,mat] of restore){m.material.dispose();m.material=mat;}
     restore=[];highlighted=next;
     if(next)next.traverse(m=>{
-      if(!m.isMesh||!m.material.emissive||m.material.map)return;
+      if(!m.isMesh||m.userData.keepFinish||!m.material.emissive||m.material.map)return;
       restore.push([m,m.material]);
-      m.material=m.material.clone();m.material.emissive.setHex(0x094056);m.material.emissiveIntensity=.56;
+      m.material=m.material.clone();
+      const gun=isGun(next.userData.interact);
+      m.material.emissive.setHex(gun?0x62482e:0x094056);m.material.emissiveIntensity=gun?.33:.56;
     });
   }
   function pick(x,y){
@@ -188,7 +190,7 @@ export function interior(){
   }
   const mates=crewMates(root,true);
   function render(renderer,s,dt,v,stride,actor,outsideFollow=false){
-    following=!s.external&&wantsThird(s);
+    following=false;
     self.visible=lining.visible=false;
     localBody(s,dt,following,v);
     if(!s.atTitle&&!following&&!outsideFollow)equip();
@@ -212,22 +214,19 @@ export function interior(){
     deckItems(s);
     for(const update of updates)update(s,dt);
     if(s.seat>=3)return;
-    key.intensity=s.lights?1.25:0;rear.intensity=s.lights?1.12:0;
+    key.intensity=s.lights?1.25:0;
+    const fire=!!s.range?.run?.fire;
+    rear.color.setHex(fire?0xff5b18:0xffd9d7);
+    rear.intensity=fire?2.6+.43*Math.sin(s.time*26)+.22*Math.sin(s.time*11):s.lights?1.12:0;
     roof.intensity=s.hatch?1.46:0;fill.intensity=s.lights?1.38:.72;
     camera.near=.021;camera.aspect=v.aspect;camera.fov=v.fov;
     consoleLight.intensity=s.lights?.37:.08;
     camera.position.set(v.x,v.y,v.z);
     if(s.seat===1){
-      // Lean towards the driver's port. Looking to the side or down returns
-      // to the original seat and reach, with no changes to collision or walk.
-      const retreat=Math.max(T.MathUtils.smoothstep(-v.pitch,.11,.61),
-        T.MathUtils.smoothstep(Math.abs(v.yaw),.08,.57),
-        T.MathUtils.smoothstep(v.pitch,.17,.49));
-      const settled=1-T.MathUtils.smoothstep(Math.abs(v.z+1.573),.01,.4);
-      camera.position.z-=.695*settled*(1-retreat);
+      camera.position.z-=adjustPort(v);
     }
     const jolt=s.kick.main;
-    camera.rotation.set(v.pitch+.17*jolt.pitch,-v.yaw-.17*jolt.yaw,-.0935*jolt.yaw,'YXZ');
+    camera.rotation.set(v.pitch+.17*jolt.pitch+(v.ridePitch||0),-v.yaw-.17*jolt.yaw,-.0935*jolt.yaw+(v.rideRoll||0),'YXZ');
     if(mg){
       // The world camera tracks the hull-relative barrel. This camera stays
       // coaxial with the local ring and front post as the shooter leans in.
@@ -246,17 +245,6 @@ export function interior(){
       plane.constant=-plane.normal.dot(camera.position)-cutDistance;
     }
     camera.updateProjectionMatrix();
-    if(s.emoteTime){
-      // Cut away only foreground cabin geometry. A second pass keeps the
-      // actor fully visible even when the camera is inside the breech.
-      const lens=actor.frame(s,v.aspect,v.x,v.z,v.yaw);
-      camera.visible=false;
-      mates(s,dt,lens);
-      renderer.autoClear=true;renderer.setClearColor(0x1b2b29);
-      renderer.render(scene,lens);
-      camera.visible=true;actor.draw(renderer);
-      return;
-    }
     mates(s,dt,camera);
     if(following){
       // Slice just the cabin. Both passes use the same depth buffer and

@@ -1,10 +1,17 @@
+import {celFinish,convoyTrim} from './flockArt.js';
+import {eyeShift,concussion} from './combatFeel.js';
+import {cannonEffects} from './cannonEffects.js';
+import {FOG_COLOR,FOG_NEAR,FOG_FAR,radialFog} from './northWeather.js';
+import {fitGround} from './terrainPose.js';
+import {heightAt} from './escapeMap.js';
+import {Armour} from './armour.js';
 import {surfaceGrain} from './sahara.js';
 import {refitVehicle} from './refit.js';
 import {equipSwift} from './swift.js';
 import {geometry} from './models.js';
 // Rain Swift • sky, sand, a single M4A3, and the marks it leaves.
 // +X is right, -Z is forward. Angles in the simulation increase clockwise.
-import {encampment,titleShot} from './showcase.js';
+import {titleShot} from './showcase.js';
 import {createBody} from './body.js';
 import {createChase} from './perspective.js';
 import {crewMates} from './crewMates.js';
@@ -298,7 +305,7 @@ export function vehicle(scene){
   refitVehicle({hull,tower,gun});
   const link=geometry('sherman','Link');
   const pads=new T.InstancedMesh(link||new T.BoxGeometry(.445,.093,spacing*.712),
-    link?new T.MeshStandardMaterial({vertexColors:true,roughness:.78}):metal,k*2);
+    link?.hasAttribute('_armour')?new Armour():link?new T.MeshStandardMaterial({vertexColors:true,roughness:.78}):metal,k*2);
   pads.frustumCulled=false;hull.add(pads);
   const dummy=new T.Object3D();
   let travel=0,previousDamage;
@@ -357,7 +364,11 @@ function trails(scene){
       for(const sign of [-1,1]){
         const lateral=1.116*sign*hullScale;
         m.position.set(x+lateral*Math.cos(s.yaw),.008,z+lateral*Math.sin(s.yaw));
-        m.rotation.set(-PI*.5,-s.yaw,0,'YXZ');m.updateMatrix();marks.setMatrixAt(offset,m.matrix);
+        if(s.range?.run){
+          fitGround(m,m.position.x,m.position.z,-s.yaw,.22,.09,-.012);
+          m.rotateX(-PI*.5);
+        }else m.rotation.set(-PI*.5,-s.yaw,0,'YXZ');
+        m.updateMatrix();marks.setMatrixAt(offset,m.matrix);
         offset=(offset+1)%1200;if(marks.count<1200)marks.count++;
       }
     }
@@ -378,7 +389,8 @@ function mount(position,s,seat){
   return position;
 }
 
-function effects(scene){
+export function effects(scene){
+  const cannon=cannonEffects(scene);
   const soft=tex((c,w)=>{
     const r=w/2,g=c.createRadialGradient(r,r,0,r,r,r);
     g.addColorStop(0,'white');g.addColorStop(.42,'rgba(255,255,255,.55)');g.addColorStop(1,'rgba(255,255,255,0)');
@@ -393,25 +405,58 @@ function effects(scene){
     ray.visible=false;scene.add(ray);return {ray};
   });
   let dustId=0,roundId=0,cadence=0;
-  function puff(pos,v,size,color,opacity,life){
+  function puff(pos,v,size,color,opacity,life,hot=false,aspect=1,angle=0){
     const p=sprites[dustId++%sprites.length];
     p.sprite.visible=true;p.sprite.material.color.set(color);
-    p.sprite.position.copy(pos);p.sprite.scale.setScalar(size);
-    p.sprite.material.opacity=opacity;Object.assign(p,{v,size,opacity,life,t:0});
+    p.sprite.position.copy(pos);p.sprite.scale.set(size,size*aspect,1);
+    p.sprite.material.blending=hot?T.AdditiveBlending:T.NormalBlending;
+    p.sprite.material.rotation=angle;
+    p.sprite.material.opacity=opacity;Object.assign(p,{v,size,opacity,life,hot,aspect,t:0});
   }
   function shoot(s,kind,line){
     const main=kind==='main',{yaw,pitch}=line;
     const dir=heading(yaw,pitch),origin=mount(V(),s,main?3:2);
     if(main)origin.addScaledVector(heading(yaw),(.88-barrelStroke*(s.recoil||0))*hullScale);
     else origin.y=1.399*hullScale;
+    if(s.range?.run)origin.y+=heightAt(s.x,s.z);
     const start=origin.addScaledVector(dir,(main?muzzleLength(s):mgLength)*hullScale);
-    // The bow sight looks down the tracer path. Keep the muzzle glow and
-    // smoke just beneath it so a burst doesn't cover the sight picture.
-    const glow=main?start:start.clone().addScaledVector(heading(yaw,pitch+PI/2),-.19*hullScale);
-    puff(glow,V(),(main?2.5:.21)*hullScale,0xffc264,.99,main?.138:.063);
-    for(let i=0;i<(main?11:2);i++){
-      const v=V(Math.random()-.5,Math.random()*.76,Math.random()-.5).multiplyScalar(2).addScaledVector(dir,1.6);
-      puff(glow,v,(main?.625:.115)*hullScale,0xccc3b0,.34,main?1.05:.26);
+    if(main&&s.range?.run){cannon.fire(s.range,start,dir);return;}
+    const side=heading(yaw+PI/2);
+    if(main){
+      // A quick white core followed by gas venting either side of the bore.
+      // The centre is clear again before the smoke has finished dissipating.
+      puff(start,dir.clone().multiplyScalar(6),1.42,0xffeac7,.97,.064,true,.83);
+      puff(start,V(),3.34,0xff8829,.53,.103,true,.69);
+      for(const sign of [-1,1]){
+        const jet=start.clone().addScaledVector(side,.47*sign);
+        const gas=side.clone().multiplyScalar(7*sign).addScaledVector(dir,4.3);
+        puff(jet,gas,1.95,0xff922f,.84,.094,true,.36,sign*.16);
+        for(let i=0;i<3;i++){
+          const velocity=side.clone().multiplyScalar(sign*(1.7+1.5*i))
+            .addScaledVector(dir,2.5+.6*i);
+          velocity.y+=.65+.47*i;
+          puff(jet,velocity,.86+.16*i,i===0?0x625c56:0xb8afa2,.3,.7+.15*i,false,.88,sign*.24);
+        }
+        // The low, broad disturbance travels out along the ground, outside
+        // the central sight. Reduce loose dust on wet paving.
+        for(let i=0;i<3;i++){
+          const ground=start.clone().addScaledVector(side,sign*(.46+i*.36)).addScaledVector(dir,i*.65-.44);
+          ground.y=.13+(s.range?.run?heightAt(ground.x,ground.z):0);
+          const velocity=side.clone().multiplyScalar(sign*(3.1+i*.92)).addScaledVector(dir,i-1);
+          velocity.y=.31+.12*i;
+          puff(ground,velocity,1.54,s.range?.street?0x8f8881:0xc8b599,
+            s.range?.street ? .31 : .46,.65+i*.085,false,.48);
+        }
+      }
+    }else{
+      // The bow optic looks right over the muzzle. Keep the hot part below
+      // its aiming line; each shot gets one crisp pulse, even on a long frame.
+      const glow=start.clone().addScaledVector(heading(yaw,pitch+PI/2),-.185*hullScale);
+      puff(glow,V(),.145,0xffefd0,.94,.043,true);
+      puff(glow,V(),.38,0xff8b32,.67,.061,true,.53);
+      const v=dir.clone().multiplyScalar(1.45).addScaledVector(side,Math.random()-.5);
+      v.y+=.43;
+      puff(glow,v,.13,0x9e9285,.21,.29);
     }
     if(s.range)return; // Desert projectiles advance in simulation time.
     const r=shells[roundId++%shells.length];r.ray.visible=true;r.ray.position.copy(start);
@@ -419,13 +464,15 @@ function effects(scene){
     r.ray.quaternion.setFromUnitVectors(front,dir);
     Object.assign(r,{main,he:main&&s.round==='HE',v:dir.multiplyScalar(weapons[main?s.round:'mg'].speed),t:0});
   }
-  function update(s,dt){
+  function update(s,dt,camera){
+    cannon.update(s,dt,camera);
     cadence+=dt;
     if(Math.abs(s.speed)>.7 && cadence>.048){
       cadence=0;
       for(const sign of [-1,1]){
         const pt=V(s.x,.13*hullScale,s.z).addScaledVector(heading(s.yaw),-1.9*Math.sign(s.speed)*hullScale)
           .addScaledVector(heading(s.yaw+PI*.5),sign*1.17*hullScale);
+        if(s.range?.run)pt.y+=heightAt(pt.x,pt.z);
         puff(pt,V(.12,Math.random()*.63,.017),.59,0xe5cfa1,Math.min(.34,Math.abs(s.speed)*.037),1.5);
       }
     }
@@ -447,17 +494,22 @@ function effects(scene){
       if(r.t>1.85)r.ray.visible=false;
     }
     for(const p of sprites)if(p.sprite.visible){
-      p.t+=dt;const u=Math.min(1,p.t/p.life);
-      p.sprite.position.addScaledVector(p.v,dt);
+      // The incoming frame interval covers time before the trigger too.
+      // Don't age a short flash out of existence before its first draw.
+      const elapsed=p.hot&&!p.t?Math.min(dt,.009):dt;
+      p.t+=elapsed;const u=Math.min(1,p.t/p.life);
+      p.sprite.position.addScaledVector(p.v,elapsed);
       p.sprite.material.opacity=p.opacity*(1-u)*(1-u);
-      p.sprite.scale.setScalar(p.size*(1+u*3.3));
+      const diameter=p.size*(1+u*(p.hot?.86:3.3));
+      p.sprite.scale.set(diameter,diameter*p.aspect,1);
       if(u>=1)p.sprite.visible=false;
     }
   }
-  return {shoot,update,clear(){for(const p of sprites)p.sprite.visible=false;for(const r of shells)r.ray.visible=false;}};
+  return {shoot,update,clear(){cannon.clear();for(const p of sprites)p.sprite.visible=false;for(const r of shells)r.ray.visible=false;}};
 }
 
 export function createWorld(canvas){
+  radialFog(T.ShaderChunk);celFinish(T.ShaderChunk);
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(64,16/9,.035,635);
@@ -467,25 +519,31 @@ export function createWorld(canvas){
   Object.assign(sun.shadow.camera,{left:-radius,right:radius,bottom:-radius,top:radius,near:1,far:50});
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.00023;sun.shadow.normalBias=.019;
-  scene.add(new T.HemisphereLight(0xd7eeff,0xe3d6bc,1.73),sun,sun.target);
+  const ambient=new T.HemisphereLight(0xd7eeff,0xe3d6bc,1.73);
+  scene.add(ambient,sun,sun.target);
   const mates=crewMates(scene,false),localBody=createBody(scene,false),chase=createChase();
   let following=false;
   const infantry=buildInfantry(scene),desert=battlefield(scene);
   const haze=new T.FogExp2(0xd4dbd9,.0077);
-  const surround=plain(scene),body=vehicle(scene),tracks=trails(scene),fx=effects(scene);
-  if(!geometry('sherman','Hull'))equipSwift(body);
+  const mist=new T.Fog(FOG_COLOR,FOG_NEAR,FOG_FAR);
+  const smog=new T.FogExp2(0xa4c2c7,.018),backdrop=new T.Group();
+  scene.add(backdrop);
+  const surround=plain(backdrop),body=vehicle(scene),tracks=trails(scene),fx=effects(scene);
+  if(!geometry('sherman','Hull'))equipSwift(body);else convoyTrim(body);
   function resize(w,h,dpr=1){
     renderer.setPixelRatio(dpr);renderer.setSize(w,h,false);
   }
-  let camp;
   function render(s,dt,view,actor){
-    if(s.atTitle&&!camp){camp=encampment();scene.add(camp);}
-    if(camp)camp.visible=!!s.atTitle;
     const {x,z,yaw,turret,speed,external,seat}=s;
     const t=s.time||0,lookX=s.lookX||0,lookY=s.lookY||0;
     const driver=seat===1,gunner=seat===3,commander=seat===4,mg=seat===2;
     const hull=body.hull;
-    hull.position.set(x,0,z);hull.rotation.y=-yaw;
+    const run=s.range?.run;
+    // Cull scenery beyond the opaque bank; cabin and range have separate cameras.
+    camera.far=run?FOG_FAR+8:635;
+    if(run)fitGround(hull,x,z,-yaw,1.115*hullScale,1.70*hullScale);
+    else {hull.position.set(x,0,z);hull.rotation.set(0,-yaw,0,'YXZ');}
+    const ground=hull.position.y,slope=hull.rotation.x,bank=hull.rotation.z;
     body.tower.rotation.y=-turret;body.gun.rotation.x=s.pitch;
     body.bow.rotation.set(s.bowPitch??0,-(s.bowYaw??0),0,'YXZ');
     body.gun.position.z=-.88+barrelStroke*(s.recoil||0);
@@ -493,17 +551,18 @@ export function createWorld(canvas){
     body.hood.position.copy(hull.position);body.hood.rotation.y=-yaw;
     hull.visible=s.atTitle||external&&!s.range?.drill;
     if(hull.visible)body.roll(dt*speed,s);
-    sun.target.position.set(x,0,z);
+    sun.target.position.set(x,ground,z);
     sun.position.copy(sun.target.position).addScaledVector(lightDir,21);
     if(s.atTitle){
       body.tower.rotation.y=.135;body.gun.rotation.x=.105;
       titleShot(camera,view.aspect);
-      camp.userData.frameActor?.(view.aspect);
     }else if(external){
       const p=s.outdoor;
       camera.position.set(x,p.y,z).addScaledVector(heading(yaw),-p.z).addScaledVector(heading(yaw+PI*.5),p.x);
+      const shift=eyeShift(s);
+      camera.position.addScaledVector(heading(yaw),-shift.z).addScaledVector(heading(yaw+PI*.5),shift.x);
       const k=armed(s)?handAxis(s):noKick;
-      camera.rotation.set(Math.min(1.54,p.pitch+k.pitch),-yaw-p.yaw-k.yaw,-.42*k.yaw,'YXZ');
+      camera.rotation.set(Math.min(1.54,p.pitch+k.pitch),-yaw-p.yaw-k.yaw,-.42*k.yaw+.087*(p.lean||0)+.022*(p.slide||0)*(1-s.kit.aim),'YXZ');
       camera.clearViewOffset();camera.aspect=view.aspect;camera.fov=weaponFov(s.kit);
       camera.updateProjectionMatrix();
     }else{
@@ -521,23 +580,49 @@ export function createWorld(canvas){
         camera.position.addScaledVector(heading(yaw),-view.z*.78*hullScale);
         camera.position.addScaledVector(heading(yaw+PI*.5),view.x*.78*hullScale);
       }
-      camera.rotation.set(tilt,-az,-.55*k.yaw*factor,'YXZ');
+      camera.rotation.set(tilt+(view.ridePitch||0),-az,-.55*k.yaw*factor+(view.rideRoll||0),'YXZ');
       camera.clearViewOffset();
       camera.aspect=view.aspect;
       camera.fov=gunner?(s.zoom?13:34):mg?(s.zoom?28:68):station&&s.zoom?28:view.fov;
+      // The sight recoils along its optical axis, not across the reticle.
+      if(gunner)camera.position.addScaledVector(heading(az,tilt),-.095*s.recoil);
+      if(mg)camera.position.addScaledVector(heading(az,tilt),-.012*s.flash);
       camera.updateProjectionMatrix();
     }
-    following=chase.place(camera,s,dt);
+    if(run){
+      camera.position.y+=external?heightAt(camera.position.x,camera.position.z):ground;
+      if(driver){
+        camera.position.y+=1.5*Math.sin(slope)-.57*Math.sin(bank);
+        camera.rotation.x+=slope*.82;
+        camera.rotation.z+=bank*.51;
+      }
+    }
+    // A compact rotational shudder about the sight axis keeps the
+    // aim ray exact. Driver and commander also feel the pressure wave.
+    const force=concussion(s);
+    if(force&&!s.atTitle){
+      camera.rotation.z+=force*.014*Math.sin(77*t);
+      if(!external&&seat!==3)camera.position.y+=force*.028*Math.sin(63*t);
+    }
+    following=false;
     localBody(s,dt,following,view);
-    renderer.shadowMap.enabled=!!hull.visible;
+    renderer.shadowMap.enabled=!s.atTitle&&(!!hull.visible||!!s.range?.drill);
 
-    scene.fog=s.range?haze:null;desert(s,camera);
-    surround(camera.position);tracks.draw(s);fx.update(s,dt);infantry(s,dt);
+    const street=!!(s.range?.street||s.range?.drill);
+    backdrop.visible=!street;
+    ambient.color.setHex(street?0xd6efff:0xffedd6);
+    ambient.groundColor.setHex(street?0xb79f91:0xc2a995);
+    ambient.intensity=run?1.84:street?1.72:1.63;
+    sun.color.setHex(run?0xffe4b5:street?0xffe9bf:0xfff0dc);sun.intensity=run?.88:street?1.34:2.05;
+    // Slow banks ebb over the low ground. At their thinnest they still
+    // conceal the entry points of incoming patrols.
+    if(run)mist.far=FOG_FAR+1.8*Math.sin(s.time*.046+camera.position.x*.016+camera.position.z*.009)
+      +1.2*Math.sin(s.time*.073-camera.position.z*.02);
+    scene.fog=run?mist:street?smog:s.range?haze:null;desert(s,camera);
+    surround(camera.position);tracks.draw(s);fx.update(s,dt,camera);infantry(s,dt);
     renderer.autoClear=true;
-    const lens=external&&s.emoteTime?actor.frame(s,view.aspect,camera.position.x,camera.position.z,yaw+s.outdoor.yaw):camera;
-    mates(s,dt,lens);
-    renderer.render(scene,lens);
-    if(lens!==camera)actor.draw(renderer);
+    mates(s,dt,camera);
+    renderer.render(scene,camera);
   }
   return {resize,render,renderer,camera,get following(){return following;},aimPoint:chase.reticle,
     shoot:fx.shoot,reset(){chase.reset();tracks.clear();fx.clear();body.bow.rotation.set(0,0,0);}};

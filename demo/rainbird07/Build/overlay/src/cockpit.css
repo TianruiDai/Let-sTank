@@ -38,9 +38,9 @@
 #game header .plate .vitals:not(.low){color:#8eedd0}
 #game header .plate #hull:not(.low){color:var(--lcd)}
 #game header .plate .vitals.low b{color:#ff9b70}
-#game #utils button,#game #instruments #leave,#game #bearing>div{background:var(--hud-base);color:var(--cream);border:var(--hud-line);border-radius:.74em;box-shadow:var(--hud-seam)}
+#game #utils button,#game #instruments :is(#leave,#exitSeat),#game #bearing>div{background:var(--hud-base);color:var(--cream);border:var(--hud-line);border-radius:.74em;box-shadow:var(--hud-seam)}
 #game #bearing>div{padding:.27em .84em;border-radius:1em;font-size:.87em;letter-spacing:.06em}
-#game #utils button:hover,#game #instruments #leave:hover{background:#265870;color:var(--lcd);border-color:var(--lcd)}
+#game #utils button:hover,#game #instruments :is(#leave,#exitSeat):hover{background:#265870;color:var(--lcd);border-color:var(--lcd)}
 #game #capture{background:linear-gradient(#bdf9ff,#65daf8);border-color:#cdfeff;color:#0b2334;box-shadow:0 3px #328bac,0 6px 22px #03172255}
 #game :is(#keys,#cue,#guideKey,#instruments) kbd{background:#d5ecf6;color:#0a2234;border-radius:.3em;text-shadow:none;font:800 .96em/1.18 var(--mono);padding:.17em .43em;box-shadow:0 1px #6397b7}
 #game #guideKey,#game #keys,#game #cue,#game #instruments{border-radius:.82em}
@@ -105,8 +105,8 @@
 #rbRing i:nth-child(3){--axis:180deg}
 #rbRing i:nth-child(4){--axis:270deg}
 #game:is([data-station="1"],[data-station="2"]):not(.guiding) #instruments{position:absolute;bottom:var(--edge);background:none;border:none;box-shadow:none;padding:0;gap:0;font-size:clamp(11px,min(1.2vw,2.2vh),18px)}
-#game:is([data-station="1"],[data-station="2"]):not(.guiding) #instruments>:not(#leave){display:none}
-#game:is([data-station="1"],[data-station="2"]):not(.guiding) #leave{font-size:.97em;height:2.24em;gap:.56em;border-radius:.55em}
+#game:is([data-station="1"],[data-station="2"]):not(.guiding) #instruments>:not(:is(#leave,#exitSeat)){display:none}
+#game:is([data-station="1"],[data-station="2"]):not(.guiding) :is(#leave,#exitSeat){font-size:.97em;height:2.24em;gap:.56em;border-radius:.55em}
 #game:is([data-station="1"],[data-station="2"]):not(.guiding) #cue{bottom:calc(var(--edge) + 7.7em)}
 #game[data-station="2"] #hint{display:none}
 #game:is([data-station="1"],[data-station="2"]) #guideKey>span:nth-child(3){display:none}
@@ -124,8 +124,8 @@
 }
 @media(max-width:580px){
  #game:is([data-station="1"],[data-station="2"]):not(.guiding) #instruments{bottom:var(--edge)}
- #game #instruments #leave{padding:.4em}
- #game #leave kbd{display:none}
+ #game #instruments :is(#leave,#exitSeat){padding:.4em}
+ #game :is(#leave,#exitSeat) kbd{display:none}
 }
 
 /* Quiet view. Hold the guide to reveal the full key list and readouts. */
@@ -148,8 +148,8 @@
 #game:not(.practice) #guideKey>span:first-child{display:inline-flex}
 #game.practice #guideKey>span:first-child{display:none}
 #game #guideKey span{color:#e2edf4}
-#game #guideKey kbd,#game #leave kbd{background:#153950;border:1px solid #72bdd580;box-shadow:none;color:#a1efff;padding:.08em .42em;font-family:var(--mono)}
-#game #instruments #leave{background:#102538de;color:#dce8ed;border:1px solid #86bdd354;box-shadow:none}
+#game #guideKey kbd,#game :is(#leave,#exitSeat) kbd{background:#153950;border:1px solid #72bdd580;box-shadow:none;color:#a1efff;padding:.08em .42em;font-family:var(--mono)}
+#game #instruments :is(#leave,#exitSeat){background:#102538de;color:#dce8ed;border:1px solid #86bdd354;box-shadow:none}
 #game #hint{font-size:1em;line-height:1.4;padding:.36em .74em;border-radius:.56em;color:#eefaff;white-space:nowrap;background:#091e2dec;box-shadow:0 2px 7px #071a2c3b;border:1px solid #8ec3db57;letter-spacing:.025em}
 #game #hint kbd{display:inline-block;font:700 .9em/1.25 var(--mono);border-radius:.27em;padding:.13em .37em;color:#052338;background:var(--lcd);margin-right:.58em;box-shadow:none}
 #game #hint:not([hidden])~#dot{background:#bdfaff;outline:1px solid #8afaff;outline-offset:3px}

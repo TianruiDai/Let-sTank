@@ -238,6 +238,120 @@ namespace LetsTank.Tests
             Assert.AreEqual(0f, w.tank.cans[0], .001f);
         }
 
+        static WorldState ShootOnce(int gun, bool ads, bool duck = false)
+        {
+            var w = Sim.Create(3);
+            w.field.live = false;
+            if (gun != 0) Tick(w, 1, new InputFrame { slot = gun + 1 });
+            Tick(w, 1, new InputFrame { click = true, aim = ads, crouch = duck });
+            Assert.AreEqual(1, w.players[0].shotCount);
+            return w;
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(3)]
+        public void HandgunRecoilRisesThenSettlesOnThePlayersAim(int gun)
+        {
+            var w = ShootOnce(gun, false);
+            var p = w.players[0];
+            float initial = p.recoilPitch;
+            Assert.Greater(initial, 0);
+            Tick(w, 2);
+            Assert.Greater(p.recoilPitch, initial);
+            Tick(w, 6, new InputFrame { dy = .5f });
+            float earlier = p.recoilPitch;
+            Tick(w, 8);
+            Assert.Less(p.recoilPitch, earlier);
+            Tick(w, 56);
+            Assert.AreEqual(3f, p.pitch, .0001f);
+            Assert.AreEqual(0f, p.recoilPitch);
+            Assert.AreEqual(0f, p.kick);
+            Assert.AreEqual(Sim.Capacity[gun] - 1, p.ammo[gun]);
+        }
+
+        [Test]
+        public void AimingAndBracingReduceKickAndSpringRecoveryIsFrameRateIndependent()
+        {
+            var hip = ShootOnce(2, false);
+            var sight = ShootOnce(2, true);
+            var braced = ShootOnce(2, true, true);
+            var copy = JsonUtility.FromJson<WorldState>(JsonUtility.ToJson(braced));
+            Tick(hip, 4);
+            Tick(sight, 4);
+            Tick(braced, 4);
+            Sim.Step(copy, null, 4f / 60);
+            Assert.Greater(hip.players[0].recoilPitch, sight.players[0].recoilPitch);
+            Assert.Greater(sight.players[0].recoilPitch, braced.players[0].recoilPitch);
+            Assert.AreEqual(braced.players[0].recoilPitch, copy.players[0].recoilPitch, .0001f);
+            Assert.AreEqual(braced.players[0].kick, copy.players[0].kick, .0001f);
+        }
+
+        [Test]
+        public void AutomaticFireKeepsItsCadenceAndReturnsToZero()
+        {
+            var w = Sim.Create(3);
+            w.field.live = false;
+            Tick(w, 1, new InputFrame { slot = 2 });
+            Tick(w, 60, new InputFrame { fire = true });
+            Assert.AreEqual(10, w.players[0].shotCount);
+            Assert.That(w.players[0].recoilPitch, Is.InRange(.01f, 3f));
+            Tick(w, 60);
+            Assert.AreEqual(0f, w.players[0].recoilPitch);
+        }
+
+        [Test]
+        public void LastTenthOfCooldownAcceptsOneTapWithoutShorteningTheCycle()
+        {
+            var w = ShootOnce(0, false);
+            var p = w.players[0];
+            Tick(w, 3);
+            Tick(w, 1, new InputFrame { click = true }); // 153 ms early
+            Tick(w, 3);
+            Assert.AreEqual(0f, p.fireBuffer);
+            Tick(w, 1, new InputFrame { click = true }); // 87 ms early
+            Tick(w, 5);
+            Assert.AreEqual(1, p.shotCount);
+            Tick(w, 1);
+            Assert.AreEqual(2, p.shotCount);
+            Tick(w, 30);
+            Assert.AreEqual(2, p.shotCount);
+        }
+
+        [TestCase("switch")]
+        [TestCase("sprint")]
+        [TestCase("melee")]
+        [TestCase("reload")]
+        public void OtherActionsDiscardThePendingTrigger(string action)
+        {
+            var w = ShootOnce(0, false);
+            Tick(w, 8);
+            Tick(w, 1, new InputFrame { click = true });
+            Assert.Greater(w.players[0].fireBuffer, 0);
+            Tick(w, 1, new InputFrame { slot = action == "switch" ? 2 : 0,
+                melee = action == "melee", reload = action == "reload", run = action == "sprint", z = 1 });
+            Assert.AreEqual(0, w.players[0].fireBuffer);
+            Tick(w, 120);
+            Assert.AreEqual(1, w.players[0].shotCount);
+        }
+
+        [Test]
+        public void EmptyMagazineRemembersATapOnlyAtTheEndOfReload()
+        {
+            var w = Sim.Create(3);
+            w.field.live = false;
+            var p = w.players[0];
+            p.ammo[0] = 1;
+            Tick(w, 1, new InputFrame { click = true });
+            Tick(w, 70);
+            Tick(w, 1, new InputFrame { click = true });
+            Assert.AreEqual(0, p.ammo[0]);
+            Tick(w, 4);
+            Assert.AreEqual(2, p.shotCount);
+            Assert.AreEqual(Sim.Capacity[0]-1, p.ammo[0]);
+        }
+
         [Test]
         public void LastRoundReloadCanBeInterruptedAndHeldTriggerResumes()
         {

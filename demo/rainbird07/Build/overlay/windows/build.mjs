@@ -8,7 +8,7 @@ import {createHash} from 'node:crypto';
 const dir=new URL('./',import.meta.url);
 const encoding='utf8';
 const go=(args,options={})=>execFileSync('go',args,{cwd:dir,encoding,...options}).trim();
-const file='LetsTank-Rainbird07-win-x64.exe';
+const file='LetsTank-Bellfoundry-win-x64.exe';
 const resources=JSON.parse(await readFile('windows/winres.json',encoding));
 if(resources.RT_VERSION['#1']['0000'].info['0804'].OriginalFilename!==file)
   throw Error('Update the Windows file version in winres.json');
@@ -33,12 +33,14 @@ const notes='<details><summary>开源许可</summary><pre style="white-space:pre
 const page=(await readFile('dist/desktop.html',encoding)).replace('<!-- NOTICES -->',()=>notes);
 if(!page.includes(notes)||!page.includes('</head>')||!page.includes('cabin:'))
   throw Error('Invalid WebView2 payload');
-for (const name of ['crew','hands','guns','items','cabin','sherman','oasis','opposition'])
+for (const name of ['crew','hands','guns','items','cabin','sherman','oasis','opposition','street'])
   if (!page.includes('id="mesh-'+name+'"')) throw Error('Missing bundled model '+name);
 await writeFile('dist/desktop.html',page);
 await writeFile(new URL('desktop.html',dir),page);
 try{
-  go(['run','github.com/tc-hib/go-winres@v0.3.3','make','--arch','amd64','--in','winres.json']);
+  const resArgs=['make','--arch','amd64','--in','winres.json'];
+  if(process.env.GO_WINRES)execFileSync(process.env.GO_WINRES,resArgs,{cwd:dir,encoding});
+  else go(['run','github.com/tc-hib/go-winres@v0.3.3',...resArgs]);
   const target={env:{...process.env,GOOS:'windows',GOARCH:'amd64',CGO_ENABLED:'0'}};
   go(['vet','-buildvcs=false','.'],target);
   go(['build','-buildvcs=false','-trimpath','-ldflags=-H=windowsgui -s -w','-o','../dist/'+file,'.'],target);

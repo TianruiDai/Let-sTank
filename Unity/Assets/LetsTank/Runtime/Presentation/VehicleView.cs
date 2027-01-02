@@ -11,6 +11,11 @@ namespace LetsTank
         public readonly Transform hull;
         readonly Transform exterior,cabin,basket,turret,mantlet,bow,heavy,shortGun,longGun;
         readonly Vector3 stockBarrel,longBarrel;
+        readonly Transform slide,lever;
+        readonly Vector3 slideShut;
+        readonly Quaternion leverShut;
+        float slideTravel;
+        bool firstView=true;
         readonly Transform[] lids=new Transform[2];
         readonly Vector3[] closed=new Vector3[2];
         readonly Transform[] guns=new Transform[4];
@@ -71,6 +76,10 @@ namespace LetsTank
                 if (Array.IndexOf(new[]{"drive","mg","brake","belt","trigger","forward","left","right","ignition","Hulldriversandenginebulkhead"},key)<0)
                     node.SetParent(basket,false);
             }
+            slide=Art.Find(basket,"Station_breech_2");
+            lever=Art.Find(basket,"Station_breech_1");
+            if (slide) slideShut=slide.localPosition;
+            if (lever) leverShut=lever.localRotation;
             for (int i=0;i<2;i++)
             {
                 lids[i]=Art.Find(basket,"Station_hatch_"+(i+1));
@@ -127,8 +136,17 @@ namespace LetsTank
             }
             if (bow) { bow.gameObject.SetActive(!t.plus[5]); bow.localRotation=Quaternion.Euler(-t.mgPitch,t.mgYaw,0); }
             if (heavy) { heavy.gameObject.SetActive(t.plus[5]); heavy.localRotation=Quaternion.Euler(-t.mgPitch,t.mgYaw,0); }
+            // Match the shared open-bore mesh. Only presentation moves.
+            // The simulation still grants a single round at load completion.
+            float goal=string.IsNullOrEmpty(t.loaded) ? 1f : 0f;
+            slideTravel=firstView || !inside ? goal :
+                Mathf.MoveTowards(slideTravel,goal,Time.deltaTime/(goal>0 ? .145f : .185f));
+            firstView=false;
             if (inside)
             {
+                float open=Mathf.SmoothStep(0f,1f,slideTravel);
+                if (slide) slide.localPosition=slideShut+Vector3.down*(.256f*open);
+                if (lever) lever.localRotation=leverShut*Quaternion.AngleAxis(Mathf.Lerp(.08f,-.61f,open)*Mathf.Rad2Deg,Vector3.forward);
                 Show("wrench",Sim.OnRack(w,"wrench"));
                 Show("canA",Sim.OnRack(w,"canA")); Show("canB",Sim.OnRack(w,"canB"));
                 for (int i=0;i<4;i++)

@@ -1,0 +1,46 @@
+#fieldChart.escape .plot{background:#192225;border:1px solid #495152;border-radius:2px}
+#fieldChart.escape .report{background:linear-gradient(130deg,#1c272b,#151b1e);overflow:auto}
+#fieldChart.escape .name{letter-spacing:.13em}
+#fieldChart.escape .journey{margin-top:1.05em}
+#fieldChart.escape .journey strong{font-size:1.09em;color:#f2be6e}
+#fieldChart.escape .journey b{color:#98cfce;font-size:.98em;letter-spacing:.06em;margin-bottom:.4em}
+#fieldChart.escape .journey p{margin:1.1em 0 0;color:#e6e5df;font-size:.97em}
+#fieldChart.escape .journey .escapeTips{border-top:1px solid #3d4646;padding-top:1em;color:#bbc2be;font-size:.91em}
+#fieldChart.escape .keys{background:#11191d}
+#fieldChart.escape .routeKey+.routeKey svg{color:#ed8368}
+#locksBrief .briefBody .post strong{font-size:.94em}
+@media(max-aspect-ratio:11/10),(max-width:625px){
+ #fieldChart.escape .journey .escapeTips{display:none}
+ #fieldChart.escape .journey p{margin:0}
+ #fieldChart.escape .report{max-height:34dvh}
+}
+#fieldChart.escape .journey .stock{display:block;white-space:pre-wrap;word-break:keep-all;font-weight:500}
+@media(max-width:710px) and (min-aspect-ratio:11/10){
+ #fieldChart.escape{--size:55vw;--wing:42vw}
+ #fieldChart.escape .keys{flex-wrap:wrap;gap:.75em}
+}
+
+#game #streetGuide{box-sizing:border-box;width:max-content;max-width:min(86vw,60em);white-space:normal;text-align:center}
+/* Navigation labels are passive. Only the focused, reachable object offers an action. */
+#game #tags .tag{pointer-events:none;cursor:default}
+#game:not([data-look="ready"]) #instruments #leave,
+#game.guiding #instruments #exitSeat,
+#game:not([data-look="ready"]):has(#hint:not([hidden])) #cue,
+#game #instruments #exitSeat[hidden]{display:none}
+#game #streetGuide.distance{background:transparent;border:0;box-shadow:none;color:#e5d8be;
+  padding:.2em .5em;text-shadow:0 1px 3px #080907,0 1px 6px #090a09;letter-spacing:.04em;
+  font:600 clamp(11px,1.35vh,16px)/1.2 "Microsoft YaHei",sans-serif}
+#game #guideKey{background:#0e121497;border:0;padding:.37em .55em;gap:.88em}
+#game.guiding #keys{line-height:1.36;row-gap:.55em;column-gap:1.2em}
+#game #instruments #exitSeat{display:inline-flex;align-items:center;gap:.5em;padding:.25em .65em;
+  pointer-events:none;font-size:.9em;background:rgba(9,12,12,.68);border:1px solid #bdad852b}
+#game #instruments #exitSeat>kbd{display:inline-flex}
+#game #instruments:has(#exitSeat[hidden]):not(:has(#gauge:not([hidden]))){background:none}
+/* Keep the horizon free of help text; the guide still works on demand. */
+#game:not(.guiding):not(.practice) #guideKey{display:none}
+#game #hint:not([hidden]){font:500 clamp(12px,1.55vh,17px)/1.35 "Microsoft YaHei",sans-serif;
+ background:#090e10b5;color:#f3eee2;padding:.32em .6em;border:0;border-radius:2px;
+ box-shadow:none;text-shadow:0 1px 2px #000;letter-spacing:.025em}
+#game #hint kbd{font-size:.89em;margin-right:.55em;padding:.09em .33em;background:#131818aa;
+ color:#f1d19b;border:1px solid #c7b5896b;border-radius:2px;box-shadow:none}
+#game #hint:not([hidden])~#dot{background:#fff2ca;outline-color:#f3d9a4b0}

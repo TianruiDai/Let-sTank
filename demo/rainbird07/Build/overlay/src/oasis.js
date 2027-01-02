@@ -1,4 +1,5 @@
 import {part} from './models.js';
+import {finishCover} from './coverFinish.js';
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -655,6 +656,7 @@ export function buildProp(kind){
       // Keep nested hubs, searchlight and gun pivots. Discard only the
       // presentation offset, preserving actor rotation and ground contact.
       asset.position.set(0,0,0);
+      finishCover(asset,kind);
       asset.traverse(m=>{if(m.isMesh)m.castShadow=m.receiveShadow=true;});
       const footprint={house:[5.94,4.72],tower:[2.59,2.61],tent:[4.6,3.8],
         wall:[3.19,.54],crate:[1.2,1.2],drum:[.76,.76],palm:[1,1],sandbags:[3.2,.72],

@@ -9,6 +9,7 @@ Shader "LetsTank/Stock Paint"
         _Smoothness ("Smoothness", Range(0,1)) = 0.28
         _Metallic ("Metallic", Range(0,1)) = 0.08
         _IndicatorLight ("Indicator emission", Range(0,3)) = 0
+        [HideInInspector] _FieldKit ("Field material codes", Float) = 0
     }
     SubShader
     {
@@ -22,12 +23,14 @@ Shader "LetsTank/Stock Paint"
             half _Smoothness;
             half _Metallic;
             half _IndicatorLight;
+            half _FieldKit;
         CBUFFER_END
         struct Attributes
         {
             float3 positionOS : POSITION;
             half3 normalOS : NORMAL;
             half4 color : COLOR;
+            float4 surface : TEXCOORD1;
             UNITY_VERTEX_INPUT_INSTANCE_ID
         };
         ENDHLSL
@@ -55,12 +58,16 @@ Shader "LetsTank/Stock Paint"
                 half4 tint : TEXCOORD2;
                 half fog : TEXCOORD3;
                 half3 localLights : TEXCOORD4;
+                float4 kit : TEXCOORD5;
             };
             Varyings Vert(Attributes input)
             {
                 UNITY_SETUP_INSTANCE_ID(input);
                 Varyings output;
                 output.positionWS = TransformObjectToWorld(input.positionOS);
+                // Skinned leather keeps its undeformed coordinates in UV2.yzw.
+                float3 rest = _FieldKit > 1.5h ? input.surface.yzw : input.positionOS;
+                output.kit = float4(rest, input.surface.x);
                 output.positionCS = TransformWorldToHClip(output.positionWS);
                 output.normalWS = TransformObjectToWorldNormal(input.normalOS);
                 // The baked Rainbird palette reserves saturated cyan, amber
@@ -96,9 +103,66 @@ Shader "LetsTank/Stock Paint"
                         extra += lamp.color * (saturate(dot(n, lamp.direction)) * lamp.distanceAttenuation);
                     }
                 #endif
-                half3 lit = input.tint.rgb * (sky + direct * band + extra + input.tint.a);
-                half spec = pow(saturate(dot(n, SafeNormalize(sun.direction + v))), 24.0h + 52.0h * _Smoothness);
-                lit += direct * spec * diffuse * (0.12h * _Smoothness + 0.4h * _Metallic);
+                half3 paint = input.tint.rgb;
+                half smoothness = _Smoothness, metal = _Metallic;
+                half3 reflection = 0;
+                if (_FieldKit > .5h)
+                {
+                    // Evaluate small fibres in bind space, fading before they alias.
+                    float code = floor(input.kit.w + .5);
+                    float3 p = input.kit.xyz;
+                    float footprint = length(fwidth(p));
+                    float detail = saturate(1 - footprint * 130);
+                    float grain = sin(dot(p, float3(1130, -840, 467))) * sin(dot(p, float3(397, 829, 1173)));
+                    if (code == 5) grain = sin(148 * p.y + 3 * sin(27 * p.x + 4 * p.z));
+                    bool cloth = code < .5 || code == 7 || code == 9;
+                    paint *= 1 + grain * detail * (cloth ? .15 : .065);
+                    smoothness = cloth ? .11h : .36h;
+                    metal = .03h;
+                    half edge = pow(1.0h-saturate(dot(v,n)),3.0h);
+                    if (code == 9)
+                    {
+                        // Irregular pigment on the waxed cover and matching roll.
+                        // Two scales follow the cloth, never the world or camera.
+                        float3 q = p * 74;
+                        float3 dye = sin(q + 1.7 * sin(q.zxy * .61));
+                        float pigment = dot(dye, float3(.43, .31, .26));
+                        float fade = saturate(1 - footprint * 23);
+                        paint *= 1 + fade * (.34 * smoothstep(.26,.36,pigment)
+                                          - .52 * (1 - smoothstep(-.25,-.15,pigment)));
+                        smoothness = .29h;
+                    }
+                    else if (code == 1 || code == 10)
+                    {
+                        // Oiled hide and hard, less absorbent knuckle inserts.
+                        smoothness = (code == 10 ? .54h : .43h) + .095h * grain * detail;
+                        reflection = sky * edge * .024h;
+                    }
+                    else if (code == 3) smoothness = .19h;
+                    else if (code == 4)
+                    {
+                        half3 ray = reflect(-v,n);
+                        smoothness = .86h;
+                        reflection = half3(.44h,.55h,.59h) * (.28h * edge +
+                            .08h * smoothstep(-.04h,.08h,ray.y) + .12h * pow(saturate(dot(ray,sun.direction)),24.0h));
+                    }
+                    else if (code == 8)
+                    {
+                        smoothness = .34h;
+                        metal = .13h;
+                        reflection = sky * edge * .042h;
+                    }
+                    else if (code == 2 || code == 6 || code == 11)
+                    {
+                        // Brass, blued receivers and polished working edges.
+                        smoothness = code == 11 ? .72h : code == 2 ? .59h : .47h;
+                        metal = code == 11 ? .67h : .47h;
+                        reflection = sky * edge * (code == 11 ? .094h : .055h);
+                    }
+                }
+                half3 lit = paint * (sky + direct * band + extra + input.tint.a) + reflection;
+                half spec = pow(saturate(dot(n, SafeNormalize(sun.direction + v))), 24.0h + 52.0h * smoothness);
+                lit += direct * spec * diffuse * (0.12h * smoothness + 0.4h * metal);
                 return half4(MixFog(lit, input.fog), 1);
             }
             ENDHLSL

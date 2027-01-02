@@ -18,8 +18,10 @@ namespace LetsTank
         CrewView[] bodies;
         Foley audioBus;
         CrewSession session;
-        float sensitivity;
-        int chosen=1, bind=-1, customBrowse=0;
+        float sensitivity, shoulderAim;
+        float inspectStart;
+        string inspected;
+        int chosen=1, bind=-1;
         string customMap="";
         bool third, wheel, locked, suppressFire, probing=false;
         Vector2 wheelPoint;
@@ -34,7 +36,9 @@ namespace LetsTank
         TankState Tank => world.tank;
         static readonly KeyCode[] Defaults={KeyCode.W,KeyCode.S,KeyCode.A,KeyCode.D,KeyCode.LeftControl,
             KeyCode.LeftShift,KeyCode.Space,KeyCode.E,KeyCode.R,KeyCode.F,KeyCode.M,KeyCode.B,KeyCode.Q};
-        static readonly string[] KeyNames={"前进","后退","向左","向右","蹲下","冲刺","跳跃 / 刹车","操作","装弹","近战","地图","包扎","表情"};
+        static readonly string[] KeyNames={"前进","后退","向左","向右","蹲起","跑步","跳跃 / 刹车","操作","装弹","近战","地图","包扎","表情"};
+        const string RunModeKey="lt.toggleRun", CrouchModeKey="lt.toggleCrouch";
+        readonly MovementButtons movementButtons=new MovementButtons();
         readonly KeyCode[] keys=(KeyCode[])Defaults.Clone();
 
         void Awake()
@@ -42,6 +46,7 @@ namespace LetsTank
             Application.runInBackground=true;
             internet=UnityRelay.Linked;
             Application.targetFrameRate=120;
+            movementButtons.Configure(PlayerPrefs.GetInt(RunModeKey,0)==1,PlayerPrefs.GetInt(CrouchModeKey,0)==1);
             sensitivity=PlayerPrefs.GetFloat("lt.look",2.15f);
             third=PlayerPrefs.GetInt("lt.third",0)==1;
             for (int i=0;i<keys.Length;i++) keys[i]=(KeyCode)PlayerPrefs.GetInt("lt.bind."+i,(int)Defaults[i]);
@@ -96,14 +101,35 @@ namespace LetsTank
             Cursor.lockState=locked?CursorLockMode.Locked:CursorLockMode.None;
             Cursor.visible=!locked;
             wheel=false; bind=-1; focus=""; suppressFire=true;
+            inspected=null;
+            movementButtons.Clear();
             session?.ReleaseInput();
+            BellfoundryDirector.Sync(world,eye);
         }
-        void StartSession(bool host,int rangeSeat=0)
+        void PlayTraining()
+        {
+            chosen=3;
+            customMap="";
+            StartSession(false);
+        }
+        void PlayStreet()
+        {
+            if (MapLibrary.Revision(BellfoundryLocks.FrontId)=="")
+            {
+                message="无法试玩国王大道，请检查地图资源 "+BellfoundryLocks.FrontId;
+                return;
+            }
+            customMap=BellfoundryLocks.FrontId;
+            message="";
+            Switch(Panel.Net);
+        }
+        void PlayStreetSolo() => StartSession(false,drive:true);
+        void StartSession(bool host,bool drive=false)
         {
             try
             {
                 string map=PlayableMap;
-                var next=!host && rangeSeat!=0 ? CrewSession.SoloRange(rangeSeat)
+                var next=!host && drive ? CrewSession.SoloDriver(map)
                     : map!="" ? (host ? CrewSession.Host(map) : CrewSession.Solo(map))
                     : (host ? CrewSession.Host(chosen) : CrewSession.Solo(chosen));
                 var previous=session;
@@ -112,7 +138,7 @@ namespace LetsTank
                 message="";
                 Switch(Panel.Flight);
             }
-            catch (Exception e) { ReturnHome("建房失败 · "+e.Message); }
+            catch (Exception e) { ReturnHome((host?"建房失败 · ":"无法进入关卡 · ")+e.Message); }
         }
         void Connect()
         {
@@ -139,6 +165,7 @@ namespace LetsTank
         }
         void OnDestroy()
         {
+            BellfoundryDirector.Restore();
             CancelRelay();
             var previous=session; session=null; previous?.Dispose();
             Cursor.lockState=CursorLockMode.None; Cursor.visible=true;
@@ -146,6 +173,7 @@ namespace LetsTank
             field?.Dispose();
             Sim.ResetAnchors();
             if (survey) Destroy(survey);
+            if (menuShade) Destroy(menuShade);
             if (face) Destroy(face);
         }
         void OnApplicationFocus(bool active)
@@ -184,12 +212,41 @@ namespace LetsTank
             {
                 if (Input.GetMouseButtonDown(2)) ToggleView();
                 if (!Input.GetMouseButton(0)) suppressFire=false;
-                session.Submit(ReadControls(),now);
+                var controls=ReadControls();
+                InspectWeapon(controls,Input.GetKeyDown(KeyCode.I) && Array.IndexOf(keys,KeyCode.I)<0);
+                session.Submit(controls,now);
             }
             if (!session.IsHost) return;
             if (session.IsSolo && !Playing && panel!=Panel.Map) return;
             session.Advance(Time.unscaledDeltaTime,now);
         }
+        // Local view animation only. Never intercept or defer a trigger edge.
+        void InspectWeapon(InputFrame f,bool toggle)
+        {
+            var p=Me;
+            if (wheel || p.hp<=0 || !p.outside || p.seat!=0 || p.aiming || p.running ||
+                p.melee>0 || p.reload>0 || p.work!="" || p.emote!=0 || Sim.SelectedGun(p)<0 ||
+                p.fireBuffer>0 || f.fire || f.click || f.aim || f.reload || f.use || f.melee ||
+                f.jump || f.run || f.slot!=0 || f.emote!=0 || f.heal)
+            {
+                inspected=null;
+                return;
+            }
+            if (!toggle) return;
+            inspected=inspected==null ? p.holding : null;
+            inspectStart=world.time;
+        }
+
+        float InspectPhase()
+        {
+            if (inspected==null) return 0;
+            float phase=(world.time-inspectStart)/2.6f;
+            if (phase>=0 && phase<1 && inspected==Me.holding && Me.reload==0 && !Me.aiming && Me.hp>0)
+                return phase;
+            inspected=null;
+            return 0;
+        }
+
         int Wedge()
         {
             if (wheelPoint.magnitude<22) return 0;
@@ -202,16 +259,20 @@ namespace LetsTank
             if (Input.GetKeyDown(keys[12]) && Me.seat==0) { wheel=true; wheelPoint=Vector2.zero; }
             if (wheel)
             {
+                movementButtons.Clear();
                 wheelPoint=Vector2.ClampMagnitude(wheelPoint+mouse*18,117);
                 if (Input.GetKey(keys[12])) return default;
                 wheel=false;
                 return new InputFrame{emote=Wedge()};
             }
+            var p=Me;
+            movementButtons.Sample(p.active && p.seat==0 && p.hp>0 && p.work!="climb",p.outside,
+                Input.GetKey(keys[5]),Input.GetKey(keys[4]),Input.GetKeyDown(keys[5]),Input.GetKeyDown(keys[4]));
             var f=new InputFrame {
                 x=(Input.GetKey(keys[3])?1:0)-(Input.GetKey(keys[2])?1:0),
                 z=(Input.GetKey(keys[0])?1:0)-(Input.GetKey(keys[1])?1:0),
                 dx=mouse.x*sensitivity*(Me.aiming ? .53f:1), dy=mouse.y*sensitivity*(Me.aiming ? .53f:1),
-                crouch=Input.GetKey(keys[4]),run=Input.GetKey(keys[5]),jump=Input.GetKeyDown(keys[6]),
+                crouch=movementButtons.Crouch,run=movementButtons.Run,jump=Input.GetKeyDown(keys[6]),
                 brake=Input.GetKey(keys[6]),use=Input.GetKeyDown(keys[7]),reload=Input.GetKeyDown(keys[8]),
                 melee=Input.GetKeyDown(keys[9]),heal=Input.GetKeyDown(keys[11]),
                 target=focus,fire=!suppressFire&&Input.GetMouseButton(0),click=!suppressFire&&Input.GetMouseButtonDown(0),
@@ -224,19 +285,25 @@ namespace LetsTank
 
         void LateUpdate()
         {
+            BellfoundryDirector.Sync(world,eye);
             var t=Tank; var p=Me;
             bool climb=p.work=="climb", cabin=!Menu && p.seat==0 && (climb ? Sim.Feet(world,local).y-t.position.y<1.37f : !p.outside);
-            bool act=p.emoteTime>0, chase=(third || act) && !climb && p.seat==0 && !p.aiming;
-            field.Draw(world);
+            bool act=p.emoteTime>0;
+            bool chase=(third || act) && !climb && p.seat==0 && (!p.aiming || p.outside);
+            bool shoulder=chase && p.outside && !act && !Menu;
+            shoulderAim=shoulder ? Mathf.Lerp(shoulderAim,p.aiming?1:0,
+                1-Mathf.Exp(-Time.unscaledDeltaTime*17)) : 0;
+            float inspect=InspectPhase();
+            field.Draw(world,eye);
             vehicle.Draw(world,cabin);
             vehicle.Cutaway(cabin && chase);
             for (int i=0;i<4;i++)
             {
                 var q=world.players[i];
                 bool show=!Menu && (i==local ? chase : q.outside!=cabin && q.seat==0);
-                bodies[i].Draw(world,i,show);
+                bodies[i].Draw(world,i,show,i==local?inspect:0);
             }
-            hands.Draw(p,!Menu && !chase && !climb && p.seat==0 && p.hp>0,world.time);
+            hands.Draw(p,!Menu && !chase && !climb && p.seat==0 && p.hp>0,world.time,inspect);
             Vector3 origin=Sim.Eye(world,local);
             Vector3 dir=Sim.Aim(world,local);
             float fov=p.aiming?44:72;
@@ -258,11 +325,12 @@ namespace LetsTank
             }
             else if (chase)
             {
-                var aim=origin-Vector3.up*(act?.49f:.22f);
+                var aim=origin-Vector3.up*(act?.49f:Mathf.Lerp(.22f,.107f,shoulderAim));
                 if (act) dir=Quaternion.Euler(14,156,0)*dir;
                 var follow=Quaternion.LookRotation(dir);
-                float distance=cabin?.72f:(act?2.55f:2.05f);
-                origin=aim+follow*new Vector3(act?0:cabin?.21f:.44f,.27f,-distance);
+                float distance=cabin?.72f:(act?2.55f:Mathf.Lerp(2.05f,.99f,shoulderAim));
+                origin=aim+follow*new Vector3(act?0:cabin?.21f:Mathf.Lerp(.44f,.38f,shoulderAim),
+                    Mathf.Lerp(.27f,.15f,shoulderAim),-distance);
                 if (!cabin)
                 {
                     var route=origin-aim;
@@ -278,8 +346,11 @@ namespace LetsTank
                     }
                     origin=aim+route*Mathf.Clamp((n-.6f)/14f,.12f,1);
                 }
-                dir=(act?aim:Sim.Eye(world,local)+dir*(cabin?.84f:12))-origin;
-                fov=cabin?88:63;
+                var sight=Sim.Eye(world,local);
+                var aimTarget=act ? aim : shoulder ? Battlefield.SightPoint(world,sight,dir)
+                                                : sight+dir*(cabin?.84f:12);
+                dir=aimTarget-origin;
+                fov=cabin?88:Mathf.Lerp(63,42,shoulderAim);
             }
             var orientation=Quaternion.LookRotation(dir);
             if (!Owner && !Menu && (eye.transform.position-origin).sqrMagnitude<.32f)

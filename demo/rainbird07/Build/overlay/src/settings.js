@@ -1,3 +1,4 @@
+import {getBird,getBirdName} from './profile.js';
 import {identity} from './identity.js';
 import {getCharacter} from './models.js';
 import {createBindings,groups} from './controls.js';
@@ -12,18 +13,35 @@ export function settings({enter,leave,refresh}){
   const input=createBindings(saved),box=el('settings'),notice=el('prefNotice');
   const look=el('lookGain'),aim=el('aimGain'),buttons=new Map();
   let recording=null,pending=null,native=false;
-  let third=saved?.thirdPerson===true;
-  function cameraButtons(){
-    el('firstView').setAttribute('aria-pressed',!third);
-    el('thirdView').setAttribute('aria-pressed',third);
-    el('povHint').textContent='按鼠标中键可切换视角。开镜、就座和攀爬时使用第一人称。';
+  let raw=saved?.standardMouse!==true;
+  const movementModes=[['sprint','toggleSprint'],['crouch','toggleCrouch']];
+  function showModes(){
+    for(const [id,mode] of movementModes){
+      el(id+'Hold').setAttribute('aria-pressed',!input[mode]);
+      el(id+'Toggle').setAttribute('aria-pressed',input[mode]);
+    }
+    const run=input.cap('ShiftLeft'),duck=(__WINDOWS_APP__?'Ctrl / ':'')+input.cap('KeyC');
+    el('sprintKey').textContent=run;el('crouchKey').textContent=duck;
+    el('moveHelp').textContent=(input.toggleSprint?'按一下 ':'按住 ')+run+
+      (input.toggleSprint?' 切换跑步，':' 跑步，')+(input.toggleCrouch?'按一下 ':'按住 ')+
+      duck+(input.toggleCrouch?' 切换蹲姿。':' 蹲下。');
   }
-  function changeView(enabled){
-    third=enabled;cameraButtons();publish();return third;
+  for(const [id,mode] of movementModes){
+    for(const toggle of [false,true]){
+      el(id+(toggle?'Toggle':'Hold')).onclick=()=>{
+        input.setToggle(mode,toggle);publish();
+      };
+    }
   }
-  el('firstView').onclick=()=>changeView(false);
-  el('thirdView').onclick=()=>changeView(true);
-  cameraButtons();
+  function mouseMode(){
+    el('rawLook').setAttribute('aria-pressed',raw);
+    el('systemLook').setAttribute('aria-pressed',!raw);
+    el('inputHint').textContent=raw?'进场自动锁定鼠标，按 Esc 释放。步行时可连续转身。':'自动锁定鼠标，优先使用系统指针速度。按 Esc 释放。';
+  }
+  function setMouse(next){raw=next;mouseMode();publish();}
+  el('rawLook').onclick=()=>setMouse(true);
+  el('systemLook').onclick=()=>setMouse(false);
+  mouseMode();
   function readout(){
     for(const slider of [look,aim]){
       slider.nextElementSibling.textContent=(slider.value/100).toFixed(2)+'×';
@@ -32,13 +50,13 @@ export function settings({enter,leave,refresh}){
   }
   function publish(info='已保存到本机'){
     try{
-      const value=JSON.stringify({...input.serialize(),character:getCharacter(),thirdPerson:third,vehicleName:tank.name});
+      const value=JSON.stringify({...input.serialize(),standardMouse:!raw,character:getCharacter(),vehicleName:tank.name,bird:{...getBird(),name:getBirdName()}});
       if(__WINDOWS_APP__)window.chrome.webview.postMessage('cabin:settings-'+value);
       else localStorage.setItem(key,value);
     }
     catch{info='当前环境无法保存，设置仅在本局生效';}
     notice.textContent=info;
-    refresh(input);
+    refresh(input);showModes();
   }
   function record(k){
     recording=k;pending=null;
@@ -46,7 +64,7 @@ export function settings({enter,leave,refresh}){
       btn.classList.toggle('listen',id===k);
       btn.lastElementChild.textContent=id===k?'按键…':input.cap(id);
     }
-    notice.textContent=k?'按下新的键位，Esc 取消':'点击改键 · Esc 取消录入';
+    notice.textContent=k?'按下新的键位，Esc 取消':'选择一项，再按下新按键';
   }
   function sliders(){
     look.value=Math.round(input.gain(0)*100);
@@ -68,23 +86,21 @@ export function settings({enter,leave,refresh}){
   for(const slider of [look,aim]){
     slider.oninput=()=>{input.setSensitivity(look.value/100,aim.value/100);readout();publish();};
   }
+  aim.title='在鼠标灵敏度的基础上调整瞄准速度';
   function tab(keys){
-    record(null);cameraButtons();
-    if(!keys)notice.textContent='调整后自动保存 · Esc 返回';
+    record(null);
+    if(!keys)notice.textContent='自动保存';
     el('bindings').hidden=!keys;el('screenPrefs').hidden=keys;
     el('tabKeys').setAttribute('aria-pressed',keys);
     el('tabLook').setAttribute('aria-pressed',!keys);
     el('prefBody').scrollTop=0;
   }
   el('tabLook').onclick=()=>tab(false);el('tabKeys').onclick=()=>tab(true);
-  el('defaults').onclick=()=>{input.reset();sliders();record(null);publish('已恢复默认灵敏度和键位');};
+  el('defaults').onclick=()=>{input.reset();sliders();record(null);publish('已重置跑步、蹲起、灵敏度和键位');};
   const active=()=>__WINDOWS_APP__?native:!!document.fullscreenElement;
   function updateScreen(){
     el('full').setAttribute('aria-pressed',active());
     el('full').textContent=active()?'退出全屏':'进入全屏';
-    el('quickFull').title=el('full').textContent;
-    el('quickFull').setAttribute('aria-label',el('full').textContent);
-    el('quickFull').classList.toggle('isFull',active());
   }
   document.addEventListener('fullscreenchange',updateScreen);
   window.addEventListener('swiftsettingsfailed',()=>{notice.textContent='无法写入本机，设置仅在本局生效';});
@@ -101,8 +117,8 @@ export function settings({enter,leave,refresh}){
   }
   function open(){
     if(box.open)return;
-    enter();cameraButtons();sliders();tab(false);updateScreen();
-    box.showModal();
+    enter();sliders();tab(false);updateScreen();
+    box.showModal();el("tabLook").focus({preventScroll:true});
   }
   function close(){
     if(!box.open)return;
@@ -112,9 +128,9 @@ export function settings({enter,leave,refresh}){
   box.onpointerdown=e=>{if(recording&&!e.target.closest('#bindings button'))record(null);};
   box.onclick=e=>{if(e.target===box)close();};
   el('prefDone').onclick=close;
-  el('full').onclick=el('quickFull').onclick=fullscreen;
+  el('full').onclick=fullscreen;
   for(const button of document.querySelectorAll('[data-settings]'))button.onclick=open;
-  updateScreen();refresh(input);
+  updateScreen();refresh(input);showModes();
   function handle(e){
     if(tank.open)return true;
     if(!box.open)return false;
@@ -128,7 +144,7 @@ export function settings({enter,leave,refresh}){
         const owner=!combo&&input.conflict(recording,e.code);
         if(owner&&pending!==e.code){
           pending=e.code;
-          notice.textContent='已用于「'+owner+'」，再按一次交换键位';
+          notice.textContent='已用于「'+owner+'」，再按一次即可交换';
           return true;
         }
         pending=null;
@@ -139,5 +155,5 @@ export function settings({enter,leave,refresh}){
     }
     return true;
   }
-  return {open,handle,input,saveCharacter:()=>publish(),get thirdPerson(){return third;},toggleView:()=>changeView(!third),get vehicleName(){return tank.name;},get visible(){return box.open||tank.open;}};
+  return {open,handle,input,saveCharacter:()=>publish(),get raw(){return raw;},get vehicleName(){return tank.name;},get visible(){return box.open||tank.open;}};
 }

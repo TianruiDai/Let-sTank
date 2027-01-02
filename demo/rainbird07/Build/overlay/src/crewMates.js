@@ -1,3 +1,7 @@
+import {heightAt} from './escapeMap.js';
+import {roundPose} from './loadingStroke.js';
+import {birdMate} from './birdMate.js';
+import {normalizeBird,birdName} from './profile.js';
 import {rainbirdCrew} from './rainbirdCrew.js';
 import {moveCrew,itemTransition} from './crewMotion.js';
 import {member} from './cast.js';
@@ -34,7 +38,7 @@ function badge(root){
   sprite.visible=false;root.add(sprite);
   let last='',ratio=1;
   function paint(m,color,size){
-    const name=Array.from(m.name||'车组').slice(0,12).join('');
+    const name=birdName(m.name)||'车组';
     if(last!==color+':'+name){
       last=color+':'+name;
       ctx.font='bold 42px system-ui,"Microsoft YaHei",sans-serif';
@@ -87,7 +91,23 @@ function playerSlot(root,local){
     if(prop)prop.visible=false;
     if(tag)tag.sprite.visible=false;
   }
-  function equip(m,angle,kick,action){
+  const base=vec(),axis=vec(),goal=vec(),scale=vec(),position=vec();
+  const orientation=new T.Quaternion(),aligned=new T.Quaternion(),inverse=new T.Matrix4();
+  // Hold the rear of the cartridge with the right palm. Release the nose
+  // before it reaches the lip, so the left glove stays outside the chamber.
+  function hands(){
+    const {blend,push}=grip.stroke;
+    inverse.copy(grip.body).invert();
+    const press=T.MathUtils.smoothstep(push,0,.43);
+    goal.copy(base).addScaledVector(axis,.095-.158*press);
+    goal.y-=.064*(1-press)+.053*Math.sin(PI*press);
+    right.lerp(goal.applyMatrix4(inverse),blend);
+    goal.copy(base).addScaledVector(axis,.327);goal.y-=.061;
+    goal.applyMatrix4(inverse).lerp(ray.set(.212,.186,.328),T.MathUtils.smoothstep(push,0,.26));
+    left.lerp(goal,blend);
+  }
+  function equip(m,angle,kick,action,tank){
+    grip.stroke=null;
     grip.pitch=clamp(angle,-.42,.35)*.66;
     grip.left=grip.right=grip.rightElbow=grip.leftElbow=null;
     prop=held=null;
@@ -138,6 +158,11 @@ function playerSlot(root,local){
       holder.position.set(-.295,.163,.456);
       holder.rotation.set(0,0,-1.34);
       right.set(-.193,.113,.455);left.set(.189,.214,.455);
+      if(tank&&Number.isFinite(m.feed)){
+        grip.stroke=roundPose(clamp(m.feed,0,1),tank.turret,tank.recoil,base,axis);
+        grip.alignHands=hands;
+        aligned.setFromUnitVectors(up,axis);
+      }
     }else return grip;
     grip.right=right;
     if(id!=='wrench'&&id!=='knife')grip.left=left;
@@ -147,10 +172,12 @@ function playerSlot(root,local){
       if(armed){
         const bolt=mesh.getObjectByName('rifle.bolt');
         const slide=mesh.getObjectByName('sidearm.slide');
+        const carrier=mesh.getObjectByName('Thompson_bolt');
         const mag=mesh.getObjectByName(long?'smg.magazine':'sidearm.magazine');
         const boltZ=bolt?.position.z,slideZ=slide?.position.z,magY=mag?.position.y;
         mesh.userData.cycle=(kick,exchange,cycle)=>{
-          if(slide)slide.position.z=slideZ+.036*kick;
+          if(slide)slide.position.z=slideZ+(id==='pistol2'?.05:.036)*kick;
+          if(carrier)carrier.position.z=.043*kick;
           if(mag)mag.position.y=magY-(long?.167:.126)*exchange;
           if(bolt){bolt.position.z=boltZ+.089*cycle;bolt.rotation.z=.86*cycle;}
         };
@@ -164,7 +191,18 @@ function playerSlot(root,local){
   }
   function attach(){
     if(!prop)return;
-    prop.matrix.multiplyMatrices(grip.body,holder.matrix);
+    // The cabin model scales the crew to fit the turret. A cartridge
+    // docking with the breech must regain its full size in hull space.
+    const blend=grip.stroke?.blend||0;
+    if(blend===1)prop.matrix.compose(base,aligned,scale.setScalar(1));
+    else{
+      prop.matrix.multiplyMatrices(grip.body,holder.matrix);
+      if(blend){
+        prop.matrix.decompose(position,orientation,scale);
+        prop.matrix.compose(position.lerp(base,blend),orientation.slerp(aligned,blend),
+          scale.lerp(goal.setScalar(1),blend));
+      }
+    }
     prop.matrixWorldNeedsUpdate=true;prop.visible=true;
   }
   // The custom skeleton uses metres and local +Z. Keep the same prop meshes
@@ -324,6 +362,7 @@ export function crewRenderer(root,inside,local=false){
       if(color!=null)obj.setColorAt(i,tint.setHex(color));
     };
   }
+  const contact=new T.Object3D(),normal=new T.Vector3();
   const shadow=inside?null:pool(new T.CircleGeometry(1,16).rotateX(-PI/2),3,ground);
   const base=new T.Matrix4(),localLegs=new T.Matrix4(),lower=new T.Matrix4(),tmp=new T.Matrix4();
   const scale=vec(),head=vec(),up=vec().set(0,1,0);
@@ -380,7 +419,7 @@ export function crewRenderer(root,inside,local=false){
           y=1.36;
         }
       }
-      const footY=inside?.077:0;
+      let footY=inside?.077:0;
       const fallen=!m.hp;
       const fresh=slot.id!==m.id||slot.external!==m.external||slot.seat!==m.seat||!slot.initialized;
       const yawBase=inside?s.turret||0:s.yaw||0;
@@ -411,20 +450,32 @@ export function crewRenderer(root,inside,local=false){
       if(!inside){
         const relativeX=x;
         x=s.x+cy*x-sy*z;z=s.z+sy*relativeX+cy*z;
-        yaw+=s.yaw;
+        yaw+=s.yaw;if(s.range?.run)footY=heightAt(x,z);
       }
       const distance=local?Infinity:Math.hypot(camera.position.x-x,camera.position.z-z);
-      if(distance<(inside?.52:.83)&&Math.abs(camera.position.y-slot.y)<1.1)continue;
+      if(distance<(inside?.52:.83)&&Math.abs(camera.position.y-slot.y-(inside?0:footY))<1.1){
+        // Hide a nearby face, but keep a round already guided by the gun.
+        if(inside&&Number.isFinite(m.feed)){
+          const grip=slot.equip(m,slot.pitch,slot.kick,null,s);
+          if(grip.stroke?.blend===1)slot.attach();
+        }
+        continue;
+      }
       const action=gesture(slot,m,dt);
-      const gear=slot.equip(m,slot.pitch,slot.kick,action);
+      const gear=slot.equip(m,slot.pitch,slot.kick,action,inside?s:null);
       // Roster indices can change when someone leaves. Never inherit the
       // previous occupant's appearance or finger rig just because a slot fits.
-      const character=m.character===undefined?'player':m.character;
+      const profile=!local&&m.bird?normalizeBird(m.bird):null;
+      // The roster is decoded afresh every snapshot. Rebuild a bird only
+      // if a wardrobe choice actually changes or an old client slot returns.
+      const character=profile?'goose:'+profile.color+'/'+profile.eyes+'/'+profile.hat+'/'+profile.outfit:
+        m.character===undefined?'player':m.character;
       if(slot.character!==character){
         slot.replica?.dispose();
         slot.character=character;
-        slot.replica=makeReplica(root,character,local,inside);
+        slot.replica=profile?birdMate(root,profile):makeReplica(root,character,local,inside);
       }
+      slot.grounded=!!s.range?.run&&!inside&&!m.climb&&!m.seat&&!fallen;
       if(slot.replica){
         slot.replica.draw(slot,m,x,footY+lift,z,yaw,duck,inside,action,s.time+.86*color,slot.pitch,dt,fresh,gear);
       }else{
@@ -440,10 +491,23 @@ export function crewRenderer(root,inside,local=false){
         body(base,action?.elapsed??s.time+.86*color,fallen?'sad':m.emote,swing,gear,action);
         slot.attach();insignia(gear.head,colors[color]);
       }
-      if(shadow&&!m.climb)shadow(tmp.makeScale(.41,1,.338).setPosition(x,.017,z));
-      if(slot.tag&&!m.climb&&!s.zoom&&distance>(inside?.73:1.06)&&distance<42){
+      if(shadow&&!m.climb){
+        normal.set(0,1,0);
+        if(s.range?.run)normal.set(heightAt(x-.22,z)-heightAt(x+.22,z),.44,
+          heightAt(x,z-.22)-heightAt(x,z+.22)).normalize();
+        contact.position.set(x,footY+.017,z);
+        contact.quaternion.setFromUnitVectors(up,normal);
+        contact.scale.set(.41,1,.338);contact.updateMatrix();shadow(contact.matrix);
+      }
+      if(slot.tag&&!m.climb&&(profile||!s.zoom)&&(profile||distance>(inside?.73:1.06))&&distance<(profile?56:42)){
         if(slot.replica)slot.replica.label(head);
         else head.copy(up).multiplyScalar(.58).applyMatrix4(gear.head);
+        // Give the near edge of the hat room when viewed from below. Keep
+        // depth testing on the label so it cannot reveal players behind walls.
+        if(profile){
+          const rim=.285*slot.replica.avatar.scale.y;
+          head.y+=clamp((head.y-camera.position.y)*rim/Math.max(.55,distance-rim),0,.43);
+        }
         const size=clamp(distance*Math.tan(camera.fov*PI/360)*.063,.064,inside?.122:.465);
         slot.tag.paint(m,color,size);
         slot.tag.sprite.position.copy(head);slot.tag.sprite.position.y+=size*.5;

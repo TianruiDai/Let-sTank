@@ -18,17 +18,30 @@ namespace LetsTank
         readonly Texture2D paint;
         readonly Material material;
         readonly Renderer flag;
+        readonly BellfoundryPavingView paving;
         bool complete;
 
         public MapGroundView(Transform parent, MapDocument map, Color sand, bool airfield)
         {
             var root = Art.Group("地形与道路", parent);
             mesh = BuildMesh(map);
-            paint = PaintMap(map, sand, airfield);
-            material = new Material(Art.Paint(Color.white)) { name = "场地表面", mainTexture = paint };
+            var city = BellfoundryDirector.Matches(map.id)
+                ? Resources.Load<Material>("BellfoundryPaving") : null;
+            if (city)
+            {
+                mesh.RecalculateTangents();
+                material = new Material(city) { name = "雨后石板路" };
+                paving = new BellfoundryPavingView(root, map, material);
+            }
+            else
+            {
+                material = new Material(Art.Paint(Color.white)) { name = "场地表面" };
+                ridge = SandstoneRim(parent);
+            }
+            paint = PaintMap(map, sand, airfield, paving);
+            material.mainTexture = paint;
             root.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
             root.gameObject.AddComponent<MeshRenderer>().sharedMaterial = material;
-            ridge = SandstoneRim(parent);
             if (map.goalRadius <= 0) return;
 
             // Put the non-colliding flag at the rim, leaving the centre open.
@@ -49,7 +62,8 @@ namespace LetsTank
         public void Dispose()
         {
             Object.Destroy(mesh);
-            Object.Destroy(ridge);
+            if (ridge) Object.Destroy(ridge);
+            paving?.Dispose();
             Object.Destroy(material);
             Object.Destroy(paint);
         }
@@ -148,27 +162,35 @@ namespace LetsTank
             return new Color(.36f,.415f,.45f);
         }
 
-        static Texture2D PaintMap(MapDocument map, Color sand, bool airfield)
+        static readonly Color32 Road = new Color32(154, 123, 92, 255);
+        static readonly Color32 Shoulder = new Color32(201, 164, 118, 255);
+
+        static Texture2D PaintMap(MapDocument map, Color sand, bool airfield, BellfoundryPavingView paving)
         {
             var pixels = new Color32[Width * Height];
-            // Bake the mineral patches and grit once per field, never per frame.
-            var random = new System.Random(71219);
-            for (int j = 0; j < Height; j++)
-            for (int i = 0; i < Width; i++)
+            if (paving == null)
             {
-                float x = MinX + (i - Border + .5f) / PixelsPerMetre;
-                float z = MinZ + (j - Border + .5f) / PixelsPerMetre;
-                float variation = .83f + .23f * Mathf.PerlinNoise(x * .115f, z * .115f)
-                    + .11f * (float)random.NextDouble();
-                var colour = (airfield ? Apron(x, z, sand) : sand) * variation;
-                colour.a = 1;
-                pixels[j * Width + i] = colour;
+                // Bake the mineral patches and grit once per field, never per frame.
+                var random = new System.Random(71219);
+                for (int j = 0; j < Height; j++)
+                for (int i = 0; i < Width; i++)
+                {
+                    float x = MinX + (i - Border + .5f) / PixelsPerMetre;
+                    float z = MinZ + (j - Border + .5f) / PixelsPerMetre;
+                    float variation = .83f + .23f * Mathf.PerlinNoise(x * .115f, z * .115f)
+                        + .11f * (float)random.NextDouble();
+                    var colour = (airfield ? Apron(x, z, sand) : sand) * variation;
+                    colour.a = 1;
+                    pixels[j * Width + i] = colour;
+                }
             }
             if (map.roads != null)
                 foreach (var road in map.roads)
                     for (int i = 1; i < road.points.Length; i++)
                         PaintStrip(pixels, road.points[i - 1], road.points[i], road.width * .5f, false);
 
+            // Recolour after all roads have been unioned. Paint the goal ring last.
+            paving?.Pave(pixels, Width, Height, PixelsPerMetre, Road.r, Shoulder.r);
             if (map.goalRadius > 0)
             {
                 var goal = new MapPoint(map.goalX, map.goalZ);
@@ -193,7 +215,6 @@ namespace LetsTank
             float r = radius * PixelsPerMetre;
             int minY = Mathf.Max(Border, Mathf.FloorToInt(Mathf.Min(a.y, b.y) - r));
             int maxY = Mathf.Min(Height - Border, Mathf.CeilToInt(Mathf.Max(a.y, b.y) + r));
-            var road = new Color32(154, 123, 92, 255);
             float invLength2 = d.sqrMagnitude > 0 ? 1 / d.sqrMagnitude : 0;
             float core = r - (goal ? 2 : 1);
             for (int y = minY; y < maxY; ++y)
@@ -216,8 +237,8 @@ namespace LetsTank
                     {
                         if (distance2 >= core * core) pixels[index] = new Color32(255, 231, 92, 255);
                     }
-                    else if (distance2 <= core * core) pixels[index] = road;
-                    else if (pixels[index].r != road.r) pixels[index] = new Color32(201, 164, 118, 255);
+                    else if (distance2 <= core * core) pixels[index] = Road;
+                    else if (pixels[index].r != Road.r) pixels[index] = Shoulder;
                 }
             }
         }

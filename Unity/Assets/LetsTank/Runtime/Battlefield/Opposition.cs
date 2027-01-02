@@ -47,9 +47,9 @@ namespace LetsTank
             return target;
         }
 
-        static void Fire(WorldState w,int i,FieldActor a,Vector3 start,Vector3 goal,string type,float error)
+        static bool Fire(WorldState w,int i,FieldActor a,Vector3 start,Vector3 goal,string type,float error)
         {
-            if (Cast(w,start,goal,i).id!=None) return;
+            if (Cast(w,start,goal,i).id!=None) return false;
             float speed=type=="shell"?48:type=="sniper"?90:type=="mg"?78:53;
             var delta=goal-start;
             float time=Mathf.Max(.02f,delta.magnitude/speed);
@@ -57,6 +57,13 @@ namespace LetsTank
             delta+=Rotate(V(error*Mathf.Sin(a.fired*2.4f+i),error*.36f*Mathf.Cos(a.fired*4.3f),0),Heading(delta));
             delta.y+=4.9f*time*time;
             w.field.rounds.Add(new FieldRound {from=i,position=start,velocity=delta/time,type=type});
+            if (BellfoundryLocks.Frontline(w))
+            {
+                bool shell=type=="shell";
+                var muzzle=start+delta.normalized*(shell?3.7f:.75f);
+                Effect(w,muzzle,start,shell?FieldFx.Cannon:FieldFx.Muzzle);
+            }
+            return true;
         }
 
         static void Move(WorldState w,int i,FieldActor a,Vector3 goal,float step,bool tank=false)
@@ -154,6 +161,115 @@ namespace LetsTank
             }
         }
 
+        // Keep the staging area quiet until the crew leaves it or opens fire.
+        // Once engaged, retreating to the start does not reset the defenders.
+        static bool Deployed(WorldState w,MapDocument map)
+        {
+            if (w.field.shots>0) return true;
+            var spawn=V(map.spawnX,0,-map.spawnZ);
+            if ((w.tank.position-spawn).sqrMagnitude>64) return true;
+            foreach (var p in w.players)
+                if (p.active && p.outside && (p.position-spawn).sqrMagnitude>64) return true;
+            return false;
+        }
+
+        // Each defender can only engage a visible target in its own street.
+        // The hull also shields a dismounted player from infantry sitting across it.
+        static bool FrontSight(WorldState w,int i,FieldActor a,bool armor,float range)
+        {
+            var start=a.position+Vector3.up*(armor?2.08f:1.36f);
+            float best=range*range;
+            bool seen=false;
+            void Check(Vector3 aim,bool hull)
+            {
+                float d=(start-aim).sqrMagnitude;
+                if (d>best) return;
+                if (armor && Mathf.Abs(Mathf.DeltaAngle(a.yaw,Heading(aim-start)))>110) return;
+                if (Cast(w,start,aim,i,false,false,!hull).id!=None) return;
+                best=d;
+                a.aim=aim;
+                seen=true;
+            }
+            var target=w.tank.position+Vector3.up*1.1f;
+            if (armor) Check(target,true);
+            if (seen) return true;
+            foreach (var p in w.players)
+                if (p.active && p.outside && p.hp>0)
+                    Check(p.position+Vector3.up*(p.crouched?.66f:1.09f),false);
+            foreach (var ally in w.field.allies)
+                if (ally.health>0) Check(ally.position+Vector3.up,false);
+            if (!seen && !armor) Check(target,true);
+            return seen;
+        }
+
+        static void Defend(WorldState w,int i,FieldActor a,Site site,float dt)
+        {
+            float now=w.field.clock;
+            bool armor=site.kind=="tank", gunner=site.role=="gunner", sniper=site.role=="sniper";
+            if (now>=a.scan)
+            {
+                a.scan=now+.18f+.012f*(i%6);
+                float range=armor?48:gunner?44:sniper?85:31;
+                a.visible=FrontSight(w,i,a,armor,range);
+                if (a.visible)
+                {
+                    if (now>=a.alertUntil)
+                    {
+                        // Allow time to see a turning turret before its first shell.
+                        float delay=.13f*(i%5);
+                        a.next=Mathf.Max(a.next,now+delay+(armor?3.2f:sniper?2.4f:1.1f));
+                        a.secondary=Mathf.Max(a.secondary,now+1.3f+delay);
+                    }
+                    a.alertUntil=now+1.65f;
+                }
+            }
+            a.aiming=now<a.alertUntil;
+            if (!a.aiming) return;
+            var delta=a.aim-a.position;
+            float bearing=Heading(delta);
+            if (armor)
+            {
+                // Hull stays in its recess so neither a live tank nor a wreck seals the route.
+                if (a.parts[6]>0) a.turret=Mathf.MoveTowardsAngle(a.turret,bearing-a.yaw,dt*29);
+                a.pitch=a.parts[4]>0 ? -1.5f : -12;
+                if (!a.visible) return;
+                if (a.parts[4]>0 && now>=a.next && delta.sqrMagnitude>=36 &&
+                    Mathf.Abs(Mathf.DeltaAngle(a.yaw+a.turret,bearing))<6)
+                {
+                    bool fired=Fire(w,i,a,a.position+Vector3.up*2.08f,a.aim,"shell",2.12f);
+                    a.next=now+(fired?7.2f+.5f*((i+a.fired)%5):.25f);
+                }
+                if (a.parts[5]>0 && now>=a.secondary && delta.sqrMagnitude<=31*31 &&
+                    Mathf.Abs(Mathf.DeltaAngle(a.yaw,bearing))<36)
+                {
+                    bool fired=Fire(w,i,a,a.position+Vector3.up*1.49f,a.aim,"mg",1.4f);
+                    a.secondary=now+(fired && ++a.burst%4==0?4.6f:.13f);
+                }
+                return;
+            }
+
+            a.yaw=Mathf.MoveTowardsAngle(a.yaw,bearing,dt*240);
+            if (!gunner && !sniper && a.next-now>.35f)
+            {
+                // Riflemen peek out and return to their assigned cover between shots.
+                var offset=Rotate(V((i%2==0?1:-1)*1.15f,0,0),a.yaw);
+                Move(w,i,a,a.next-now<1.35f?site.origin+offset:site.origin,dt*2.4f);
+            }
+            if (!a.visible || now<a.next || Mathf.Abs(Mathf.DeltaAngle(a.yaw,bearing))>=6) return;
+            if (!Fire(w,i,a,a.position+Vector3.up*1.36f,a.aim,
+                      sniper?"sniper":gunner?"mg":"rifle",sniper?.38f:gunner?1.15f:.69f))
+            {
+                a.next=now+.22f;
+                return;
+            }
+            if (!gunner) { a.next=now+(sniper?11.5f:3f+.5f*((i+a.fired)%5)); return; }
+            // Three bursts per belt. Nearby positions use different pauses.
+            int length=4+i%3;
+            ++a.burst;
+            a.next=now+(a.burst%(3*length)==0?5.25f:a.burst%length==0?
+                        1.76f+.23f*(i%4):.105f+.007f*(i%4));
+        }
+
         static void Escort(WorldState w,FieldActor ally)
         {
             if (ally.health<=0 || w.field.clock<ally.next) return;
@@ -184,14 +300,16 @@ namespace LetsTank
             for (int i=f.effects.Count-1;i>=0;i--)
             {
                 FieldFx fx=f.effects[i];
-                if (w.time-fx.born > (fx.kind==4?34:fx.kind>=2?.74f:.11f)) f.effects.RemoveAt(i);
+                if (w.time-fx.born > (fx.kind==4?34:fx.kind>=FieldFx.Muzzle?.25f:fx.kind>=2?.74f:.11f)) f.effects.RemoveAt(i);
             }
             if(!f.live)
                 for (int i=f.rounds.Count-1;i>=0;i--) if (f.rounds[i].from>=0) f.rounds.RemoveAt(i);
             Travel(w,dt);
             if(w.mode==0) return;
             var map=MapLibrary.For(w);
-            if (!f.goalReached && map != null && map.goalRadius > 0)
+            bool locks=BellfoundryLocks.AppliesTo(w);
+            if (locks) BellfoundryLocks.Tick(w,dt);
+            if (!f.goalReached && map != null && map.goalRadius > 0 && (!locks || f.gate))
             {
                 float dx=w.tank.position.x-map.goalX, dz=w.tank.position.z+map.goalZ;
                 if (dx*dx+dz*dz<=map.goalRadius*map.goalRadius)
@@ -201,10 +319,12 @@ namespace LetsTank
                 }
             }
             if(f.live) f.clock+=dt;
+            bool front=BellfoundryLocks.Frontline(w) && map!=null;
+            if (front && f.live && !f.frontEngaged) f.frontEngaged=Deployed(w,map);
             for (int i=0;i<sites.Length;i++)
             {
                 var s=sites[i];
-                if(s.kind=="gate")
+                if(s.kind=="gate" && !locks)
                 {
                     bool open=(w.tank.position-s.origin).sqrMagnitude<62;
                     foreach (var p in w.players)
@@ -232,7 +352,11 @@ namespace LetsTank
                 }
                 if (!f.live) continue;
                 a.gait=0;
-                if (s.kind=="soldier") Infantry(w,i,a,s,dt);
+                if (front && s.kind!="plane")
+                {
+                    if (f.frontEngaged) Defend(w,i,a,s,dt);
+                }
+                else if (s.kind=="soldier") Infantry(w,i,a,s,dt);
                 else if (s.kind=="tank") Armor(w,i,a,dt);
                 else
                 {

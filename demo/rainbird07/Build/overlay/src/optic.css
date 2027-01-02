@@ -1,0 +1,30 @@
+#fieldOptic{position:fixed;inset:0;pointer-events:none;overflow:hidden;opacity:var(--raise);--tube:0;--roll:0deg;--size:1;--lift:0}
+#fieldOptic[hidden],#game.performing #fieldOptic,#game.browsing #fieldOptic{display:none}
+#fieldOptic>*{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) rotate(var(--roll))}
+#fieldOptic .foHood,#fieldOptic .foTube{transform:translate(-50%,calc(-50% + var(--lift))) rotate(var(--roll)) scale(var(--size))}
+#fieldOptic .foHood{width:36vmin;height:auto;opacity:calc(1 - var(--tube));filter:drop-shadow(0 .25vmin .24vmin #06080691)}
+#fieldOptic .foRing,#fieldOptic .foZero{box-sizing:border-box;border-radius:50%;display:block}
+#fieldOptic .foRing{width:1.8vmin;height:1.8vmin;border:1.2px solid rgb(255,75,49);box-shadow:0 0 1px 1px rgba(45,5,6,.76),inset 0 0 1px 1px rgba(45,5,6,.68);opacity:calc(1 - var(--tube))}
+/* Keep the centre fixed and return to the original point size in a tube. */
+#fieldOptic .foZero{width:calc(clamp(3px,.43vmin,6px) * (.72 + .28 * var(--tube)));aspect-ratio:1;background:rgb(255,94,65);box-shadow:0 0 1px 1.2px rgb(50,7,8),0 0 6px 1px rgba(252,18,11,.6)}
+#fieldOptic .foTube{opacity:var(--tube);width:76vmin;aspect-ratio:1;border-radius:50%;
+ transform:translate(-50%,-50%) rotate(var(--roll)) scale(var(--size));
+ box-shadow:0 0 0 .4vmin #0d0f0d,0 0 1.4vmin .75vmin #050704ab,0 0 0 110vmax #05090882,inset 0 0 0 .25vmin #7c80734d}
+#fieldOptic[data-mode=long] .foTube{width:91vmin;box-shadow:0 0 0 110vmax #060807fa}
+#fieldOptic .foLens{position:absolute;inset:6.4%;border-radius:50%;overflow:hidden;
+ background:radial-gradient(circle,transparent 57%,#263b3917 78%,#090f0deb 99%);
+ box-shadow:0 0 0 .29vmin #53615f,0 0 0 1vmin #0d100f,0 0 0 1.2vmin #30342f,0 0 0 2.2vmin #141615,inset 0 0 3.5vmin 1vmin #040a0973}
+#fieldOptic .foEtch{display:block;width:100%;height:100%}
+#fieldOptic .foTube span{position:absolute;bottom:1.2%;left:50%;transform:translateX(-50%);font:600 clamp(10px,1.6vmin,20px) var(--mono,monospace);letter-spacing:.08em;color:#c3c4ac}
+#fieldOptic[data-mode=long] .foAssault,#fieldOptic:not([data-mode=long]) .foMarks{display:none}
+#fieldOptic .foTube::before{content:"";position:absolute;inset:0;border-radius:50%;
+ background:repeating-conic-gradient(#0003 0 .26deg,transparent .34deg .95deg),linear-gradient(145deg,#4e504b,#151716 32%,#070a09 76%,#333731);
+ mask-image:radial-gradient(circle,transparent 61%,black 61.3%)}
+#fieldOptic .foHood{overflow:visible}
+#fieldOptic .foDial{position:absolute;left:39%;top:-5.4%;width:22%;height:7%;
+ border-radius:15% 15% 2% 2%/45% 45% 5% 5%;border:.28vmin solid #101210;
+ background:linear-gradient(180deg,#797f7760,#15181735 14%,transparent 15% 62%,#060706 64% 70%,#282e2b 72%,#0c0e0d),
+ repeating-linear-gradient(90deg,#090b0a9c 0 .15vmin,transparent .15vmin .47vmin),linear-gradient(90deg,#0f1110,#474b47 29%,#232625 56%,#0f100e);
+ box-shadow:0 -.2vmin .3vmin #1114}
+#fieldOptic .foSide{transform:rotate(90deg);top:46.5%;left:90.8%}
+#fieldOptic .foDial::before{content:"";position:absolute;bottom:4%;height:16%;width:6%;left:47%;background:#afab8f}

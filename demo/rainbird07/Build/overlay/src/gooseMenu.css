@@ -1,0 +1,188 @@
+/* Northbank 06 • common controls for the title, the chart and the cabin.
+   Keep the dialog tokens available to native <dialog>s outside #game. */
+:root{
+ --quay-ink:#14293c; --quay-fg:#fff3d9; --quay-muted:#afced8; --quay-gold:#ffca63;
+ --quay-raised:#34566b; --quay-low:#11283b;
+ --quay-rule:1px solid #acd8e232; --quay-radius:.61em;
+ --quay-panel:linear-gradient(134deg,#203f55,#172f45 65%,#162c41);
+ --quay-depth:inset 0 1.5px #a4d8e341,0 .24em #0e2031,0 .85em 3.5em #09172768;
+ --quay-action:inset 0 2px #ffe3a6,inset 0 -.17em #ec9e48,0 2px 1px #0a1b2b58
+}
+#game :is(#settings,#crewPanel .crewBox,#overlay .field,#locker .lockerBox),
+body :is(#rbIdentity,#leaveCheck,#locksBrief){
+ border:.14em solid #102235;border-radius:1.18em;
+ background:var(--quay-panel);box-shadow:var(--quay-depth);
+ color:var(--quay-fg);--brass05:var(--quay-gold);--ice:var(--quay-muted);--linen:var(--quay-fg)
+}
+:is(#rbIdentity,#leaveCheck,#locksBrief)::backdrop,#game #settings::backdrop,
+#game #overlay,#game #locker{background:#091c2b9e;backdrop-filter:blur(8px)}
+#game :is(#settings,#overlay,#crewPanel,#locksBrief,#hangar,#locker) button:focus-visible,
+:is(#leaveCheck,#rbIdentity) button:focus-visible{outline:2px solid #ffe7aa;outline-offset:1px}
+:is(#hangar,#crewPanel,#settings,#locksBrief,#leaveCheck,#rbIdentity,#overlay,#locker) button:enabled:hover{filter:brightness(1.1)}
+#game :is(#overlay,#crewPanel,#settings,#locksBrief,#hangar) button:enabled:active{filter:brightness(.91)}
+/* Keep the three existing choices. The name belongs with the tank icon. */
+#game #hangar .location{gap:.75em;letter-spacing:.18em;margin:.65em 0 5.4vh}
+#game #hangar .location b{color:var(--quay-fg)}
+#game #hangar .location span{font-size:.86em;letter-spacing:.03em;padding:.18em .5em;color:var(--quay-gold);background:#35536a;border-radius:.45em}
+#game #hangar .location:after,#game #hangar .issueLine>i:before,
+#game #hangar .operation nav>button i{display:none}
+#game #hangar .issueLine{letter-spacing:.05em;color:var(--quay-fg);gap:.64em}
+#game #hangar .issueLine>i{background:none;flex:auto}
+#game #hangar .issueLine>span[data-tank-name]{padding:0;border:none;font-size:1.14em}
+#game #hangar .issueLine svg{color:var(--quay-muted)}
+#game #hangar .operation nav>button,#game #hangar .operation nav>#combat{letter-spacing:.055em}
+#game #hangar #birdEdit{background:var(--quay-panel);box-shadow:var(--quay-depth)}
+#game #hangar #birdEdit #birdSave{background:var(--quay-gold);color:var(--quay-ink);box-shadow:var(--quay-action)}
+#game #hangar #birdEdit #birdCancel{background:var(--quay-raised);color:var(--quay-fg)}
+/* Preferences. The two tabs share one header and one scroll region. */
+#game #settings{
+ --btn:clamp(30px,5.1vh,84px);--row:clamp(36px,min(6.82vh,3.1em),111px);
+ font-size:clamp(13px,min(1.4vw,2.23vh),35px);
+ width:min(92vw,45em);height:min(91dvh,39.85em);margin:auto;overflow:hidden;
+ --gold:var(--quay-gold);--sub:var(--quay-muted);--fg:var(--quay-fg)
+}
+#game #settings .config{
+ width:100%;height:100%;margin:0;padding:1.44em 1.92em;gap:1em 0;
+ grid-template-columns:auto 1fr;grid-template-rows:auto minmax(0,1fr) auto
+}
+#game #settings .prefHead{grid-column:1;padding:0;border:0}
+#game #settings .prefHead h2{font-size:1.56em;letter-spacing:.07em;color:var(--gold)}
+#game #settings .prefSide{align-items:flex-end;justify-content:center}
+#game #settings .prefSide .tabs,#game #settings #screenPrefs .povPref>div,#game #crewPanel .selectNet{
+ display:grid;grid-template-columns:1fr 1fr;background:var(--quay-low);
+ gap:0;border:0;border-radius:.75em;padding:.23em;box-shadow:inset 0 1px 2px #091b2b59
+}
+#game #settings .prefSide .tabs{width:min(23em,100%)}
+#game #settings .prefSide .tabs button,#game #settings #screenPrefs .povPref button,
+#game #crewPanel .selectNet button{
+ min-width:0;justify-content:center;border-radius:.56em;box-shadow:none;
+ background:none;color:var(--quay-muted);padding:0 .68em;
+ border:0;gap:.58em;letter-spacing:.02em;font-weight:600;line-height:1
+}
+#game #settings .prefSide .tabs button{
+ height:var(--btn);font-size:.96em;white-space:nowrap
+}
+#game #settings .prefSide .tabs button svg{color:inherit;width:1.2em;height:1.2em}
+#game #settings .prefSide .tabs button[aria-pressed=true],
+#game #settings #screenPrefs .povPref button[aria-pressed=true],
+#game #crewPanel .selectNet button[aria-pressed=true]{
+ color:var(--quay-ink);background:var(--quay-gold);box-shadow:inset 0 1px #ffe8a9
+}
+#game #settings #prefBody{grid-column:1/-1;padding:0 .34em 0 0;scrollbar-color:#58788b transparent}
+#game #settings #prefBody h3{color:var(--quay-muted);height:1.92em;letter-spacing:.08em;font-size:.91em}
+#game #settings #prefBody :is(h3:not(:first-child),section+section){margin-top:.68em}
+#game #settings #screenPrefs :is(.screenMode,label){color:var(--quay-fg);padding:0 .32em;min-height:var(--row);border-radius:.5em}
+#game #settings #screenPrefs input[type=range]{
+ cursor:pointer;height:1.48em;background:linear-gradient(90deg,#ffcc6b var(--amount),#527386 var(--amount)) center / 100% .3em no-repeat
+}
+#game #settings #screenPrefs input[type=range]::-webkit-slider-thumb{
+ background:#fff1ca;width:1.08em;height:1.08em;border-radius:50%;border:2px solid var(--quay-gold);box-shadow:0 1px 4px #091b2b77
+}
+#game #settings #screenPrefs output{font-size:1em;color:var(--quay-gold)}
+#game #settings #screenPrefs .povPref>div{width:max(45%,13.8em)}
+#game #settings #screenPrefs .povPref button{height:calc(var(--btn) - .24em)}
+#game #settings #screenPrefs .povPref button[aria-pressed=false]{background:none;color:var(--quay-muted)}
+#game #settings #screenPrefs .povPref button[aria-pressed=false]:hover{background:var(--quay-raised);color:white}
+#game #settings button,#game #settings #bindings button{border-radius:var(--quay-radius);background:var(--quay-raised);border:0}
+#game #settings #bindings section{gap:.4em .72em}
+#game #settings #bindings button{background:#28465b;color:var(--quay-fg)}
+#game #settings #bindings button:is(:hover,:focus-visible,.listen){background:#42647a}
+#game #settings #screenPrefs .movePref kbd,#game #settings #bindings kbd{
+ color:#d5eaf1;background:var(--quay-low);border:0;border-radius:.44em;padding:.29em .65em
+}
+#game #settings #bindings .listen kbd{background:var(--quay-gold);color:var(--quay-ink)}
+#game #settings .prefFooter{padding-top:.94em;border-top:var(--quay-rule);gap:1.18em}
+#game #settings #prefNotice{color:var(--quay-muted)}
+#game #settings #prefDone kbd{border-radius:.4em;border:0;padding:0}
+#game #settings #defaults{border:none;background:none;color:var(--quay-muted);padding:0 .35em}
+#game #settings #defaults:hover{color:var(--quay-fg);background:var(--quay-raised)}
+/* Shared text fields and compact naming and quit dialogs. */
+body #rbIdentity header{display:none}
+body #rbIdentity .rbEntry,#game #crewPanel :is(input,select){background:#102639;border:var(--quay-rule);border-radius:var(--quay-radius);color:var(--quay-fg)}
+body #rbIdentity #rbTankInput{background:none;color:var(--quay-fg)}
+body #rbIdentity .rbEntry:focus-within{border-color:var(--quay-gold)}
+body #rbIdentity button,body #leaveCheck button,#game #crewPanel button,
+body #locksBrief .briefActions button{color:var(--quay-fg);background:var(--quay-raised);border:0;border-radius:var(--quay-radius)}
+body #rbIdentity #rbNameTitle,body #leaveCheck h2{color:var(--quay-gold)}
+/* Briefing, room and invite. */
+body #locksBrief{width:min(92vw,137vh,67em);overflow:auto}
+body #locksBrief .lockLayout{background:none}
+body #locksBrief #locksPlan{border-radius:1em}
+body #locksBrief #locksTitle{color:var(--quay-fg);letter-spacing:.04em;font-size:2.12em}
+body #locksBrief :is(.briefTop,.post strong,.post i){color:var(--quay-gold)}
+body #locksBrief .post i{border-radius:.5em;background:var(--quay-low);border:none}
+body #locksBrief .post b{letter-spacing:.035em;font-size:1em}
+body #locksBrief .post span,body #locksBrief #locksBack{color:var(--quay-muted)}
+body #locksBrief .briefTip{background:var(--quay-low);border:none;border-radius:var(--quay-radius);color:var(--quay-fg)}
+#game #crewPanel{--a:var(--quay-gold);--b:var(--quay-muted);--rule:var(--quay-rule)}
+#game #crewPanel::before{z-index:-2;filter:blur(6px);opacity:1}
+#game #crewPanel::after{background:#0c2033a3}
+#game #crewPanel .squadHeader{display:flex;align-items:center;gap:1em}
+#game #crewPanel .squadHeader small,#game #crewPanel .squadHeader h2:before,
+#game #crewPanel #crewStatus:empty{display:none}
+#game #crewPanel .squadHeader h2{font-size:1.55em;color:var(--quay-gold);margin:0;letter-spacing:.06em}
+#game #crewPanel .squadHeader .roomRight{flex:0 1 auto;justify-content:flex-end}
+#game #crewPanel #roomExit{position:static;transform:none}
+#game #crewPanel #roomExit svg{display:block;transform:none;width:1.3em}
+#game #crewPanel .crewBox :is(input,select,button),#game #settings #screenPrefs :is(#rbNameSettings,#full),body #rbIdentity #rbCancelName{border-radius:var(--quay-radius)}
+#game #crewPanel .crewBox :is(#crewBack,#regroup,[data-settings],#copyCode){border:var(--quay-rule)}
+#game #crewPanel .selectNet button{height:calc(var(--h) - .45em);width:100%}
+#game #crewPanel .squadFooter{margin-top:1.35em}
+#game #crewPanel #roomList{gap:.47em}
+#game #crewPanel #roomList>div{background:#10283a88;box-shadow:inset .23em 0 var(--c);border-radius:var(--quay-radius)}
+#game #crewPanel #roomList span{color:var(--b)}
+#game #crewPanel #roomSeats button{border:var(--quay-rule)}
+#game #crewPanel #joinCrew,#game #crewPanel #crewToggle{background:#afdae1;color:var(--quay-ink)}
+/* Pause over the live scene. Only the mode and the seat stay above the controls. */
+#game #overlay[data-view=pause] .field{width:min(92vw,24em);overflow:auto;max-height:93dvh}
+#game #overlay #rest{display:flex;flex-direction:column-reverse;background:none;min-height:0}
+#game #overlay .dispatch{padding:1.15em 1.8em 0;display:block}
+#game #overlay #pauseHints,#game #overlay .heading .serviceMark,
+#game #overlay .orders nav button>svg:last-child{display:none}
+#game #overlay .modeInfo{padding-bottom:.76em;font-size:.85em;color:var(--quay-muted);border-bottom:var(--quay-rule)}
+#game #overlay #pauseMode{font-size:1.06em}
+#game #overlay .orders{padding:1.12em 1.5em 1.38em;background:none;border:none}
+#game #overlay .orders .heading{padding:0 .3em 1em}
+#game #overlay #pauseSound{top:-.12em;border-radius:.64em;border:var(--quay-rule)}
+#game #overlay #title #pauseArtwork{width:1.39em;height:1.39em;object-fit:contain}
+#game #overlay #title{margin:0;letter-spacing:.045em;font-size:1.53em;line-height:1.55}
+#game #overlay .orders nav{gap:.12em}
+#game #overlay .orders nav button{
+ height:2.69em;min-height:2.69em;border-radius:.58em;color:var(--quay-fg);letter-spacing:.045em
+}
+#game #overlay .orders nav button:is(:hover,:focus-visible){box-shadow:none;background:var(--quay-raised);border-color:transparent}
+#game #overlay .orders nav #close kbd{border:0}
+#game #overlay .orders nav #close:is(:hover,:focus-visible),#game #overlay #confirm:is(:hover,:focus-visible){background:#ffda8d}
+#game #overlay .orders nav #menuHome{margin-top:.48em}
+#game #overlay .orders nav #menuHome:before{top:-.3em}
+#game #overlay #leaf{background:none}
+#game #overlay #manual details,#game #overlay :is(#backLeaf,#training button,#modes button,#no),
+#game #locker :is(button,.module){border-radius:.67em;background:#28465c;color:var(--quay-fg);border:0}
+#game #overlay #manual details[open],#game #overlay :is(#backLeaf,#training button,#modes button,#no):is(:hover,:focus-visible):enabled{background:#34556a}
+#game #overlay :is(#manual,#training,#modes,#decision){scrollbar-color:#507184 transparent}
+#game #settings #prefDone,#game #overlay .orders nav #close,#game #overlay #confirm,
+body #locksBrief .briefActions #locksCrew,#game #crewPanel :is(#makeCrew,#crewGo),
+body #rbIdentity #rbSaveName,body #leaveCheck #leaveYes{
+ background:var(--quay-gold);color:var(--quay-ink);border:0;border-radius:var(--quay-radius);
+ box-shadow:var(--quay-action);font-weight:700
+}
+@media(max-height:615px){
+ #game #settings{height:94dvh;--row:clamp(30px,6.96vh,43px);--btn:clamp(25px,5.67vh,34px)}
+ #game #settings .config{padding:.84em 1.27em;gap:.58em 0}
+ #game #settings #prefBody h3{height:1.63em}
+ #game #settings #prefBody :is(h3:not(:first-child),section+section){margin-top:.17em}
+ #game #settings .prefFooter{padding-top:.53em}
+ #game #overlay .orders{padding:.72em 1.1em}
+ #game #overlay .dispatch{padding:.8em 1.4em 0}
+ #game #overlay .orders .heading{padding-bottom:.6em}
+ #game #crewPanel .squadFooter{margin-top:.72em}
+}
+@media(max-width:520px){
+ #game #settings .prefSide .tabs{width:97%}
+ #game #settings .prefSide .tabs button{padding-inline:.3em}
+ #game #settings .prefSide .tabs button svg{display:none}
+ #game #settings #screenPrefs .povPref>div{min-width:0;width:55%}
+ #game #settings #screenPrefs .povPref button{padding-inline:.13em}
+ #game #settings .config{padding-inline:.7em}
+ #game #settings .prefFooter{gap:.4em}
+}

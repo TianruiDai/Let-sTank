@@ -204,19 +204,3 @@
  #characterPicker{bottom:calc(10vh + clamp(114px,21vh,228px) + 2.65em);width:clamp(214px,56vw,331px);right:5vw;font-size:clamp(11px,2.45vw,14px)}
 }
 @media(max-height:510px) and (max-aspect-ratio:113/100){#characterPicker{width:217px;font-size:9px;bottom:calc(10vh + 141px)}}
-
-/* A single menu rail; the two training seats remain accessible in one click. */
-#hangar .logotype{width:85%;margin-left:2%;margin-bottom:4vh}
-#hangar nav{gap:clamp(3px,.78vh,12px)}
-#hangar nav>button:not(#enterCabin){height:var(--button-h);border:0;border-radius:.5em;box-shadow:none;background:linear-gradient(90deg,#07172885,#0b243641 78%,#0b243600);font-weight:700;text-shadow:0 1px 3px #021324}
-#hangar nav>button:not(#enterCabin) i{display:none}
-#hangar nav>button:not(#enterCabin) svg{color:#a5e8fa}
-#hangar nav>button:not(#enterCabin):is(:hover,:focus-visible){background:#154058e6;border-color:#72d9f966}
-#hangar nav .rbSeats{margin-bottom:1.28vh;gap:1px;border-radius:.5em;background:#0d2e42e0;box-shadow:inset 0 0 0 1px #94d7ec55;isolation:isolate}
-#hangar nav .rbSeats button{background:transparent;border:none;box-shadow:none;border-radius:.46em}
-#hangar nav .rbSeats button+button:before{content:"";position:absolute;left:-1px;width:1px;height:45%;background:#b3f3ff55}
-#hangar nav .rbSeats button:is(:hover,:focus-visible){background:var(--rb-lit)}
-#hangar .build span,#hangar .build:before{display:none}
-#hangar .build b{color:#d4e6eea8;font-size:.92em}
-#hangar .menuActions button{border-color:#a7d7ef36;box-shadow:none}
-#hangar #rbNameEdit{background:#0a2131dd;border-color:#9ed2e15e;box-shadow:none}

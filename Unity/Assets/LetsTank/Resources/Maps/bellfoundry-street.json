@@ -1,0 +1,969 @@
+{
+  "version": 2,
+  "id": "bellfoundry-street",
+  "name": "雾港·铸钟街",
+  "sites": [
+    {
+      "angle": 90,
+      "kind": "house",
+      "x": -43.0,
+      "z": 14.2,
+      "role": ""
+    },
+    {
+      "angle": 90,
+      "kind": "house",
+      "x": -43.0,
+      "z": 20.7,
+      "role": ""
+    },
+    {
+      "angle": 90,
+      "kind": "house",
+      "x": -43.0,
+      "z": 27.2,
+      "role": ""
+    },
+    {
+      "angle": 90,
+      "kind": "house",
+      "x": -43.0,
+      "z": 33.7,
+      "role": ""
+    },
+    {
+      "angle": 90,
+      "kind": "house",
+      "x": -22.0,
+      "z": 14.2,
+      "role": ""
+    },
+    {
+      "angle": 90,
+      "kind": "house",
+      "x": -22.0,
+      "z": 20.7,
+      "role": ""
+    },
+    {
+      "angle": 90,
+      "kind": "house",
+      "x": -22.0,
+      "z": 27.2,
+      "role": ""
+    },
+    {
+      "angle": 90,
+      "kind": "house",
+      "x": -22.0,
+      "z": 33.7,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "wall",
+      "x": -44.4,
+      "z": 38.85,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "wall",
+      "x": -41.1,
+      "z": 38.85,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "wall",
+      "x": -37.8,
+      "z": 38.85,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "wall",
+      "x": -34.5,
+      "z": 38.85,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "wall",
+      "x": -31.2,
+      "z": 38.85,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "wall",
+      "x": -27.9,
+      "z": 38.85,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "wall",
+      "x": -24.6,
+      "z": 38.85,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "wall",
+      "x": -21.3,
+      "z": 38.85,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "wall",
+      "x": -18.0,
+      "z": 38.85,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "truck",
+      "x": -38.6,
+      "z": 25.5,
+      "role": ""
+    },
+    {
+      "angle": 90,
+      "kind": "sandbags",
+      "x": -38.6,
+      "z": 19.5,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "drum",
+      "x": -39.1,
+      "z": 31.3,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "drum",
+      "x": -38.2,
+      "z": 31.6,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "crate",
+      "x": -39.2,
+      "z": 34.4,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "crate",
+      "x": -25.6,
+      "z": 16.0,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "crate",
+      "x": -25.6,
+      "z": 17.4,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "drum",
+      "x": -26.0,
+      "z": 19.0,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "drum",
+      "x": -25.2,
+      "z": 19.2,
+      "role": ""
+    },
+    {
+      "angle": 90,
+      "kind": "sandbags",
+      "x": -25.6,
+      "z": 23.4,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "crate",
+      "x": -25.6,
+      "z": 26.3,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "drum",
+      "x": -25.9,
+      "z": 27.6,
+      "role": ""
+    },
+    {
+      "angle": 90,
+      "kind": "sandbags",
+      "x": -25.6,
+      "z": 31.0,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "crate",
+      "x": -25.6,
+      "z": 34.0,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "house",
+      "x": -16.9,
+      "z": -9.0,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "house",
+      "x": -16.9,
+      "z": -17.0,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "house",
+      "x": -10.6,
+      "z": -9.0,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "house",
+      "x": -10.6,
+      "z": -17.0,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "house",
+      "x": -4.3,
+      "z": -9.0,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "house",
+      "x": -4.3,
+      "z": -17.0,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "house",
+      "x": -16.3,
+      "z": 10.0,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "house",
+      "x": -10.0,
+      "z": 10.0,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "house",
+      "x": -3.7,
+      "z": 10.0,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "house",
+      "x": 2.6,
+      "z": 10.0,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "house",
+      "x": 8.9,
+      "z": 10.0,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "house",
+      "x": 15.2,
+      "z": 10.0,
+      "role": ""
+    },
+    {
+      "angle": 90,
+      "kind": "house",
+      "x": -30.6,
+      "z": -5.0,
+      "role": ""
+    },
+    {
+      "angle": 90,
+      "kind": "house",
+      "x": -30.6,
+      "z": -11.3,
+      "role": ""
+    },
+    {
+      "angle": 90,
+      "kind": "house",
+      "x": -30.6,
+      "z": -17.6,
+      "role": ""
+    },
+    {
+      "angle": 90,
+      "kind": "house",
+      "x": -34.0,
+      "z": -24.0,
+      "role": ""
+    },
+    {
+      "angle": 90,
+      "kind": "house",
+      "x": 14.1,
+      "z": -10.2,
+      "role": ""
+    },
+    {
+      "angle": 90,
+      "kind": "house",
+      "x": 14.1,
+      "z": -16.7,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "house",
+      "x": -12.5,
+      "z": -39.0,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "house",
+      "x": -6.4,
+      "z": -39.0,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "house",
+      "x": -0.3,
+      "z": -39.0,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "tower",
+      "x": -10.6,
+      "z": -4.85,
+      "role": ""
+    },
+    {
+      "angle": 90,
+      "kind": "truck",
+      "x": -11.0,
+      "z": -23.4,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "sandbags",
+      "x": -12.5,
+      "z": -21.2,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "crate",
+      "x": -6.0,
+      "z": -23.5,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "crate",
+      "x": -4.7,
+      "z": -23.6,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "drum",
+      "x": -3.2,
+      "z": -23.0,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "sandbags",
+      "x": -17.5,
+      "z": -21.0,
+      "role": ""
+    },
+    {
+      "angle": 90,
+      "kind": "sandbags",
+      "x": -1.7,
+      "z": -22.2,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "crate",
+      "x": -2.8,
+      "z": -24.2,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "sandbags",
+      "x": -17.0,
+      "z": -4.9,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "drum",
+      "x": -19.2,
+      "z": -4.6,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "sandbags",
+      "x": -11.0,
+      "z": -35.45,
+      "role": ""
+    },
+    {
+      "angle": 90,
+      "kind": "house",
+      "x": 29.5,
+      "z": -15.2,
+      "role": ""
+    },
+    {
+      "angle": 90,
+      "kind": "house",
+      "x": 36.2,
+      "z": -15.2,
+      "role": ""
+    },
+    {
+      "angle": 90,
+      "kind": "house",
+      "x": 41.0,
+      "z": -21.5,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "house",
+      "x": 34.8,
+      "z": -29.5,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "house",
+      "x": 41.0,
+      "z": -28.5,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "tower",
+      "x": 24.5,
+      "z": -16.5,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "wall",
+      "x": 28.4,
+      "z": -11.6,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "wall",
+      "x": 31.7,
+      "z": -11.6,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "wall",
+      "x": 35.0,
+      "z": -11.6,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "wall",
+      "x": 38.3,
+      "z": -11.6,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "wall",
+      "x": 41.6,
+      "z": -11.6,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "crate",
+      "x": 29.0,
+      "z": -19.0,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "sandbags",
+      "x": 31.8,
+      "z": -18.75,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "crate",
+      "x": 36.9,
+      "z": -19.0,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "drum",
+      "x": 37.75,
+      "z": -20.0,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "drum",
+      "x": 37.75,
+      "z": -20.95,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "drum",
+      "x": 37.75,
+      "z": -21.9,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "drum",
+      "x": 27.8,
+      "z": -19.4,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "crate",
+      "x": 36.4,
+      "z": -25.0,
+      "role": ""
+    },
+    {
+      "angle": 90,
+      "kind": "sandbags",
+      "x": 34.4,
+      "z": -25.2,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "house",
+      "x": 12.0,
+      "z": -49.0,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "house",
+      "x": 18.3,
+      "z": -49.0,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "house",
+      "x": 28.2,
+      "z": -50.0,
+      "role": ""
+    },
+    {
+      "angle": 90,
+      "kind": "house",
+      "x": 30.8,
+      "z": -55.7,
+      "role": ""
+    },
+    {
+      "angle": 90,
+      "kind": "house",
+      "x": 30.8,
+      "z": -62.0,
+      "role": ""
+    },
+    {
+      "angle": 90,
+      "kind": "house",
+      "x": 49.0,
+      "z": -43.5,
+      "role": ""
+    },
+    {
+      "angle": 90,
+      "kind": "house",
+      "x": 49.0,
+      "z": -49.7,
+      "role": ""
+    },
+    {
+      "angle": 90,
+      "kind": "house",
+      "x": 49.0,
+      "z": -55.9,
+      "role": ""
+    },
+    {
+      "angle": 90,
+      "kind": "house",
+      "x": 49.0,
+      "z": -62.1,
+      "role": ""
+    },
+    {
+      "angle": 90,
+      "kind": "house",
+      "x": 49.0,
+      "z": -68.3,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "house",
+      "x": 47.5,
+      "z": -32.5,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "tower",
+      "x": 49.8,
+      "z": -73.2,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "wall",
+      "x": 35.7,
+      "z": -74.6,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "wall",
+      "x": 39.0,
+      "z": -74.6,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "wall",
+      "x": 42.3,
+      "z": -74.6,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "wall",
+      "x": 45.6,
+      "z": -74.6,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "gate",
+      "x": 40.0,
+      "z": -60.5,
+      "role": ""
+    },
+    {
+      "angle": 90,
+      "kind": "truck",
+      "x": 23.0,
+      "z": -45.0,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "sandbags",
+      "x": 15.2,
+      "z": -44.9,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "drum",
+      "x": 19.3,
+      "z": -45.3,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "crate",
+      "x": 22.9,
+      "z": -47.5,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "sandbags",
+      "x": 41.5,
+      "z": -34.2,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "drum",
+      "x": 46.4,
+      "z": -36.3,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "drum",
+      "x": 47.2,
+      "z": -36.6,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "sandbags",
+      "x": 28.8,
+      "z": -46.4,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "drum",
+      "x": 25.8,
+      "z": -46.8,
+      "role": ""
+    },
+    {
+      "angle": 90,
+      "kind": "sandbags",
+      "x": 34.0,
+      "z": -51.7,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "crate",
+      "x": 34.0,
+      "z": -56.5,
+      "role": ""
+    },
+    {
+      "angle": 90,
+      "kind": "sandbags",
+      "x": 45.9,
+      "z": -59.6,
+      "role": ""
+    },
+    {
+      "angle": 0,
+      "kind": "soldier",
+      "x": -11.0,
+      "z": -36.15,
+      "role": "rifle"
+    },
+    {
+      "angle": 0,
+      "kind": "soldier",
+      "x": 40.0,
+      "z": -25.25,
+      "role": "rifle"
+    },
+    {
+      "angle": 0,
+      "kind": "soldier",
+      "x": 19.5,
+      "z": -46.1,
+      "role": "rifle"
+    },
+    {
+      "angle": 0,
+      "kind": "soldier",
+      "x": 34.1,
+      "z": -58.2,
+      "role": "rifle"
+    },
+    {
+      "angle": 0,
+      "kind": "soldier",
+      "x": -18.8,
+      "z": -20.2,
+      "role": "gunner"
+    },
+    {
+      "angle": 0,
+      "kind": "soldier",
+      "x": -0.7,
+      "z": -22.5,
+      "role": "gunner"
+    },
+    {
+      "angle": 0,
+      "kind": "soldier",
+      "x": 26.8,
+      "z": -46.4,
+      "role": "gunner"
+    },
+    {
+      "angle": 0,
+      "kind": "soldier",
+      "x": 46.0,
+      "z": -56.5,
+      "role": "sniper"
+    },
+    {
+      "angle": -90,
+      "kind": "tank",
+      "x": 42.0,
+      "z": -38.0,
+      "role": "tank"
+    }
+  ],
+  "roads": [
+    {
+      "width": 10,
+      "points": [
+        {
+          "x": -32,
+          "z": 36
+        },
+        {
+          "x": -32,
+          "z": 10
+        },
+        {
+          "x": -24,
+          "z": 2
+        },
+        {
+          "x": -1,
+          "z": 2
+        },
+        {
+          "x": 5.5,
+          "z": -4.5
+        },
+        {
+          "x": 5.5,
+          "z": -26
+        },
+        {
+          "x": 16,
+          "z": -38
+        },
+        {
+          "x": 30,
+          "z": -38
+        },
+        {
+          "x": 40,
+          "z": -48
+        },
+        {
+          "x": 40,
+          "z": -68
+        }
+      ]
+    },
+    {
+      "width": 7,
+      "points": [
+        {
+          "x": -24,
+          "z": 2
+        },
+        {
+          "x": -24,
+          "z": -22
+        },
+        {
+          "x": -15,
+          "z": -31
+        },
+        {
+          "x": -5,
+          "z": -31
+        },
+        {
+          "x": 5.5,
+          "z": -26
+        }
+      ]
+    },
+    {
+      "width": 7,
+      "points": [
+        {
+          "x": 16,
+          "z": -38
+        },
+        {
+          "x": 21,
+          "z": -26
+        },
+        {
+          "x": 29.5,
+          "z": -23.5
+        }
+      ]
+    },
+    {
+      "width": 2.6,
+      "points": [
+        {
+          "x": -24,
+          "z": -13
+        },
+        {
+          "x": 5.5,
+          "z": -13
+        }
+      ]
+    }
+  ],
+  "spawnX": -32,
+  "spawnZ": 30,
+  "spawnYaw": 0,
+  "goalX": 40,
+  "goalZ": -68,
+  "goalRadius": 6
+}
