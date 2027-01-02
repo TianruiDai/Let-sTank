@@ -23,7 +23,7 @@ export function hatchRoute(sim,walk,notify=()=>{},sound=()=>{}){
   }
   function guide(){
     if(s.melee||s.climb||walk.body.airborne)return;
-    if(s.holding)return notify('攀爬需要双手 · 按 1–4 把物品收进空格');
+    if(s.holding)return notify('攀爬需要双手 · 按 1–6 把物品收进空格');
     if(s.external)return notify(bySide(s.outdoor)?'按 E 攀上车身，从舱口回车':'靠近车身左侧或右侧中段，按 E 上车');
     if(s.seat)return notify('先右键离开操作位');
     if(s.holding||s.motion||s.work)return notify('攀爬需要双手 · 请先放下物品并完成操作');
@@ -35,7 +35,7 @@ export function hatchRoute(sim,walk,notify=()=>{},sound=()=>{}){
     if(s.range?.drill||s.range?.goalReached||s.range?.run?.failed||!s.hp||s.climb||s.bandage||s.melee||walk.body.airborne)return false;
     if(Math.abs(s.speed)>.01){notify('请先停稳坦克再进出舱');return false;}
     if(s.pack!=null){notify('按 G 卸下补给箱后再进舱');return false;}
-    if(s.holding){notify('按 1–4 收好手中物品，再按 E 进出舱');return false;}
+    if(s.holding){notify('按 1–6 收好手中物品，再按 E 进出舱');return false;}
     if(s.motion||s.work){notify('完成手上操作后再按 E');return false;}
     return true;
   }
@@ -61,7 +61,7 @@ export function hatchRoute(sim,walk,notify=()=>{},sound=()=>{}){
   function interact(close=false){
     if(s.range?.drill||s.pack!=null)return;
     if(s.melee||s.climb||walk.body.airborne||s.seat||s.motion||s.work||Math.abs(s.speed)>.01)return;
-    if(s.holding)return notify('攀爬需要双手 · 按 1–4 把物品收进空格');
+    if(s.holding)return notify('攀爬需要双手 · 按 1–6 把物品收进空格');
     if(!s.external){
       if(!under())return;
       if(!s.hatch||close){

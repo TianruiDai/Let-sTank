@@ -3,35 +3,47 @@ import {isRound,itemName} from './cargo.js';
 
 // Every gun retains its own magazine and cooldown, even when stowed or
 // returned to its hook. Pistol magazines can feed either of the two pistols.
-export const capacity=7;
+export const capacity=7,slotCount=6;
 const pistol={size:capacity,reload:1.25,delay:.22,sight:61};
 const guns={
   pistol,
-  smg:{size:30,reload:1.75,delay:.10,sight:61},
+  smg:{size:30,reload:1.75,delay:.10,sight:61,auto:true},
   rifle:{size:5,reload:2.2,delay:1.10},
-  pistol2:{size:capacity,reload:1.5,delay:.43,sight:54}
+  pistol2:{size:capacity,reload:1.5,delay:.43,sight:54},
+  // The R-99 runs a fast, flat 9 mm cycle. The AK-47 trades that cadence
+  // for a heavier 7.62 mm impulse and a slower, shoulder-led recovery.
+  r99:{size:30,reload:1.60,delay:.064,sight:61,auto:true},
+  ak47:{size:30,reload:2.10,delay:.096,sight:61,auto:true}
 };
 export const gunTypes=Object.keys(guns);
-export const kitNames={canA:itemName('canA'),canB:itemName('canB'),pistol:'M1911',pistol2:'沙漠之鹰',smg:'冲锋枪',rifle:'栓狙',mag:'手枪弹匣',wrench:'扳手',AP:'穿甲弹',HE:'榴弹'};
+export const kitNames={canA:itemName('canA'),canB:itemName('canB'),pistol:'M1911',pistol2:'沙漠之鹰',smg:'冲锋枪',rifle:'栓狙',r99:'R-99',ak47:'AK-47',mag:'手枪弹匣',wrench:'扳手',AP:'穿甲弹',HE:'榴弹'};
 const cargo=t=>t==='wrench'||isCan(t)||isRound(t);
 export const isGun=type=>gunTypes.includes(type);
 export const gunOnRack=(s,id)=>isGun(id)&&!s.kit.slots.includes(id)&&!s.claimed?.includes(id);
 const active=k=>k.slots[k.active];
 const isPistol=type=>type==='pistol'||type==='pistol2';
+export const isLongGun=type=>type==='smg'||type==='rifle'||type==='r99'||type==='ak47';
+export const isAutomatic=type=>guns[type]?.auto===true;
+export const isRedDot=type=>type==='smg'||type==='r99';
+export const isLaser=type=>type==='ak47';
 export const magSize=type=>guns[type]?.size??0;
 const filled=()=>Object.fromEntries(gunTypes.map(type=>[type,magSize(type)]));
-const spares=()=>({smg:90,rifle:20});
+const spares=()=>({smg:90,rifle:20,r99:90,ak47:60});
 export const ammoFor=(k,type)=>k.loaded[type]??0;
 export const reloadPeriod=k=>guns[active(k)]?.reload??pistol.reload;
+export const kickRecovery=type=>type==='r99'?12:type==='ak47'?9:type==='smg'?10:5.5;
 // Retain one mouse edge just before the sear resets. Automatic fire has
 // its own held-trigger clock. Never enqueue across a reload or kit transfer.
-export const triggerWindow=k=>active(k)==='smg'||k.reload?0:.072;
+export const triggerWindow=k=>isAutomatic(active(k))||k.reload?0:.072;
 // Magnification is the ratio of projected sizes, not the ratio of angles.
 // Keep aim input and camera projection on the same continuously varying axis.
 const hip=Math.tan(76*Math.PI/360),ease=t=>t*t*(3-2*t);
-const variable=t=>t==='smg'||t==='rifle';
+const variable=type=>type==='smg'||type==='rifle';
 const selected=k=>active(k)==='rifle'?k.rifleZoom:k.smgZoom;
-export const opticPower=k=>active(k)==='rifle'?(k.rifleZoom?16:8):active(k)==='smg'&&k.smgZoom?2:1;
+export const opticPower=k=>{
+  const type=active(k);
+  return type==='rifle'?(k.rifleZoom?16:8):type==='smg'&&k.smgZoom?2:1;
+};
 export function toggleOptic(s){
   const k=s.kit,t=active(k);
   if(!armed(s)||!variable(t)||k.reload||s.inspection)return false;
@@ -55,15 +67,15 @@ export function stepSight(k,dt){
   // the scope back up as soon as the action locks.
   const cycling=type==='rifle'&&k.delay>.15&&k.delay<1.02;
   const raise=k.aiming&&!k.reload&&!cycling;
-  const lift=type==='rifle'?(k.delay>0?.17:.272):type==='smg'?.214:type==='pistol2'?.196:.169;
+  const lift=type==='rifle'?(k.delay>0?.17:.272):type==='smg'?.214:type==='r99'?.205:type==='ak47'?.238:type==='pistol2'?.196:.169;
   const zoom=+(variable(type)&&selected(k));
   k.opticBlend=k.aim?Math.max(0,Math.min(1,k.opticBlend+(zoom?1:-1)*dt/.165)):zoom;
   k.aim=raise?Math.min(1,k.aim+dt/lift):Math.max(0,k.aim-dt/.142);
 }
 export function createKit(){
-  return {slots:[null,null,null,null],rounds:[0,0,0,0],active:-1,loaded:filled(),spares:spares(),
+  return {slots:Array(slotCount).fill(null),rounds:Array(slotCount).fill(0),active:-1,loaded:filled(),spares:spares(),
     smgZoom:false,rifleZoom:false,opticBlend:0,
-    cooldown:{pistol:0,pistol2:0,rifle:0,smg:0},marker:0,lethal:false,kick:0,reload:0,first:0,aim:0,aiming:false,
+    cooldown:Object.fromEntries(gunTypes.map(type=>[type,0])),marker:0,lethal:false,kick:0,reload:0,first:0,aim:0,aiming:false,
     get ammo(){return this.loaded[active(this)]??this.loaded.pistol;},
     get delay(){return this.cooldown[active(this)]??0;}};
 }
@@ -99,7 +111,7 @@ export function kitActions(s,notify,sound,fire){
       k.active=k.slots.indexOf(type);return notify(kitNames[type]+'已在身上 · 按 X 放回枪架');
     }
     const index=k.slots.indexOf(null);
-    if(index===-1)return notify('四格已满 · 选中一格，靠近枪架按 X 归还');
+    if(index===-1)return notify('六格已满 · 选中一格，靠近枪架按 X 归还');
     k.slots[index]=type;k.rounds[index]=type==='mag'?capacity:0;
     if(isGun(type)||k.active<0)k.active=index;
     sound('latch');
@@ -114,13 +126,13 @@ export function kitActions(s,notify,sound,fire){
   function select(index){
     if(s.pack!=null)return notify('双手搬运中 · 回到坦克旁按 G 卸货');
     const k=s.kit;
-    if(s.melee||incapacitated(s)||s.seat||s.climb||s.work||index<0||index>=4||!Number.isInteger(index))return;
+    if(s.melee||incapacitated(s)||s.seat||s.climb||s.work||index<0||index>=slotCount||!Number.isInteger(index))return;
     // A grab already owns the object. A quick keystroke may finish the
     // transfer, but a return animation can never create a second copy.
     if(s.motion&&(s.motion.reverse||!s.holding))return;
     const item=k.slots[index];
     if(s.holding){
-      if(item)return notify(k.slots.includes(null)?'第 '+(index+1)+' 格已有'+kitNames[item]+' · 请选择空格':'四格已满 · 请先放下手中物品，腾出一格',1.7);
+      if(item)return notify(k.slots.includes(null)?'第 '+(index+1)+' 格已有'+kitNames[item]+' · 请选择空格':'六格已满 · 请先放下手中物品，腾出一格',1.7);
       if(!cargo(s.holding))return;
       cancel();
       const held=s.holding;
@@ -156,7 +168,7 @@ export function kitActions(s,notify,sound,fire){
     if(incapacitated(s)||s.seat||s.external||s.holding||s.motion||s.work||s.climb)return;
     const k=s.kit;
     k.loaded=filled();k.spares=spares();
-    for(let i=0;i<4;i++)if(k.slots[i]==='mag')k.rounds[i]=capacity;
+    for(let i=0;i<slotCount;i++)if(k.slots[i]==='mag')k.rounds[i]=capacity;
     sound('latch');notify('已补满全部枪械与随身弹匣');
   }
   function reload(index=0){
@@ -193,21 +205,21 @@ export function kitActions(s,notify,sound,fire){
   function step(dt){
     const k=s.kit,type=active(k);
     k.marker=Math.max(0,(k.marker||0)-dt);
-    const bolt=k.cooldown.rifle,smg=k.cooldown.smg;
+    const bolt=k.cooldown.rifle,cooldown=k.cooldown[type],auto=isAutomatic(type);
     for(const id of gunTypes){
       const left=k.cooldown[id]-dt;
       k.cooldown[id]=left>1e-8?left:0;
     }
-    k.kick=Math.max(0,k.kick-dt*(type==='smg'?10:5.5));
+    k.kick=Math.max(0,k.kick-dt*kickRecovery(type));
     if(!armed(s)){cancel();return;}
     if(pending){
       if(pending.kit!==k||pending.type!==type||!k.ammo||k.reload)clearPending();
       else if(!k.delay)trigger();
     }
     const reloading=k.reload>0;
-    if(s.automatic&&type==='smg'&&!reloading&&!k.delay&&k.ammo){
+    if(s.automatic&&auto&&!reloading&&!k.delay&&k.ammo){
       trigger();
-      if(smg>0)k.cooldown.smg-=Math.min(.05,Math.max(0,dt-smg));
+      if(cooldown>0)k.cooldown[type]-=Math.min(.05,Math.max(0,dt-cooldown));
     }
     if(type==='rifle'&&!k.reload){
       if(bolt>.82&&k.delay<=.82)sound('bolt');
@@ -225,8 +237,8 @@ export function kitActions(s,notify,sound,fire){
         const used=Math.min(k.spares.pistol,capacity-k.ammo);
         k.spares.pistol-=used;k.loaded[type]+=used;
       }else if(isPistol(type)){
-        for(let i=0;i<4&&k.ammo<capacity;i++){
-          const j=(k.first+i)%4;
+        for(let i=0;i<slotCount&&k.ammo<capacity;i++){
+          const j=(k.first+i)%slotCount;
           if(k.slots[j]!=='mag')continue;
           const used=Math.min(k.rounds[j],capacity-k.ammo);
           k.loaded[type]+=used;k.rounds[j]-=used;

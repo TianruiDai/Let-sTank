@@ -9,13 +9,13 @@ export function fieldNotes(s,online=false){
   const id=drill?'practiceMap':s.range?.combat?'combatMap':s.range?'desert':'empty';
   const seat=s.external?'车外步行':['车内步行','驾驶台','车首机枪','主炮瞄具','车长观察镜'][s.seat];
   let hints=[['E','出舱'],['按住 Tab','设备位置'],['左键','操作设备']];
-  if(drill)hints=[['1–4','换枪'],['R','换弹'],['右键','瞄准']];
+  if(drill)hints=[['1–6','换枪'],['R','换弹'],['右键','瞄准']];
   else if(s.external)hints=[['E','车侧进舱'],['F','近战'],['按住 Y','包扎']];
   else if(s.seat===1)hints=[['R','发动机启停'],['空格','制动'],['E','出舱']];
   else if(s.seat===2)hints=[['左键','连射'],['R','换带'],['E','出舱']];
   else if(s.seat===3)hints=[['左键','开火'],['Z','变倍'],['E','出舱']];
   else if(s.seat===4)hints=[['鼠标','环视'],['F','炮塔对准视线'],['E','出舱']];
-  else if(s.holding==='wrench')hints=[['1–4','收起扳手'],['右键','放下'],['E','空手出舱']];
+  else if(s.holding==='wrench')hints=[['1–6','收起扳手'],['右键','放下'],['E','空手出舱']];
   else if(s.holding==='canA'||s.holding==='canB')hints=s.cans?.[s.holding]===0?
     [['按住 Tab','找油桶架'],['左键','放回油桶'],['F','补满油桶']]:
     [['按住 Tab','找加油口'],['按住左键','加油'],['右键','放下']];

@@ -11,7 +11,7 @@ import {createCrewHost,crewCharacter,hullFields,label,mapNames,protocol,seatName
 import {createCrewLink} from './crewLink.js';
 import {applyRange} from './crewRange.js';
 import {refresh,parts} from './modules.js';
-import {createKit,interruptReload,reserve,triggerWindow,armed,stepSight} from './kit.js';
+import {createKit,interruptReload,reserve,triggerWindow,armed,stepSight,kickRecovery} from './kit.js';
 import {wrap} from './sim.js';
 import {kick,settleKick} from './weapons.js';
 
@@ -431,7 +431,7 @@ export function crewSession({sim,walk,world,ui,audio,look,begin,release,closeMen
     const k=s.kit;
     if(armed(s)){
       stepSight(k,dt);
-      k.kick=Math.max(0,k.kick-dt*(k.slots[k.active]==='smg'?10:5.5));
+      k.kick=Math.max(0,k.kick-dt*kickRecovery(k.slots[k.active]));
     }
     s.time+=dt;
     if(s.emoteTime>0&&(s.emoteTime-=dt)<=0){s.emote='idle';s.emoteTime=0;}

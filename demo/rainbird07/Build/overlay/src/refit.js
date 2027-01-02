@@ -15,7 +15,7 @@ export function cabinParts(root){
   function visit(o,parent){
     const id=o.userData.interact||parent;
     // Weapons are independent assets. Do not depend on their mesh ordering.
-    if(o.userData.chamberRound||['rifle','pistol','pistol2','smg'].includes(id))return;
+    if(o.userData.chamberRound||['rifle','pistol','pistol2','smg','r99','ak47'].includes(id))return;
     if(o.isMesh&&o.geometry?.attributes.color?.itemSize===3&&o.material.vertexColors&&!o.material.transparent&&!o.material.map){
       const b='Station_'+clean(id||o.name||'fixed');
       const i=serial.get(b)||0;serial.set(b,i+1);

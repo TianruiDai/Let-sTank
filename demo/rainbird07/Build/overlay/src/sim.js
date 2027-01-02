@@ -146,7 +146,7 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
     if(id&&!hit(id,s.modules[id]?.hp))return;
     const name=parts[id]?.name||trackName(s);
     notify(name+'待修 · '+(s.kit.slots.includes('wrench')?'扳手已收好，按 E 出舱':
-      s.loose.some(o=>o.type==='wrench')?'从地板捡起扳手':'点箱上扳手，再按 1–4 收纳'),3);
+      s.loose.some(o=>o.type==='wrench')?'从地板捡起扳手':'点箱上扳手，再按 1–6 收纳'),3);
   }
   function workDone(){
     const {work}=s;
@@ -287,7 +287,7 @@ export function createSim(notify=()=>{},sound=()=>{},shot=()=>{}){
       gunnerReload=s.seat===2;
       s.mgReload=1.4;sound('clunk');
     }
-    if(/^slot[0-3]$/.test(id))select(Number(id[4]));
+    if(/^slot[0-5]$/.test(id))select(Number(id[4]));
     if(id==='breech')breech();
     if(id==='rack'&&!s.work){
       if(s.kit.slots.some(isRound))notify('请先取出随身炮弹，装填或放回弹架');

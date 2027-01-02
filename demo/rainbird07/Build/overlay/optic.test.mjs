@@ -16,8 +16,8 @@ function load(t){
   assert.ok(k.active>=0);
   return {s,k,kit,run(n){for(let i=0;i<n;i++)kit.step(1/60);}};
 }
-test('all four sights raise smoothly, scale input with the view and lower on interruption',()=>{
-  for(const gun of ['pistol','pistol2','smg','rifle']){
+test('all six sights raise smoothly, scale input with the view and lower on interruption',()=>{
+  for(const gun of ['pistol','pistol2','smg','rifle','r99','ak47']){
     const {s,k,run}=load(gun);
     assert.equal(weaponFov(k),76);
     assert.equal(opticPower(k),gun==='rifle'?8:1);
@@ -31,8 +31,10 @@ test('all four sights raise smoothly, scale input with the view and lower on int
       previous=fov;
     }
     assert.equal(k.aim,1);
-    if(gun.startsWith('pistol'))assert.equal(toggleOptic(s),false);
+    if(['pistol','pistol2','r99','ak47'].includes(gun))assert.equal(toggleOptic(s),false);
+    else assert.equal(toggleOptic(s),true);
     if(gun==='rifle')close(tangent(76)/tangent(previous),8);
+    if(gun==='r99'||gun==='ak47')close(previous,61);
     k.aiming=false;run(11);assert.equal(weaponFov(k),76);
   }
 });
@@ -81,6 +83,17 @@ test('switching to either pistol leaves only its physical irons throughout the r
   k.active=k.slots.indexOf('smg');paintOptic(el,s);
   assert.equal(el.hidden,false);assert.equal(el.style['--tube'],'0.000');
   k.opticBlend=1;paintOptic(el,s);assert.equal(el.style['--tube'],'1.000');
+});
+
+test('R-99 raises its fixed red-dot window, while the AK-47 keeps the glass layer off for its laser',()=>{
+  const {s,k,run}=load('r99');
+  const span={},el={dataset:{},style:{setProperty(n,v){this[n]=v;}},querySelector:()=>span,setAttribute(){}};
+  k.aiming=true;run(22);paintOptic(el,s);
+  assert.equal(el.hidden,false);assert.equal(el.dataset.mode,'carbine');
+  assert.equal(el.style['--tube'],'0.000');assert.equal(span.textContent,'1×');
+  s.outdoor.lean=-1;paintOptic(el,s);assert.equal(el.style['--roll'],'-8.00deg');
+  k.active=k.slots.indexOf('ak47');k.aim=1;paintOptic(el,s);
+  assert.equal(el.hidden,true);
 });
 
 test('the live rear notch and front blade line up with the barrel ray while leaning',async()=>{

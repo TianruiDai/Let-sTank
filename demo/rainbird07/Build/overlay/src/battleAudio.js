@@ -5,7 +5,8 @@ const hz=24000;
 const clips=[1.60,1.28,.37,.78,.48];
 const cues={
   main:[0,.98,.94],mg:[4,.52,.84],pistol:[2,.87,1.02],pistol2:[2,1,.81],
-  smg:[4,.67,1.15],rifle:[3,1,.96],enemyGun:[0,1.21,.88],enemyBurst:[4,.55,.92],
+  smg:[4,.67,1.15],r99:[4,.64,1.28],ak47:[3,1.05,.84],rifle:[3,1,.96],
+  enemyGun:[0,1.21,.88],enemyBurst:[4,.55,.92],
   enemySniper:[3,.97,1.03],enemyRifle:[3,.7,1.18],shellHit:[0,.81,.75],
   steelHit:[1,1.34,.98],blast:[0,.8,.7],hullStrike:[1,1.45,.79]
 };

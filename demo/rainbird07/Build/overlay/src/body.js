@@ -32,7 +32,7 @@ function aisle(p,out,angle){
 function obstructed(s,id){
   if(!id)return 0;
   const p=s.outdoor,cos=Math.cos(s.yaw),sin=Math.sin(s.yaw),a=s.yaw+p.yaw;
-  const r=id==='rifle'?1.17:id==='smg'?.91:.76;
+  const r={rifle:1.17,smg:.91,r99:.80,ak47:1.06}[id]??.76;
   const x=s.x+cos*p.x-sin*p.z,z=s.z+sin*p.x+cos*p.z,y=p.y-.23+(s.range?.run?heightAt(x,z):0);
   const src={x:x+.11*Math.cos(a),z:z+.11*Math.sin(a),y};
   const end={x:src.x+r*Math.sin(a),z:src.z-r*Math.cos(a),y:y+r*Math.sin(p.pitch)};

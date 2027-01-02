@@ -26,7 +26,7 @@ export const hullFields=('x z yaw speed rpm steer throttle brake engine fuel can
 const linked=[...hullFields,'field','range','handling','damage','hullHP','fault','drive','weapons','itemSeq','woundCrew','crewActors','combatLive'];
 const individual=('pack seat hp hurt fireCue bandage holding motion extension loadingTime slot work period progress repairId melee lookX lookY zoom drill').split(' ');
 const inputs=/^(?:Key[WASDERQZCF]|Space|Arrow(?:Left|Right|Up|Down))$/;
-const command=/^(?:openHatch|hatch|lamp|ignition|fire|belt|power|channel|align|mic|tools|wrench|loose\d{1,6}|canA|canB|canRack|filler|resupply|slot[0-3]|breech|rack|ammo|mag|pistol2?|smg|rifle|traverse|elevate)$/;
+const command=/^(?:openHatch|hatch|lamp|ignition|fire|belt|power|channel|align|mic|tools|wrench|loose\d{1,6}|canA|canB|canRack|filler|resupply|slot[0-5]|breech|rack|ammo|mag|pistol2?|smg|rifle|r99|ak47|traverse|elevate)$/;
 const stationByDevice={ignition:1,belt:2,fire:3,traverse:3,elevate:3,power:4,channel:4,mic:4};
 const pick=(obj,keys)=>Object.fromEntries(keys.map(k=>[k,obj[k]]));
 const open=actor=>actor.s.external&&!actor.s.climb;
@@ -88,7 +88,7 @@ export function createCrewHost(map='battle'){
     const notify=msg=>note(p,msg);
     const audio=(name,point)=>{
       if(name==='shellHit'||name==='steelHit'||name==='blast')return sound(name,point);
-      if(['pistol','pistol2','smg','rifle'].includes(name)){
+      if(['pistol','pistol2','smg','rifle','r99','ak47'].includes(name)){
         p.shooting=.13;
         return sound(name,footPosition(p.s),id);
       }
@@ -206,7 +206,7 @@ export function createCrewHost(map='battle'){
         if(s.seat||s.external&&a==='KeyF')sim.press(a);break;
       case 'use':use(p,a,b);break;
       case 'select':sim.kit.select(a);break;
-      case 'return':if(!s.external&&Number.isInteger(a)&&a>=0&&a<4){s.kit.active=a;sim.kit.putAway();}break;
+      case 'return':if(!s.external&&Number.isInteger(a)&&a>=0&&a<6){s.kit.active=a;sim.kit.putAway();}break;
       case 'optic':if(s.external)toggleOptic(s);break;
       case 'trigger':sim.kit.trigger();break;
       case 'reload':sim.kit.reload();break;

@@ -18,6 +18,7 @@ import {handModel,hasModel,instantiate,modelClips} from './models.js';
 import {bindFingerPoses} from './riggedHands.js';
 import {createPlayerPose,weaponPitch} from './playerPose.js';
 import {steel as makeKnife} from './knifeMesh.js';
+import {isLongGun,isGun} from './kit.js';
 
 const colors=[0xf5c869,0x62dad1,0x99beff,0xff937e];
 const clamp=T.MathUtils.clamp,PI=Math.PI;
@@ -122,7 +123,7 @@ function playerSlot(root,local){
     }
     let id=m.melee!=null?'knife':m.holding||(m.external?m.gun:null);
     if(!id)return grip;
-    const long=id==='rifle'||id==='smg',armed=long||id==='pistol'||id==='pistol2';
+    const long=isLongGun(id),armed=isGun(id);
     if(armed){
       // The weapon points down local -Z. Its two hand sockets follow the
       // stock instead of sliding through it as the barrel rises.
@@ -172,14 +173,18 @@ function playerSlot(root,local){
       if(armed){
         const bolt=mesh.getObjectByName('rifle.bolt');
         const slide=mesh.getObjectByName('sidearm.slide');
-        const carrier=mesh.getObjectByName('Thompson_bolt');
-        const mag=mesh.getObjectByName(long?'smg.magazine':'sidearm.magazine');
-        const boltZ=bolt?.position.z,slideZ=slide?.position.z,magY=mag?.position.y;
+        const action=mesh.getObjectByName(id==='smg'?'Thompson_bolt':id==='rifle'?'rifle.bolt':id+'.bolt');
+        const mag=mesh.getObjectByName(id==='smg'?'smg.magazine':
+          id==='r99'?'r99.magazine':id==='ak47'?'ak47.magazine':
+          long?null:'sidearm.magazine');
+        const boltZ=bolt?.position.z,slideZ=slide?.position.z,magY=mag?.position.y,actionZ=action?.position.z;
         mesh.userData.cycle=(kick,exchange,cycle)=>{
           if(slide)slide.position.z=slideZ+(id==='pistol2'?.05:.036)*kick;
-          if(carrier)carrier.position.z=.043*kick;
+          if(action){
+            if(bolt){bolt.position.z=boltZ+.089*cycle;bolt.rotation.z=.86*cycle;}
+            else action.position.z=actionZ+(id==='smg'?.043:id==='r99'?.036:.045)*kick;
+          }
           if(mag)mag.position.y=magY-(long?.167:.126)*exchange;
-          if(bolt){bolt.position.z=boltZ+.089*cycle;bolt.rotation.z=.86*cycle;}
         };
       }
       mesh.matrixAutoUpdate=false;root.add(mesh);
@@ -210,7 +215,7 @@ function playerSlot(root,local){
   const anchor=vec(),direction=vec(),socket=vec(),up=vec().set(0,1,0);
   function attachToHands(frame,main,other,angle,kick,aim,run,reload,melee,cycle){
     if(!prop)return;
-    const long=held==='rifle'||held==='smg',gun=long||held==='pistol'||held==='pistol2';
+    const long=isLongGun(held),gun=isGun(held);
     anchor.copy(main);
     if(gun){
       const pitch=weaponPitch(angle,aim,kick,run,reload);

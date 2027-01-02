@@ -1,5 +1,5 @@
 import {leanStep,paintCombat} from './combatFeel.js';
-import {toggleOptic} from './kit.js';
+import {toggleOptic,isAutomatic} from './kit.js';
 import {exitFlow} from './exitFlow.js';
 import {angularScale,weaponWheel} from './response.js';
 import {createRide} from './vehicleFeel.js';
@@ -437,7 +437,7 @@ function startGame(){
     }
     if(code==='KeyM'){if(!e.repeat)showChart(true);return;}
     if(!s.seat&&!e.repeat){
-      const slot=/^(Digit|Numpad)([1-4])$/.exec(code);
+      const slot=/^(Digit|Numpad)([1-6])$/.exec(code);
       if(slot){selectSlot(+slot[2]-1);return;}
       if(!s.external&&!s.holding&&!s.motion&&!s.work&&!walk.body.airborne){
         const desk=atDesk(walk,s);
@@ -578,7 +578,7 @@ function startGame(){
     if(paused||crew.opened||s.climb)return;
     if(s.external&&!armed(s)&&!walk.body.airborne&&button===0){
       if(s.holding==='wrench'||trackHit(s)?.aimed){sim.repair.begin();return;}
-      if(s.holding){ui.toast('按 1–4 收纳手中物品');return;}
+      if(s.holding){ui.toast('按 1–6 收纳手中物品');return;}
     }
     if(armed(s)){
       s.inspection=null;
@@ -588,7 +588,7 @@ function startGame(){
       }
       if(button===0){
         sim.kit.trigger();
-        s.automatic=s.kit.slots[s.kit.active]==='smg';
+        s.automatic=isAutomatic(s.kit.slots[s.kit.active]);
       }
       return;
     }
@@ -751,7 +751,7 @@ function startGame(){
       if(!s.range?.drill||s.hp)hatch.step(d);
       leanStep(s,d,interactive?(+physical.has('KeyE')-physical.has('KeyQ')):0);
       if(s.range?.run&&!crew.ready)tickRun(s,[s],d);
-      if(s.automatic&&(!armed(s)||s.kit.slots[s.kit.active]!=='smg'||(!s.kit.ammo&&!s.kit.reload)))s.automatic=false;
+      if(s.automatic&&(!armed(s)||!isAutomatic(s.kit.slots[s.kit.active])||(!s.kit.ammo&&!s.kit.reload)))s.automatic=false;
     }
     if(s.emoteTime&&(s.hurt>.82||!s.hp||s.climb||s.seat||s.work||s.motion||s.bandage||s.melee||walk.body.airborne))stopAction();
     audio.update(s,!document.hasFocus(),walk.view);

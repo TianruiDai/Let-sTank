@@ -36,7 +36,8 @@ export function turnForCheck(s,gun,q,long){
 // used to score that shot. The bolt completes its travel ahead of the wrist.
 export const cyclePulse=t=>smoothstep(t,0,.015)*(1-smoothstep(t,.026,.079));
 export function viewImpulse(id,seconds){
-  const t=seconds/(id==='smg'?.78:id==='pistol2'?1.17:id==='rifle'?1.08:1);
+  const timing={smg:.78,pistol2:1.17,rifle:1.08,r99:.82,ak47:1.02};
+  const t=seconds/(timing[id]??1);
   if(t>=.202||t<0)return 0;
   const crest=(.32+.68*smoothstep(t,0,.029))*(1-smoothstep(t,.029,.093));
   const check=.124*smoothstep(t,.07,.105)*(1-smoothstep(t,.105,.195));
@@ -45,8 +46,13 @@ export function viewImpulse(id,seconds){
 
 // The sight hood is a physical mesh. Leave the optical path clear while
 // lowering. Clip the collimated point to the small eye box when shouldered.
-export function reflexLens(smg){
-  if(!smg.getObjectByName('Thompson_bolt'))return;
+// The Thompson carries the enclosed 1x/2x sight; the R-99 has its own
+// fixed 1x window at the receiver rail height.
+const reflexSpec={smg:{node:'Thompson_bolt',at:[0,.077,-.045]},
+  r99:{node:'r99.bolt',at:[0,.088,-.046]}};
+export function reflexLens(gun,type='smg'){
+  const spec=reflexSpec[type];
+  if(!spec||!gun.getObjectByName(spec.node))return;
   const plate=new T.Mesh(new T.PlaneGeometry(.039,.033),new T.ShaderMaterial({
     uniforms:{lit:{value:0},origin:{value:new T.Vector2()}},
     transparent:true,depthWrite:false,toneMapped:false,
@@ -65,17 +71,17 @@ export function reflexLens(smg){
         #include <colorspace_fragment>
       }`
   }));
-  plate.name='smg.reflex';plate.position.set(0,.077,-.045);plate.renderOrder=3;
-  smg.add(plate);
+  plate.name=type+'.reflex';plate.position.set(...spec.at);plate.renderOrder=3;
+  gun.add(plate);
   const ray=new T.Vector3(),normal=new T.Vector3(),center=new T.Vector3();
   const inverse=new T.Quaternion();
   return function sight(aim){
     const u=plate.material.uniforms;
     u.lit.value=smoothstep(aim,.82,.97);
     if(!u.lit.value)return;
-    center.copy(plate.position).applyQuaternion(smg.quaternion).add(smg.position);
-    normal.set(0,0,1).applyQuaternion(smg.quaternion);
-    ray.set(0,0,center.dot(normal)/Math.max(.1,normal.z)).sub(center).applyQuaternion(inverse.copy(smg.quaternion).invert());
+    center.copy(plate.position).applyQuaternion(gun.quaternion).add(gun.position);
+    normal.set(0,0,1).applyQuaternion(gun.quaternion);
+    ray.set(0,0,center.dot(normal)/Math.max(.1,normal.z)).sub(center).applyQuaternion(inverse.copy(gun.quaternion).invert());
     u.origin.value.set(clamp(ray.x/.039,-1,1),clamp(ray.y/.033,-1,1));
   };
 }

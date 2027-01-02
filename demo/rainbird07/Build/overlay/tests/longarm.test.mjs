@@ -20,10 +20,10 @@ function load(...types){
   return {sim,s,k,kit,hatch,advance,sounds};
 }
 
-test('four separate rack hooks, independent rounds, no fifth item or duplicate',()=>{
+test('six separate rack hooks, independent rounds, no seventh item or duplicate',()=>{
   const {sim,s,k,kit,advance}=load(...gunTypes,'pistol','mag');
   assert.deepEqual(k.slots,gunTypes);
-  assert.equal(new Set(k.slots).size,4);
+  assert.equal(new Set(k.slots).size,6);
   kit.trigger();assert.equal(ammoFor(k,'pistol'),7);
   s.external=true;
   for(const [i,type] of gunTypes.entries()){
@@ -36,9 +36,9 @@ test('four separate rack hooks, independent rounds, no fifth item or duplicate',
   }
   advance(2);
   s.external=false;
-  kit.putAway();assert.equal(k.slots[3],null);
+  kit.putAway();assert.equal(k.slots[5],null);
   sim.use('pistol2');assert.equal(k.ammo,6);
-  sim.use('ammo');assert.deepEqual(gunTypes.map(t=>ammoFor(k,t)),[7,30,5,7]);
+  sim.use('ammo');assert.deepEqual(gunTypes.map(t=>ammoFor(k,t)),[7,30,5,7,30,30]);
 });
 
 test('selected long gun follows the player through the hatch and holsters on return',()=>{
@@ -94,8 +94,28 @@ test('either pistol can use shared spare magazines and retains its own rounds',(
   s.hp=25;s.bandage=.01;kit.trigger();assert.equal(k.ammo,6);
 });
 
+test('R-99 and AK-47 run at their own full-auto cadence without inventing rounds',()=>{
+  const {sim,s,k,kit,advance}=load('r99','ak47');
+  s.external=true;
+  const fire=(index,seconds)=>{
+    kit.select(index);s.automatic=true;
+    const before=k.ammo;
+    advance(seconds);
+    const used=before-ammoFor(k,k.slots[index]);
+    s.automatic=false;kit.select(index);
+    return used;
+  };
+  const fast=fire(0,1),heavy=fire(1,1);
+  assert.ok(fast>=14&&fast<=17,fast);
+  assert.ok(heavy>=9&&heavy<=11,heavy);
+  assert.ok(fast>heavy);
+  assert.equal(ammoFor(k,'r99'),30-fast);
+  assert.equal(ammoFor(k,'ak47'),30-heavy);
+  assert.ok(ammoFor(k,'pistol')===7&&ammoFor(k,'smg')===30&&ammoFor(k,'rifle')===5);
+});
+
 test('rack and hands use shared finite meshes with independent moving parts',()=>{
-  for(const type of ['rifle','smg']){
+  for(const type of ['rifle','smg','r99','ak47']){
     const a=makeLongArm(type),b=makeLongArm(type);
     assert.equal(a.children[0].geometry,b.children[0].geometry);
     assert.notEqual(a.children[1],b.children[1]);
@@ -110,6 +130,6 @@ test('rack and hands use shared finite meshes with independent moving parts',()=
       assert.ok(camera.getObjectByName(type).visible);
     }
     k.aiming=true;advance(1);render(s,1,s.outdoor);
-    assert.equal(camera.getObjectByName('crew.arms').visible,type==='smg');
+    assert.equal(camera.getObjectByName('crew.arms').visible,type!=='rifle');
   }
 });

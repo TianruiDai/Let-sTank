@@ -104,6 +104,12 @@ export function createAudio(){
     }else if(name==='rifle'){
       hiss(.035,.71,8500);hiss(.19,1.18,5100);pulse(240,32,.42,.84,680);hiss(.85,.65,830,.06);
       hiss(.52,.15,1630,.26);
+    }else if(name==='r99'){
+      hiss(.012,.46,8200);pulse(255,61,.105,.34,860);hiss(.068,.57,4500);
+      hiss(.16,.09,1750,.058);hiss(.043,.17,5900,.032);
+    }else if(name==='ak47'){
+      hiss(.026,.68,6900);hiss(.13,.86,3300);pulse(158,35,.30,.74,540);
+      hiss(.66,.43,760,.045);hiss(.11,.21,2100,.095);
     }else if(name==='bolt'||name==='lock'){
       const open=name==='bolt';
       hiss(.12,.24,2750);pulse(open?440:275,120,.09,.12,1300);

@@ -2,7 +2,7 @@
 // is driven by simulation time, so pause, host snapshots and low FPS agree.
 const durations={soldier:1.1,crate:1.48,drum:1.82,truck:1.94,tower:2.36,sandbags:1.45};
 export const settleTime=kind=>durations[kind]||0;
-const impulse={knife:.12,pistol:.23,pistol2:.46,rifle:.46,smg:.24,mg:.43,AP:.83,HE:1,blast:.85};
+const impulse={knife:.12,pistol:.23,pistol2:.46,rifle:.46,smg:.24,r99:.20,ak47:.39,mg:.43,AP:.83,HE:1,blast:.85};
 const offsets=[0,1,-1,2,-2,3,-3,4,-4,5,-5,6];
 const probes=[.42,.77,1.11,1.42,-.38];
 

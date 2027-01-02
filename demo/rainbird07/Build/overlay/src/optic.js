@@ -33,13 +33,13 @@ const art=glass+'<div class="foTube"><i class="foDial"></i><i class="foDial foSi
 const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
 export function paintOptic(el,s){
   if(!el)return;
-  const k=s.kit,gun=k.slots[k.active],rifle=gun==='rifle';
-  // Pistols sight directly through the receiver mesh, even during a swap
-  // from a raised carbine. Never draw a glass or collimated dot over them.
-  el.hidden=(!rifle&&gun!=='smg')||!armed(s)||k.aim<.27||!!s.inspection;
+  const k=s.kit,gun=k.slots[k.active],rifle=gun==='rifle',redDot=gun==='smg'||gun==='r99';
+  // Pistols and the AK-47's physical laser sight use the scene rather than
+  // this glass layer. Never draw a collimated dot over those weapon views.
+  el.hidden=(!rifle&&!redDot)||!armed(s)||k.aim<.27||!!s.inspection;
   if(el.hidden)return;
   if(!el.firstElementChild){el.innerHTML=art;el.setAttribute('aria-hidden','true');}
-  const tube=rifle?1:smooth((k.opticBlend-.22)/.56);
+  const tube=rifle?1:gun==='smg'?smooth((k.opticBlend-.22)/.56):0;
   const raise=smooth((k.aim-.27)/(rifle?.3:.57));
   const mode=rifle?'long':'carbine';
   if(el.dataset.mode!==mode)el.dataset.mode=mode;

@@ -4,6 +4,7 @@ import * as T from 'three';
 import {makeBird} from './bird.js';
 import {weaponPitch} from './playerPose.js';
 import {fieldCase} from './arms.js';
+import {isLongGun} from './kit.js';
 
 const {clamp,damp,smoothstep}=T.MathUtils;
 const ignore=()=>{};
@@ -52,7 +53,7 @@ export function birdMate(parent,profile){
     }else if(slot.held){
       const id=slot.held,aim=slot.aim,kick=slot.kick,reload=clamp(m.reload||0,0,1);
       if(m.gun&&id===m.gun){
-        const long=id==='rifle'||id==='smg',run=slot.run*(1-crouch);
+        const long=isLongGun(id),run=slot.run*(1-crouch);
         const pitch=weaponPitch(slot.pitch,aim,kick,run,reload);
         const swap=smoothstep(reload,.18,.42)-smoothstep(reload,.49,.79);
         // Trigger and fore-end follow a single rigid transform, including

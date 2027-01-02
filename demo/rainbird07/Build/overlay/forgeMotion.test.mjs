@@ -25,14 +25,14 @@ test('inspection is local and interruptible, never owns ammunition or aim',()=>{
 test('bolt seats between shots, wrist checks after kick and then settles',()=>{
   assert.equal(cyclePulse(.1),0);
   assert.ok(cyclePulse(.018)>.95);
-  for(const id of ['pistol','pistol2','rifle','smg']){
+  for(const id of ['pistol','pistol2','rifle','smg','r99','ak47']){
     assert.ok(viewImpulse(id,.027)>0);
     assert.ok(viewImpulse(id,.111)<0);
     assert.equal(viewImpulse(id,1.5),0);
   }
 });
 
-import {Object3D,Vector3} from 'three';
+import {Object3D,Vector3,Quaternion} from 'three';
 import {createKick,kick,settleHand} from './src/weapons.js';
 import {reflexLens} from './src/forgeMotion.js';
 
@@ -67,4 +67,26 @@ test('SMG sight remains on the forward ray through a small recoil arc and clears
     assert.ok(Math.hypot(p.x,p.y)<1e-6);
   }
   dot(0);assert.equal(u.lit.value,0);
+});
+test('the R-99 reflex keeps its own rail height and the AK laser converges on the eye axis',async()=>{
+  const r99=new Object3D(),part=new Object3D();part.name='r99.bolt';r99.add(part);
+  const dot=reflexLens(r99,'r99'),plate=r99.getObjectByName('r99.reflex');
+  assert.ok(plate);const u=plate.material.uniforms;
+  assert.ok(Math.abs(plate.position.y-.088)<1e-7);
+  for(const r of [0,.008,-.009]){
+    r99.rotation.set(r,.01,r*.3);r99.position.set(.005,-.077+r*.01,-.321);
+    dot(1);assert.equal(u.lit.value,1);
+    const p=plate.localToWorld(new Vector3(u.origin.value.x*.039,u.origin.value.y*.033,0));
+    assert.ok(Math.hypot(p.x,p.y)<1e-6);
+  }
+  const {laserSight}=await import('./src/laserSight.js');
+  const group=new Object3D(),laser=laserSight(group),start=new Vector3(-.031,.056,-.343),pose=new Quaternion();
+  laser(1,start,pose,{yaw:.1,pitch:.04});
+  const beam=group.getObjectByName('ak47.laser.beam'),target=group.getObjectByName('ak47.laser.dot');
+  assert.equal(beam.visible,true);assert.equal(target.visible,true);
+  assert.ok(beam.material.opacity>0);assert.equal(target.position.z,-52);
+  assert.ok(Math.abs(target.position.x-Math.sin(.1)*52)<1e-6);
+  assert.ok(Math.abs(target.position.y-Math.tan(.04)*52)<1e-6);
+  assert.ok(beam.geometry.attributes.position.getZ(1)<-.5);
+  laser(0,start,pose,{yaw:0,pitch:0});assert.equal(beam.visible,false);assert.equal(target.visible,false);
 });

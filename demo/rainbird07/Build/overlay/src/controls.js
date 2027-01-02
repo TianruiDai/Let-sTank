@@ -9,12 +9,12 @@ const names={
   ...Object.assign({},...groups.map(g=>g[1])),
   KeyQ:'左倾 / 动作 / 频道',Tab:'导览 / 工坊',
   KeyZ:'瞄具变倍',KeyX:'归还枪械',
-  Digit1:'物品栏 1',Digit2:'物品栏 2',Digit3:'物品栏 3',Digit4:'物品栏 4'
+  Digit1:'物品栏 1',Digit2:'物品栏 2',Digit3:'物品栏 3',Digit4:'物品栏 4',Digit5:'物品栏 5',Digit6:'物品栏 6'
 };
 const defaults=Object.keys(names);
 const labels={ShiftLeft:'Shift',Space:'空格',Tab:'Tab',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→'};
 export const label=k=>labels[k]||k.replace(/^(Key|Digit)/,'');
-const canonical=k=>k==='ShiftRight'?'ShiftLeft':k.replace(/^Numpad([1-4])$/,'Digit$1');
+const canonical=k=>k==='ShiftRight'?'ShiftLeft':k.replace(/^Numpad([1-6])$/,'Digit$1');
 const assignable=k=>/^(Key[A-Z]|Digit[0-9]|ShiftLeft|Tab|Space)$/.test(k);
 const factor=v=>Number.isFinite(v)?Math.min(3,Math.max(.2,v)):1;
 export function createBindings(saved={}){
@@ -60,13 +60,13 @@ export function createBindings(saved={}){
   }
   const cap=k=>label(keys.get(k)??k);
   function hint(s){
-    return String(s).replace(/WASD|1[–—-]4|空格|\b(?:Shift|Tab|[A-Z1-4])\b/g,word=>{
+    return String(s).replace(/WASD|1[–—-][46]|空格|\b(?:Shift|Tab|[A-Z1-6])\b/g,word=>{
       if(word==='WASD')return [...word].map(c=>cap('Key'+c)).join('');
       if(word.length===3&&word[0]==='1'){
-        const nums=[1,2,3,4].map(i=>cap('Digit'+i));
-        return nums.join('')==='1234'?word:nums.join('/');
+        const end=word[2]==='6'?6:4,nums=Array.from({length:end},(_,i)=>cap('Digit'+(i+1)));
+        return nums.join('')===Array.from({length:end},(_,i)=>i+1).join('')?word:nums.join('/');
       }
-      return cap(({Shift:'ShiftLeft',Tab:'Tab','空格':'Space'})[word]||(/[1-4]/.test(word)?'Digit':'Key')+word);
+      return cap(({Shift:'ShiftLeft',Tab:'Tab','空格':'Space'})[word]||(/[1-6]/.test(word)?'Digit':'Key')+word);
     });
   }
   function reset(){for(const k of defaults)keys.set(k,k);look=aim=1;toggleSprint=toggleCrouch=false;index();}

@@ -7,6 +7,8 @@ export const weapons=Object.freeze({
   knife:profile(115,30,0,0,0),
   pistol:sidearm,pistol2:profile(105,26,7,0,0),
   smg:profile(27,10,2,0,0),
+  r99:profile(23,9,3,0,0),
+  ak47:profile(42,17,9,0,0),
   rifle:profile(120,34,16,0,0),
   mg:profile(16,9,8,3,0,{speed:104}),
   AP:profile(130,90,110,85,110,{speed:145}),
@@ -28,7 +30,15 @@ const deg=Math.PI/180;
 const tuning={
   // pitch impulse (peak degrees), lateral kick, spring frequency
   pistol:[2.06,.32,25],pistol2:[7.8,.97,15.2],smg:[.86,.19,21],rifle:[4.35,.55,17],
+  r99:[.66,.145,23.5],ak47:[1.62,.39,18.6],
   mg:[.34,.095,32],AP:[4.75,1.34,5.25],HE:[4.10,1.13,5.25]
+};
+// Two handed automatic arms. The R-99 snaps back quickly and groups its
+// first rounds; the AK-47 asks for shorter bursts through a heavier climb.
+const auto={
+  smg:{climb:.85,step:.21,steady:.22,decay:10},
+  r99:{climb:.92,step:.24,steady:.27,decay:12},
+  ak47:{climb:1.28,step:.17,steady:.31,decay:9}
 };
 export const barrelStroke=.27;
 const spring=()=>({yaw:0,pitch:0,vy:0,vp:0,w:20,count:0});
@@ -46,18 +56,22 @@ export function kick(s,type){
   // The shoulder takes the first few impulses. Build climb continuously
   // from the decaying burst meter so that a tap never inherits a queued shot.
   let climb=0;
-  if(type==='smg'){
+  const grip=auto[type];
+  if(grip){
     const progress=Math.max(0,Math.min(1,(s.kick.burst-.19)/.67));
     climb=progress*progress*(3-2*progress);
-    s.kick.burst=Math.min(1,s.kick.burst+.21);
+    s.kick.burst=Math.min(1,s.kick.burst+grip.step);
   }
   k.w=freq;k.count++;
   if(slot==='main')k.elapsed=0;
   // A critically damped impulse peaks after 1/w seconds.
   const zoom=slot==='hand'?(s.kit.opticBlend||0)*s.kit.aim:0;
-  const steady=type==='rifle'?1-.48*zoom:type==='smg'?1-.22*zoom:1;
+  const steady=type==='rifle'?1-.48*zoom:
+    type==='smg'?1-.22*zoom:
+    grip?1-grip.steady*(s.kit.aim||0):1;
   const rate=Math.E*freq*deg*scale*steady;
-  k.vp+=up*rate*(1+.85*climb)*(slot==='mg'?1+.62*s.kick.heat:1);
+  const climbGain=grip?grip.climb:.85;
+  k.vp+=up*rate*(1+climbGain*climb)*(slot==='mg'?1+.62*s.kick.heat:1);
   k.vy+=side*rate*(Math.sin(k.count*2.17)+climb*1.6*Math.sin(k.count*.67));
   if(type==='mg')s.kick.heat=Math.min(1,s.kick.heat+.235);
 }

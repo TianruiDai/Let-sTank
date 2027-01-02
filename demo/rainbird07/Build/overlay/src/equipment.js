@@ -5,7 +5,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {drawMap} from './chart.js';
 import {makePistol} from './pistol.js';
 import {makeLongArm} from './longarm.js';
-import {gunOnRack} from './kit.js';
+import {gunOnRack,isLongGun} from './kit.js';
 import {ammoName} from './sim.js';
 
 const black=0x172327,dark=0x344440,olive=0x75894c,
@@ -287,26 +287,32 @@ export function buildEquipment(root,add){
     for(const b of [-1,1])disc(armory,metal,k*.483,b*.323,.064,.012,.011,6);
   }
   const slots=[];
-  function mount(id,name,x,y,w,h,offset,lift,scale){
+  function mount(id,name,x,y,w,h,offset,lift,scale,labelY=null){
     const hook=group(armory,x,y,.041);add(id,hook);hook.userData.rackFixture=true;
-    const long=id==='rifle'||id==='smg';
+    const long=isLongGun(id);
     box(hook,0x312d21,0,0,.003,w,h,.023);
     box(hook,0x534634,0,0,.014,w-.015,h-.015,.006);
     for(const sign of [-1,1]){
-      const px=sign*w*.303-(long?.065:0);
+      const px=sign*w*.39;
       box(hook,black,px,0,.027,.018,h*.74,.02);
       disc(hook,metal,px,h*.287,.039,.006,.005,6);
       box(hook,gold,px,-h*.233,.05,.017,.015,.052);
       box(hook,gold,px,-h*.145,.076,.017,h*.21,.011);
     }
-    panel(hook,long?.377:0,long?0:-h*.41,.034,long?.141:.131,long?.05:.026,name,'#0d2436','#c5e7f2');
+    // Long-gun nameplates sit in the narrow shelf gap under their rack,
+    // keeping every silhouette and label readable in the two-column layout.
+    panel(hook,0,labelY===null?-h*.41:labelY-y,.034,long?.148:.13,long?.028:.026,name,'#0d2436','#c5e7f2');
     slots.push({hook,id,offset,lift,scale});
   }
-  mount('rifle','M1903A4',0,.204,.925,.188,.049,-.002,.65);
-  mount('smg','M1A1',0,0,.925,.201,-.012,.042,.656);
-  mount('pistol','M1911',-.319,-.206,.286,.19,.072,.051,.87);
-  mount('pistol2','D. EAGLE',-.022,-.206,.286,.19,.072,.051,.87);
-  const mags=group(armory,.202,-.185,.043);mags.scale.setScalar(.78);add('mag',mags);
+  // Two columns and three rows keep the original frame size while giving
+  // every long gun a readable, separately pickable silhouette.
+  mount('rifle','M1903A4',-.245,.235,.445,.145,.081,.002,.38,.146);
+  mount('r99','R-99',.245,.235,.445,.145,.033,.017,.50,.146);
+  mount('smg','M1A1',-.245,.055,.445,.145,.046,.012,.44,-.074);
+  mount('ak47','AK-47',.245,.055,.445,.145,.054,.020,.42,-.074);
+  mount('pistol','M1911',-.36,-.205,.18,.17,.062,.045,.72);
+  mount('pistol2','D. EAGLE',-.155,-.205,.18,.17,.073,.052,.72);
+  const mags=group(armory,.06,-.215,.043);mags.scale.setScalar(.66);add('mag',mags);
   box(mags,0x5d3421,0,0,.02,.132,.207,.053);
   for(const k of [-1,1]){
     box(mags,black,k*.031,.032,.06,.05,.138,.034);
@@ -317,7 +323,7 @@ export function buildEquipment(root,add){
   box(mags,0xc88642,0,.012,.083,.143,.014,.03);
   for(const x of [-.035,.035])disc(mags,gold,x,-.03,.095,.009,.009,10);
   panel(mags,0,-.127,.042,.121,.036,'弹 匣');
-  const ammo=group(armory,.37,-.185,.048);ammo.scale.setScalar(.78);add('ammo',ammo);
+  const ammo=group(armory,.285,-.215,.048);ammo.scale.setScalar(.66);add('ammo',ammo);
   box(ammo,0x585e33,0,-.038,.022,.146,.112,.063);
   box(ammo,0x898c44,0,.018,.037,.15,.024,.08);
   for(let i=-2;i<=2;i++){
@@ -362,7 +368,7 @@ export function buildEquipment(root,add){
   batches.clear();
   for(const slot of slots){
     const {hook,id,offset,lift,scale}=slot;
-    const model=id==='smg'||id==='rifle'?makeLongArm(id):makePistol(id);
+    const model=isLongGun(id)?makeLongArm(id):makePistol(id);
     // The hook remains a named assembly for cabin material binding. Only
     // the actual gun is a pickup: a ray between guns stops on the timber.
     add(id,model);

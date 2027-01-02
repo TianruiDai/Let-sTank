@@ -33,7 +33,7 @@ test('each reachable rifle or handgun has one cue and leaves the rack on first c
   }
   assert.deepEqual(s.kit.slots,gunTypes);
   sim.kit.putAway();
-  assert.equal(s.kit.slots.filter(Boolean).length,3);
+  assert.equal(s.kit.slots.filter(Boolean).length,5);
 });
 test('a gun held by a crewmate and empty mount hardware are never valid targets',()=>{
   const {s}=createSim(),p=approachPoint('armory',null);

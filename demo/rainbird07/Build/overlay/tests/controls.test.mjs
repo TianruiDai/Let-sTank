@@ -22,7 +22,8 @@ test('controls use the same logical codes on press and release and lock out dupl
 
 test('saved key layouts, slots and independent mouse gains round-trip or reset together',()=>{
   const prefs=createBindings();
-  assert.equal(prefs.bind('Digit1','Digit5'),'');
+  assert.match(prefs.bind('Digit1','Digit5'),/物品栏 5/);
+  assert.equal(prefs.bind('Digit1','KeyJ'),'');
   assert.equal(prefs.bind('Tab','Digit9'),'');
   prefs.setSensitivity(1.6,.4);
   const copy=createBindings(JSON.parse(JSON.stringify(prefs.serialize())));
@@ -30,8 +31,9 @@ test('saved key layouts, slots and independent mouse gains round-trip or reset t
   assert.ok(Math.abs(copy.gain(1)-.4)<1e-8);
   assert.equal(copy.gain(.5),1);
   assert.equal(copy.resolve('Numpad1'),'');
-  assert.equal(copy.resolve('Digit5'),'Digit1');
-  assert.equal(copy.hint('Tab · 1–4 收纳'),'9 · 5/2/3/4 收纳');
+  assert.equal(copy.resolve('KeyJ'),'Digit1');
+  assert.equal(copy.resolve('Digit5'),'Digit5');
+  assert.equal(copy.hint('Tab · 1–6 收纳'),'9 · J/2/3/4/5/6 收纳');
   copy.reset();
   assert.deepEqual(copy.serialize(),createBindings().serialize());
 });

@@ -55,7 +55,7 @@ function finishMap(){
   tile.generateMipmaps=true;tile.needsUpdate=true;
   return tile;
 }
-class ArmouryFinish extends MeshStandardMaterial{
+export class ArmouryFinish extends MeshStandardMaterial{
   constructor(surface=0){
     super({vertexColors:true,side:DoubleSide,metalness:surface?.02:.35,roughness:surface?.76:.43});
     this.surface=surface;

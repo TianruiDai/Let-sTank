@@ -29,7 +29,8 @@ export function sightLine(s,kind){
   const yaw=s.yaw+p.yaw+(lift?.yaw||0),x=Math.sin(yaw),z=-Math.cos(yaw);
   const slope=Math.tan(Math.min(1.54,p.pitch+(lift?.pitch||0)));
   const end=d=>({x:a.x+x*d,y:a.y+slope*d,z:a.z+z*d});
-  const range=Math.min(kind==='rifle'?220:kind==='smg'?85:65,!s.range?.run&&slope<0?-a.y/slope:Infinity);
+  const reach={rifle:220,smg:85,r99:115,ak47:170};
+  const range=Math.min(reach[kind]??65,!s.range?.run&&slope<0?-a.y/slope:Infinity);
   const own=traceVehicle(s,a,end(range)),scenery=traceRange(s.range,a,end(range));
   const collision=scenery&&(!own||scenery.t<own.t)?scenery:own,stop=collision?.t??1;
   return {x,z,end,range,own,collision,stop,contact:end(range*stop)};
@@ -48,7 +49,8 @@ export function shootField(s,kind,onHit,sound){
     sound?.(s.kit.lethal?'killConfirm':'hitConfirm');
   }
   if(s.testFire&&collision===own&&own?.id)onHit?.(collision.id,drillDamage);
-  const muzzle=end(Math.min(kind==='rifle'?.93:kind==='smg'?.74:.46,range*stop));
+  const start={rifle:.93,smg:.74,r99:.64,ak47:.88};
+  const muzzle=end(Math.min(start[kind]??.46,range*stop));
   const offset=1-(s.kit?.aim||0);
   muzzle.y-=.14*offset;muzzle.x-=z*.11*offset;muzzle.z+=x*.11*offset;
   const effects=s.field.effects;
