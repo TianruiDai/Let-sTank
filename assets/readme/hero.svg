@@ -1,102 +1,80 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="400" viewBox="0 0 1200 400" role="img" aria-labelledby="hero-title hero-desc">
-  <title id="hero-title">雨燕号 · Let’s Tank</title>
-  <desc id="hero-desc">Unity 6.3 LTS 原生迁移预览 v0.30.0-preview.2。和朋友钻进同一辆谢尔曼：开车、转炮塔、搬炮弹、调无线电。Windows 成品与真实公网连接仍待实机验收。右侧为雨燕号俯视示意图，标出驾驶、主炮、机枪、电台和车外五个工位。</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="440" viewBox="0 0 1200 440" role="img" aria-labelledby="hero-title hero-desc">
+  <title id="hero-title">Let’s Tank · 北岸撤离 06.4</title>
+  <desc id="hero-desc">LET’S TANK 的 Windows x64 桌面试玩 v0.23.4。橙色路线牌从 A 铸钟厂向北经总邮局黄旗天线、两座桥或东侧浅滩，抵达 B 北岸撤离点；全员存活并在车内，把坦克开进 12 米内。单人离线，最多四人联机；九把单兵武器、射击场与撤离关卡。</desc>
 
   <defs>
-    <clipPath id="plate-clip">
-      <path d="M24 0H1176L1200 24V376L1176 400H24L0 376V24Z"/>
-    </clipPath>
-    <pattern id="blueprint-grid" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M32 0H0V32" fill="none" stroke="#F5EBD3" stroke-opacity="0.06" stroke-width="1"/>
+    <linearGradient id="hero-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#081924"/>
+      <stop offset="0.55" stop-color="#0d2637"/>
+      <stop offset="1" stop-color="#103247"/>
+    </linearGradient>
+    <linearGradient id="hero-card" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#123349"/>
+      <stop offset="1" stop-color="#0d2839"/>
+    </linearGradient>
+    <pattern id="hero-grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#F5E9CC" stroke-opacity="0.05" stroke-width="1"/>
     </pattern>
-    <radialGradient id="warm-glow" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#F3B13F" stop-opacity="0.15"/>
-      <stop offset="100%" stop-color="#F3B13F" stop-opacity="0"/>
-    </radialGradient>
+    <clipPath id="hero-card-clip">
+      <rect x="672" y="44" width="480" height="352" rx="20"/>
+    </clipPath>
   </defs>
 
-  <g clip-path="url(#plate-clip)">
-    <rect width="1200" height="400" fill="#10201B"/>
-    <rect x="792" width="408" height="400" fill="url(#blueprint-grid)"/>
-    <circle cx="970" cy="186" r="252" fill="url(#warm-glow)"/>
-    <path d="M792 0V400" stroke="#F5EBD3" stroke-opacity="0.13" stroke-width="1.5"/>
-  </g>
-  <path d="M24 1.5H1176L1198.5 24V376L1176 398.5H24L1.5 376V24Z" fill="none" stroke="#F3B13F" stroke-opacity="0.42" stroke-width="2"/>
+  <rect width="1200" height="440" fill="url(#hero-bg)"/>
+  <rect x="0" y="430" width="1200" height="10" fill="#F2B544" opacity="0.9"/>
 
-  <!-- Title block -->
-  <g id="title-block">
-    <text x="64" y="62" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="20" font-weight="700" letter-spacing="1.8" fill="#F3B13F">M4A3(75)W · 雨燕号 · UNITY 6.3 LTS</text>
-    <text x="58" y="168" font-family="'Arial Black', 'Segoe UI Black', Impact, 'Microsoft YaHei', sans-serif" font-size="96" font-weight="900" letter-spacing="-1" fill="#F7EED6">LET’S TANK</text>
-    <text x="64" y="224" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="46" font-weight="700" fill="#F3B13F">等我上车！</text>
-    <text x="64" y="274" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="27" font-weight="600" fill="#F5EBD3">和朋友钻进同一辆谢尔曼：</text>
-    <text x="64" y="307" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="24" font-weight="400" fill="#C4D1AC">开车、转炮塔、搬炮弹、调无线电。</text>
+  <g id="title-block" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif">
+    <text x="68" y="76" font-family="Consolas, 'Cascadia Code', 'SFMono-Regular', Menlo, monospace" font-size="18" letter-spacing="1.6" fill="#84D6D3">WINDOWS x64 桌面试玩  /  v0.23.4</text>
+    <text x="64" y="176" font-size="86" font-weight="900" font-style="italic" letter-spacing="-1.5" fill="#F5E9CC">LET’S TANK</text>
+    <text x="572" y="150" font-size="54" font-weight="900" font-style="italic" letter-spacing="-2" fill="#F2B544">///</text>
+    <text x="66" y="246" font-size="46" font-weight="800" letter-spacing="1" fill="#F2B544">北岸撤离 06.4</text>
+    <text x="68" y="298" font-size="25" font-weight="500" fill="#F5E9CC">全员上车，活着把坦克开到北岸。</text>
 
-    <g id="status-chips" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="19" font-weight="700">
-      <rect x="64" y="334" width="296" height="38" rx="8" fill="#F3B13F"/>
-      <text x="212" y="359" text-anchor="middle" fill="#10201B">Unity 预览 v0.30.0-preview.2</text>
-      <rect x="370" y="335.5" width="226" height="35" rx="8" fill="none" stroke="#F5EBD3" stroke-opacity="0.4" stroke-width="1.5"/>
-      <text x="483" y="359" text-anchor="middle" fill="#F5EBD3">Windows PC · 1–4 人</text>
-      <rect x="606" y="335.5" width="162" height="35" rx="8" fill="none" stroke="#F3B13F" stroke-opacity="0.55" stroke-width="1.5"/>
-      <text x="687" y="359" text-anchor="middle" fill="#F3B13F">成品待实机验收</text>
+    <g id="meta-chips" font-size="18" font-weight="600" fill="#DCEBEA">
+      <rect x="68" y="322" width="164" height="38" rx="19" fill="#12384B" stroke="#2A586F" stroke-width="1.2"/>
+      <text x="150" y="347" text-anchor="middle">1–4 人车组</text>
+      <rect x="242" y="322" width="186" height="38" rx="19" fill="#12384B" stroke="#2A586F" stroke-width="1.2"/>
+      <text x="335" y="347" text-anchor="middle">9 把单兵武器</text>
+      <rect x="438" y="322" width="198" height="38" rx="19" fill="#12384B" stroke="#2A586F" stroke-width="1.2"/>
+      <text x="537" y="347" text-anchor="middle">射击场 · 撤离关</text>
     </g>
+
+    <text x="68" y="404" font-family="Consolas, 'Cascadia Code', 'SFMono-Regular', Menlo, monospace" font-size="17" fill="#93AEB9">单人离线　·　四人联机　·　车组协议 19</text>
   </g>
 
-  <!-- Top-down Swift crew-station schematic -->
-  <g id="crew-stations">
-    <ellipse cx="970" cy="318" rx="116" ry="13" fill="#07100D" fill-opacity="0.45"/>
+  <g id="evac-route">
+    <rect x="672" y="44" width="480" height="352" rx="20" fill="url(#hero-card)" stroke="#28536A" stroke-width="1.5"/>
+    <rect x="672" y="44" width="480" height="352" rx="20" fill="url(#hero-grid)" clip-path="url(#hero-card-clip)"/>
 
-    <!-- Tracks -->
-    <rect x="900" y="108" width="30" height="184" rx="14" fill="#16271F" stroke="#A8B28A" stroke-width="2"/>
-    <rect x="1010" y="108" width="30" height="184" rx="14" fill="#16271F" stroke="#A8B28A" stroke-width="2"/>
-    <path d="M906 126H924M906 142H924M906 158H924M906 174H924M906 190H924M906 206H924M906 222H924M906 238H924M906 254H924M906 270H924M1016 126H1034M1016 142H1034M1016 158H1034M1016 174H1034M1016 190H1034M1016 206H1034M1016 222H1034M1016 238H1034M1016 254H1034M1016 270H1034" fill="none" stroke="#70865B" stroke-width="2" stroke-linecap="round" opacity="0.8"/>
+    <g font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif">
+      <text x="700" y="86" font-size="22" font-weight="700" fill="#F5E9CC">撤离路线</text>
+      <text x="1124" y="86" text-anchor="end" font-family="Consolas, 'Cascadia Code', monospace" font-size="18" fill="#84D6D3">N ↑</text>
 
-    <!-- Hull -->
-    <rect x="926" y="86" width="88" height="226" rx="20" fill="#2E442B" stroke="#DDE3B3" stroke-width="2.5"/>
-    <path d="M941 286H999M941 297H999" fill="none" stroke="#7F9666" stroke-width="2" stroke-linecap="round" opacity="0.75"/>
+      <path d="M742 144V311" fill="none" stroke="#F5E9CC" stroke-opacity="0.55" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="2 9"/>
+      <path d="M742 152L736 165H748Z" fill="#F2B544"/>
 
-    <!-- Main gun -->
-    <rect x="963" y="50" width="14" height="124" rx="6" fill="#3D5731" stroke="#DDE3B3" stroke-width="2"/>
-    <rect x="957" y="40" width="26" height="24" rx="5" fill="#4D6737" stroke="#DDE3B3" stroke-width="2"/>
+      <!-- north bank -->
+      <circle cx="742" cy="126" r="17" fill="#F2B544"/>
+      <text x="742" y="133" text-anchor="middle" font-size="20" font-weight="800" fill="#0B1B26">B</text>
+      <text x="774" y="126" font-size="23" font-weight="700" fill="#F5E9CC">北岸撤离点</text>
+      <text x="774" y="150" font-size="18" fill="#B6CDD6">全员存活并在车内 · 驶入 12 米</text>
 
-    <!-- Turret -->
-    <circle cx="970" cy="170" r="43" fill="#4D6737" stroke="#F5EBD3" stroke-width="2.5"/>
-    <circle cx="970" cy="170" r="33" fill="none" stroke="#B8C698" stroke-opacity="0.38" stroke-width="1.5"/>
-    <polygon points="970,156 974,166 985,166 976,173 980,183 970,177 960,183 964,173 955,166 966,166" fill="#F5EBD3" fill-opacity="0.94"/>
+      <!-- river -->
+      <path d="M725 192q5-6 10 0t10 0M725 200q5-6 10 0t10 0" fill="none" stroke="#62D2D0" stroke-width="2" stroke-linecap="round" opacity="0.8"/>
+      <text x="774" y="196" font-size="18" fill="#B6CDD6">过河：两座桥 / 东侧浅滩</text>
 
-    <!-- Reticle -->
-    <g fill="none" stroke="#F3B13F" stroke-linecap="round">
-      <circle cx="970" cy="170" r="64" stroke-opacity="0.38" stroke-width="1.5"/>
-      <circle cx="970" cy="170" r="78" stroke-opacity="0.16" stroke-width="1.5"/>
-      <path d="M970 86V97M970 243V254M886 170H897M1043 170H1054" stroke-opacity="0.55" stroke-width="2"/>
+      <!-- radio -->
+      <path d="M742 227L753 238L742 249L731 238Z" fill="#62D2D0" stroke="#0F2C3D" stroke-width="3"/>
+      <text x="774" y="236" font-size="21" font-weight="600" fill="#F5E9CC">总邮局 · 黄旗天线</text>
+      <text x="774" y="260" font-size="18" fill="#B6CDD6">15 米内按 B 收报，揭开局部地图</text>
+
+      <!-- bellfoundry -->
+      <circle cx="742" cy="328" r="17" fill="#62D2D0"/>
+      <text x="742" y="335" text-anchor="middle" font-size="20" font-weight="800" fill="#0B1B26">A</text>
+      <text x="774" y="328" font-size="23" font-weight="700" fill="#F5E9CC">铸钟厂</text>
+      <text x="774" y="352" font-size="18" fill="#B6CDD6">车组从这里上车，向北出发</text>
+
+      <text x="700" y="382" font-family="Consolas, 'Cascadia Code', 'SFMono-Regular', Menlo, monospace" font-size="17" fill="#84D6D3">出发时距撤离点 864 m</text>
     </g>
-
-    <!-- Leaders -->
-    <g fill="none" stroke="#F3B13F" stroke-opacity="0.68" stroke-width="1.5">
-      <path d="M1070 70L991 53"/>
-      <path d="M1070 132L1022 103"/>
-      <path d="M1070 262L1048 237"/>
-      <path d="M886 122L940 105"/>
-      <path d="M886 218L942 194"/>
-    </g>
-
-    <!-- Station dots -->
-    <g fill="#F3B13F">
-      <circle cx="991" cy="53" r="4.5"/>
-      <circle cx="1022" cy="103" r="4.5"/>
-      <circle cx="1048" cy="237" r="4.5"/>
-      <circle cx="940" cy="105" r="4.5"/>
-      <circle cx="942" cy="194" r="4.5"/>
-    </g>
-
-    <!-- Labels -->
-    <g font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="21" font-weight="600" fill="#F5EBD3">
-      <text x="1078" y="82">主炮</text>
-      <text x="1078" y="144">机枪</text>
-      <text x="1078" y="272">车外</text>
-      <text x="878" y="132" text-anchor="end">驾驶</text>
-      <text x="878" y="228" text-anchor="end">电台</text>
-    </g>
-
-    <text x="970" y="370" text-anchor="middle" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif" font-size="20" font-weight="600" fill="#B5C49F">五个工位 · 随时换手</text>
   </g>
 </svg>
